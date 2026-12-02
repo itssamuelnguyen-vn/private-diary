@@ -5,7 +5,8 @@
 param([Parameter(Mandatory = $true)][string]$Apk)
 $ErrorActionPreference = 'Stop'
 
-$sdk = 'C:\Users\Sammy\AppData\Local\Android\sdk'
+# CI (GitHub Actions) đặt ANDROID_HOME; máy phát triển dùng SDK cục bộ.
+$sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { 'C:\Users\Sammy\AppData\Local\Android\sdk' }
 $zipalign = Get-ChildItem "$sdk\build-tools\*\zipalign.exe" | Sort-Object FullName | Select-Object -Last 1
 & $zipalign.FullName -c -P 16 -v 4 $Apk | Select-String -Pattern '\.so|Verification' | ForEach-Object { Write-Host $_ }
 if ($LASTEXITCODE -ne 0) { Write-Host "zipalign -P 16: KHÔNG ĐẠT ($Apk)"; exit 1 }
