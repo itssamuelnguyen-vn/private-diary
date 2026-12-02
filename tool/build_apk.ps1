@@ -1,0 +1,24 @@
+﻿# Build APK release của cả hai flavor (full, offline), chép vào build\apk\ và kiểm tra căn trang 16 KB.
+$ErrorActionPreference = 'Stop'
+Set-Location (Split-Path $PSScriptRoot -Parent)
+$env:JAVA_HOME = 'D:\dev\android-sdk\jbr'
+
+$app = 'privatediary'
+$version = (Select-String -Path androidApp\build.gradle.kts -Pattern 'versionName\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+$stamp = Get-Date -Format 'yyyyMMdd-HHmm'
+
+.\gradlew.bat :androidApp:assembleFullRelease :androidApp:assembleOfflineRelease
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+$out = 'build\apk'
+New-Item -ItemType Directory -Force -Path $out | Out-Null
+$built = @()
+foreach ($flavor in 'full', 'offline') {
+  $apk = Join-Path $out "$app-$flavor-$version-$stamp.apk"
+  Copy-Item "androidApp\build\outputs\apk\$flavor\release\androidApp-$flavor-release.apk" $apk -Force
+  & "$PSScriptRoot\verify_16kb.ps1" -Apk $apk
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  $built += (Resolve-Path $apk)
+}
+Write-Host ""
+foreach ($p in $built) { Write-Host "APK: $p" }

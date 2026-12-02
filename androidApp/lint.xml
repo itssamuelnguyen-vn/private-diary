@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mọi check bị tắt/hạ mức phải có lý do (SPEC 9.3). -->
+<lint>
+    <!-- Phiên bản thư viện được kiểm tra thủ công lúc đầu mỗi giai đoạn (SPEC 2.2), không để lint tự tra mạng
+         rồi làm build đỏ mỗi khi có bản mới. -->
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+    <!-- Nhóm Security luôn là lỗi. -->
+    <issue id="Aligned16KB" severity="fatal" />
+</lint>

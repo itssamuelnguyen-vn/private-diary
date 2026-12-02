@@ -1,0 +1,15 @@
+# CLAUDE.md
+
+Đọc docs/SPEC.md trước khi làm bất cứ việc gì. SPEC.md là nguồn sự thật; nếu yêu cầu của tôi mâu thuẫn với SPEC, hỏi lại.
+
+## Quy tắc bắt buộc
+- Chỉ làm giai đoạn được giao. Trước khi code: liệt kê file sẽ tạo/sửa và chờ tôi duyệt.
+- KHÔNG tự viết thuật toán mã hoá. Chỉ dùng libsodium (Lazysodium) và noise-java theo mục 6 và 8 của SPEC.
+- KHÔNG thêm thư viện ngoài danh sách mục 2 khi chưa hỏi. Tuyệt đối không thêm SDK analytics, crash report, quảng cáo, Firebase.
+- KHÔNG log nội dung nhật ký, mật khẩu, khoá, token dưới bất kỳ hình thức nào (kể cả bản debug).
+- KHÔNG hardcode khoá, salt, nonce. Mọi nonce sinh ngẫu nhiên mới cho mỗi lần mã hoá.
+- KHÔNG ghi bản rõ (plaintext) của nhật ký hoặc ảnh ra đĩa, kể cả file tạm, cache.
+- Mọi hàm mã hoá/giải mã phải có unit test: round-trip, sai khoá, dữ liệu bị sửa, dữ liệu bị cắt cụt.
+- Máy chính là Android 16 (API 36); app phải chạy đầy đủ trên cả Android 16 và 17 (SPEC mục 1.5). Mọi API của Android 17 phải nằm sau if (Build.VERSION.SDK_INT >= 37). Mọi thư viện native phải căn trang 16 KB.
+- Sau mỗi thay đổi: chạy ./gradlew check và sửa đến khi xanh.
+- Kết thúc giai đoạn: báo cáo theo mục "Hoàn thành khi" của giai đoạn đó trong SPEC, liệt kê những gì CHƯA làm.
