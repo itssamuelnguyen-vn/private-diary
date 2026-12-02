@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- SPEC 2.4, 8.5: chỉ flavor full có mạng (đồng bộ LAN) và camera (quét QR). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 17+ (API 37): quyền runtime cho mạng LAN. Android 16 bỏ qua quyền này. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Camera không bắt buộc: máy không có camera vẫn gửi bài bằng file .pdpkg. -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+</manifest>
