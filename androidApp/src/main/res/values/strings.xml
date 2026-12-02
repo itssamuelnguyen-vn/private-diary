@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="vi">
+    <string name="app_name">Nhật ký riêng</string>
+
+    <!-- Màn hình tự kiểm tra tạm thời của Giai đoạn 0 (xoá ở Giai đoạn 1). -->
+    <string name="selfcheck_title">Tự kiểm tra (Giai đoạn 0)</string>
+    <string name="selfcheck_running">Đang kiểm tra…</string>
+    <string name="selfcheck_sodium_ok">libsodium: đạt (XChaCha20-Poly1305, Argon2id)</string>
+    <string name="selfcheck_sodium_fail">libsodium: LỖI (%1$s)</string>
+    <string name="selfcheck_sqlcipher">SQLCipher %1$s, FTS5: %2$s</string>
+    <string name="selfcheck_sqlcipher_fail">SQLCipher: LỖI (%1$s)</string>
+    <string name="selfcheck_yes">có</string>
+    <string name="selfcheck_no">KHÔNG</string>
+    <string name="selfcheck_device">Android API %1$d, trang bộ nhớ %2$d KB</string>
+</resources>

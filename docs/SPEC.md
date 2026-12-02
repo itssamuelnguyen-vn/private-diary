@@ -1,0 +1,926 @@
+# Đặc tả dự án: App nhật ký riêng tư (Android + Desktop)
+
+Phiên bản: 2026-12-02
+
+## 0. Cách dùng tài liệu này với Claude Code
+
+Tài liệu này là nguồn sự thật duy nhất của dự án: xuất ra Markdown, lưu ở gốc repo thành `SPEC.md`, và cho Claude Code làm **từng giai đoạn một** theo mục 11.
+
+**Thiết lập một lần:**
+
+1. Xuất tài liệu này ra Markdown, đặt vào `docs/SPEC.md` trong repo mới.
+2. Tạo file `CLAUDE.md` ở gốc repo với nội dung trong khối dưới đây.
+3. Mỗi phiên Claude Code chỉ giao **một giai đoạn** (prompt mẫu ở mục 11). Xong giai đoạn nào thì commit, rồi mới sang giai đoạn tiếp.
+
+```markdown
+# CLAUDE.md
+
+Đọc docs/SPEC.md trước khi làm bất cứ việc gì. SPEC.md là nguồn sự thật; nếu yêu cầu của tôi mâu thuẫn với SPEC, hỏi lại.
+
+## Quy tắc bắt buộc
+- Chỉ làm giai đoạn được giao. Trước khi code: liệt kê file sẽ tạo/sửa và chờ tôi duyệt.
+- KHÔNG tự viết thuật toán mã hoá. Chỉ dùng libsodium (Lazysodium) và noise-java theo mục 6 và 8 của SPEC.
+- KHÔNG thêm thư viện ngoài danh sách mục 2 khi chưa hỏi. Tuyệt đối không thêm SDK analytics, crash report, quảng cáo, Firebase.
+- KHÔNG log nội dung nhật ký, mật khẩu, khoá, token dưới bất kỳ hình thức nào (kể cả bản debug).
+- KHÔNG hardcode khoá, salt, nonce. Mọi nonce sinh ngẫu nhiên mới cho mỗi lần mã hoá.
+- KHÔNG ghi bản rõ (plaintext) của nhật ký hoặc ảnh ra đĩa, kể cả file tạm, cache.
+- Mọi hàm mã hoá/giải mã phải có unit test: round-trip, sai khoá, dữ liệu bị sửa, dữ liệu bị cắt cụt.
+- Máy chính là Android 16 (API 36); app phải chạy đầy đủ trên cả Android 16 và 17 (SPEC mục 1.5). Mọi API của Android 17 phải nằm sau if (Build.VERSION.SDK_INT >= 37). Mọi thư viện native phải căn trang 16 KB.
+- Sau mỗi thay đổi: chạy ./gradlew check và sửa đến khi xanh.
+- Kết thúc giai đoạn: báo cáo theo mục "Hoàn thành khi" của giai đoạn đó trong SPEC, liệt kê những gì CHƯA làm.
+```
+
+**Vì sao chia giai đoạn:** một prompt chứa cả dự án sẽ khiến AI viết nhiều code nông và khó kiểm tra. Mỗi giai đoạn ở mục 11 đủ nhỏ để bạn chạy thử và review trước khi xây tiếp.
+
+## 1. Tổng quan, phạm vi và mô hình mối đe doạ
+
+**PrivateDiary** (tên tạm) là app nhật ký cá nhân, chạy offline hoàn toàn: dữ liệu chỉ nằm trên thiết bị của chủ sở hữu, và mọi thứ rời khỏi thiết bị (backup, đồng bộ) đều đã mã hoá đầu-cuối. Không có server, không tài khoản, không cloud của bên thứ ba.
+
+### 1.1 Mục tiêu
+
+- **G1.** App Android đầy đủ tính năng nhật ký: viết, sửa, tag, tâm trạng, ảnh, tìm kiếm, lịch, nhắc nhở, thống kê.
+- **G2.** Toàn bộ dữ liệu trên điện thoại được mã hoá khi lưu; mở bằng mật khẩu hoặc vân tay.
+- **G3.** Backup mã hoá, khôi phục được trên máy mới chỉ với mật khẩu hoặc recovery key.
+- **G4.** App desktop (Windows .exe) để viết bằng bàn phím laptop và gửi sang điện thoại qua LAN/WiFi, có cách dự phòng bằng file mã hoá.
+- **G5.** Áp dụng mọi biện pháp riêng tư hợp lý ở cấp nền tảng: chặn chụp màn hình, chặn bàn phím học nội dung, chặn auto-backup của hệ điều hành, không có SDK bên thứ ba.
+
+### 1.2 Ngoài phạm vi (không làm)
+
+- Server, tài khoản, đồng bộ qua Internet, nhiều người dùng, chia sẻ nhật ký.
+- iOS, web app.
+- Đồng bộ hai chiều ở bản 1.0: desktop chỉ gửi bài mới sang điện thoại (xem mục 8).
+- Tính năng AI, nhận dạng giọng nói qua cloud, lấy vị trí/thời tiết tự động.
+
+### 1.3 Mô hình mối đe doạ
+
+Mọi quyết định bảo mật trong SPEC phải chỉ ra được nó chống lại dòng nào trong bảng này.
+
+| Mã | Đối tượng | Họ làm được gì | Biện pháp chính | Phạm vi |
+| --- | --- | --- | --- | --- |
+| T1 | Người nhặt/trộm được điện thoại đang khoá | Tháo bộ nhớ, đọc file của app | SQLCipher + khoá bọc bằng Argon2id/Keystore (mục 6) | Trong |
+| T2 | Người cầm điện thoại đã mở khoá (mượn máy) | Mở app, xem danh sách app gần đây | Khoá app riêng, tự khoá khi rời app, FLAG\_SECURE | Trong |
+| T3 | App khác trên máy (không root) | Đọc clipboard, dùng accessibility/autofill, nhận thông báo | Không export component, clipboard nhạy cảm, tắt autofill, thông báo không nội dung | Trong |
+| T4 | Bàn phím (IME) và dịch vụ backup của hệ điều hành | Học và đồng bộ chữ đã gõ; đẩy dữ liệu app lên cloud | IME\_FLAG\_NO\_PERSONALIZED\_LEARNING, allowBackup=false | Trong |
+| T5 | Kẻ cùng mạng WiFi | Nghe lén, giả mạo laptop/điện thoại (MITM) | Noise XX + ghim khoá qua QR + mã SAS (mục 8) | Trong |
+| T6 | Nơi lưu backup (Google Drive, USB, máy khác) | Đọc hoặc sửa file backup | Mã hoá xác thực (AEAD), phát hiện file bị cắt cụt (mục 7) | Trong |
+| T7 | Người truy cập laptop | Đọc thư mục dữ liệu app desktop | Outbox mã hoá, xoá bản nháp sau khi gửi (crypto-shredding) | Trong |
+| T8 | Máy đã root/jailbreak hoặc nhiễm mã độc cấp hệ thống | Đọc bộ nhớ RAM, ghi lại phím gõ | Chỉ cảnh báo, không chống được hoàn toàn | Ngoài |
+| T9 | Bị ép cung cấp mật khẩu | Buộc chủ sở hữu mở app | Không xử lý ở 1.0 (có thể thêm PIN giả ở bản sau) | Ngoài |
+
+### 1.4 Giả định nền tảng
+
+- Android: `minSdk 29` (Android 10), `targetSdk 37` (Android 17), `compileSdk 37.1` (chỉ ở `androidApp`; `shared` dùng `compileSdk 37`).
+  - Lý do dùng 37.1: Compose 1.13.0 (Compose BOM `2026.11.01`, bản ổn định mới nhất khi kiểm tra 2026-12-02) khai báo `minCompileSdk=37`, `minCompileMinorSdk=1` trong `aar-metadata.properties` của `ui-android`, `foundation-android`, `foundation-layout-android`, `animation-android`. compileSdk thấp hơn thì build dừng ở `checkAarMetadata`.
+  - SDK Platform 37.1 (`platform-37.1_r01`) là API chính thức (`PreviewSdkInt=0`, không có codename), nhưng lúc kiểm tra `sdkmanager` chỉ phát hành nó ở kênh beta (`--channel=1`). Cài: `sdkmanager --channel=1 platforms/android-37.1`.
+  - compileSdk chỉ quyết định API nào dùng được lúc biên dịch; `targetSdk` vẫn là 37, hành vi chạy không đổi. Khi Compose ổn định không còn đòi 37.1, hoặc 37.1 lên kênh ổn định, xem lại mục này.
+- Desktop: Windows 10/11 x64. Code viết đa nền tảng (JVM) để sau này build thêm macOS/Linux, nhưng 1.0 chỉ kiểm thử trên Windows.
+- Giao diện mặc định tiếng Việt, có sẵn file chuỗi tiếng Anh.
+- Một người dùng, một điện thoại chính, tối đa 3 máy desktop đã ghép đôi.
+
+### 1.5 Tương thích Android 16 và Android 17
+
+Máy chính hiện tại chạy **Android 16 (API 36)** và có thể lên Android 17 sau này, nên một APK duy nhất phải chạy đầy đủ trên cả hai. App vẫn đặt `targetSdk 37`. Mọi API chỉ có từ Android 17 phải nằm sau `if (Build.VERSION.SDK_INT >= 37)`, và mọi tính năng phải kiểm thử trên máy Android 16 thật trước.
+
+| Khía cạnh | Android 16 (API 36) | Android 17 (API 37+) | App phải làm |
+| --- | --- | --- | --- |
+| Truy cập mạng LAN | Mở với quyền `INTERNET`; cơ chế chặn chỉ áp dụng cho app tự đăng ký (opt-in) | Bị chặn mặc định với app nhắm SDK 37 | Không đăng ký opt-in trên 16; chỉ xin `ACCESS_LOCAL_NETWORK` khi `SDK_INT >= 37` (mục 8.5) |
+| Thư viện native, trang bộ nhớ 16 KB | Một số máy chạy chế độ trang 16 KB | Như Android 16 | Mọi file `.so` phải căn 16 KB. SQLCipher hỗ trợ từ 4.6.1 ([nguồn](https://www.zetetic.net/blog/2025/06/26/sqlcipher-for-android-16kb-page-size-support/)). Lazysodium/JNA phải kiểm tra ở giai đoạn 0; không đạt thì dùng Tink + Bouncy Castle (Java thuần) |
+| Hiển thị tràn viền (edge-to-edge) | Bắt buộc, không thể tắt với app nhắm SDK 36+ | Như Android 16 | Xử lý `WindowInsets` cho mọi màn hình; trình soạn thảo dùng `imePadding()` để bàn phím không che chữ |
+| Nút Back | Predictive back bật mặc định; `onBackPressed` không còn được gọi | Như Android 16 | Dùng `BackHandler` / `OnBackPressedDispatcher`; trình soạn thảo lưu bài trước khi thoát |
+| Màn hình lớn (máy gập, tablet) | Khóa xoay và giới hạn kích thước bị bỏ qua trên màn hình từ 600 dp | Như Android 16 | Không khoá orientation; bố cục co giãn theo chiều ngang |
+| Sinh trắc học, Keystore, Photo Picker, FLAG\_SECURE | Như nhau | Như nhau | Một nhánh code chung |
+
+Nguồn về thay đổi của Android 16: [Behavior changes: apps targeting Android 16](https://developer.android.com/about/versions/16/behavior-changes-16).
+
+## 2. Kiến trúc và công nghệ
+
+Dự án là một monorepo Kotlin Multiplatform. Phần nhạy cảm (mã hoá, định dạng backup, giao thức đồng bộ) viết một lần trong module `shared`, cả hai app cùng dùng, nên hai bên không bao giờ lệch nhau.
+
+Sơ đồ (dạng chữ): App Android (nơi lưu chính) ← nhận bài mới từ App Desktop qua LAN (Noise) hoặc file .pdpkg; cả hai app dùng chung module `shared` (mã hoá libsodium, định dạng backup .pdbak, giao thức đồng bộ Noise XX); App Android → ghi file .pdbak mã hoá ra nơi lưu backup (USB, Google Drive, máy tính khác).
+
+Điện thoại là nơi lưu chính. Laptop chỉ giữ bản nháp chưa gửi; khi gửi, điện thoại là bên chủ động kết nối tới laptop.
+
+### 2.1 Cấu trúc repo
+
+```text
+private-diary/
+├─ CLAUDE.md
+├─ docs/SPEC.md
+├─ gradle/libs.versions.toml      # version catalog, mọi phiên bản thư viện ở đây
+├─ gradle/verification-metadata.xml  # Gradle dependency verification (SHA-256)
+├─ config/detekt/detekt.yml
+├─ tool/                          # build_apk.ps1, check.ps1, verify_16kb.ps1
+├─ shared/                        # KMP: commonMain, androidMain, jvmMain, jvmTest
+│  └─ src/commonMain/kotlin/app/privatediary/shared/
+│     ├─ model/        # Entry, Tag, Attachment, Mood (data class thuần)
+│     ├─ crypto/       # interface CryptoProvider, KeyWrap, Kdf, SecretStream
+│     ├─ backup/       # đọc/ghi định dạng .pdbak và .pdpkg
+│     └─ sync/         # message, framing, state machine của giao thức
+├─ androidApp/
+│  └─ src/
+│     ├─ main/kotlin/app/privatediary/
+│     │  ├─ MainActivity.kt
+│     │  ├─ ui/        # màn hình Compose + ViewModel
+│     │  ├─ domain/    # use case
+│     │  ├─ data/      # Room, DAO, repository, AttachmentStore
+│     │  └─ security/  # SessionManager, KeystoreKeys, AppLock, BiometricUnlock
+│     ├─ full/kotlin/app/privatediary/
+│     │  └─ sync/      # SyncClient (chỉ có trong flavor full)
+│     └─ androidTest/kotlin/app/privatediary/  # test chạy trên máy thật qua adb
+└─ desktopApp/
+   └─ src/jvmMain/kotlin/app/privatediary/desktop/
+      ├─ Main.kt
+      ├─ ui/           # Compose Desktop
+      ├─ outbox/       # OutboxStore mã hoá
+      ├─ security/     # DesktopSession, auto-lock
+      └─ sync/         # SyncServer
+```
+
+Thư mục mã nguồn luôn khớp package (`app.privatediary`, `app.privatediary.shared`, `app.privatediary.desktop`); detekt `InvalidPackageDeclaration` kiểm tra điều này.
+
+### 2.2 Thư viện
+
+Claude Code phải kiểm tra phiên bản mới nhất của từng thư viện lúc bắt đầu, và hỏi trước khi thay thư viện nào trong bảng.
+
+| Mục đích | Android | Desktop | Ghi chú |
+| --- | --- | --- | --- |
+| Giao diện | Jetpack Compose, Material 3, Navigation Compose | Compose Multiplatform Desktop | Dark mode, cỡ chữ điều chỉnh được |
+| CSDL | Room + `net.zetetic:sqlcipher-android` | Không dùng CSDL; outbox là file mã hoá | Không dùng `android-database-sqlcipher`, thư viện này đã ngừng phát triển ([nguồn](https://github.com/sqlcipher/android-database-sqlcipher)) |
+| Mã hoá | `lazysodium-android` | `lazysodium-java` | Cùng primitives libsodium ở hai bên |
+| Kênh đồng bộ | `noise-java` | `noise-java` | `Noise_XX_25519_ChaChaPoly_BLAKE2b`, Java thuần |
+| Khoá phần cứng | Android Keystore + `androidx.biometric` | Không có | Không dùng `androidx.security:security-crypto` (EncryptedSharedPreferences), đã ngừng phát triển ([nguồn](https://developer.android.com/reference/androidx/security/crypto/package-summary)) |
+| Serialize | kotlinx.serialization (JSON) | như Android |  |
+| QR | `zxing-android-embedded` (quét) | `zxing core` (sinh mã) | Không dùng ML Kit để không phụ thuộc Google Play Services |
+| Ảnh | Coil 3 + fetcher giải mã trong RAM, tắt disk cache | Compose image |  |
+| Markdown | `multiplatform-markdown-renderer` | như Android |  |
+| Độ mạnh mật khẩu | `zxcvbn4j` | `zxcvbn4j` |  |
+| Nền | WorkManager, Paging 3, DataStore (chỉ cài đặt không nhạy cảm) | Không có |  |
+| DI | Koin | Koin |  |
+| Kiểm tra | kotlin.test, Turbine, Robolectric, Compose UI test | kotlin.test | detekt + Android Lint chạy trong `./gradlew check` |
+
+Nếu Lazysodium không còn được duy trì hoặc không build được với SDK 37, dùng Google Tink cho AEAD và Argon2id từ Bouncy Castle. Phải hỏi tôi trước khi đổi.
+
+### 2.3 Kiến trúc trong app Android
+
+- Ba lớp: `ui` (Compose + ViewModel, state bằng `StateFlow`), `domain` (use case), `data` (repository, DAO, lưu file).
+- `SessionManager` là singleton giữ DEK (khoá dữ liệu) khi app đã mở khoá. Mọi repository lấy CSDL qua `SessionManager`; khi khoá app, `SessionManager` đóng CSDL và xoá khoá khỏi RAM.
+- Navigation có route `lock` bắc buộc: khi session bị khoá, mọi màn hình khác bị xoá khỏi back stack.
+- Coroutines cho I/O; không chạy truy vấn CSDL trên main thread.
+
+### 2.4 Hai bản build (product flavor)
+
+| Flavor | Có đồng bộ LAN | Quyền | Dùng khi |
+| --- | --- | --- | --- |
+| `full` | Có | INTERNET, ACCESS\_LOCAL\_NETWORK, CAMERA, POST\_NOTIFICATIONS, USE\_BIOMETRIC | Bạn muốn viết trên laptop |
+| `offline` | Không (module sync không được biên dịch vào) | POST\_NOTIFICATIONS, USE\_BIOMETRIC | Bạn muốn bảo đảm tuyệt đối app không thể kết nối mạng |
+
+Bản `offline` vẫn nhận được bài từ laptop bằng file `.pdpkg` (mục 5.4).
+
+## 3. Mô hình dữ liệu
+
+Mọi dữ liệu nhật ký nằm trong một CSDL SQLCipher duy nhất trên điện thoại; ảnh nằm ngoài CSDL dưới dạng file mã hoá, khoá của từng file nằm trong CSDL.
+
+### 3.1 Quy ước chung
+
+- ID: UUIDv7 dạng chuỗi (sắp xếp được theo thời gian, sinh được ở cả laptop và điện thoại mà không trùng).
+- Thời điểm: `INTEGER` epoch mili-giây UTC. Ngày của bài viết (`entry_date`) là chuỗi `YYYY-MM-DD` theo giờ địa phương lúc viết, kèm `tz_offset_min`.
+- Xoá mềm: bài bị xoá vào Thùng rác 30 ngày, sau đó xoá thật (kèm file ảnh).
+- Nội dung bài là Markdown thuần văn bản.
+- Migration Room viết tay, có test cho từng phiên bản schema. Không dùng `fallbackToDestructiveMigration`.
+
+### 3.2 Schema
+
+```sql
+CREATE TABLE entries (
+  id              TEXT PRIMARY KEY NOT NULL,   -- UUIDv7
+  entry_date      TEXT NOT NULL,               -- 'YYYY-MM-DD' giờ địa phương
+  tz_offset_min   INTEGER NOT NULL,
+  created_at      INTEGER NOT NULL,
+  updated_at      INTEGER NOT NULL,
+  title           TEXT NOT NULL DEFAULT '',
+  body            TEXT NOT NULL DEFAULT '',    -- Markdown
+  mood            INTEGER,                     -- 1..5, NULL = không chọn
+  is_favorite     INTEGER NOT NULL DEFAULT 0,
+  is_deleted      INTEGER NOT NULL DEFAULT 0,
+  deleted_at      INTEGER,
+  word_count      INTEGER NOT NULL DEFAULT 0,
+  origin          TEXT NOT NULL,               -- 'android' | 'desktop' | 'import'
+  origin_device   TEXT,                        -- device_id của máy desktop nếu có
+  version         INTEGER NOT NULL DEFAULT 1   -- tăng mỗi lần sửa
+);
+CREATE INDEX idx_entries_date    ON entries(entry_date);
+CREATE INDEX idx_entries_updated ON entries(updated_at);
+CREATE INDEX idx_entries_deleted ON entries(is_deleted);
+
+CREATE TABLE tags (
+  id     TEXT PRIMARY KEY NOT NULL,
+  name   TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  color  INTEGER                               -- ARGB, NULL = mặc định
+);
+
+CREATE TABLE entry_tags (
+  entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+  tag_id   TEXT NOT NULL REFERENCES tags(id)    ON DELETE CASCADE,
+  PRIMARY KEY (entry_id, tag_id)
+);
+
+CREATE TABLE attachments (
+  id          TEXT PRIMARY KEY NOT NULL,
+  entry_id    TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+  kind        TEXT NOT NULL,                   -- 'image'
+  mime        TEXT NOT NULL,                   -- sau khi chuẩn hoá: image/jpeg hoặc image/webp
+  file_name   TEXT NOT NULL,                   -- tên ngẫu nhiên trên đĩa, không phải tên gốc
+  file_key    BLOB NOT NULL,                   -- 32 byte, khoá riêng của file
+  size_bytes  INTEGER NOT NULL,                -- kích thước bản rõ
+  width       INTEGER, height INTEGER,
+  sha256      TEXT NOT NULL,                   -- của bản rõ, dùng kiểm tra toàn vẹn khi backup
+  position    INTEGER NOT NULL DEFAULT 0,
+  created_at  INTEGER NOT NULL
+);
+
+CREATE TABLE templates (
+  id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, body TEXT NOT NULL, position INTEGER NOT NULL
+);
+
+CREATE TABLE settings_secure (                 -- cài đặt nhạy cảm, chỉ đọc được sau khi mở khoá
+  key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL
+);
+
+CREATE TABLE sync_peers (                      -- máy desktop đã ghép đôi
+  peer_id        TEXT PRIMARY KEY NOT NULL,
+  name           TEXT NOT NULL,
+  static_pubkey  BLOB NOT NULL,                -- X25519, 32 byte
+  paired_at      INTEGER NOT NULL,
+  last_host      TEXT, last_port INTEGER,
+  last_sync_at   INTEGER
+);
+
+CREATE TABLE received_items (                  -- chống nhận trùng khi đồng bộ
+  item_id      TEXT PRIMARY KEY NOT NULL,
+  peer_id      TEXT NOT NULL,
+  received_at  INTEGER NOT NULL
+);
+```
+
+### 3.3 Tìm kiếm toàn văn (FTS5)
+
+```sql
+CREATE VIRTUAL TABLE entries_fts USING fts5(
+  title, body,
+  content='entries', content_rowid='rowid',
+  tokenize='unicode61 remove_diacritics 2'     -- gõ "nhat ky" vẫn tìm ra "nhật ký"
+);
+-- 3 trigger AFTER INSERT / AFTER DELETE / AFTER UPDATE trên entries để đồng bộ entries_fts
+```
+
+- Bảng `entries` giữ `rowid` ngầm (không khai báo `WITHOUT ROWID`) để FTS dùng làm `content_rowid`.
+- Bảng FTS nằm trong cùng file SQLCipher nên cũng được mã hoá.
+- Room không hỗ trợ FTS5 bằng annotation: tạo bằng SQL thuần trong `RoomDatabase.Callback.onCreate` và trong migration.
+- **Kiểm tra bắt buộc:** chạy `PRAGMA compile_options` với SQLCipher đã đóng gói và xác nhận có `ENABLE_FTS5`. Nếu không có, dùng FTS4 (Room hỗ trợ `@Fts4`) và báo lại cho tôi.
+
+### 3.4 Lưu trữ file ảnh
+
+- Thư mục: `context.noBackupFilesDir/att/` (không bao giờ nằm trong bản auto-backup của Android).
+- Mỗi file: `att/<file_name>.bin`, mã hoá bằng `crypto_secretstream_xchacha20poly1305` với `file_key` của chính nó, chunk 64 KiB (chi tiết mục 6.4).
+- Xoá ảnh = xoá dòng trong CSDL (khoá mất) rồi xoá file.
+
+### 3.5 Dữ liệu ngoài CSDL (đọc được trước khi mở khoá)
+
+Chỉ được chứa thứ không nhạy cảm, lưu bằng DataStore thường:
+
+| Khoá | Ví dụ | Vì sao được để ngoài |
+| --- | --- | --- |
+| `theme` | `system` | Màn hình khoá cần biết để vẽ |
+| `lock_timeout_sec` | `30` | Cần biết khi app đang khoá |
+| `biometric_enabled` | `true` | Quyết định có hiện nút vân tay |
+| `failed_attempts`, `lockout_until` | `3`, epoch | Chống đoán mật khẩu |
+| `reminder_time` | `21:30` | WorkManager đặt lịch khi app đang khoá |
+
+File `keyfile.json` (mục 6.2) cũng nằm ngoài CSDL, nhưng chỉ chứa khoá đã bọc và tham số KDF. Không có gợi ý mật khẩu, không có số lượng bài viết hay tiêu đề nào ở ngoài CSDL.
+
+## 4. App Android: tính năng theo màn hình
+
+App có 15 màn hình dưới đây; mỗi mục ghi rõ hành vi bắt buộc và các trường hợp biên mà Claude Code phải xử lý.
+
+### 4.1 Thiết lập lần đầu (Onboarding)
+
+1. Màn giới thiệu ngắn: dữ liệu chỉ nằm trên máy, quên mật khẩu và mất recovery key là mất dữ liệu vĩnh viễn.
+2. Tạo mật khẩu: tối thiểu 10 ký tự và điểm zxcvbn ≥ 3. Có thanh độ mạnh và ô nhập lại. Gợi ý dùng cụm từ 4–6 từ.
+3. Sinh **recovery key**: 32 byte ngẫu nhiên, hiển thị dạng Base32 chia 8 nhóm 4–5 ký tự. Có nút "In / Lưu PDF" (tạo PDF trong RAM và đưa thẳng cho trình in của hệ thống, không ghi ra đĩa).
+4. Xác nhận đã ghi lại: bắt nhập lại 2 nhóm chọn ngẫu nhiên.
+5. Bật mở khoá bằng vân tay (tuỳ chọn), chỉ khi máy có sinh trắc học loại `BIOMETRIC_STRONG`.
+6. Xin quyền thông báo nếu người dùng bật nhắc nhở.
+
+### 4.2 Màn hình khoá
+
+- Nhập mật khẩu hoặc vân tay; có liên kết "Dùng recovery key".
+- Sai mật khẩu: sau 5 lần sai, khoá 30 giây; từ đó mỗi lần sai tiếp thì gấp đôi (tối đa 1 giờ). Bộ đếm và mốc thời gian lưu trong DataStore.
+- Tuỳ chọn "Xoá toàn bộ dữ liệu sau 20 lần sai": mặc định TẮT, khi bật phải cảnh báo rõ.
+- Không hiển thị bất kỳ thông tin nào về nhật ký (số bài, ngày viết gần nhất...).
+
+### 4.3 Trang chính (Dòng thời gian)
+
+- Danh sách bài, mới nhất trên cùng, nhóm theo tháng; dùng Paging 3.
+- Thẻ bài: ngày, tiêu đề (hoặc dòng đầu nếu không có tiêu đề), 2 dòng trích, biểu tượng tâm trạng, tag, ảnh thu nhỏ đầu tiên, dấu "từ laptop" nếu `origin = desktop`.
+- Nút nổi (FAB) viết bài mới; thanh lọc nhanh: Yêu thích, Có ảnh, theo tag.
+- Thanh điều hướng dưới: Dòng thời gian · Lịch · Tìm kiếm · Thống kê · Cài đặt.
+
+### 4.4 Trình soạn thảo
+
+- Trường: tiêu đề, nội dung Markdown, ngày (cho phép chọn ngày trong quá khứ), tâm trạng 1–5, tag (gõ để tạo mới hoặc chọn tag có sẵn), ảnh, yêu thích.
+- Thanh công cụ định dạng: đậm, nghiêng, tiêu đề, danh sách, checklist, trích dẫn, đường kẻ. Chuyển qua lại chế độ Sửa / Xem.
+- **Tự lưu**: debounce 2 giây sau lần gõ cuối, và luôn lưu khi app vào nền (trước khi khoá). Không bao giờ mất chữ đã gõ.
+- Hoàn tác / làm lại trong phiên sửa; đếm số từ; chế độ tập trung (ẩn mọi thứ trừ văn bản).
+- Chèn mẫu (template) khi tạo bài mới.
+- Thêm ảnh bằng **Photo Picker** của hệ thống (không xin quyền đọc thư viện ảnh). Quy trình: đọc vào RAM → xoay theo EXIF → thu nhỏ cạnh dài tối đa 2560 px → nén lại JPEG/WebP (việc này tự loại bỏ toàn bộ EXIF, kể cả GPS) → mã hoá → ghi file. Tối đa 20 ảnh mỗi bài.
+- Mọi ô nhập đặt cờ không cho bàn phím học nội dung (mục 9.1).
+
+### 4.5 Xem bài
+
+- Hiển thị Markdown đã render, lưới ảnh (bấm để xem to, vuốt để chuyển).
+- Hành động: Sửa, Yêu thích, Xoá (vào thùng rác), Xuất bài này (Markdown/PDF, có cảnh báo "file xuất ra không được mã hoá").
+- Không có nút "Chia sẻ" tới app khác ở bản 1.0.
+
+### 4.6 Lịch
+
+- Lưới tháng, ngày có bài được đánh dấu (màu theo tâm trạng nếu có). Bấm ngày → danh sách bài của ngày đó, hoặc viết bài mới cho ngày đó.
+- Ngày đầu tuần theo cài đặt (mặc định Thứ Hai).
+
+### 4.7 Tìm kiếm
+
+- Tìm toàn văn qua FTS5, bỏ dấu tiếng Việt; kết quả có đoạn trích, tô đậm từ khớp (`snippet()`).
+- Bộ lọc: khoảng ngày, tag, tâm trạng, có ảnh, yêu thích.
+- Không lưu lịch sử tìm kiếm.
+
+### 4.8 Ngày này năm xưa
+
+Thẻ trên trang chính hiện các bài cùng ngày-tháng ở các năm trước; ẩn được trong Cài đặt.
+
+### 4.9 Thống kê
+
+Tổng số bài, tổng số từ, chuỗi ngày viết liên tiếp (hiện tại và dài nhất), biểu đồ tâm trạng theo tuần/tháng, tag dùng nhiều nhất. Tính toàn bộ trên máy.
+
+### 4.10 Quản lý tag
+
+Đổi tên, đổi màu, gộp hai tag, xoá tag (bài viết giữ nguyên).
+
+### 4.11 Thùng rác
+
+Danh sách bài đã xoá kèm số ngày còn lại; Khôi phục / Xoá vĩnh viễn. Một worker hằng ngày xoá bài quá 30 ngày, nhưng chỉ chạy khi CSDL đang mở (ngay sau khi mở khoá).
+
+### 4.12 Nhắc nhở
+
+- Thông báo hằng ngày vào giờ chọn, dùng WorkManager (không cần quyền báo thức chính xác).
+- Nội dung cố định, chung chung ("Đến giờ viết rồi"), `VISIBILITY_SECRET` trên màn hình khoá. Không chứa bất kỳ nội dung nhật ký nào.
+
+### 4.13 Backup & khôi phục
+
+Tạo backup thủ công, bật backup tự động, kiểm tra một file backup, khôi phục. Chi tiết ở mục 7.
+
+### 4.14 Thiết bị đã ghép đôi (chỉ flavor `full`)
+
+Danh sách máy desktop (tên, ngày ghép, lần đồng bộ cuối), nút "Ghép đôi máy mới", "Nhận bài ngay", "Huỷ ghép đôi". Nút "Nhập file .pdpkg" có ở cả hai flavor. Chi tiết ở mục 8.
+
+### 4.15 Cài đặt
+
+| Nhóm | Mục |
+| --- | --- |
+| Bảo mật | Thời gian tự khoá (ngay lập tức / 30 giây / 1 phút / 5 phút, mặc định 30 giây); bật/tắt vân tay; đổi mật khẩu; tạo recovery key mới; xoá dữ liệu sau N lần sai |
+| Hiển thị | Giao diện sáng/tối/theo hệ thống, cỡ chữ, ngày đầu tuần, ngôn ngữ |
+| Viết | Mẫu bài, tâm trạng bật/tắt, "Ngày này năm xưa" bật/tắt |
+| Nhắc nhở | Bật/tắt, giờ nhắc |
+| Dữ liệu | Backup & khôi phục, xuất Markdown (zip, không mã hoá, cảnh báo 2 bước), xoá toàn bộ dữ liệu (nhập mật khẩu để xác nhận) |
+| Riêng tư | Cảnh báo khi phát hiện dịch vụ trợ năng (accessibility) bên thứ ba đang bật; mẹo dùng Private Space của Android để ẩn app |
+| Giới thiệu | Phiên bản, giấy phép mã nguồn mở, mô tả ngắn cách app bảo vệ dữ liệu |
+
+### 4.16 Yêu cầu phi chức năng
+
+- Mở app đến màn hình khoá: dưới 1 giây. Mở khoá bằng mật khẩu: 0,5–1,5 giây (do Argon2id, xem mục 6.1).
+- Cuộn mượt với 5.000 bài; tìm kiếm dưới 300 ms với 10.000 bài.
+- Hoạt động đầy đủ khi bật chế độ máy bay.
+- Hỗ trợ TalkBack, cỡ chữ hệ thống lớn, vùng bấm tối thiểu 48 dp.
+
+## 5. App desktop (Windows .exe)
+
+App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, giữ bản nháp đã mã hoá, gửi sang điện thoại rồi huỷ. Laptop cố ý **không** giữ lịch sử nhật ký, để nếu laptop bị lộ thì chỉ mất các bản nháp chưa gửi.
+
+### 5.1 Thiết lập lần đầu
+
+1. Tạo mật khẩu desktop (riêng, không bắt buộc giống mật khẩu điện thoại), cùng quy tắc độ mạnh như mục 4.1.
+2. Sinh **danh tính thiết bị**: cặp khoá X25519 tĩnh và `device_id` (UUIDv7). Khoá bí mật được mã hoá bằng DEK của desktop (mục 6.5).
+3. Đặt tên máy (mặc định là tên máy tính), tên này hiện trên điện thoại khi ghép đôi.
+4. Tuỳ chọn "Nhớ mật khẩu trên tài khoản Windows này" (bọc khoá bằng Windows DPAPI). Mặc định TẮT. Khi bật phải ghi rõ: ai đăng nhập được Windows của bạn thì mở được app.
+
+### 5.2 Giao diện và trình soạn thảo
+
+- Bố cục 2 cột: trái là danh sách outbox, phải là trình soạn thảo.
+- Trình soạn thảo có đủ trường như mục 4.4: tiêu đề, Markdown, ngày, tâm trạng, tag (nhập tự do; điện thoại tự ghép với tag có sẵn theo tên, không phân biệt hoa thường), ảnh (kéo thả hoặc chọn file; xử lý xoay, thu nhỏ, bỏ EXIF như Android).
+- Phím tắt: `Ctrl+N` bài mới, `Ctrl+S` lưu, `Ctrl+B/I` đậm/nghiêng, `Ctrl+Enter` đánh dấu Sẵn sàng gửi, `Ctrl+L` khoá app, `F11` chế độ tập trung toàn màn hình.
+- Tự lưu (đã mã hoá) 2 giây sau lần gõ cuối và khi khoá app.
+- Bộ đếm từ, xem trước Markdown.
+
+### 5.3 Outbox và vòng đời bản nháp
+
+| Trạng thái | Ý nghĩa | Chuyển sang |
+| --- | --- | --- |
+| Nháp | Đang viết, sửa được | Sẵn sàng (người dùng bấm) |
+| Sẵn sàng | Sẽ gửi ở lần đồng bộ tới, vẫn sửa được | Đã gửi (khi điện thoại xác nhận ACK) |
+| Đã gửi | Điện thoại đã lưu vào CSDL | Bị huỷ ngay sau ACK (crypto-shredding) |
+
+- Mỗi bản nháp là một file `outbox/<item_id>.bin` (nội dung + ảnh) mã hoá bằng khoá riêng của bản nháp đó.
+- Khoá của từng bản nháp nằm trong `outbox/index.bin`, file này mã hoá bằng DEK desktop.
+- **Huỷ bản nháp** = xoá khoá của nó khỏi `index.bin` (ghi lại file theo kiểu ghi file mới rồi đổi tên, atomic), sau đó xoá file `.bin`. Trên ổ SSD không thể ghi đè đáng tin cậy, nên bảo đảm nhờ việc khoá đã mất.
+- `item_id` chính là `entries.id` trên điện thoại, nên gửi lại nhiều lần vẫn an toàn.
+
+### 5.4 Gửi bằng file (dự phòng, không cần mạng)
+
+- Nút "Xuất gói .pdpkg": gom mọi bài ở trạng thái Sẵn sàng vào một file.
+- **Chưa ghép đôi:** gói mã hoá bằng "mật khẩu chuyển giao" người dùng nhập mỗi lần (Argon2id, mục 6.1).
+- **Đã ghép đôi:** gói mã hoá tới khoá công khai X25519 của điện thoại (`crypto_box_seal` bọc khoá của gói), nên chỉ đúng điện thoại đó mở được, không cần gõ mật khẩu.
+- File chuyển qua kênh nào cũng được (USB, Google Drive, Telegram), vì đã mã hoá đầu-cuối.
+- Điện thoại nhập gói → hiện danh sách bài để xác nhận → lưu. Khác với đồng bộ LAN, laptop không nhận được ACK, nên người dùng tự bấm "Đánh dấu đã gửi" trên laptop (có hỏi xác nhận).
+- Định dạng `.pdpkg` giống `.pdbak` (mục 7.2), chỉ khác `magic` là `PDPK` và trường `wrap`.
+
+### 5.5 Lưu trữ và bảo vệ trên Windows
+
+- Thư mục dữ liệu: `%LOCALAPPDATA%\PrivateDiary\` (không dùng Roaming, Documents hay Desktop). Nếu đường dẫn nằm trong thư mục OneDrive (do Known Folder Move), hiện cảnh báo và không chạy tiếp cho đến khi người dùng xác nhận.
+- Tự khoá sau 5 phút không thao tác, khi khoá màn hình Windows (`Win+L`), và khi máy ngủ. Khi khoá: lưu bản nháp, xoá khoá khỏi RAM, xoá nội dung trên màn hình.
+- Chặn chụp/quay màn hình bằng `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` qua JNA.
+- Nội dung copy từ app được đánh dấu để không vào lịch sử clipboard (`Win+V`) và clipboard đám mây, và bị xoá khỏi clipboard sau 60 giây (chi tiết mục 9.2).
+- Không ghi log nội dung; file log (nếu có) chỉ chứa mã lỗi và trạng thái.
+
+### 5.6 Đóng gói
+
+- Dùng `compose.desktop.nativeDistributions` (jpackage) xuất `.msi` và bản `.exe` cài đặt, kèm JRE thu gọn (chỉ các module cần). Dung lượng dự kiến 60–100 MB.
+- Không tự cập nhật qua mạng.
+- Không ký số ở bản 1.0, nên Windows SmartScreen sẽ cảnh báo khi cài; ghi trong README cách kiểm tra SHA-256 của file cài đặt.
+
+## 6. Thiết kế mã hoá và quản lý khoá
+
+Một khoá dữ liệu ngẫu nhiên (DEK) mã hoá mọi thứ. DEK được bọc riêng bằng ba khoá: từ mật khẩu, từ recovery key và từ Keystore (vân tay). Nhờ vậy đổi mật khẩu chỉ cần bọc lại DEK, không phải mã hoá lại dữ liệu. **Toàn bộ phần này chỉ được hiện thực bằng hàm có sẵn của libsodium; không tự ghép thuật toán.**
+
+### 6.1 Primitive và tham số
+
+| Mục đích | Primitive | Hàm libsodium | Tham số |
+| --- | --- | --- | --- |
+| Sinh khoá từ mật khẩu | Argon2id v1.3 | `crypto_pwhash` (`ALG_ARGON2ID13`) | Salt 16 B. Android: mem 64 MiB, ops 3. Desktop: mem 256 MiB, ops 3 |
+| Mã hoá dữ liệu nhỏ (bọc khoá, bản ghi) | XChaCha20-Poly1305 (AEAD) | `crypto_aead_xchacha20poly1305_ietf_encrypt/decrypt` | Khoá 32 B, nonce 24 B ngẫu nhiên mỗi lần, có AD |
+| Mã hoá file, backup | XChaCha20-Poly1305 dạng luồng | `crypto_secretstream_xchacha20poly1305_*` | Chunk 64 KiB, chunk cuối gắn `TAG_FINAL` |
+| Gói .pdpkg tới điện thoại đã ghép đôi | X25519 sealed box | `crypto_box_seal` / `crypto_box_seal_open` | Bọc khoá của gói, không bọc toàn bộ dữ liệu |
+| Khoá con từ một khoá gốc | BLAKE2b KDF | `crypto_kdf_derive_from_key` | Context 8 ký tự, liệt kê ở 6.2 |
+| Số ngẫu nhiên | CSPRNG | `randombytes_buf` |  |
+| So sánh bí mật | Thời gian hằng | `sodium_memcmp` | Token, MAC, mã xác nhận |
+| Toàn vẹn ảnh | SHA-256 | `crypto_hash_sha256` |  |
+
+**Giới hạn khi đọc tham số Argon2id từ file** (backup, keyfile): từ chối nếu mem < 32 MiB hoặc ops < 2 (chống hạ cấp bảo mật), và từ chối nếu mem > 1 GiB hoặc ops > 10 (chống file độc làm treo máy). Trên máy Android yếu, nếu đo lần đầu thấy quá 1,5 giây thì hạ xuống mem 32 MiB, ops 4 và ghi tham số vào keyfile.
+
+### 6.2 Cây khoá trên Android
+
+```text
+Mật khẩu ──Argon2id(salt_pass)──► KEK_pass ──┐
+Recovery key (32 B) ──kdf(ctx "pdrecov_")──► KEK_rec ──┤  mỗi KEK bọc (AEAD) cùng một DEK
+Keystore AES-256-GCM (cần vân tay) = KEK_bio ─┘
+                    │
+                    ▼
+            DEK (32 B ngẫu nhiên, sinh 1 lần khi cài đặt)
+                    ├─ kdf(id 1, "pdsqlcph") ─► khoá SQLCipher
+                    └─ kdf(id 2, "pdbackup") ─► (dự phòng, chưa dùng ở 1.0)
+            Trong CSDL (đã mã hoá):
+                    ├─ attachments.file_key: khoá ngẫu nhiên riêng từng ảnh
+                    └─ settings_secure: cặp khoá X25519 của điện thoại (dùng cho đồng bộ)
+```
+
+File `keyfile.json` ở `noBackupFilesDir`, không chứa bí mật nào ở dạng rõ:
+
+```json
+{
+  "v": 1,
+  "kdf": { "alg": "argon2id13", "ops": 3, "mem": 67108864 },
+  "pass":     { "salt": "<b64>", "nonce": "<b64>", "ct": "<b64>" },
+  "recovery": { "nonce": "<b64>", "ct": "<b64>" },
+  "bio":      { "alias": "pd_bio_v1", "iv": "<b64>", "ct": "<b64>" }
+}
+```
+
+- AD khi bọc: `"pd-keywrap-v1|pass"`, `"pd-keywrap-v1|recovery"` (chống đổi chỗ các trường với nhau).
+- `bio` là `null` khi không bật vân tay.
+- Ghi file kiểu atomic (ghi `keyfile.json.tmp`, `fsync`, đổi tên). Giữ bản trước là `keyfile.json.prev` cho đến khi mở khoá thành công bằng bản mới.
+- SQLCipher: truyền khoá thô dạng chuỗi `x'<64 ký tự hex>'` để bỏ bước PBKDF2 nội bộ (khoá đã đủ ngẫu nhiên). Giữ cấu hình mặc định của SQLCipher 4, bật `PRAGMA cipher_memory_security = ON`.
+
+### 6.3 Các luồng mở khoá
+
+- **Mật khẩu:** đọc keyfile → Argon2id → mở bọc DEK (sai mật khẩu thì AEAD báo lỗi) → mở CSDL → kiểm tra `SELECT count(*) FROM sqlite_master`.
+- **Vân tay:** khoá Keystore tạo với `setUserAuthenticationRequired(true)`, `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG)`, `setInvalidatedByBiometricEnrollment(true)`, `setIsStrongBoxBacked(true)` (bắt `StrongBoxUnavailableException` thì tạo lại không dùng StrongBox). Mở khoá bằng `BiometricPrompt` kèm `CryptoObject(Cipher ở chế độ DECRYPT)`: vân tay thật sự giải mã DEK, không phải chỉ trả về đúng/sai.
+- **Khoá vân tay bị vô hiệu** (`KeyPermanentlyInvalidatedException`, ví dụ sau khi thêm vân tay mới): xoá mục `bio`, bắt nhập mật khẩu, mời bật lại vân tay.
+- **Recovery key:** nhập key → mở bọc DEK → bắt buộc đặt mật khẩu mới ngay.
+- **Đổi mật khẩu:** cần đang mở khoá và nhập lại mật khẩu cũ; salt mới; bọc lại DEK; CSDL giữ nguyên.
+- **Tạo recovery key mới:** key cũ hết tác dụng với app, nhưng vẫn mở được các backup cũ đã tạo trước đó. Phải hiện cảnh báo này.
+
+### 6.4 Định dạng file ảnh mã hoá
+
+```text
+"PDAT" (4 B) | version u8 = 1 | secretstream header (24 B) | chunk_1 ... chunk_n
+mỗi chunk: tối đa 64 KiB bản rõ + 17 B (ABYTES); chunk cuối có TAG_FINAL
+AD của chunk đầu tiên = attachment id (UTF-8)
+```
+
+Đọc file mà không gặp `TAG_FINAL` = file bị cắt cụt → báo lỗi, không hiển thị phần đã giải mã.
+
+### 6.5 Khoá trên desktop
+
+```text
+Mật khẩu desktop ──Argon2id(256 MiB)──► KEK_pass ──┐
+(tuỳ chọn) Windows DPAPI ──► KEK_dpapi ──────────┴─► bọc DEK_desktop
+DEK_desktop mã hoá outbox/index.bin, chứa:
+   ├─ khoá riêng của từng bản nháp
+   ├─ khoá bí mật X25519 của máy desktop
+   └─ danh sách điện thoại đã ghép đôi (tên, khoá công khai)
+```
+
+### 6.6 Phiên làm việc và vệ sinh bộ nhớ
+
+- Khoá luôn nằm trong `ByteArray`, không bao giờ là `String`. Xoá bằng `sodium_memzero` (hoặc `fill(0)`) ngay khi không dùng.
+- Mật khẩu từ `TextField` của Compose là `String` (không xoá được). Chấp nhận giới hạn này nhưng: chuyển sang `ByteArray` ngay, xóa state của ô nhập sau khi dùng, không giữ trong ViewModel.
+- **Khoá app khi:** app vào nền quá thời gian cài đặt (`ProcessLifecycleOwner` `ON_STOP` + hẹn giờ), tắt màn hình (`ACTION_SCREEN_OFF`, khoá ngay), bấm nút khoá.
+- **Khi khoá:** lưu bản đang soạn → đóng Room → xoá DEK → xoá cache ảnh trong RAM của Coil → xoá back stack, về màn hình khoá → huỷ phiên đồng bộ đang chạy.
+
+### 6.7 Danh sách cấm (review phải tìm và loại bỏ)
+
+- AES/ECB, AES/CBC không có MAC, `java.util.Random` cho mục đích mật mã, `MessageDigest` để băm mật khẩu, PBKDF2 với số vòng thấp.
+- Nonce cố định, nonce đếm tay, dùng lại nonce.
+- Khoá, salt, mật khẩu mẫu viết cứng trong code (kể cả trong test, trừ fixture có ghi chú rõ).
+- So sánh bí mật bằng `==` hoặc `contentEquals`.
+- Tự thiết kế handshake, tự ghép "encrypt-then-MAC".
+- Bắt lỗi giải mã rồi âm thầm bỏ qua, hoặc dùng dữ liệu chưa xác thực xong.
+
+## 7. Backup và khôi phục
+
+Backup là một file `.pdbak` duy nhất, mã hoá xác thực, mở được bằng mật khẩu **hoặc** recovery key trên bất kỳ máy Android nào cài app. Nội dung là dữ liệu xuất theo logic (JSON + ảnh), không phải bản sao file CSDL, nên không phụ thuộc phiên bản schema hay SQLCipher.
+
+### 7.1 Nội dung trước khi mã hoá
+
+Một file ZIP (chỉ tồn tại trong luồng, không ghi ra đĩa):
+
+```text
+manifest.json      # { format: 1, schema_version, app_version, created_at, counts, attachments: [{id, sha256, size}] }
+entries.jsonl      # mỗi dòng một bài, kèm danh sách tag_id và attachment_id
+tags.json
+templates.json
+settings.json      # chỉ các cài đặt hiển thị/viết; KHÔNG có khoá, KHÔNG có thiết bị đã ghép đôi
+attachments/<id>   # ảnh ở dạng rõ, nằm bên trong luồng đã mã hoá
+```
+
+Không đưa vào backup: khoá thiết bị X25519, danh sách máy đã ghép đôi, `received_items`, keyfile. Sau khi khôi phục sang máy mới phải ghép đôi lại laptop.
+
+### 7.2 Định dạng file .pdbak
+
+```text
+magic      "PDBK"                  4 B
+version    u16 big-endian = 1     2 B
+hdr_len    u32 big-endian         4 B
+header     JSON UTF-8, hdr_len B  (toàn bộ magic+version+hdr_len+header là AD của chunk đầu tiên)
+ss_header  24 B                   (secretstream header)
+chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
+```
+
+```json
+{
+  "created_at": 1764480000000,
+  "kdf": { "alg": "argon2id13", "ops": 3, "mem": 67108864, "salt": "<b64>" },
+  "wrap_pass":     { "nonce": "<b64>", "ct": "<b64>" },
+  "wrap_recovery": { "nonce": "<b64>", "ct": "<b64>" }
+}
+```
+
+- Mỗi backup có một khoá ngẫu nhiên riêng BK (32 B), bọc hai lần: bằng khoá sinh từ mật khẩu (salt mới) và bằng khoá sinh từ recovery key.
+- Header **không** chứa số lượng bài, khoảng ngày hay tên thiết bị (tránh lộ siêu dữ liệu). Những thông tin này nằm trong `manifest.json` đã mã hoá.
+- Tên file: `PrivateDiary-YYYYMMDD-HHmm.pdbak`. Ngày giờ trong tên file là siêu dữ liệu duy nhất bị lộ; có tuỳ chọn đặt tên ngẫu nhiên.
+- Phải có **test file mẫu cố định** (golden file) trong repo: mỗi phiên bản app sau này vẫn phải đọc được backup của phiên bản trước.
+
+### 7.3 Tạo backup
+
+- **Thủ công:** người dùng chọn nơi lưu qua Storage Access Framework (`ACTION_CREATE_DOCUMENT`): bộ nhớ máy, thẻ nhớ, USB OTG, hoặc app Google Drive/Dropbox (app của họ xử lý việc tải lên; app nhật ký không cần quyền Internet).
+- Mặc định dùng mật khẩu app; có tuỳ chọn đặt mật khẩu backup riêng.
+- **Tự động:** người dùng cấp quyền một thư mục (`ACTION_OPEN_DOCUMENT_TREE`, giữ quyền lâu dài). Vì khi app đang khoá thì không có DEK để đọc CSDL, backup tự động chạy **ngay trước khi khoá app** nếu lần backup gần nhất đã quá chu kỳ (hằng ngày hoặc hằng tuần), chạy bằng WorkManager expedited với một bản DEK tạm, xoá ngay khi xong.
+- Backup tự động không hỏi lại mật khẩu, nên cần sẵn `KEK_pass` và `KEK_rec`. Mỗi khi đặt/đổi mật khẩu hoặc tạo recovery key, lưu vào `settings_secure` bản `KEK_pass` (kèm `salt_pass` và tham số KDF) và bản `KEK_rec`, cả hai được bọc bằng DEK. Backup tự động dùng chúng để bọc BK và ghi `salt_pass` vào header, nên vẫn mở được bằng mật khẩu hoặc recovery key, dù phiên được mở bằng vân tay. Đổi mật khẩu không ảnh hưởng backup cũ: chúng vẫn mở bằng mật khẩu cũ (phải hiện thông báo này khi đổi mật khẩu).
+- Giữ N bản gần nhất trong thư mục (mặc định 7), xoá bản cũ hơn.
+- Ghi ra file tạm trước, kiểm tra lại bằng cách giải mã toàn bộ, rồi mới đổi tên thành file chính thức.
+- Hiển thị "Lần backup gần nhất: …" trên trang Cài đặt; nhắc nếu đã quá 14 ngày chưa backup.
+
+### 7.4 Kiểm tra backup
+
+Nút "Kiểm tra file backup": giải mã toàn bộ, xác minh `TAG_FINAL`, đối chiếu SHA-256 của từng ảnh với manifest, báo số bài/ảnh/khoảng ngày. Không ghi gì vào CSDL.
+
+### 7.5 Khôi phục
+
+1. Chọn file (`ACTION_OPEN_DOCUMENT`).
+2. Nhập mật khẩu hoặc recovery key.
+3. Giải mã và xác thực **toàn bộ** vào một vùng tạm đã mã hoá (hoặc đọc hai lượt: lượt đầu chỉ xác thực). Chưa chạm vào dữ liệu hiện có cho đến khi xác thực xong.
+4. Hiện tóm tắt (số bài, số ảnh, khoảng ngày) và cho chọn:
+   - **Gộp:** theo `entries.id`; nếu trùng thì bản có `updated_at` mới hơn thắng.
+   - **Thay thế toàn bộ:** bắt nhập chữ "THAY THẾ" để xác nhận.
+5. Ghi trong một transaction duy nhất; lỗi giữa chừng thì rollback và xoá các file ảnh vừa ghi.
+6. Khôi phục trên máy mới chưa cài đặt: màn hình đầu tiên của onboarding có nút "Khôi phục từ backup"; sau khi khôi phục thì tạo mật khẩu và recovery key cho máy mới (DEK mới).
+
+### 7.6 Lời khuyên hiển thị cho người dùng
+
+Quy tắc 3-2-1: 3 bản sao, trên 2 loại thiết bị, 1 bản ở nơi khác. File backup an toàn để đưa lên cloud vì đã mã hoá, miễn là mật khẩu đủ mạnh.
+
+## 8. Ghép đôi bằng QR và đồng bộ qua LAN
+
+Laptop mở cổng TCP trong 120 giây và hiện mã QR; điện thoại quét mã, chủ động kết nối, hai bên bắt tay Noise XX và chỉ nói chuyện nếu khoá của bên kia đã được ghim. Điện thoại không bao giờ mở cổng lắng nghe. Bản 1.0 chỉ đồng bộ một chiều: laptop gửi bài mới sang điện thoại.
+
+### 8.1 Tầng vận chuyển
+
+- TCP thuần, không HTTP. Laptop bind vào địa chỉ IP LAN cụ thể (không bind `0.0.0.0`), cổng ngẫu nhiên 40000–60000, chỉ một kết nối đồng thời.
+- Nếu máy có nhiều card mạng, cho người dùng chọn; ưu tiên địa chỉ private (`10.x`, `172.16–31.x`, `192.168.x`). Từ chối địa chỉ public.
+- Noise: `Noise_XX_25519_ChaChaPoly_BLAKE2b` qua thư viện `noise-java`. Prologue = `"PrivateDiary-sync-v1"`.
+- Khung tin: `u32 big-endian độ dài` + bản mã Noise. Mỗi tin Noise tối đa 65535 byte, nên tin ứng dụng lớn hơn phải chia nhỏ. Tin ứng dụng tối đa 16 MiB; mỗi bài (kèm ảnh) tối đa 64 MiB, gửi theo nhiều tin.
+- Timeout: 10 giây cho bắt tay, 30 giây không có dữ liệu thì ngắt.
+- Tin ứng dụng mã hoá bằng JSON (kotlinx.serialization), có trường `type`. Thiết kế state machine trong `shared/sync` và dùng chung cho cả hai bên.
+
+### 8.2 Nội dung mã QR
+
+```text
+Ghép đôi:  pdsync:1?m=pair&h=192.168.1.20&p=47123&k=<fp>&t=<token>&e=<expiry>
+Đồng bộ:  pdsync:1?m=sync&h=192.168.1.20&p=47123&k=<fp>
+
+fp     = base64url(BLAKE2b-256(khoá công khai X25519 tĩnh của laptop))
+token  = base64url(16 byte ngẫu nhiên), dùng một lần
+expiry = epoch giây, bằng thời điểm tạo + 120
+```
+
+Mã QR chỉ hiện trên màn hình laptop, không lưu ra file. Không dùng mDNS/broadcast để không phát tín hiệu "có app nhật ký ở đây" ra mạng.
+
+### 8.3 Luồng ghép đôi (làm một lần cho mỗi laptop)
+
+1. Laptop: người dùng bấm "Ghép đôi điện thoại" → sinh `token`, mở cổng, hiện QR và đồng hồ đếm ngược 120 giây.
+2. Điện thoại: "Ghép đôi máy mới" → xin quyền CAMERA và ACCESS\_LOCAL\_NETWORK nếu chưa có → quét QR → kết nối.
+3. Bắt tay Noise XX. Điện thoại so BLAKE2b-256 của khoá tĩnh laptop với `fp` trong QR. Khác nhau → ngắt ngay, hiện cảnh báo "Có thể đang bị tấn công, không ghép đôi".
+4. Điện thoại gửi `PAIR_REQUEST { token, device_id, device_name }`. Laptop kiểm tra token bằng `sodium_memcmp`, chưa dùng, chưa hết hạn. Sai → ngắt. Đúng → đánh dấu token đã dùng.
+5. **Mã xác nhận (SAS):** hai bên cùng hiện 6 chữ số sinh từ handshake hash của Noise: `BLAKE2b(handshake_hash, personal="pd-sas")`, lấy 4 byte đầu mod 1.000.000. Người dùng bấm "Khớp" trên cả hai máy.
+6. Laptop gửi `PAIR_OK { peer_id, peer_name }`. Hai bên lưu khoá công khai tĩnh của nhau (điện thoại vào `sync_peers`, laptop vào `index.bin`). Đóng kết nối, đóng cổng.
+
+### 8.4 Luồng đồng bộ
+
+1. Laptop: bấm "Gửi sang điện thoại" → mở cổng 120 giây, hiện QR dạng `m=sync`.
+2. Điện thoại: bấm "Nhận bài ngay" → thử kết nối địa chỉ lần trước (`last_host:last_port`) trong 3 giây; không được thì mở camera quét QR.
+3. Bắt tay Noise XX. Mỗi bên kiểm tra khoá tĩnh của bên kia có trong danh sách đã ghép đôi; không có → ngắt.
+4. Trao đổi tin:
+
+| Thứ tự | Chiều | Tin | Nội dung |
+| --- | --- | --- | --- |
+| 1 | ĐT → LT | `HELLO` | `protocol_version`, `device_id` |
+| 2 | LT → ĐT | `OFFER` | Danh sách `{item_id, size, sha256}` của bài ở trạng thái Sẵn sàng |
+| 3 | ĐT → LT | `REQUEST` | Các `item_id` chưa có trong `received_items` |
+| 4 | LT → ĐT | `ITEM` (nhiều tin) | JSON của bài, sau đó từng ảnh theo chunk; tin cuối có `sha256` toàn bài |
+| 5 | ĐT → LT | `ACK` | `item_id`, chỉ gửi sau khi transaction lưu bài đã commit |
+| 6 | LT → ĐT | `BYE` | Số bài đã gửi |
+
+5. Laptop nhận `ACK` → huỷ bản nháp (mục 5.3). Điện thoại hiện "Đã nhận N bài từ \<tên laptop>".
+6. Mất kết nối giữa chừng: bài chưa ACK vẫn nằm ở laptop, lần sau gửi lại. `item_id` trùng thì điện thoại bỏ qua và vẫn trả `ACK`.
+7. Khác `protocol_version` → gửi `ERROR {code: "version"}`, hiện "Hãy cập nhật app".
+
+### 8.5 Yêu cầu riêng trên Android
+
+- Khai báo `INTERNET` (bắt buộc để mở socket) và `ACCESS_LOCAL_NETWORK` chỉ trong flavor `full`.
+- Quyền mạng LAN khác nhau theo phiên bản ([nguồn](https://developer.android.com/privacy-and-security/local-network-permission)). **Android 16 (API 36):** truy cập LAN vẫn mở chỉ với quyền `INTERNET`; cơ chế chặn chỉ áp dụng cho app tự đăng ký (opt-in), nên app KHÔNG đăng ký và KHÔNG xin `NEARBY_WIFI_DEVICES`. **Android 17 trở lên:** app nhắm SDK 37 bị chặn LAN theo mặc định, phải xin quyền runtime `ACCESS_LOCAL_NETWORK` (thuộc nhóm `NEARBY_DEVICES`). Trong code: `if (Build.VERSION.SDK_INT >= 37)` thì kiểm tra và xin quyền, ngược lại kết nối luôn. Khai báo quyền trong manifest không gây lỗi trên Android 16 (hệ thống bỏ qua quyền chưa biết). Chỉ xin quyền khi người dùng bấm ghép đôi/nhận bài, kèm màn giải thích trước. Nếu bị từ chối, chỉ đường sang cách gửi bằng file `.pdpkg`.
+- Kết nối chạy trong foreground (màn hình đồng bộ đang mở), không chạy nền, không cần foreground service.
+- Quét QR bằng `zxing-android-embedded`, không lưu ảnh camera.
+
+### 8.6 Yêu cầu riêng trên Windows
+
+- Lần đầu mở cổng, Windows Firewall sẽ hỏi: hướng dẫn người dùng chỉ tick **Private networks**. Nếu mạng hiện tại được Windows xếp là Public, hiện cảnh báo và gợi ý dùng hotspot của điện thoại.
+- Đóng cổng ngay khi: xong đồng bộ, hết 120 giây, khoá app, hoặc có kết nối bắt tay thất bại 3 lần.
+
+### 8.7 Xử lý sự cố mạng (hiện trong app)
+
+| Triệu chứng | Nguyên nhân thường gặp | Gợi ý hiển thị |
+| --- | --- | --- |
+| Không kết nối được, hết thời gian | WiFi khách/công cộng bật cách ly thiết bị (AP isolation) | Bật hotspot trên điện thoại, cho laptop kết nối vào |
+| Không kết nối được ngay lập tức | Firewall chặn, hoặc mạng bị xếp Public | Kiểm tra quy tắc firewall của app |
+| Điện thoại báo thiếu quyền | Chưa cấp ACCESS\_LOCAL\_NETWORK | Mở cài đặt quyền của app |
+| Cảnh báo sai khoá | QR cũ, hoặc có thiết bị giả mạo | Không tiếp tục; ghép đôi lại khi chắc chắn mạng an toàn |
+
+### 8.8 Để dành cho bản sau
+
+Đồng bộ hai chiều (sửa bài cũ trên laptop) cần giải quyết xung đột: dùng `version` + `updated_at`, bản mới hơn thắng, bản thua được giữ lại thành bài "Xung đột". Không làm ở 1.0.
+
+## 9. Checklist bảo mật nền tảng
+
+Mọi mục dưới đây phải được đánh dấu trước khi phát hành 1.0 (giai đoạn 7). Trong ngoặc là mối đe doạ ở mục 1.3 mà nó chống lại.
+
+### 9.1 Android
+
+- [ ] `android:allowBackup="false"`, `android:fullBackupContent="false"`, và `dataExtractionRules` loại trừ mọi thứ cho cả `cloud-backup` lẫn `device-transfer` (T4)
+- [ ] `FLAG_SECURE` trên mọi Activity và Dialog; `setRecentsScreenshotEnabled(false)` trên API 33+ (T2)
+- [ ] Mọi ô nhập nội dung có `IME_FLAG_NO_PERSONALIZED_LEARNING`. Compose không có tham số trực tiếp: dùng `InterceptPlatformTextInput` để thêm cờ vào `EditorInfo.imeOptions`. Kiểm tra thực tế bằng Gboard: biểu tượng ẩn danh phải hiện khi gõ trong app (T4)
+- [ ] Ô mật khẩu dùng `KeyboardType.Password`, tắt gợi ý và tự sửa (T4)
+- [ ] Tắt autofill cho toàn bộ nội dung: `importantForAutofill = NO_EXCLUDE_DESCENDANTS` trên `ComposeView` gốc (trừ ô mật khẩu nếu muốn dùng trình quản lý mật khẩu) (T3)
+- [ ] Khi copy từ app: gắn `ClipDescription.EXTRA_IS_SENSITIVE` (API 33+) và xoá clipboard sau 60 giây nếu nội dung chưa đổi (T3)
+- [ ] Thông báo không chứa nội dung, `VISIBILITY_SECRET` (T2, T3)
+- [ ] Chỉ Activity launcher được `exported="true"`; không có ContentProvider, Service, Receiver nào được export (T3)
+- [ ] Quyền trong manifest sau khi merge khớp ĐÚNG bảng ở mục 2.4; có test CI đọc `merged manifest` và fail nếu xuất hiện quyền lạ (thư viện hay tự thêm quyền) (T3)
+- [ ] Thêm ảnh chỉ qua Photo Picker; không có `READ_MEDIA_IMAGES`; EXIF bị loại bỏ (T6)
+- [ ] Coil: tắt disk cache, chỉ memory cache, xoá khi khoá app; không có file ảnh rõ trong `cacheDir` (T1)
+- [ ] Không dùng WebView ở bất kỳ đâu (render Markdown bằng Compose)
+- [ ] Bản release: `minifyEnabled true`, `debuggable false`, R8 xoá mọi lời gọi `Log.*` (`-assumenosideeffects`), không có Timber tree nào được cài (T3)
+- [ ] Không có SDK bên thứ ba gửi dữ liệu (analytics, crash, ads, Firebase); kiểm tra bằng `./gradlew :androidApp:dependencies` (T3)
+- [ ] Flavor `offline` không có quyền `INTERNET` trong manifest cuối (T5)
+- [ ] Phát hiện dịch vụ accessibility bên thứ ba đang bật → hiện cảnh báo một lần trong Cài đặt, không chặn app (T3)
+- [ ] Phát hiện máy đã root (heuristic đơn giản) → chỉ cảnh báo, ghi rõ đây không phải ranh giới bảo mật (T8)
+
+### 9.2 Windows (app desktop)
+
+- [ ] Dữ liệu ở `%LOCALAPPDATA%\PrivateDiary\`, cảnh báo nếu nằm trong OneDrive (T7)
+- [ ] Không ghi nội dung rõ ra đĩa, kể cả file tạm, file log, file crash (T7)
+- [ ] `SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)` qua JNA cho mọi cửa sổ (chặn chụp và quay màn hình) (T7)
+- [ ] Khi copy: thêm clipboard format `ExcludeClipboardContentFromMonitorProcessing` (và `CanIncludeInClipboardHistory` = 0, `CanUploadToCloudClipboard` = 0) qua JNA để không vào lịch sử clipboard và clipboard đám mây; xoá clipboard sau 60 giây (T7)
+- [ ] Tự khoá khi rảnh 5 phút, khi khoá phiên Windows (`WTSRegisterSessionNotification`), khi máy ngủ (T7)
+- [ ] Cổng đồng bộ chỉ mở trong cửa sổ 120 giây, bind IP LAN cụ thể (T5)
+- [ ] README khuyên bật BitLocker / Device Encryption và, nếu máy có Windows Recall, thêm app vào danh sách loại trừ của Recall (T7)
+
+### 9.3 Mã nguồn và chuỗi cung ứng
+
+- [ ] Version catalog + Gradle dependency verification (`verification-metadata.xml` có checksum) (T3)
+- [ ] Không dùng thư viện ngoài bảng mục 2.2
+- [ ] detekt + Android Lint (nhóm Security) chạy trong `./gradlew check`, không có cảnh báo bị bỏ qua không lý do
+- [ ] Tìm bằng grep toàn repo: không còn `Log.`, `println`, `printStackTrace` ở code nội dung; không còn các mục trong danh sách cấm 6.7
+- [ ] Quét APK bản release bằng MobSF (chạy cục bộ), xử lý mọi mục High
+- [ ] Khoá ký APK lưu ngoài repo, không commit `keystore.jks`, `local.properties`, `.env`
+- [ ] Một phiên AI riêng (chưa thấy quá trình viết code) review `shared/crypto`, `shared/backup`, `shared/sync` theo mục 6–8 (prompt ở mục 11)
+
+## 10. Kiểm thử và tiêu chí chấp nhận
+
+Code mã hoá chạy được chưa chắc đã an toàn, nên phần lớn test dưới đây kiểm tra điều **không được xảy ra** (sai khoá, file bị sửa, file bị cắt, thiết bị lạ).
+
+### 10.1 Unit test bắt buộc (module `shared`)
+
+| Nhóm | Trường hợp | Kết quả mong đợi |
+| --- | --- | --- |
+| AEAD / bọc khoá | Mã hoá rồi giải mã | Ra đúng dữ liệu gốc |
+| AEAD / bọc khoá | Sai khoá; đổi 1 bit bản mã; đổi AD | Ném lỗi xác thực, không trả dữ liệu |
+| AEAD | Mã hoá cùng dữ liệu 1.000 lần | 1.000 nonce khác nhau |
+| Argon2id | Tham số dưới ngưỡng hoặc quá lớn trong header | Từ chối trước khi chạy KDF |
+| Secretstream | Bỏ chunk cuối; đảo thứ tự chunk; nhân đôi chunk | Báo lỗi (thiếu `TAG_FINAL` / sai xác thực) |
+| Backup | Tạo → mở bằng mật khẩu; tạo → mở bằng recovery key | Cả hai ra đúng dữ liệu, đúng SHA-256 ảnh |
+| Backup | Golden file `fixtures/backup-v1.pdbak` (mật khẩu ghi trong test) | Đọc được ở mọi phiên bản app sau này |
+| Backup | Sửa 1 byte trong header JSON | Từ chối (header là AD) |
+| Sync | Khoá tĩnh laptop không khớp `fp` trong QR | Ngắt trước khi gửi `PAIR_REQUEST` |
+| Sync | Token sai / hết hạn / dùng lần hai | Laptop từ chối |
+| Sync | Thiết bị chưa ghép đôi kết nối ở chế độ sync | Ngắt sau bắt tay |
+| Sync | Gửi lại cùng `item_id` | Điện thoại không tạo bài trùng, vẫn ACK |
+| Sync | Ngắt kết nối giữa lúc gửi ảnh | Không có bài dở dang trong CSDL; laptop vẫn giữ bản nháp |
+| Sync | Tin vượt 16 MiB; khung độ dài âm/bất thường | Từ chối, không cấp phát bộ nhớ lớn |
+
+Hai bên của giao thức sync được test bằng cặp socket trong bộ nhớ (không cần mạng thật).
+
+### 10.2 Test trên Android (instrumented / Robolectric)
+
+- File CSDL trên đĩa không bắt đầu bằng chuỗi `SQLite format 3` và không mở được bằng SQLite thường.
+- Sau khi khoá: DAO ném lỗi nếu bị gọi; `SessionManager` không còn giữ DEK.
+- Migration Room: mỗi phiên bản schema có test chuyển đổi.
+- Tìm "nhat ky" ra bài chứa "nhật ký".
+- Khôi phục chế độ Gộp và Thay thế cho đúng số bài; lỗi giữa chừng thì CSDL giữ nguyên.
+- Compose UI test: các luồng onboarding, mở khoá, viết bài, tự lưu khi app vào nền.
+
+### 10.3 Kiểm tra thủ công trước khi phát hành
+
+- [ ] Chế độ máy bay: mọi tính năng trừ đồng bộ hoạt động
+- [ ] PCAPdroid (hoặc tương tự) ghi lưu lượng 1 ngày dùng app: không có kết nối nào ngoài địa chỉ LAN của laptop khi đồng bộ
+- [ ] Chụp màn hình trong app bị chặn; danh sách app gần đây hiện màn hình trống
+- [ ] `adb shell bmgr backupnow <package>` không sao lưu được dữ liệu nào
+- [ ] Gboard hiện biểu tượng ẩn danh khi gõ trong app
+- [ ] `adb logcat` trong lúc viết bài, backup, đồng bộ: không xuất hiện nội dung, tiêu đề, tag nào
+- [ ] Chạy `strings` trên APK và trên thư mục dữ liệu của app (máy test đã root): không thấy nội dung bài
+- [ ] Thêm vân tay mới vào máy → app bắt nhập mật khẩu
+- [ ] Khôi phục backup trên một máy Android khác (hoặc sau khi gỡ cài app)
+- [ ] Laptop: sau khi gửi xong, thư mục `outbox` không còn file của bài đã gửi; chụp màn hình bằng Snipping Tool ra vùng đen
+- [ ] Đồng bộ qua hotspot của điện thoại thành công; thử qua WiFi khách có AP isolation thì app hiện đúng gợi ý
+- [ ] Chạy lại toàn bộ checklist này trên máy Android 16 thật và trên emulator Android 17 (API 37)
+- [ ] Chạy app trên emulator Android 16 chế độ trang 16 KB: mở CSDL, mã hoá, backup, đồng bộ đều không crash
+- [ ] Android 16: đồng bộ LAN chạy mà không hiện hộp thoại xin quyền mạng LAN. Android 17: hộp thoại xin `ACCESS_LOCAL_NETWORK` hiện đúng lúc, và từ chối thì app chỉ đường sang `.pdpkg`
+
+### 10.4 Tiêu chí hiệu năng
+
+| Chỉ số | Ngưỡng | Đo trên |
+| --- | --- | --- |
+| Mở app đến màn hình khoá | < 1 giây | Máy tầm trung 3 năm tuổi |
+| Mở khoá bằng mật khẩu | 0,5–1,5 giây | Như trên |
+| Tìm kiếm 10.000 bài | < 300 ms | Dữ liệu sinh tự động |
+| Backup 1.000 bài + 500 ảnh | < 60 giây | Như trên |
+| Đồng bộ 10 bài kèm 20 ảnh qua WiFi | < 15 giây | WiFi 5 GHz trong nhà |
+
+## 11. Lộ trình theo giai đoạn và prompt mẫu
+
+Dự án chia thành 8 giai đoạn (0–7). Mỗi giai đoạn có sản phẩm dùng được ngay. Phần khó và rủi ro nhất (mạng) để sau cùng.
+
+| Giai đoạn | Nội dung | Mục SPEC liên quan | Sau giai đoạn này bạn có |
+| --- | --- | --- | --- |
+| 0 | Khởi tạo repo KMP, CI cục bộ, CLAUDE.md | 0, 2 | Repo build được, `./gradlew check` xanh |
+| 1 | Lõi mã hoá + keyfile + onboarding + màn hình khoá | 6, 4.1, 4.2 | App mở/khoá được, chưa có nhật ký |
+| 2 | Nhật ký cơ bản: CSDL SQLCipher, viết/sửa/xoá, tag, tâm trạng, thùng rác | 3, 4.3–4.5, 4.10, 4.11 | **App dùng hằng ngày được** |
+| 3 | Tính năng mở rộng: ảnh, tìm kiếm, lịch, ngày này năm xưa, thống kê, nhắc nhở, mẫu bài, cài đặt | 3.3, 3.4, 4.4, 4.6–4.9, 4.12, 4.15 | App đầy đủ tính năng |
+| 4 | Backup & khôi phục | 7 | Dữ liệu an toàn khi mất máy |
+| 5 | App desktop + gửi bằng file `.pdpkg` | 5, 6.5 | Viết trên laptop, chuyển bằng file |
+| 6 | Ghép đôi QR + đồng bộ LAN | 8 | Chuyển bài một chạm qua WiFi |
+| 7 | Gia cố bảo mật và phát hành | 9, 10 | Bản 1.0 đã qua checklist |
+
+### 11.1 Tiêu chí "Hoàn thành khi" của từng giai đoạn
+
+**Giai đoạn 0**
+
+- Cấu trúc repo đúng mục 2.1; `libs.versions.toml` có đủ thư viện mục 2.2 với phiên bản mới nhất đã kiểm tra.
+- Hai flavor `full` / `offline` build được; app desktop chạy ra cửa sổ trống.
+- `./gradlew check` chạy detekt, Lint, unit test và xanh. Có test kiểm tra quyền trong merged manifest (mục 9.1).
+- Chứng minh được: Lazysodium chạy trên Android và JVM; noise-java bắt tay XX thành công giữa 2 instance trong test; SQLCipher có `ENABLE_FTS5`.
+- App chạy được trên máy Android 16 thật (`NativeLibsInstrumentedTest` qua adb xanh). Mọi file `.so` trong APK căn 16 KB: `lintVitalRelease` + `lintFullDebug` với `warningsAsErrors` không cảnh báo, `zipalign -c -P 16 -v 4 app.apk` đạt và mọi segment `PT_LOAD` có `p_align` ≥ 16 KB (`tool/verify_16kb.ps1`).
+
+**Giai đoạn 1**
+
+- `shared/crypto` có đủ primitive mục 6.1 và qua mọi test nhóm AEAD/Argon2id/Secretstream ở mục 10.1.
+- Onboarding tạo được keyfile đúng định dạng 6.2; mở khoá bằng mật khẩu, vân tay, recovery key đều chạy; đổi mật khẩu chạy.
+- Tự khoá theo mục 6.6; FLAG\_SECURE và cờ bàn phím đã bật.
+
+**Giai đoạn 2**
+
+- CSDL đúng schema 3.2, mã hoá bằng khoá dẫn xuất từ DEK; test "không phải SQLite format 3" xanh.
+- Viết, sửa, xoá, khôi phục từ thùng rác, tag, tâm trạng, yêu thích; tự lưu không mất chữ khi tắt app đột ngột.
+
+**Giai đoạn 3**
+
+- Ảnh đúng quy trình 4.4 và định dạng 6.4; không còn EXIF; không có file ảnh rõ trên đĩa.
+- Tìm kiếm bỏ dấu, lọc; lịch; ngày này năm xưa; thống kê; nhắc nhở không chứa nội dung; mẫu bài; trang Cài đặt đủ mục 4.15.
+- Đạt ngưỡng hiệu năng mục 10.4 với dữ liệu sinh tự động.
+
+**Giai đoạn 4**
+
+- Tạo, kiểm tra, khôi phục (Gộp / Thay thế) theo mục 7; backup tự động trước khi khoá; xoay vòng N bản.
+- Golden file `backup-v1.pdbak` nằm trong repo và test đọc nó xanh. Mọi test nhóm Backup ở 10.1 xanh.
+
+**Giai đoạn 5**
+
+- App desktop: thiết lập, soạn thảo, outbox mã hoá, tự khoá, chặn chụp màn hình, clipboard theo mục 5 và 9.2.
+- Xuất `.pdpkg` bằng mật khẩu chuyển giao; điện thoại nhập được (cả hai flavor).
+- Đóng gói ra file `.msi` cài được trên Windows 11.
+
+**Giai đoạn 6**
+
+- Ghép đôi và đồng bộ đúng mục 8; mọi test nhóm Sync ở 10.1 xanh; xin quyền `ACCESS_LOCAL_NETWORK` đúng cách.
+- Khi đã ghép đôi, `.pdpkg` mã hoá tới khoá công khai của điện thoại (mục 5.4).
+- Thử thành công qua WiFi nhà và qua hotspot.
+- Chạy được trên emulator Android 17 (API 37): xin quyền `ACCESS_LOCAL_NETWORK` và đồng bộ LAN đều chạy. Người dùng tự mở emulator trong Android Studio; Claude Code không mở Android Studio hay emulator, chỉ chạy test qua adb khi emulator đã chạy.
+
+**Giai đoạn 7**
+
+- Mọi mục của mục 9 và 10.3 đã tick. Phiên review độc lập (prompt C bên dưới) không còn vấn đề mức Cao.
+- README cho người dùng: cách backup, cách ghép đôi, cảnh báo quên mật khẩu, kiểm tra SHA-256 file cài đặt.
+- Chạy được trên emulator Android 17 (API 37): toàn bộ luồng chính (mở khoá, viết, backup, đồng bộ) không crash. Người dùng tự mở emulator trong Android Studio; Claude Code không mở Android Studio hay emulator, chỉ chạy test qua adb khi emulator đã chạy.
+
+### 11.2 Prompt mẫu
+
+**Prompt A: bắt đầu một giai đoạn** (thay `N`):
+
+```text
+Đọc docs/SPEC.md (toàn bộ, kỹ các mục liên quan của Giai đoạn N trong bảng mục 11) và CLAUDE.md.
+Nhiệm vụ: thực hiện Giai đoạn N, không làm việc của giai đoạn khác.
+Trước khi viết code:
+1. Tóm tắt lại yêu cầu của giai đoạn bằng lời của bạn.
+2. Liệt kê các file sẽ tạo/sửa và các test sẽ viết.
+3. Nêu mọi điểm SPEC còn mơ hồ hoặc mâu thuẫn.
+Dừng lại chờ tôi duyệt. Sau khi tôi duyệt: viết test trước cho phần mã hoá/định dạng file/giao thức, rồi mới viết code.
+Kết thúc: chạy ./gradlew check, báo cáo từng tiêu chí "Hoàn thành khi" của Giai đoạn N (đạt / chưa đạt + lý do), và liệt kê mọi chỗ bạn đã làm khác SPEC.
+```
+
+**Prompt B: sửa lỗi trong giai đoạn đang làm:**
+
+```text
+Lỗi: <mô tả + log/ảnh chụp>. Bước tái hiện: <...>.
+Trước tiên viết một test tái hiện lỗi và cho thấy nó fail. Sau đó sửa đến khi test xanh.
+Không được nới lỏng bất kỳ kiểm tra bảo mật nào để làm lỗi biến mất; nếu nghi SPEC sai, dừng lại và hỏi tôi.
+```
+
+**Prompt C: review bảo mật độc lập** (mở phiên Claude Code MỚI, sau giai đoạn 1, 4, 6 và 7):
+
+```text
+Bạn là chuyên gia review bảo mật ứng dụng di động và mật mã học ứng dụng. Đọc docs/SPEC.md mục 1.3, 6, 7, 8, 9.
+Review code trong shared/crypto, shared/backup, shared/sync, androidApp/security, desktopApp/security, desktopApp/outbox.
+Tìm: sai lệch so với SPEC; dùng lại nonce; khoá/mật khẩu bị log, ghi ra đĩa hoặc nằm trong String lâu; dữ liệu được dùng trước khi xác thực xong;
+so sánh bí mật không hằng thời gian; kiểm tra khoá tĩnh/token bị thiếu hoặc có thể bỏ qua; parser đọc độ dài không giới hạn;
+mọi mục trong danh sách cấm 6.7. Không sửa code. Xuất bảng: mức độ (Cao/Trung bình/Thấp), file:dòng, mô tả, kịch bản tấn công, cách sửa đề xuất.
+```
+
+### 11.3 Mẹo khi vibe-coding dự án này
+
+- Commit sau mỗi giai đoạn đạt; tạo tag git `phase-N` để quay lại khi cần.
+- Khi Claude Code đề xuất "đơn giản hoá" một biện pháp bảo mật (bỏ AD, dùng String cho khoá, tắt kiểm tra khoá tĩnh...), mặc định là từ chối.
+- Sau giai đoạn 2, dùng app thật vài ngày với dữ liệu không quan trọng trước khi viết nhật ký thật. Chỉ bắt đầu viết nhật ký thật sau khi giai đoạn 4 (backup) xong.
+- Cập nhật SPEC khi thay đổi thiết kế, đừng để code và SPEC lệch nhau.
+
+## Nguồn tham khảo
+
+- [Local network permission – Android Developers](https://developer.android.com/privacy-and-security/local-network-permission)
+- [androidx.security.crypto (đã ngừng phát triển) – Android Developers](https://developer.android.com/reference/androidx/security/crypto/package-summary)
+- [sqlcipher-android – GitHub](https://github.com/sqlcipher/sqlcipher-android)
+- [android-database-sqlcipher (đã ngừng phát triển) – GitHub](https://github.com/sqlcipher/android-database-sqlcipher)
+- [SQLCipher 4.18.0 Release (hỗ trợ Room 3)](https://www.zetetic.net/blog/2026/08/18/sqlcipher-4.18.0-release/)

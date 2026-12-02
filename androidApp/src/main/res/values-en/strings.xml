@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Private Diary</string>
+
+    <string name="selfcheck_title">Self-check (Phase 0)</string>
+    <string name="selfcheck_running">Checking…</string>
+    <string name="selfcheck_sodium_ok">libsodium: OK (XChaCha20-Poly1305, Argon2id)</string>
+    <string name="selfcheck_sodium_fail">libsodium: FAILED (%1$s)</string>
+    <string name="selfcheck_sqlcipher">SQLCipher %1$s, FTS5: %2$s</string>
+    <string name="selfcheck_sqlcipher_fail">SQLCipher: FAILED (%1$s)</string>
+    <string name="selfcheck_yes">yes</string>
+    <string name="selfcheck_no">NO</string>
+    <string name="selfcheck_device">Android API %1$d, memory page %2$d KB</string>
+</resources>

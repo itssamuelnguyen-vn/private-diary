@@ -1,0 +1,17 @@
+# Build
+build/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+
+# Máy cục bộ, bí mật: KHÔNG commit (SPEC 9.3)
+local.properties
+*.jks
+*.keystore
+.env
+
+# IDE
+.idea/
+*.iml
+.DS_Store
