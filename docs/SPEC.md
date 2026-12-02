@@ -34,7 +34,9 @@ Tài liệu này là nguồn sự thật duy nhất của dự án: xuất ra Ma
 
 ## 1. Tổng quan, phạm vi và mô hình mối đe doạ
 
-**PrivateDiary** (tên tạm) là app nhật ký cá nhân, chạy offline hoàn toàn: dữ liệu chỉ nằm trên thiết bị của chủ sở hữu, và mọi thứ rời khỏi thiết bị (backup, đồng bộ) đều đã mã hoá đầu-cuối. Không có server, không tài khoản, không cloud của bên thứ ba.
+**Nhật Ký** (tên hiển thị) là app nhật ký cá nhân, chạy offline hoàn toàn: dữ liệu chỉ nằm trên thiết bị của chủ sở hữu, và mọi thứ rời khỏi thiết bị (backup, đồng bộ) đều đã mã hoá đầu-cuối. Không có server, không tài khoản, không cloud của bên thứ ba.
+
+Tên nội bộ vẫn giữ `PrivateDiary`/`privatediary`: package (`app.privatediary`), thư mục dữ liệu (`%LOCALAPPDATA%\PrivateDiary\`), tiền tố file (`PrivateDiary-….pdbak`) và prologue Noise. Chỉ tên hiển thị (launcher, tiêu đề cửa sổ, bộ cài) là "Nhật Ký".
 
 ### 1.1 Mục tiêu
 
@@ -863,6 +865,7 @@ Dự án chia thành 8 giai đoạn (0–7). Mỗi giai đoạn có sản phẩm
 - App desktop: thiết lập, soạn thảo, outbox mã hoá, tự khoá, chặn chụp màn hình, clipboard theo mục 5 và 9.2.
 - Xuất `.pdpkg` bằng mật khẩu chuyển giao; điện thoại nhập được (cả hai flavor).
 - Đóng gói ra file `.msi` cài được trên Windows 11.
+- Thử tên hiển thị "Nhật Ký" (có dấu) cho bộ cài và shortcut; nếu WiX lỗi thì dùng `NhatKy`.
 
 **Giai đoạn 6**
 
