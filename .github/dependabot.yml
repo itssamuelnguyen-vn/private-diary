@@ -1,0 +1,11 @@
+# Chỉ cập nhật GitHub Actions (đang ghim theo SHA trong .github/workflows/).
+# KHÔNG bật cho Gradle: mỗi lần đổi thư viện phải tạo lại gradle/verification-metadata.xml, và SPEC 2.2
+# yêu cầu hỏi chủ dự án trước khi đổi thư viện.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
