@@ -64,6 +64,27 @@ cleanup before checking the DEK wipe (it is wiped after save → close).
 - [ ] Review 1b finding 11: no password manager (Google, and one third-party such as Bitwarden) offers to save or fill on the 4 password screens.
 - [ ] Release APK installs over the previous one and the lock / unlock flows behave as in phase 1b.
 
-## Phase 2b
+## Phase 2b: UI
 
-(to be added: UI checks that need the phone)
+Covered on the JVM already (Robolectric + Compose, `gradlew.bat check`): editor logic and screen (autosave, back
+saves, focus mode, toolbar, undo, no saveable content, IME flag), timeline data and screen, trash, tags, bottom bar.
+What still needs the phone:
+
+- [ ] `ui/DiaryFlowInstrumentedTest.writeLockUnlockAndTheEntryIsStillThere`: write through the UI on the real
+  SQLCipher database, lock, unlock, the entry is in the timeline and opens (SPEC 11.1 phase 2).
+- [ ] `ui/DiaryFlowInstrumentedTest.goingToTheBackgroundSavesTheTextWithoutLeavingTheEditor`: HOME key while typing
+  flushes the autosave (SPEC 4.4).
+- [ ] The 1b UI tests were updated for the new main screen (Settings tab): run `ui/FlowsInstrumentedTest`,
+  `ui/NavLockInstrumentedTest`, `security/BiometricFailureInstrumentedTest` again.
+- [ ] Timeline with Paging on the phone: scroll a long list (e.g. after `fiveThousandEntriesListQuickly`, or 100+
+  entries written by hand), month headers in place, filters Favourites / tag update the list. paging-compose's
+  presenter is not reliable under Robolectric, so the JVM test renders a plain list.
+- [ ] Manual, keyboard (SPEC 1.5, 4.4): in the editor, type past the bottom of the screen with Gboard open; the line
+  being typed stays visible above the keyboard (imePadding), also in focus mode and in landscape.
+- [ ] Manual, predictive back gesture (Android 16): swipe back from the editor saves (reopen the entry: text there).
+- [ ] Manual, Gboard incognito icon in every editor field: title, body, tag input, tag rename dialog (SPEC 9.1).
+- [ ] Manual, no password manager / autofill prompt in the editor fields (SPEC 9.1).
+- [ ] Manual, date picker dialog: screenshot blocked (FLAG_SECURE) while it is open.
+- [ ] Manual, rotate the phone in the editor and the entry view: text kept (ViewModel); kill the app from
+  developer options while in the background and come back: text reloaded from the database, nothing lost.
+- [ ] Manual, large font size and a wide screen (split screen): editor and timeline still usable (SPEC 1.5).

@@ -1,6 +1,7 @@
 package app.privatediary.data.db
 
 import androidx.room.ColumnInfo
+import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -20,12 +21,15 @@ data class EntrySummary(
     @ColumnInfo(name = "mood") val mood: Int?,
     @ColumnInfo(name = "is_favorite") val isFavorite: Boolean,
     @ColumnInfo(name = "word_count") val wordCount: Int,
+    @ColumnInfo(name = "origin") val origin: String = "android",
+    @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
 ) {
     override fun toString() = "EntrySummary(id=$id)"
 }
 
 private const val SUMMARY_COLUMNS =
-    "id, entry_date, created_at, title, substr(body, 1, 200) AS preview, mood, is_favorite, word_count"
+    "id, entry_date, created_at, title, substr(body, 1, 200) AS preview, mood, is_favorite, word_count, origin, " +
+        "deleted_at"
 
 @Dao
 interface EntryDao {
@@ -43,6 +47,20 @@ interface EntryDao {
 
     @Query("SELECT count(*) FROM entries")
     suspend fun count(): Int
+
+    /** Timeline (SPEC 4.3), newest first; optional filters: favourites only, one tag. Room invalidates it on writes. */
+    @Query(
+        "SELECT $SUMMARY_COLUMNS FROM entries WHERE is_deleted = 0 AND (:favoritesOnly = 0 OR is_favorite = 1) " +
+            "AND (:tagId IS NULL OR id IN (SELECT entry_id FROM entry_tags WHERE tag_id = :tagId)) " +
+            "ORDER BY entry_date DESC, created_at DESC, id DESC",
+    )
+    fun timeline(favoritesOnly: Boolean, tagId: String?): PagingSource<Int, EntrySummary>
+
+    @Query(
+        "UPDATE entries SET is_favorite = :favorite, updated_at = :now, version = version + 1 " +
+            "WHERE id = :id AND is_favorite != :favorite",
+    )
+    suspend fun setFavorite(id: String, favorite: Boolean, now: Long): Int
 
     /** Newest first; keyset paging ([pageAfter]) keeps every page as fast as the first. */
     @Query(
@@ -123,4 +141,21 @@ interface TagDao {
 
     @Query("SELECT count(*) FROM entry_tags")
     suspend fun links(): Int
+
+    @Query("UPDATE tags SET name = :name WHERE id = :id")
+    suspend fun rename(id: String, name: String)
+
+    @Query("UPDATE tags SET color = :color WHERE id = :id")
+    suspend fun setColor(id: String, color: Int?)
+
+    /** Deleting a tag removes its links (cascade); the entries stay (SPEC 4.10). */
+    @Query("DELETE FROM tags WHERE id = :id")
+    suspend fun delete(id: String)
+
+    /** Merge step: every entry of [from] also gets [into] (no duplicates). */
+    @Query(
+        "INSERT OR IGNORE INTO entry_tags (entry_id, tag_id) " +
+            "SELECT entry_id, :into FROM entry_tags WHERE tag_id = :from",
+    )
+    suspend fun copyLinks(from: String, into: String)
 }

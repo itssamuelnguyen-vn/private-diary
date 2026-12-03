@@ -52,6 +52,12 @@ class DatabaseHolder(
     suspend fun <T> withDb(block: suspend (DiaryDatabase) -> T): T =
         withContext(Dispatchers.IO) { block(acquire()) }
 
+    /**
+     * The open database, opening it if needed. Blocking: call only off the main thread (Paging calls its
+     * PagingSource factory on IO). Throws [SessionLockedException] while locked.
+     */
+    fun openBlocking(): DiaryDatabase = acquire()
+
     fun isOpen(): Boolean = synchronized(guard) { db != null }
 
     private fun acquire(): DiaryDatabase {

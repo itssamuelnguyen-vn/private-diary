@@ -61,6 +61,8 @@ android {
 
     testOptions {
         unitTests.all { it.useJUnit() }
+        // Robolectric + Compose UI tests on the JVM (phase 2b): they need the merged resources.
+        unitTests.isIncludeAndroidResources = true
     }
 
     lint {
@@ -93,6 +95,11 @@ dependencies {
 
     // SPEC 3, 6.2: Room on SQLCipher (raw key derived from the DEK).
     implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.paging)
+    implementation(libs.androidx.paging.runtime)
+    implementation(libs.androidx.paging.compose)
+    // SPEC 2.2: Markdown rendered with Compose (no WebView, SPEC 9.1).
+    implementation(libs.markdown.renderer.m3)
     ksp(libs.androidx.room.compiler)
     implementation(libs.sqlcipher.android)
     implementation(libs.androidx.sqlite)
@@ -100,6 +107,12 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(kotlin("test-junit"))
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.paging.testing)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
