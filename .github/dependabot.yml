@@ -1,6 +1,6 @@
-# Chỉ cập nhật GitHub Actions (đang ghim theo SHA trong .github/workflows/).
-# KHÔNG bật cho Gradle: mỗi lần đổi thư viện phải tạo lại gradle/verification-metadata.xml, và SPEC 2.2
-# yêu cầu hỏi chủ dự án trước khi đổi thư viện.
+# Updates GitHub Actions only (pinned by SHA in .github/workflows/).
+# NOT enabled for Gradle: every library change needs gradle/verification-metadata.xml regenerated, and SPEC 2.2
+# requires asking the project owner before changing a library.
 version: 2
 updates:
   - package-ecosystem: github-actions

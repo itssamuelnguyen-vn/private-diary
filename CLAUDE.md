@@ -5,6 +5,7 @@
 ## Quy tắc bắt buộc
 - Chỉ làm giai đoạn được giao. Trước khi code: liệt kê file sẽ tạo/sửa và chờ tôi duyệt.
 - KHÔNG tự viết thuật toán mã hoá. Chỉ dùng libsodium (Lazysodium) và noise-java theo mục 6 và 8 của SPEC.
+- Ngoại lệ duy nhất cho quy tắc chỉ dùng libsodium: AES/GCM/NoPadding của Android Keystore cho KEK_bio (SPEC 6.2/6.3), IV do Keystore tự sinh.
 - KHÔNG thêm thư viện ngoài danh sách mục 2 khi chưa hỏi. Tuyệt đối không thêm SDK analytics, crash report, quảng cáo, Firebase.
 - KHÔNG log nội dung nhật ký, mật khẩu, khoá, token dưới bất kỳ hình thức nào (kể cả bản debug).
 - KHÔNG hardcode khoá, salt, nonce. Mọi nonce sinh ngẫu nhiên mới cho mỗi lần mã hoá.

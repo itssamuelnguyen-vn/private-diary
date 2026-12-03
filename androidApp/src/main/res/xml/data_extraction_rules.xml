@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- SPEC 9.1 (T4): loại trừ mọi thứ khỏi cả cloud-backup lẫn device-transfer. -->
+<!-- SPEC 9.1 (T4): exclude everything from both cloud-backup and device-transfer. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" path="." />

@@ -1,16 +1,16 @@
-﻿# Kiểm tra APK chạy được trên máy trang bộ nhớ 16 KB (SPEC 1.5, 11.1 Giai đoạn 0):
-#  1. zipalign -c -P 16: các .so không nén và nằm ở offset căn 16 KB trong file APK.
-#  2. Đọc ELF header của từng .so (trong RAM, không giải nén ra đĩa): mọi segment PT_LOAD phải có
-#     p_align >= 16 KB. Bước này cần vì zipalign không xem bên trong file .so.
+﻿# Checks that an APK runs on devices with 16 KB memory pages (SPEC 1.5, 11.1 Phase 0):
+#  1. zipalign -c -P 16: .so files are stored uncompressed at 16 KB-aligned offsets inside the APK.
+#  2. Reads the ELF header of every .so (in memory, never extracted to disk): every PT_LOAD segment must have
+#     p_align >= 16 KB. Needed because zipalign does not look inside .so files.
 param([Parameter(Mandatory = $true)][string]$Apk)
 $ErrorActionPreference = 'Stop'
 
-# CI (GitHub Actions) đặt ANDROID_HOME; máy phát triển dùng SDK cục bộ.
+# CI (GitHub Actions) sets ANDROID_HOME; the development machine uses its local SDK.
 $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { 'C:\Users\Sammy\AppData\Local\Android\sdk' }
 $zipalign = Get-ChildItem "$sdk\build-tools\*\zipalign.exe" | Sort-Object FullName | Select-Object -Last 1
 & $zipalign.FullName -c -P 16 -v 4 $Apk | Select-String -Pattern '\.so|Verification' | ForEach-Object { Write-Host $_ }
-if ($LASTEXITCODE -ne 0) { Write-Host "zipalign -P 16: KHÔNG ĐẠT ($Apk)"; exit 1 }
-Write-Host "zipalign -P 16: đạt"
+if ($LASTEXITCODE -ne 0) { Write-Host "zipalign -P 16: FAIL ($Apk)"; exit 1 }
+Write-Host "zipalign -P 16: PASS"
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $Apk))
@@ -36,11 +36,11 @@ try {
     $ok = ($aligns | Where-Object { $_ -lt 0x4000 }).Count -eq 0
     $count++
     if (-not $ok) { $bad++ }
-    $status = if ($ok) { 'đạt ' } else { 'LỖI ' }
+    $status = if ($ok) { 'PASS' } else { 'FAIL' }
     Write-Host ("ELF {0} {1}  LOAD align = {2}" -f $status, $e.FullName, (($aligns | ForEach-Object { '0x{0:x}' -f $_ }) -join ', '))
   }
 } finally { $zip.Dispose() }
 
-if ($bad -gt 0) { Write-Host "ELF 16 KB: KHÔNG ĐẠT ($bad/$count file .so)"; exit 1 }
-Write-Host "ELF 16 KB: đạt ($count file .so)"
+if ($bad -gt 0) { Write-Host "ELF 16 KB: FAIL ($bad/$count .so files)"; exit 1 }
+Write-Host "ELF 16 KB: PASS ($count .so files)"
 exit 0

@@ -3,7 +3,7 @@
     <!-- Display name is the same in every language. -->
     <string name="app_name" translatable="false">Nhật Ký</string>
 
-    <!-- Màn hình tự kiểm tra tạm thời của Giai đoạn 0 (xoá ở Giai đoạn 1). -->
+    <!-- Temporary Phase 0 self-check screen (removed in Phase 1). UI strings stay Vietnamese: default app language (SPEC 1.4). -->
     <string name="selfcheck_title">Tự kiểm tra (Giai đoạn 0)</string>
     <string name="selfcheck_running">Đang kiểm tra…</string>
     <string name="selfcheck_sodium_ok">libsodium: đạt (XChaCha20-Poly1305, Argon2id)</string>
