@@ -110,4 +110,5 @@ object UiTags {
 
     const val SETTINGS_TAGS = "settings_tags"
     const val SETTINGS_TRASH = "settings_trash"
+    const val MARKDOWN_BLOCKED_IMAGE = "markdown_blocked_image"
 }
