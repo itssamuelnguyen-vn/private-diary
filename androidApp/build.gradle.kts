@@ -22,11 +22,11 @@ android {
         versionCode = 1
         versionName = "0.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // JNA còn kèm .so cho armeabi/mips/x86 (máy đời cũ): chỉ đóng gói các ABI còn dùng.
+        // JNA also ships .so files for armeabi/mips/x86 (old devices): package only the ABIs still in use.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
-    // SPEC 2.4: hai bản build. Bản offline không biên dịch module sync và không có quyền mạng.
+    // SPEC 2.4: two builds. The offline build compiles no sync code and has no network permission.
     flavorDimensions += "net"
     productFlavors {
         create("full") { dimension = "net" }
@@ -35,7 +35,7 @@ android {
 
     buildTypes {
         release {
-            // Ký bằng debug key cục bộ (~/.android/debug.keystore, ngoài repo) để APK mới cài đè được APK cũ.
+            // Signed with the local debug key (~/.android/debug.keystore, outside the repo) so new APKs install over old ones.
             signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
@@ -68,7 +68,7 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
 
-    // Giai đoạn 0 chỉ dùng để chứng minh SQLCipher có FTS5; Room đến giai đoạn 2.
+    // Phase 0 only uses it to prove SQLCipher has FTS5; Room comes in phase 2.
     implementation(libs.sqlcipher.android)
     implementation(libs.androidx.sqlite)
 
@@ -78,8 +78,8 @@ dependencies {
 }
 
 // ---------------------------------------------------------------------------------------------
-// SPEC 9.1: quyền trong manifest sau khi merge phải khớp ĐÚNG bảng mục 2.4.
-// Danh sách cho phép nằm ở permissions-allowlist.txt; quyền lạ (thư viện tự thêm) hoặc thiếu quyền → fail.
+// SPEC 9.1: the permissions of the merged manifest must match the section 2.4 table EXACTLY.
+// The allowlist is permissions-allowlist.txt; an unexpected permission (added by a library) or a missing one fails.
 // ---------------------------------------------------------------------------------------------
 abstract class VerifyPermissionsTask : DefaultTask() {
     @get:InputFile
@@ -130,10 +130,10 @@ abstract class VerifyPermissionsTask : DefaultTask() {
         report.get().asFile.writeText(text)
         if (unexpected.isNotEmpty() || missing.isNotEmpty()) {
             throw GradleException(
-                "Quyền trong merged manifest (${flavor.get()}) không khớp SPEC 2.4.\n" +
-                    "  Quyền lạ: $unexpected\n  Thiếu: $missing\n" +
-                    "  Gỡ quyền lạ bằng tools:node=\"remove\" hoặc (sau khi hỏi chủ dự án) thêm vào " +
-                    "permissions-allowlist.txt kèm lý do.",
+                "Merged manifest permissions (${flavor.get()}) do not match SPEC 2.4.\n" +
+                    "  Unexpected: $unexpected\n  Missing: $missing\n" +
+                    "  Remove unexpected ones with tools:node=\"remove\", or (after asking the project owner) add " +
+                    "them to permissions-allowlist.txt with a reason.",
             )
         }
     }
@@ -144,7 +144,7 @@ androidComponents {
         val name = variant.name.replaceFirstChar { it.uppercase() }
         val task = tasks.register<VerifyPermissionsTask>("verify${name}Permissions") {
             group = "verification"
-            description = "Kiểm tra quyền trong merged manifest của $name khớp SPEC 2.4."
+            description = "Checks that the merged manifest permissions of $name match SPEC 2.4."
             mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
             allowlist.set(layout.projectDirectory.file("permissions-allowlist.txt"))
             flavor.set(variant.flavorName.orEmpty())

@@ -23,7 +23,7 @@ kotlin {
 compose.desktop {
     application {
         mainClass = "app.privatediary.desktop.MainKt"
-        // Đóng gói .msi/.exe là việc của Giai đoạn 5 (SPEC 5.6).
+        // .msi/.exe packaging belongs to Phase 5 (SPEC 5.6).
         // Only the display name and icon are set here (no targetFormats yet). Phase 5 tries the accented name
         // with jpackage/WiX and falls back to "NhatKy" if it fails.
         nativeDistributions {

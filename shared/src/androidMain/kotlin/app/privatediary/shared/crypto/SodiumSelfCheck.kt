@@ -7,13 +7,13 @@ import com.goterl.lazysodium.interfaces.PwHash
 import com.sun.jna.NativeLong
 
 /**
- * TẠM THỜI cho Giai đoạn 0 (SPEC 11.1): chứng minh lazysodium-android nạp và chạy được trên máy thật.
- * Không mã hoá dữ liệu nào của người dùng; khoá, nonce, salt, "mật khẩu" đều là byte ngẫu nhiên dùng một lần.
- * Xoá ở Giai đoạn 1 khi có CryptoProvider thật.
+ * TEMPORARY, Phase 0 (SPEC 11.1): proves lazysodium-android loads and runs on a real device.
+ * Encrypts no user data; key, nonce, salt and "password" are single-use random bytes.
+ * Remove in Phase 1 part 1b, when the real unlock screen replaces the self-check screen.
  */
 object SodiumSelfCheck {
 
-    /** Trả về null nếu đạt, hoặc tên bước bị lỗi (không chứa dữ liệu nào). */
+    /** Returns null on success, or the name of the failed step (contains no data). */
     fun run(): String? {
         val sodium = SodiumAndroid()
         val ls = LazySodiumAndroid(sodium)

@@ -1,6 +1,6 @@
 # Đặc tả dự án: App nhật ký riêng tư (Android + Desktop)
 
-Phiên bản: 2026-12-02
+Phiên bản: 2026-12-03
 
 ## 0. Cách dùng tài liệu này với Claude Code
 
@@ -20,6 +20,7 @@ Tài liệu này là nguồn sự thật duy nhất của dự án: xuất ra Ma
 ## Quy tắc bắt buộc
 - Chỉ làm giai đoạn được giao. Trước khi code: liệt kê file sẽ tạo/sửa và chờ tôi duyệt.
 - KHÔNG tự viết thuật toán mã hoá. Chỉ dùng libsodium (Lazysodium) và noise-java theo mục 6 và 8 của SPEC.
+- Ngoại lệ duy nhất cho quy tắc chỉ dùng libsodium: AES/GCM/NoPadding của Android Keystore cho KEK_bio (SPEC 6.2/6.3), IV do Keystore tự sinh.
 - KHÔNG thêm thư viện ngoài danh sách mục 2 khi chưa hỏi. Tuyệt đối không thêm SDK analytics, crash report, quảng cáo, Firebase.
 - KHÔNG log nội dung nhật ký, mật khẩu, khoá, token dưới bất kỳ hình thức nào (kể cả bản debug).
 - KHÔNG hardcode khoá, salt, nonce. Mọi nonce sinh ngẫu nhiên mới cho mỗi lần mã hoá.
@@ -308,7 +309,7 @@ App có 15 màn hình dưới đây; mỗi mục ghi rõ hành vi bắt buộc v
 
 1. Màn giới thiệu ngắn: dữ liệu chỉ nằm trên máy, quên mật khẩu và mất recovery key là mất dữ liệu vĩnh viễn.
 2. Tạo mật khẩu: tối thiểu 10 ký tự và điểm zxcvbn ≥ 3. Có thanh độ mạnh và ô nhập lại. Gợi ý dùng cụm từ 4–6 từ.
-3. Sinh **recovery key**: 32 byte ngẫu nhiên, hiển thị dạng Base32 chia 8 nhóm 4–5 ký tự. Có nút "In / Lưu PDF" (tạo PDF trong RAM và đưa thẳng cho trình in của hệ thống, không ghi ra đĩa).
+3. Sinh **recovery key**: 32 byte ngẫu nhiên, hiển thị 14 nhóm × 4 ký tự (định dạng ở mục 6.2). Có nút "In / Lưu PDF" (tạo PDF trong RAM và đưa thẳng cho trình in của hệ thống, không ghi ra đĩa).
 4. Xác nhận đã ghi lại: bắt nhập lại 2 nhóm chọn ngẫu nhiên.
 5. Bật mở khoá bằng vân tay (tuỳ chọn), chỉ khi máy có sinh trắc học loại `BIOMETRIC_STRONG`.
 6. Xin quyền thông báo nếu người dùng bật nhắc nhở.
@@ -474,13 +475,15 @@ Một khoá dữ liệu ngẫu nhiên (DEK) mã hoá mọi thứ. DEK được b
 | So sánh bí mật | Thời gian hằng | `sodium_memcmp` | Token, MAC, mã xác nhận |
 | Toàn vẹn ảnh | SHA-256 | `crypto_hash_sha256` |  |
 
+**Chuẩn hoá mật khẩu:** MỌI mật khẩu đưa vào Argon2id (mở khoá app Android, app desktop, backup `.pdbak`, mật khẩu chuyển giao `.pdpkg`) được chuẩn hoá Unicode **NFC** rồi mới mã hoá UTF-8, để cùng một mật khẩu tiếng Việt gõ bằng bàn phím khác nhau (ký tự dựng sẵn hay tổ hợp) cho ra cùng byte. Không trim khoảng trắng: dấu cách ở đầu/cuối là một phần của mật khẩu.
+
 **Giới hạn khi đọc tham số Argon2id từ file** (backup, keyfile): từ chối nếu mem < 32 MiB hoặc ops < 2 (chống hạ cấp bảo mật), và từ chối nếu mem > 1 GiB hoặc ops > 10 (chống file độc làm treo máy). Trên máy Android yếu, nếu đo lần đầu thấy quá 1,5 giây thì hạ xuống mem 32 MiB, ops 4 và ghi tham số vào keyfile.
 
 ### 6.2 Cây khoá trên Android
 
 ```text
 Mật khẩu ──Argon2id(salt_pass)──► KEK_pass ──┐
-Recovery key (32 B) ──kdf(ctx "pdrecov_")──► KEK_rec ──┤  mỗi KEK bọc (AEAD) cùng một DEK
+Recovery key (32 B) ──kdf(id 1, "pdrecov_")──► KEK_rec ──┤  mỗi KEK bọc (AEAD) cùng một DEK
 Keystore AES-256-GCM (cần vân tay) = KEK_bio ─┘
                     │
                     ▼
@@ -504,15 +507,19 @@ File `keyfile.json` ở `noBackupFilesDir`, không chứa bí mật nào ở d�
 }
 ```
 
-- AD khi bọc: `"pd-keywrap-v1|pass"`, `"pd-keywrap-v1|recovery"` (chống đổi chỗ các trường với nhau).
+- AD khi bọc: `"pd-keywrap-v1|pass"`, `"pd-keywrap-v1|recovery"`, `"pd-keywrap-v1|bio"` (chống đổi chỗ các trường với nhau). Với `bio`, AD đưa vào `Cipher.updateAAD` của Keystore GCM.
+- Kích thước cố định, kiểm tra khi đọc: `salt` 16 B, `nonce` 24 B, `ct` của `pass`/`recovery` 48 B (DEK 32 B + tag 16 B), `iv` của `bio` 12 B, `ct` của `bio` 48 B. File lớn hơn 64 KiB, `v` khác 1 hoặc `alg` khác `argon2id13` bị từ chối.
 - `bio` là `null` khi không bật vân tay.
-- Ghi file kiểu atomic (ghi `keyfile.json.tmp`, `fsync`, đổi tên). Giữ bản trước là `keyfile.json.prev` cho đến khi mở khoá thành công bằng bản mới.
+- Ghi file kiểu atomic: ghi `keyfile.json.tmp` → `fsync` → đổi tên `keyfile.json` cũ thành `keyfile.json.prev` → đổi tên `.tmp` thành `keyfile.json` → `fsync` thư mục.
+- `keyfile.json.prev` chỉ được dùng khi `keyfile.json` bị mất hoặc không đọc/parse được (kể cả tham số KDF ngoài giới hạn). **Không bao giờ** thử `.prev` khi sai mật khẩu hay sai recovery key (nếu thử, mật khẩu cũ sẽ còn mở được app sau khi đã đổi).
+- Xoá `.prev` ngay sau lần mở khoá thành công bằng bản mới. Khi app tự ghi keyfile (đổi mật khẩu, tạo recovery key mới, bật/tắt vân tay), bản mới đã được mở thử bằng chính KEK mới trong RAM trước khi ghi; sau khi ghi, app đọc lại `keyfile.json`, so khớp từng byte với bản vừa ghi rồi xoá `.prev` ngay. Nếu tiến trình chết trước bước đó, `.prev` bị xoá ở lần mở khoá thành công kế tiếp bằng `keyfile.json`. Nếu phải dùng `.prev` và mở khoá thành công, `.prev` được đổi tên lại thành `keyfile.json`.
+- **Recovery key** không bao giờ được lưu (kể cả dạng mã hoá); chỉ hiển thị một lần. Định dạng hiển thị: Base32 RFC 4648 (chữ `A–Z`, `2–7`, không padding) của 32 byte key = 52 ký tự = 13 nhóm × 4, cộng **1 nhóm kiểm tra** = 4 ký tự đầu của Base32(BLAKE2b-256(key)) (`crypto_generichash`, không khoá, 32 B); tổng 14 nhóm. Khi nhập: bỏ mọi khoảng trắng và dấu `-`, không phân biệt hoa thường, tự đổi `0→O`, `1→I`, `8→B`; sai độ dài, ký tự lạ, bit thừa cuối khác 0 hoặc sai nhóm kiểm tra thì báo "recovery key gõ sai" trước khi dẫn xuất khoá.
 - SQLCipher: truyền khoá thô dạng chuỗi `x'<64 ký tự hex>'` để bỏ bước PBKDF2 nội bộ (khoá đã đủ ngẫu nhiên). Giữ cấu hình mặc định của SQLCipher 4, bật `PRAGMA cipher_memory_security = ON`.
 
 ### 6.3 Các luồng mở khoá
 
 - **Mật khẩu:** đọc keyfile → Argon2id → mở bọc DEK (sai mật khẩu thì AEAD báo lỗi) → mở CSDL → kiểm tra `SELECT count(*) FROM sqlite_master`.
-- **Vân tay:** khoá Keystore tạo với `setUserAuthenticationRequired(true)`, `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG)`, `setInvalidatedByBiometricEnrollment(true)`, `setIsStrongBoxBacked(true)` (bắt `StrongBoxUnavailableException` thì tạo lại không dùng StrongBox). Mở khoá bằng `BiometricPrompt` kèm `CryptoObject(Cipher ở chế độ DECRYPT)`: vân tay thật sự giải mã DEK, không phải chỉ trả về đúng/sai.
+- **Vân tay:** đây là **ngoại lệ duy nhất** cho quy tắc chỉ dùng libsodium: KEK_bio là khoá `AES/GCM/NoPadding` 256 bit của Android Keystore, IV 12 B do Keystore tự sinh (không truyền IV khi mã hoá), AD `"pd-keywrap-v1|bio"`. Khoá Keystore tạo với `setUserAuthenticationRequired(true)`, `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG)`, `setInvalidatedByBiometricEnrollment(true)`, `setIsStrongBoxBacked(true)` (bắt `StrongBoxUnavailableException` thì tạo lại không dùng StrongBox). Mở khoá bằng `BiometricPrompt` kèm `CryptoObject(Cipher ở chế độ DECRYPT)`: vân tay thật sự giải mã DEK, không phải chỉ trả về đúng/sai. Khoá đối xứng đòi xác thực cho cả mã hoá, nên bật vân tay cũng phải qua `BiometricPrompt` với `Cipher` ở chế độ ENCRYPT. Android 10 (API 29) không có `setUserAuthenticationParameters`: dùng `setUserAuthenticationValidityDurationSeconds(-1)` (xác thực mỗi lần dùng, chỉ sinh trắc học).
 - **Khoá vân tay bị vô hiệu** (`KeyPermanentlyInvalidatedException`, ví dụ sau khi thêm vân tay mới): xoá mục `bio`, bắt nhập mật khẩu, mời bật lại vân tay.
 - **Recovery key:** nhập key → mở bọc DEK → bắt buộc đặt mật khẩu mới ngay.
 - **Đổi mật khẩu:** cần đang mở khoá và nhập lại mật khẩu cũ; salt mới; bọc lại DEK; CSDL giữ nguyên.

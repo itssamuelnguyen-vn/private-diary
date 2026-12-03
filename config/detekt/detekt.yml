@@ -1,20 +1,20 @@
-# Dựa trên cấu hình mặc định của detekt (buildUponDefaultConfig = true); chỉ ghi phần thay đổi.
-# Mỗi mục tắt/nới lỏng phải có lý do (SPEC 9.3).
+# Builds on the detekt default config (buildUponDefaultConfig = true); only the changes are listed.
+# Every disabled or relaxed rule needs a reason (SPEC 9.3).
 
 style:
   ForbiddenImport:
     active: true
     forbiddenImports:
-      # CLAUDE.md: không log nội dung nhật ký, mật khẩu, khoá, token.
+      # CLAUDE.md: never log diary content, passwords, keys or tokens.
       - value: 'android.util.Log'
-        reason: 'Không log trong app (CLAUDE.md, SPEC 9.1).'
-      # SPEC 6.7: không dùng PRNG không an toàn cho mục đích mật mã.
+        reason: 'No logging in the app (CLAUDE.md, SPEC 9.1).'
+      # SPEC 6.7: no insecure PRNG for cryptographic purposes.
       - value: 'java.util.Random'
-        reason: 'Dùng randombytes_buf của libsodium (SPEC 6.1, 6.7).'
+        reason: 'Use libsodium randombytes_buf (SPEC 6.1, 6.7).'
       - value: 'kotlin.random.Random'
-        reason: 'Dùng randombytes_buf của libsodium (SPEC 6.1, 6.7).'
+        reason: 'Use libsodium randombytes_buf (SPEC 6.1, 6.7).'
 
 naming:
   FunctionNaming:
-    # Hàm @Composable đặt tên PascalCase theo quy ước Compose.
+    # @Composable functions use PascalCase names, the Compose convention.
     ignoreAnnotated: ['Composable']

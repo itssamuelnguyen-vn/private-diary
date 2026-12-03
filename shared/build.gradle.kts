@@ -1,4 +1,6 @@
+import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -7,6 +9,20 @@ plugins {
 }
 
 kotlin {
+    // "jvmShared" group (src/jvmSharedMain, src/jvmSharedTest), shared by android and jvm: both are JVM targets, so it
+    // may use java.io/java.nio and java.text.Normalizer (atomic keyfile writes, NFC password normalization).
+    // libsodium calls stay in androidMain/jvmMain because lazysodium-android and lazysodium-java are separate artifacts.
+    @OptIn(ExperimentalKotlinGradlePluginApi::class)
+    applyDefaultHierarchyTemplate {
+        common {
+            group("jvmShared") {
+                withCompilations {
+                    it.platformType == KotlinPlatformType.jvm || it.platformType == KotlinPlatformType.androidJvm
+                }
+            }
+        }
+    }
+
     android {
         namespace = "app.privatediary.shared"
         compileSdk = libs.versions.compileSdk.get().toInt()
@@ -26,7 +42,7 @@ kotlin {
             implementation(kotlin("test"))
         }
         androidMain.dependencies {
-            // lazysodium-android khai báo JNA dạng .jar (không có .so cho Android): bỏ nó và dùng JNA dạng .aar.
+            // lazysodium-android declares JNA as a .jar (no .so for Android): exclude it and use the JNA .aar instead.
             implementation(libs.lazysodium.android.get().toString()) {
                 exclude(group = "net.java.dev.jna", module = "jna")
             }

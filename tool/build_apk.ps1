@@ -1,4 +1,4 @@
-﻿# Build APK release của cả hai flavor (full, offline), chép vào build\apk\ và kiểm tra căn trang 16 KB.
+﻿# Builds the release APK of both flavors (full, offline), copies them to build\apk\ and checks 16 KB page alignment.
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $env:JAVA_HOME = 'D:\dev\android-sdk\jbr'

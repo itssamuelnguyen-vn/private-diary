@@ -1,6 +1,6 @@
-# Quyền được phép trong manifest cuối (đã merge) của từng flavor. Nguồn: SPEC mục 2.4.
-# Cú pháp: <phạm vi> <tên quyền>    phạm vi = all | full | offline
-# Thêm dòng mới chỉ khi chủ dự án đã duyệt, kèm ngày và lý do.
+# Permissions allowed in the final (merged) manifest of each flavor. Source: SPEC section 2.4.
+# Syntax: <scope> <permission>    scope = all | full | offline
+# Add a line only after the project owner approved it, with the date and the reason.
 
 all      android.permission.POST_NOTIFICATIONS
 all      android.permission.USE_BIOMETRIC
@@ -8,6 +8,6 @@ full     android.permission.INTERNET
 full     android.permission.ACCESS_LOCAL_NETWORK
 full     android.permission.CAMERA
 
-# Ngoại lệ (duyệt 2026-12-02): quyền nội bộ mức "signature" do androidx.core tự khai báo để đăng ký
-# BroadcastReceiver không export; chỉ chính app này giữ được, không mở thêm khả năng nào cho app khác.
+# Exception (approved 2026-12-02): "signature"-level internal permission declared by androidx.core to register
+# non-exported BroadcastReceivers; only this app can hold it, so it grants nothing to other apps.
 all      ${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION

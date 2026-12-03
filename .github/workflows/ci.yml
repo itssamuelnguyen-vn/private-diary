@@ -1,10 +1,10 @@
-# CI trên GitHub: chạy lại đúng những gì máy cục bộ chạy (SPEC 9.3, 11.1 Giai đoạn 0).
+# GitHub CI: re-runs exactly what the local machine runs (SPEC 9.3, 11.1 Phase 0).
 #
-# Chạy trên Windows, không phải Linux: gradle/verification-metadata.xml được tạo trên Windows nên chỉ có
-# checksum của bản Windows cho các artifact theo nền tảng (aapt2-*-windows.jar, skiko-awt-runtime-windows-x64).
-# Runner Linux sẽ tải bản Linux và bị dependency verification chặn.
+# Runs on Windows, not Linux: gradle/verification-metadata.xml is generated on Windows, so it only has checksums
+# of the Windows builds of platform-specific artifacts (aapt2-*-windows.jar, skiko-awt-runtime-windows-x64).
+# A Linux runner would download the Linux builds and be blocked by dependency verification.
 #
-# Mọi action ghim theo SHA đầy đủ (chuỗi cung ứng); Dependabot (.github/dependabot.yml) đề xuất bản mới.
+# Every action is pinned by full SHA (supply chain); Dependabot (.github/dependabot.yml) proposes updates.
 name: CI
 
 on:
@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # Cùng phiên bản JDK với JBR trên máy phát triển (D:\dev\android-sdk\jbr).
+  # Same JDK version as the JBR on the development machine (D:\dev\android-sdk\jbr).
   JAVA_VERSION: '25'
 
 jobs:
@@ -39,14 +39,14 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
-      # Kiểm tra gradle-wrapper.jar khớp checksum chính thức của Gradle (validate-wrappers mặc định bật).
+      # Checks that gradle-wrapper.jar matches an official Gradle checksum (validate-wrappers is on by default).
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           validate-wrappers: true
 
-      # 37.1 bắt buộc vì Compose 1.13 (SPEC 1.4); lúc này sdkmanager chỉ phát hành nó ở kênh beta (--channel=1).
-      # sdkmanager cũ nhận 'platforms;android-X', bộ Android CLI mới (sdkmanager chuyển tiếp sang) nhận 'platforms/android-X'.
-      - name: Cài Android SDK Platform 37.0 và 37.1
+      # 37.1 is required by Compose 1.13 (SPEC 1.4); sdkmanager currently ships it only on the beta channel.
+      # Old sdkmanager takes 'platforms;android-X'; the new Android CLI (sdkmanager forwards to it) takes 'platforms/android-X'.
+      - name: Install Android SDK Platform 37.0 and 37.1
         shell: pwsh
         run: |
           $sdkmanager = Join-Path $env:ANDROID_HOME 'cmdline-tools\latest\bin\sdkmanager.bat'
@@ -56,13 +56,13 @@ jobs:
               if (Test-Path $dir) { break }
               ("y`n" * 20) | & $sdkmanager --channel=1 $id | Select-Object -Last 3
             }
-            if (-not (Test-Path $dir)) { throw "Không cài được $p" }
+            if (-not (Test-Path $dir)) { throw "Could not install $p" }
             Get-Content (Join-Path $dir 'source.properties') | Select-String 'ApiLevel|Revision'
           }
           $LASTEXITCODE = 0
 
-      # detekt (3 module), Android Lint (warningsAsErrors), unit test JVM, kiểm tra quyền trong merged
-      # manifest, và Gradle dependency verification.
+      # detekt (3 modules), Android Lint (warningsAsErrors), JVM unit tests, merged-manifest permission check,
+      # and Gradle dependency verification.
       - name: gradlew check
         shell: pwsh
         run: ./gradlew.bat check --stacktrace
@@ -85,9 +85,9 @@ jobs:
         with:
           validate-wrappers: true
 
-      # 37.1 bắt buộc vì Compose 1.13 (SPEC 1.4); lúc này sdkmanager chỉ phát hành nó ở kênh beta (--channel=1).
-      # sdkmanager cũ nhận 'platforms;android-X', bộ Android CLI mới (sdkmanager chuyển tiếp sang) nhận 'platforms/android-X'.
-      - name: Cài Android SDK Platform 37.0 và 37.1
+      # 37.1 is required by Compose 1.13 (SPEC 1.4); sdkmanager currently ships it only on the beta channel.
+      # Old sdkmanager takes 'platforms;android-X'; the new Android CLI (sdkmanager forwards to it) takes 'platforms/android-X'.
+      - name: Install Android SDK Platform 37.0 and 37.1
         shell: pwsh
         run: |
           $sdkmanager = Join-Path $env:ANDROID_HOME 'cmdline-tools\latest\bin\sdkmanager.bat'
@@ -97,18 +97,18 @@ jobs:
               if (Test-Path $dir) { break }
               ("y`n" * 20) | & $sdkmanager --channel=1 $id | Select-Object -Last 3
             }
-            if (-not (Test-Path $dir)) { throw "Không cài được $p" }
+            if (-not (Test-Path $dir)) { throw "Could not install $p" }
             Get-Content (Join-Path $dir 'source.properties') | Select-String 'ApiLevel|Revision'
           }
           $LASTEXITCODE = 0
 
-      # APK ở đây ký bằng debug key ngẫu nhiên của runner, không cài đè được bản trên điện thoại:
-      # chỉ dùng để chứng minh hai flavor build được và căn 16 KB, không xuất làm artifact.
+      # These APKs are signed with the runner's random debug key and cannot install over the phone's build:
+      # they only prove both flavors build and are 16 KB aligned, so they are not uploaded as artifacts.
       - name: Build release (full, offline)
         shell: pwsh
         run: ./gradlew.bat :androidApp:assembleFullRelease :androidApp:assembleOfflineRelease --stacktrace
 
-      - name: Kiểm tra căn trang 16 KB (zipalign -P 16 + ELF p_align)
+      - name: Check 16 KB page alignment (zipalign -P 16 + ELF p_align)
         shell: pwsh
         run: |
           foreach ($flavor in 'full', 'offline') {
