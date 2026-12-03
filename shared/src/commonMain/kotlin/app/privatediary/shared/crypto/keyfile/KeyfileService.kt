@@ -74,29 +74,48 @@ class KeyfileService(private val sodium: SodiumPrimitives = Sodium.primitives) {
         }
     }
 
+    /*
+     * No function below takes a bare DEK (review finding 1): each one derives the DEK itself from a credential,
+     * re-wraps it, and wipes it. A DEK that the lock flow already wiped (SPEC 6.6), or any other wrong 32 bytes,
+     * can therefore never end up in a new slot.
+     */
+
     /** Changes the password: the old one must be correct; new salt; DEK and database unchanged (SPEC 6.3). */
-    fun changePassword(keyfile: Keyfile, oldPassword: Password, newPassword: Password): Keyfile {
-        val dek = unlockWithPassword(keyfile, oldPassword)
-        return try {
-            resetPassword(keyfile, dek, newPassword)
-        } finally {
-            dek.wipe()
+    fun changePassword(keyfile: Keyfile, oldPassword: Password, newPassword: Password): Keyfile =
+        withDek(unlockWithPassword(keyfile, oldPassword)) { dek -> rewrapPass(keyfile, dek, newPassword) }
+
+    /**
+     * Sets a new password right after a recovery-key unlock (SPEC 6.3). Throws [CryptoException.WrongRecoveryKey]
+     * if [recoveryKey] does not open this keyfile.
+     */
+    fun resetPassword(keyfile: Keyfile, recoveryKey: RecoveryKey, newPassword: Password): Keyfile =
+        withDek(unlockWithRecoveryKey(keyfile, recoveryKey)) { dek -> rewrapPass(keyfile, dek, newPassword) }
+
+    /**
+     * New recovery key: the old one stops working with this keyfile (old backups still open with it, SPEC 6.3).
+     * Needs the current password, so a phone left unlocked (or unlocked by fingerprint) is not enough to mint a key
+     * that opens everything. Throws [CryptoException.WrongPassword] for a wrong password.
+     */
+    fun rotateRecoveryKey(keyfile: Keyfile, password: Password): RotatedRecovery =
+        withDek(unlockWithPassword(keyfile, password)) { dek ->
+            val recoveryKey = RecoveryKey.generate(sodium)
+            var rotated: RotatedRecovery? = null
+            try {
+                rotated = RotatedRecovery(
+                    Keyfile(keyfile.kdf, keyfile.pass, wrapRecovery(dek, recoveryKey), keyfile.bio),
+                    recoveryKey,
+                )
+                rotated
+            } finally {
+                if (rotated == null) recoveryKey.close()
+            }
         }
-    }
-
-    /** Sets a new password when the DEK is already known, e.g. right after a recovery-key unlock (SPEC 6.3). */
-    fun resetPassword(keyfile: Keyfile, dek: ByteArray, newPassword: Password): Keyfile =
-        Keyfile(keyfile.kdf, wrapPass(dek, newPassword, keyfile.kdf), keyfile.recovery, keyfile.bio)
-
-    /** New recovery key: the old one stops working with this keyfile (old backups still open with it, SPEC 6.3). */
-    fun rotateRecoveryKey(keyfile: Keyfile, dek: ByteArray): RotatedRecovery {
-        val recoveryKey = RecoveryKey.generate(sodium)
-        val rotated = Keyfile(keyfile.kdf, keyfile.pass, wrapRecovery(dek, recoveryKey), keyfile.bio)
-        return RotatedRecovery(rotated, recoveryKey)
-    }
 
     /** Attaches ([bio] non-null) or removes the fingerprint slot; the other slots are unchanged. */
     fun setBio(keyfile: Keyfile, bio: BioSlot?): Keyfile = keyfile.withBio(bio)
+
+    private fun rewrapPass(keyfile: Keyfile, dek: ByteArray, newPassword: Password): Keyfile =
+        Keyfile(keyfile.kdf, wrapPass(dek, newPassword, keyfile.kdf), keyfile.recovery, keyfile.bio)
 
     private fun wrapPass(dek: ByteArray, password: Password, params: KdfParams): PassSlot {
         val salt = sodium.randomBytes(Argon2id.SALT_BYTES)
@@ -131,3 +150,11 @@ class KeyfileService(private val sodium: SodiumPrimitives = Sodium.primitives) {
         return sealed
     }
 }
+
+/** Runs [block] with a DEK that this service derived itself, then wipes it. */
+private inline fun <T> withDek(dek: ByteArray, block: (ByteArray) -> T): T =
+    try {
+        block(dek)
+    } finally {
+        dek.wipe()
+    }

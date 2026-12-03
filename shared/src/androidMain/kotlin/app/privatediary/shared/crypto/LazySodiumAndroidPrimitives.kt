@@ -11,6 +11,8 @@ internal actual fun platformSodium(): SodiumPrimitives = LazySodiumAndroidPrimit
  * libsodium binding through lazysodium-android. It only forwards arguments to the matching native function (SPEC 6.1);
  * the copy in jvmMain is identical line for line except for the `SodiumAndroid` class.
  */
+// TooManyFunctions: one function per libsodium function by design (SPEC 6.1); grows with the SPEC 6.1 list.
+@Suppress("TooManyFunctions")
 internal class LazySodiumAndroidPrimitives : SodiumPrimitives {
     private val sodium = SodiumAndroid()
 
@@ -127,6 +129,30 @@ internal class LazySodiumAndroidPrimitives : SodiumPrimitives {
     override fun memcmp(a: ByteArray, b: ByteArray): Boolean {
         require(a.size == b.size) { "sodium_memcmp needs two arrays of the same length" }
         return a.isEmpty() || sodium.sodium_memcmp(a, b, a.size) == 0
+    }
+
+    override fun boxKeypair(publicKey: ByteArray, secretKey: ByteArray) {
+        check(sodium.crypto_box_keypair(publicKey, secretKey) == 0) { "crypto_box_keypair failed" }
+    }
+
+    override fun boxSeal(message: ByteArray, recipientPublicKey: ByteArray): ByteArray? {
+        val out = ByteArray(message.size + SealedBox.SEAL_BYTES)
+        val ok = sodium.crypto_box_seal(out, message, message.size.toLong(), recipientPublicKey) == 0
+        return out.takeIf { ok }
+    }
+
+    override fun boxSealOpen(ciphertext: ByteArray, publicKey: ByteArray, secretKey: ByteArray): ByteArray? {
+        if (ciphertext.size < SealedBox.SEAL_BYTES) return null
+        val out = ByteArray(ciphertext.size - SealedBox.SEAL_BYTES)
+        val ok = sodium.crypto_box_seal_open(out, ciphertext, ciphertext.size.toLong(), publicKey, secretKey) == 0
+        if (!ok) out.wipe()
+        return out.takeIf { ok }
+    }
+
+    override fun sha256(input: ByteArray): ByteArray {
+        val out = ByteArray(Sha256.BYTES)
+        check(sodium.crypto_hash_sha256(out, input, input.size.toLong()) == 0) { "crypto_hash_sha256 failed" }
+        return out
     }
 
     /** secretstream state (a JNA struct holding the key): [close] zeroes both the Java copy and native memory. */
