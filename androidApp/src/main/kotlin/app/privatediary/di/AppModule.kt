@@ -4,6 +4,11 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
+import app.privatediary.data.DatabaseHolder
+import app.privatediary.data.EntryRepository
+import app.privatediary.data.TagRepository
+import app.privatediary.data.installDataLayer
+import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.domain.BiometricInteractor
 import app.privatediary.domain.KeyCrypto
 import app.privatediary.domain.KeyfileGateway
@@ -38,6 +43,11 @@ private val Context.unlockAttempts: DataStore<Preferences> by preferencesDataSto
 
 val appModule = module {
     single { SessionManager() }
+    // Phase 2a data layer: autosave flush, then close the database, before the DEK is wiped (SPEC 6.6).
+    single { AutosaveRegistry() }
+    single { DatabaseHolder(androidContext(), get()).also { installDataLayer(get(), get(), it) } }
+    single { EntryRepository(get()) }
+    single { TagRepository(get()) }
     single<MonotonicClock> { AndroidMonotonicClock(androidContext()) }
     single<AttemptStore> { DataStoreAttemptStore(androidContext().unlockAttempts) }
     single { FailedAttempts(get(), get()) }
@@ -50,5 +60,5 @@ val appModule = module {
     single { PasswordGate(get(), Dispatchers.Default) }
     single { OnboardingInteractor(get(), get(), get(), get()) }
     single { BiometricInteractor(get(), get(), get(), get(), get()) }
-    single { AppLock(get(), get()) }
+    single { AppLock(get(), get(), get()) }
 }

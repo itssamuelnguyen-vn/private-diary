@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import app.privatediary.domain.AutosaveRegistry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,7 +44,11 @@ class AutoLockTimer(private val clock: MonotonicClock, var timeoutMs: Long = DEF
  * Locks the session (SPEC 6.6) when the screen turns off (at once), when the app has been in the background longer
  * than the timeout, and through the lock button (which calls [SessionManager.lock] directly).
  */
-class AppLock(private val session: SessionManager, clock: MonotonicClock) : DefaultLifecycleObserver {
+class AppLock(
+    private val session: SessionManager,
+    clock: MonotonicClock,
+    private val autosave: AutosaveRegistry,
+) : DefaultLifecycleObserver {
     private val timer = AutoLockTimer(clock)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var backgroundJob: Job? = null
@@ -71,6 +76,8 @@ class AppLock(private val session: SessionManager, clock: MonotonicClock) : Defa
     }
 
     override fun onStop(owner: LifecycleOwner) {
+        // SPEC 4.4: always save when the app goes to the background (off the main thread).
+        scope.launch(Dispatchers.IO) { autosave.flushAll() }
         timer.onBackground()
         backgroundJob?.cancel()
         // Lock while still in the background, so the DEK does not stay in RAM. The check on return (onStart) uses

@@ -51,6 +51,7 @@ class ScreenOffInstrumentedTest {
             try {
                 shell("input keyevent KEYCODE_SLEEP")
                 assertTrue(waitUntil(5_000) { session.state.value == SessionState.Locked }, "not locked on screen off")
+                assertTrue(session.awaitCleanup(5_000))
                 assertTrue(dek.all { it == 0.toByte() })
             } finally {
                 shell("input keyevent KEYCODE_WAKEUP")

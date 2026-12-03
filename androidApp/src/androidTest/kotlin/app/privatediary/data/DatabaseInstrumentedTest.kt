@@ -1,0 +1,307 @@
+package app.privatediary.data
+
+import android.database.sqlite.SQLiteDatabase as PlainSQLiteDatabase
+import android.database.sqlite.SQLiteException
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.privatediary.TestApp
+import app.privatediary.domain.AutosaveRegistry
+import app.privatediary.domain.Autosaver
+import app.privatediary.security.SessionLockedException
+import app.privatediary.security.SessionManager
+import app.privatediary.shared.crypto.Sodium
+import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Phase 2a data layer on the phone (SPEC 3, 6.2, 6.6, 10.2): a real SQLCipher file in its own test database, a
+ * session of its own (not the app's), and the same wiring as production ([installDataLayer]).
+ */
+@RunWith(AndroidJUnit4::class)
+class DatabaseInstrumentedTest {
+    private val fileName = "test-" + Uuid7.generate() + ".db"
+    private var now = 1_800_000_000_000L
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private lateinit var session: SessionManager
+    private lateinit var holder: DatabaseHolder
+    private lateinit var entries: EntryRepository
+    private lateinit var tags: TagRepository
+    private lateinit var registry: AutosaveRegistry
+    private lateinit var dek: ByteArray
+
+    private fun newDek() = Sodium.primitives.randomBytes(32)
+
+    private fun build(s: SessionManager) {
+        session = s
+        holder = DatabaseHolder(TestApp.context, s, fileName = fileName, clock = { now })
+        entries = EntryRepository(holder, clock = { now })
+        tags = TagRepository(holder)
+        registry = AutosaveRegistry()
+        installDataLayer(s, registry, holder)
+    }
+
+    private fun unlock(key: ByteArray = dek) {
+        session.open(key.copyOf(), session.lockGeneration())
+    }
+
+    private fun lockAndWait() {
+        session.lock()
+        assertTrue(session.awaitCleanup(5_000), "cleanup did not finish")
+    }
+
+    @Before
+    fun setUp() {
+        dek = newDek()
+        build(SessionManager())
+        unlock()
+    }
+
+    @After
+    fun tearDown() {
+        scope.cancel()
+        lockAndWait()
+        TestApp.context.deleteDatabase(fileName)
+    }
+
+    private fun dbFile(): File = TestApp.context.getDatabasePath(fileName)
+
+    // --- Encryption (SPEC 6.2, 10.2) ---
+
+    @Test
+    fun fileOnDiskIsNotPlainSqliteAndOpensWithNoOtherKey() = runBlocking {
+        entries.create(title = "bí mật", body = "nội dung riêng tư")
+        lockAndWait()
+        val header = dbFile().inputStream().use { it.readNBytes(16) }
+        assertFalse(header.contentEquals("SQLite format 3\u0000".toByteArray()), "the file is plain SQLite")
+        assertFailsWith<SQLiteException> {
+            PlainSQLiteDatabase.openDatabase(dbFile().path, null, PlainSQLiteDatabase.OPEN_READONLY).use {
+                it.rawQuery("SELECT count(*) FROM sqlite_master", null).use { c -> c.moveToFirst() }
+            }
+        }
+        // Another DEK (another diary): the file cannot be opened.
+        build(SessionManager())
+        unlock(newDek())
+        assertFailsWith<Exception> { holder.withDb { it.entryDao().count() } }
+        lockAndWait()
+        // The right DEK still opens it.
+        build(SessionManager())
+        unlock()
+        assertEquals(1, holder.withDb { it.entryDao().count() })
+    }
+
+    @Test
+    fun sqlcipherSettingsAndFts5() = runBlocking {
+        holder.withDb { db ->
+            val c = db.query("PRAGMA cipher_memory_security", emptyArray())
+            c.use { assertTrue(it.moveToFirst()); assertEquals("1", it.getString(0)) }
+            val options = db.query("PRAGMA compile_options", emptyArray()).use {
+                buildList { while (it.moveToNext()) add(it.getString(0)) }
+            }
+            assertTrue("ENABLE_FTS5" in options, "SPEC 3.3: SQLCipher must have FTS5")
+        }
+    }
+
+    // --- Entries, tags, trash (SPEC 3.1, 3.2, 4.11) ---
+
+    @Test
+    fun createReadUpdateKeepsVersionWordCountAndTimes() = runBlocking {
+        val created = entries.create(title = "Ngày đầu", body = "Hôm nay trời đẹp")
+        assertEquals(1, created.version)
+        assertEquals(4, created.wordCount)
+        assertEquals("android", created.origin)
+        now += 5_000
+        entries.save(created.toDraft().copy(body = "Hôm nay trời đẹp quá", mood = 4, isFavorite = true))
+        val read = assertNotNull(entries.get(created.id))
+        assertEquals("Hôm nay trời đẹp quá", read.body)
+        assertEquals(2, read.version)
+        assertEquals(5, read.wordCount)
+        assertEquals(4, read.mood)
+        assertTrue(read.isFavorite)
+        assertEquals(created.createdAt, read.createdAt)
+        assertEquals(now, read.updatedAt)
+    }
+
+    @Test
+    fun tagsAreCaseInsensitiveAndFollowTheirEntry() = runBlocking {
+        val e = entries.create(title = "t", body = "b")
+        val work = tags.getOrCreate("Công việc")
+        assertEquals(work.id, tags.getOrCreate("công VIỆC").id, "same name, other case: same tag")
+        val home = tags.getOrCreate("Nhà")
+        tags.attach(e.id, work.id)
+        tags.attach(e.id, home.id)
+        tags.attach(e.id, home.id) // twice: no duplicate
+        assertEquals(setOf("Công việc", "Nhà"), tags.tagsOf(e.id).map { it.name }.toSet())
+        tags.detach(e.id, home.id)
+        assertEquals(listOf("Công việc"), tags.tagsOf(e.id).map { it.name })
+        entries.moveToTrash(e.id)
+        entries.deleteForever(e.id)
+        assertEquals(0, holder.withDb { it.tagDao().links() }, "entry_tags rows cascade with the entry")
+        assertEquals(2, tags.all().size, "the tags themselves stay")
+    }
+
+    @Test
+    fun softDeleteRestoreAndDeleteForever() = runBlocking {
+        val a = entries.create(title = "a", body = "")
+        val b = entries.create(title = "b", body = "")
+        entries.moveToTrash(a.id)
+        assertEquals(listOf(b.id), entries.page(limit = 50).map { it.id })
+        assertEquals(listOf(a.id), entries.trash().map { it.id })
+        assertNotNull(entries.get(a.id)?.deletedAt)
+        entries.restore(a.id)
+        assertEquals(setOf(a.id, b.id), entries.page(limit = 50).map { it.id }.toSet())
+        assertNull(entries.get(a.id)?.deletedAt)
+        assertFailsWith<IllegalStateException>("only trashed entries can be deleted for good") {
+            entries.deleteForever(a.id)
+        }
+        entries.moveToTrash(a.id)
+        entries.deleteForever(a.id)
+        assertNull(entries.get(a.id))
+    }
+
+    @Test
+    fun trashIsPurgedAfterThirtyDaysWhenTheDatabaseOpens() = runBlocking {
+        val old = entries.create(title = "old", body = "")
+        val recent = entries.create(title = "recent", body = "")
+        entries.moveToTrash(old.id)
+        now += 29L * DAY_MS
+        entries.moveToTrash(recent.id)
+        now += 2L * DAY_MS // old: 31 days in the trash; recent: 2 days
+        lockAndWait()
+        unlock()
+        holder.withDb { } // opening runs the purge
+        assertNull(entries.get(old.id))
+        assertNotNull(entries.get(recent.id))
+    }
+
+    // --- Full-text search (SPEC 3.3) ---
+
+    @Test
+    fun ftsFollowsInsertUpdateDeleteAndIgnoresDiacritics() = runBlocking {
+        val e = entries.create(title = "Nhật ký", body = "Một ngày bình thường")
+        assertEquals(listOf(e.id), entries.search("nhat ky").map { it.id }, "'nhat ky' finds 'nhật ký'")
+        assertEquals(listOf(e.id), entries.search("binh thuong").map { it.id })
+        entries.save(e.toDraft().copy(title = "Sổ tay", body = "Đi biển"))
+        assertTrue(entries.search("nhat ky").isEmpty(), "the old text is gone from the index")
+        assertEquals(listOf(e.id), entries.search("di bien").map { it.id })
+        entries.moveToTrash(e.id)
+        assertTrue(entries.search("di bien").isEmpty(), "trashed entries are not found")
+        entries.restore(e.id)
+        entries.moveToTrash(e.id)
+        entries.deleteForever(e.id)
+        assertEquals(0, holder.withDb { it.searchDao().ftsRows() }, "the delete trigger cleaned the index")
+    }
+
+    @Test
+    fun searchInputIsNotFtsSyntax() = runBlocking {
+        entries.create(title = "a", body = "c++ \"quoted\" OR NOT")
+        // Characters that are FTS5 operators must not throw.
+        for (q in listOf("\"", "c++", "OR", "NOT", "*", "a AND", "(", "title:x", "")) entries.search(q)
+    }
+
+    // --- Lock (SPEC 6.6, 10.2) ---
+
+    @Test
+    fun afterLockEveryQueryIsRefused() = runBlocking {
+        entries.create(title = "x", body = "y")
+        session.lock()
+        assertFailsWith<SessionLockedException> { entries.page(limit = 50) }
+        assertTrue(session.awaitCleanup(5_000))
+        assertFailsWith<SessionLockedException> { holder.withDb { it.entryDao().count() } }
+        assertFalse(holder.isOpen())
+    }
+
+    @Test
+    fun textTypedJustBeforeTheLockIsSaved() = runBlocking {
+        val e = entries.create(title = "", body = "")
+        val saver = Autosaver<EntryDraft>(scope) { entries.save(it) }
+        registry.register(saver)
+        val typed = "Chữ gõ ngay trước khi tắt màn hình"
+        saver.edit(e.toDraft().copy(body = typed)) // no flush, the 2 s debounce has not fired
+        lockAndWait()
+        unlock()
+        assertEquals(typed, entries.get(e.id)?.body)
+    }
+
+    @Test
+    fun lockWhileWritingLeavesConsistentData() = runBlocking {
+        val e = entries.create(title = "", body = "")
+        val lastSaved = AtomicInteger(-1)
+        val writer = scope.launch {
+            var i = 0
+            while (true) {
+                val n = i++
+                runCatching { entries.save(e.toDraft().copy(body = "v$n")) }.onSuccess { lastSaved.set(n) }
+            }
+        }
+        Thread.sleep(300)
+        lockAndWait()
+        writer.cancel()
+        unlock()
+        // The stored body is a complete save: the last acknowledged one, or the one in flight when the lock came.
+        val stored = assertNotNull(entries.get(e.id)).body.removePrefix("v").toInt()
+        val last = lastSaved.get()
+        assertTrue(stored == last || stored == last + 1, "stored v$stored, last acknowledged v$last")
+    }
+
+    @Test
+    fun lockThenUnlockAtOnceWaitsForTheCleanupAndWorks() = runBlocking {
+        val e = entries.create(title = "t", body = "before")
+        repeat(5) {
+            session.lock()
+            unlock() // no wait: the next query waits for the previous cleanup
+            assertEquals("before", entries.get(e.id)?.body)
+        }
+    }
+
+    // --- Performance (owner's threshold for phase 2a) ---
+
+    @Test
+    fun fiveThousandEntriesListQuickly() = runBlocking {
+        val bodies = listOf("Hôm nay trời mưa", "Đi làm về muộn", "Gặp lại bạn cũ", "Đọc xong cuốn sách")
+        holder.withDb { db ->
+            db.entryDao().insertAll(
+                List(5_000) { i ->
+                    newEntry(
+                        id = Uuid7.generate(),
+                        entryDate = "20%02d-%02d-%02d".format(20 + i / 365 % 10, i / 28 % 12 + 1, i % 28 + 1),
+                        now = now + i,
+                        title = "Bài $i",
+                        body = bodies[i % bodies.size].repeat(20),
+                    )
+                },
+            )
+        }
+        entries.page(limit = 50) // warm-up
+        val times = List(5) {
+            val start = System.nanoTime()
+            val first = entries.page(limit = 50)
+            val second = entries.page(after = first.last(), limit = 50)
+            assertEquals(50, first.size)
+            assertEquals(50, second.size)
+            assertTrue(second.first().entryDate <= first.last().entryDate)
+            (System.nanoTime() - start) / 2_000_000
+        }.sorted()
+        val median = times[2]
+        println("PERF list page of 50 among 5000: median ${median} ms, all $times")
+        assertTrue(median < 100, "list page took $median ms (threshold 100 ms)")
+    }
+
+    private companion object {
+        const val DAY_MS = 24L * 60 * 60 * 1000
+    }
+}

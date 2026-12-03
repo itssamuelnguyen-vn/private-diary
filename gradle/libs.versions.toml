@@ -27,9 +27,11 @@ lifecycle = "2.11.1"
 coreKtx = "1.19.1"
 
 # --- CSDL ---
-# SPEC says "Room"; Room 3 (androidx.room3) is the newest line and SQLCipher 4.18+ supports it.
-# Phase 2 confirms the choice between Room 2.8.x and Room 3.
-room = "3.0.3"
+# Room 2.8.5 (latest 2.x, checked 2026-12-03) with SQLCipher's SupportOpenHelperFactory; chosen over Room 3
+# (androidx.room3 3.0.3) by the owner in phase 2a.
+room = "2.8.5"
+# KSP runs the Room compiler (checked 2026-12-03).
+ksp = "2.3.15"
 sqlite = "2.7.1"
 sqlcipher = "4.21.0"
 
@@ -79,9 +81,9 @@ androidx-lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", 
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 
 # CSDL
-androidx-room-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room" }
-androidx-room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room" }
-androidx-room-testing = { module = "androidx.room3:room3-testing", version.ref = "room" }
+androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
+androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
 androidx-sqlite = { module = "androidx.sqlite:sqlite", version.ref = "sqlite" }
 sqlcipher-android = { module = "net.zetetic:sqlcipher-android", version.ref = "sqlcipher" }
 
@@ -122,6 +124,8 @@ androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "a
 androidx-test-core = { module = "androidx.test:core", version.ref = "androidxTestCore" }
 
 [plugins]
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+room = { id = "androidx.room", version.ref = "room" }
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
