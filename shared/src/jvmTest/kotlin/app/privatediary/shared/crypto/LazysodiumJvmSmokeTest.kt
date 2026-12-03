@@ -13,9 +13,9 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
- * Giai đoạn 0 (SPEC 11.1): chứng minh libsodium qua lazysodium-java nạp và chạy được trên JVM.
- * Chỉ gọi thẳng thư viện; lớp bọc CryptoProvider và bộ test đầy đủ mục 10.1 thuộc Giai đoạn 1.
- * Mọi khoá, nonce, salt, mật khẩu đều sinh ngẫu nhiên cho từng lần chạy (CLAUDE.md, SPEC 6.7).
+ * Phase 0 (SPEC 11.1): proves libsodium loads and runs on the JVM through lazysodium-java.
+ * Calls the library directly; the crypto core and the full section 10.1 test suite came in Phase 1.
+ * Every key, nonce, salt and password is random on every run (CLAUDE.md, SPEC 6.7).
  */
 class LazysodiumJvmSmokeTest {
 
@@ -26,7 +26,7 @@ class LazysodiumJvmSmokeTest {
 
     @Test
     fun sodiumInitSucceeds() {
-        // 0 = vừa khởi tạo, 1 = đã khởi tạo trước đó; -1 = lỗi.
+        // 0 = just initialized, 1 = already initialized; -1 = error.
         assertTrue(sodium.sodium_init() >= 0)
     }
 
@@ -35,7 +35,7 @@ class LazysodiumJvmSmokeTest {
         val a = ls.randomBytesBuf(KEY_BYTES)
         val b = ls.randomBytesBuf(KEY_BYTES)
         assertEquals(KEY_BYTES, a.size)
-        assertNotEquals(a.toList(), b.toList(), "hai lần randombytes_buf không được trùng nhau")
+        assertNotEquals(a.toList(), b.toList(), "two randombytes_buf calls must differ")
     }
 
     @Test
@@ -88,7 +88,7 @@ class LazysodiumJvmSmokeTest {
         val k2 = argon2id(password, salt2)
 
         assertContentEquals(k1, k1Again)
-        assertNotEquals(k1.toList(), k2.toList(), "salt khác phải ra khoá khác")
+        assertNotEquals(k1.toList(), k2.toList(), "a different salt must give a different key")
     }
 
     private fun encrypt(key: ByteArray, msg: ByteArray): Pair<ByteArray, ByteArray> {
@@ -111,7 +111,7 @@ class LazysodiumJvmSmokeTest {
 
     private fun argon2id(password: ByteArray, salt: ByteArray): ByteArray {
         val out = ByteArray(KEY_BYTES)
-        // Tham số tối thiểu SPEC 6.1 cho phép đọc từ file (32 MiB, ops 2), để test chạy nhanh.
+        // Smallest parameters SPEC 6.1 accepts from a file (32 MiB, ops 2), to keep the test fast.
         assertTrue(
             ls.cryptoPwHash(
                 out, out.size, password, password.size, salt,

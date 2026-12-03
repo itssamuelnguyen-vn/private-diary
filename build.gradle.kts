@@ -8,7 +8,7 @@ plugins {
     alias(libs.plugins.detekt) apply false
 }
 
-// detekt cho mọi module, chạy trong `check` (SPEC 2.2, 9.3).
+// detekt for every module, run as part of `check` (SPEC 2.2, 9.3).
 subprojects {
     apply(plugin = "dev.detekt")
     extensions.configure<dev.detekt.gradle.extensions.DetektExtension> {

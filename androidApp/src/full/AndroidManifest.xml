@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- SPEC 2.4, 8.5: chỉ flavor full có mạng (đồng bộ LAN) và camera (quét QR). -->
+    <!-- SPEC 2.4, 8.5: only the full flavor has network (LAN sync) and camera (QR scanning). -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Android 17+ (API 37): quyền runtime cho mạng LAN. Android 16 bỏ qua quyền này. -->
+    <!-- Android 17+ (API 37): runtime permission for the local network. Android 16 ignores it. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.CAMERA" />
 
-    <!-- Camera không bắt buộc: máy không có camera vẫn gửi bài bằng file .pdpkg. -->
+    <!-- Camera is optional: devices without one still receive entries through .pdpkg files. -->
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />

@@ -1,4 +1,4 @@
-# JNA (dùng bởi Lazysodium) tìm class/method/field bằng reflection và JNI theo tên: không được đổi tên/xoá.
+# JNA (used by Lazysodium) looks up classes/methods/fields by name through reflection and JNI: never rename or remove them.
 -keep class com.sun.jna.** { *; }
 -keepclassmembers class * extends com.sun.jna.** { public *; }
 -keep class * implements com.sun.jna.Library { *; }
@@ -7,5 +7,5 @@
 -dontwarn java.awt.**
 -dontwarn com.sun.jna.**
 
-# SQLCipher gọi ngược từ native code vào các class Java của nó.
+# SQLCipher calls back from native code into its own Java classes.
 -keep class net.zetetic.database.** { *; }

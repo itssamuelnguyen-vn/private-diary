@@ -1,25 +1,25 @@
-# Version catalog: mọi phiên bản thư viện của dự án nằm ở đây (SPEC mục 2.1, 2.2).
-# Kiểm tra bản mới nhất lần cuối: 2026-12-02 (Maven Central + Google Maven).
-# Chọn bản ổn định mới nhất; bản alpha/beta chỉ dùng khi ghi rõ lý do bên cạnh.
+# Version catalog: every library version of the project lives here (SPEC sections 2.1, 2.2).
+# Latest versions last checked: 2026-12-02 (Maven Central + Google Maven).
+# Pick the latest stable release; alpha/beta only with the reason written next to it.
 
 [versions]
 # --- Build ---
 agp = "9.5.3"
 kotlin = "2.5.0"
 composeMultiplatform = "1.13.0"
-# detekt 1.23.8 (bản ổn định cuối của nhánh 1.x) chỉ hiểu Kotlin 2.0.x; nhánh 2.x hỗ trợ Kotlin mới nhưng
-# mới có bản alpha. Dùng alpha vì không có lựa chọn ổn định nào chạy được với Kotlin 2.5.
+# detekt 1.23.8 (last stable 1.x) only understands Kotlin 2.0.x; the 2.x line supports newer Kotlin but is
+# still alpha. Alpha is used because no stable option works with Kotlin 2.5.
 detekt = "2.0.0-alpha.7"
 
 # --- Android SDK ---
 minSdk = "29"
 targetSdk = "37"
 compileSdk = "37"
-# Compose 1.13 (BOM 2026.11.01) đòi compileSdk >= 37.1. Chỉ androidApp dùng; targetSdk vẫn 37.
-# SDK Platform 37.1 lúc này chỉ có ở kênh beta của sdkmanager (đã duyệt 2026-12-02).
+# Compose 1.13 (BOM 2026.11.01) requires compileSdk >= 37.1. Used by androidApp only; targetSdk stays 37.
+# SDK Platform 37.1 is currently only on the sdkmanager beta channel (approved 2026-12-02).
 compileSdkMinor = "1"
 
-# --- Giao diện ---
+# --- UI ---
 composeBom = "2026.11.01"
 activityCompose = "1.13.0"
 navigationCompose = "2.10.2"
@@ -27,26 +27,26 @@ lifecycle = "2.11.1"
 coreKtx = "1.19.1"
 
 # --- CSDL ---
-# SPEC ghi "Room"; Room 3 (androidx.room3) là dòng mới nhất và SQLCipher 4.18+ hỗ trợ nó.
-# Giai đoạn 2 xác nhận lại lựa chọn Room 2.8.x hay Room 3.
+# SPEC says "Room"; Room 3 (androidx.room3) is the newest line and SQLCipher 4.18+ supports it.
+# Phase 2 confirms the choice between Room 2.8.x and Room 3.
 room = "3.0.3"
 sqlite = "2.7.1"
 sqlcipher = "4.21.0"
 
-# --- Mã hoá ---
+# --- Crypto ---
 lazysodium = "5.2.0"
 jna = "5.19.1"
-# Bản gốc rweather/noise-java không phát hành lên Maven Central; dùng fork của Signal (đã duyệt 2026-12-02).
+# The original rweather/noise-java is not on Maven Central; use the Signal fork (approved 2026-12-02).
 noiseJava = "0.1.1"
 
-# --- Phần cứng / nền ---
-# 1.1.0 là bản ổn định mới nhất (1.4.0 mới ở rc01); xem lại ở giai đoạn 1.
+# --- Hardware / background ---
+# 1.1.0 is the latest stable (1.4.0 is only at rc01); revisit in phase 1.
 biometric = "1.1.0"
 work = "2.12.0"
 paging = "3.5.3"
 datastore = "1.3.0"
 
-# --- Tiện ích ---
+# --- Utilities ---
 kotlinxSerialization = "1.13.0"
 kotlinxCoroutines = "1.11.0"
 zxingEmbedded = "4.3.0"
@@ -56,7 +56,7 @@ markdownRenderer = "0.46.0"
 zxcvbn = "1.9.0"
 koin = "4.2.2"
 
-# --- Kiểm thử ---
+# --- Testing ---
 junit = "4.13.2"
 turbine = "1.2.1"
 robolectric = "4.18.1"
@@ -65,7 +65,7 @@ androidxTestExtJunit = "1.3.0"
 androidxTestCore = "1.7.0"
 
 [libraries]
-# Giao diện Android
+# Android UI
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 androidx-compose-ui = { module = "androidx.compose.ui:ui" }
 androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
@@ -85,20 +85,20 @@ androidx-room-testing = { module = "androidx.room3:room3-testing", version.ref =
 androidx-sqlite = { module = "androidx.sqlite:sqlite", version.ref = "sqlite" }
 sqlcipher-android = { module = "net.zetetic:sqlcipher-android", version.ref = "sqlcipher" }
 
-# Mã hoá
+# Crypto
 lazysodium-android = { module = "com.goterl:lazysodium-android", version.ref = "lazysodium" }
 lazysodium-java = { module = "com.goterl:lazysodium-java", version.ref = "lazysodium" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 noise-java = { module = "org.signal.forks:noise-java", version.ref = "noiseJava" }
 
-# Phần cứng / nền
+# Hardware / background
 androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "biometric" }
 androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 androidx-paging-runtime = { module = "androidx.paging:paging-runtime", version.ref = "paging" }
 androidx-paging-compose = { module = "androidx.paging:paging-compose", version.ref = "paging" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 
-# Tiện ích
+# Utilities
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-swing = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-swing", version.ref = "kotlinxCoroutines" }
@@ -113,7 +113,7 @@ koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
 koin-compose = { module = "io.insert-koin:koin-compose", version.ref = "koin" }
 
-# Kiểm thử
+# Testing
 junit = { module = "junit:junit", version.ref = "junit" }
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }

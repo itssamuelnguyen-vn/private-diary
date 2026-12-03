@@ -5,7 +5,7 @@ build/
 *.apk
 *.aab
 
-# Máy cục bộ, bí mật: KHÔNG commit (SPEC 9.3)
+# Local machine files and secrets: NEVER commit (SPEC 9.3)
 local.properties
 *.jks
 *.keystore
