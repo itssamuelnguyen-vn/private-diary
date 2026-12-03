@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- SPEC 2.4: quyền chung cho cả hai flavor. Flavor full thêm quyền ở src/full/AndroidManifest.xml. -->
+    <!-- SPEC 2.4: permissions shared by both flavors. The full flavor adds its own in src/full/AndroidManifest.xml. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
-    <!-- SPEC 9.1 (T4): không cho hệ điều hành sao lưu/chuyển dữ liệu app. -->
+    <!-- SPEC 9.1 (T4): the OS must not back up or transfer app data. -->
     <application
         android:allowBackup="false"
         android:fullBackupContent="false"
@@ -16,7 +16,7 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
 
-        <!-- Chỉ Activity launcher được export (SPEC 9.1, T3). -->
+        <!-- Only the launcher Activity is exported (SPEC 9.1, T3). -->
         <activity
             android:name=".MainActivity"
             android:exported="true">

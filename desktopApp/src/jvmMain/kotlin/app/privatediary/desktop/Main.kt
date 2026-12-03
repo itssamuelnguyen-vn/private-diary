@@ -10,12 +10,12 @@ import org.jetbrains.skia.Image
 private const val APP_TITLE = "Nhật Ký"
 private const val ICON_RESOURCE = "icon.png"
 
-/** Giai đoạn 0: chỉ mở một cửa sổ trống. Giao diện thật làm ở Giai đoạn 5. */
+/** Phase 0: only opens an empty window. The real UI comes in Phase 5. */
 fun main() {
     val icon = loadIcon()
     application {
         Window(onCloseRequest = ::exitApplication, title = APP_TITLE, icon = icon) {
-            // Trống.
+            // Empty.
         }
     }
 }

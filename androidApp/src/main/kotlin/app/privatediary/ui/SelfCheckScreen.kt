@@ -36,8 +36,8 @@ private data class Report(
 )
 
 /**
- * TẠM THỜI cho Giai đoạn 0: hiện kết quả tự kiểm tra thư viện native trên máy thật (không có emulator).
- * Không hiển thị dữ liệu nào của người dùng. Xoá ở Giai đoạn 1.
+ * TEMPORARY, Phase 0: shows the native library self-check results on a real device (no emulator).
+ * Shows no user data. Remove in Phase 1 part 1b.
  */
 @Composable
 fun SelfCheckScreen() {

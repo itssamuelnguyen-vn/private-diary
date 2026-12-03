@@ -9,9 +9,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 /**
- * Giai đoạn 0 (SPEC 11.1): chứng minh noise-java bắt tay `Noise_XX_25519_ChaChaPoly_BLAKE2b` thành công
- * giữa 2 instance trong bộ nhớ. Framing, state machine, ghim khoá, SAS thuộc Giai đoạn 6.
- * Khoá tĩnh và khoá tạm sinh ngẫu nhiên mỗi lần chạy (noise-java dùng SecureRandom).
+ * Phase 0 (SPEC 11.1): proves noise-java completes a `Noise_XX_25519_ChaChaPoly_BLAKE2b` handshake
+ * between 2 in-memory instances. Framing, state machine, key pinning and SAS belong to Phase 6.
+ * Static and ephemeral keys are random on every run (noise-java uses SecureRandom).
  */
 class NoiseXxHandshakeTest {
 
@@ -30,16 +30,16 @@ class NoiseXxHandshakeTest {
         assertEquals(HandshakeState.SPLIT, phone.action)
         assertEquals(HandshakeState.SPLIT, laptop.action)
 
-        // Hai bên có cùng handshake hash (dùng cho mã SAS ở Giai đoạn 6).
+        // Both sides share the same handshake hash (used for the SAS code in Phase 6).
         assertContentEquals(phone.handshakeHash, laptop.handshakeHash)
-        // Mỗi bên nhận đúng khoá tĩnh của bên kia (dùng cho ghim khoá ở Giai đoạn 6).
+        // Each side receives the other's static key (used for key pinning in Phase 6).
         assertContentEquals(laptopStatic, remoteKeyOf(phone))
         assertContentEquals(phoneStatic, remoteKeyOf(laptop))
 
         val phoneCs = phone.split()
         val laptopCs = laptop.split()
-        assertRoundTrip(phoneCs, laptopCs, "HELLO từ điện thoại")
-        assertRoundTrip(laptopCs, phoneCs, "OFFER từ laptop")
+        assertRoundTrip(phoneCs, laptopCs, "HELLO from the phone")
+        assertRoundTrip(laptopCs, phoneCs, "OFFER from the laptop")
     }
 
     @Test
@@ -48,7 +48,7 @@ class NoiseXxHandshakeTest {
         val phone = newState(HandshakeState.INITIATOR, "PrivateDiary-sync-v0")
 
         transfer(from = phone, to = laptop)
-        // Tin thứ hai mang khoá tĩnh đã mã hoá với khoá phụ thuộc prologue: bên kia phải từ chối.
+        // The second message carries the static key encrypted under a prologue-dependent key: it must be rejected.
         assertFailsWith<BadPaddingException> { transfer(from = laptop, to = phone) }
     }
 

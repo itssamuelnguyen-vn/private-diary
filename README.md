@@ -1,42 +1,63 @@
-# PrivateDiary (tên tạm)
+# Nhật Ký
 
-App nhật ký cá nhân chạy offline, mã hoá toàn bộ dữ liệu. Đặc tả đầy đủ: [docs/SPEC.md](docs/SPEC.md).
-Hướng dẫn cho Claude Code: [CLAUDE.md](CLAUDE.md).
+Offline personal diary app with all data encrypted. Full specification (Vietnamese): [docs/SPEC.md](docs/SPEC.md).
+Instructions for Claude Code: [CLAUDE.md](CLAUDE.md).
 
-Trạng thái: **Giai đoạn 0** (khung dự án). App Android chỉ có màn hình tự kiểm tra thư viện; app desktop là cửa sổ trống.
+Display name: **Nhật Ký**. Internal names (Kotlin packages `app.privatediary.*`, data folders, file prefixes) stay
+unchanged.
 
-## Cấu trúc
+Status: **Phase 1** in progress (crypto core and keyfile done; onboarding and lock screen next). The Android app
+only shows a library self-check screen; the desktop app is an empty window.
 
-| Module | Nội dung |
+## Structure
+
+| Module | Content |
 | --- | --- |
-| `shared/` | Kotlin Multiplatform (Android + JVM): mã hoá, định dạng backup, giao thức đồng bộ |
-| `androidApp/` | App Android, hai flavor: `full` (có đồng bộ LAN) và `offline` (không có quyền mạng) |
-| `desktopApp/` | App Windows (Compose Desktop) |
+| `shared/` | Kotlin Multiplatform (Android + JVM): encryption, backup format, sync protocol |
+| `androidApp/` | Android app, two flavors: `full` (LAN sync) and `offline` (no network permission) |
+| `desktopApp/` | Windows app (Compose Desktop) |
 
 ## Build
 
-Mọi lệnh chạy phía Windows (JDK trong `D:\dev\android-sdk\jbr`). Không cần mở Android Studio hay emulator.
+Every command runs on the Windows side (JDK in `D:\dev\android-sdk\jbr`). Android Studio and emulators are never
+needed.
 
-- **APK:** trong VS Code bấm **Ctrl+Shift+B** (chạy `tool/build_apk.ps1`). Script build bản release của cả hai
-  flavor, kiểm tra căn trang 16 KB, rồi chép vào `build\apk\`:
-  - `privatediary-full-<phiên bản>-<yyyyMMdd-HHmm>.apk`: bản thường dùng
-  - `privatediary-offline-<phiên bản>-<yyyyMMdd-HHmm>.apk`: bản không có quyền mạng
+- **APK:** in VS Code press **Ctrl+Shift+B** (runs `tool/build_apk.ps1`). The script builds the release APK of both
+  flavors, checks 16 KB page alignment, then copies them to `build\apk\`:
+  - `privatediary-full-<version>-<yyyyMMdd-HHmm>.apk`: the regular build
+  - `privatediary-offline-<version>-<yyyyMMdd-HHmm>.apk`: the build without network permission
 
-  Chép một trong hai file sang điện thoại rồi mở để cài (cài đè được lên bản cũ cùng flavor).
-- **Kiểm tra:** `powershell -File tool/check.ps1` (tương đương `./gradlew check`: detekt, Android Lint, unit test,
-  kiểm tra quyền trong manifest).
-- **App desktop:** `.\gradlew.bat :desktopApp:run`.
-- **Test trên điện thoại** (chỉ khi cắm máy qua USB): `.\gradlew.bat :androidApp:connectedFullDebugAndroidTest`.
+  Copy one of them to the phone and open it to install (it installs over an older build of the same flavor).
+- **Checks:** `powershell -File tool/check.ps1` (same as `./gradlew check`: detekt, Android Lint, unit tests,
+  manifest permission check).
+- **Desktop app:** `.\gradlew.bat :desktopApp:run`.
+- **Tests on the phone** (only with a phone plugged in over USB):
+  `.\gradlew.bat :androidApp:connectedFullDebugAndroidTest`. This installs a debug build and uninstalls the app
+  afterwards.
 
-Lần build đầu cần file `local.properties` (không commit) ở gốc repo:
+The first build needs a `local.properties` file (never committed) at the repo root:
 
 ```properties
 sdk.dir=C\:\\Users\\Sammy\\AppData\\Local\\Android\\sdk
 ```
 
-## Chuỗi cung ứng
+`compileSdk` is 37.1 (required by Compose 1.13, see SPEC 1.4). Install it once with
+`sdkmanager --channel=1 platforms/android-37.1`.
 
-- Phiên bản mọi thư viện nằm trong `gradle/libs.versions.toml`.
-- Gradle kiểm tra checksum từng thư viện theo `gradle/verification-metadata.xml`. Khi thêm/đổi thư viện, chạy lại:
-  `.\gradlew.bat --write-verification-metadata sha256 check :androidApp:assembleFullRelease :androidApp:assembleOfflineRelease`
-  rồi xem kỹ phần thay đổi của file đó trước khi commit.
+## CI
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on Windows for every pull request to `main`:
+
+- `check`: `gradlew check` plus Gradle wrapper validation and dependency verification.
+- `apk`: builds the `full` and `offline` release APKs and runs `tool/verify_16kb.ps1` on both.
+
+Both checks are required by the `protect-main` ruleset. Instrumented tests need a phone and do not run on CI.
+
+## Supply chain
+
+- Every library version lives in `gradle/libs.versions.toml`.
+- Gradle verifies each library's checksum against `gradle/verification-metadata.xml`. After adding or changing a
+  library, regenerate it with a refreshed cache (otherwise parent POMs and BOMs already in the cache are missed and
+  CI fails):
+  `.\gradlew.bat --write-verification-metadata sha256 --refresh-dependencies check :androidApp:assembleFullRelease :androidApp:assembleOfflineRelease :androidApp:assembleFullDebugAndroidTest`
+  then review the diff of that file before committing: entries may be added, existing checksums must never change.

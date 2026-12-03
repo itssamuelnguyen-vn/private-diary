@@ -9,22 +9,22 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Giai đoạn 0 (SPEC 11.1): chạy trên máy thật khi có điện thoại cắm vào
- * (`.\gradlew.bat connectedFullDebugAndroidTest`). Không dùng emulator.
+ * Phase 0 (SPEC 11.1): runs on a real device when a phone is plugged in
+ * (`.\gradlew.bat connectedFullDebugAndroidTest`). No emulator.
  */
 @RunWith(AndroidJUnit4::class)
 class NativeLibsInstrumentedTest {
 
     @Test
     fun lazysodiumRunsOnAndroid() {
-        assertNull(SodiumSelfCheck.run(), "bước libsodium bị lỗi")
+        assertNull(SodiumSelfCheck.run(), "libsodium step failed")
     }
 
     @Test
     fun sqlcipherHasFts5() {
         val r = SqlCipherSelfCheck.run()
-        assertTrue(r.cipherVersion.isNotEmpty(), "không đọc được cipher_version")
-        assertTrue(r.hasFts5CompileOption, "PRAGMA compile_options không có ENABLE_FTS5")
-        assertTrue(r.fts5TableWorks, "FTS5 remove_diacritics: 'nhat ky' phải tìm ra 'nhật ký'")
+        assertTrue(r.cipherVersion.isNotEmpty(), "could not read cipher_version")
+        assertTrue(r.hasFts5CompileOption, "PRAGMA compile_options lacks ENABLE_FTS5")
+        assertTrue(r.fts5TableWorks, "FTS5 remove_diacritics: 'nhat ky' must find 'nhật ký'")
     }
 }
