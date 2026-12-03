@@ -1,0 +1,65 @@
+package app.privatediary.ui
+
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.ComposeNavigator
+import app.privatediary.security.SessionManager
+
+/**
+ * Destinations usable without an open session. Every other destination is protected (review finding 6: fail
+ * closed, so a screen added later is protected without anyone remembering to list it).
+ */
+private fun NavDestination.isPublic() =
+    hasRoute(Intro::class) || hasRoute(CreatePassword::class) || hasRoute(ShowRecoveryKey::class) ||
+        hasRoute(ConfirmRecoveryKey::class) || hasRoute(Lock::class) || hasRoute(RecoveryUnlock::class)
+
+internal fun NavDestination.isProtected() = this !is NavGraph && !isPublic()
+
+internal fun NavHostController.goTo(route: Any) = navigate(route) { popUpTo(graph.id) { inclusive = true } }
+
+/**
+ * SPEC 6.6 "when locking: clear the back stack, back to the lock screen" (review finding 6), run from the
+ * [SessionManager] lock listener, NOT from composition: Compose pauses recomposition while the Activity is stopped,
+ * so a lock in the background (timeout, screen off) would otherwise do nothing until the app returns.
+ */
+@Composable
+internal fun LeaveProtectedScreensOnLock(nav: NavHostController, session: SessionManager) {
+    DisposableEffect(nav, session) {
+        val main = Handler(Looper.getMainLooper())
+        val leave = Runnable { leaveProtectedScreens(nav) }
+        val listener: () -> Unit = {
+            if (Looper.myLooper() == Looper.getMainLooper()) leave.run() else main.post(leave)
+        }
+        session.addLockListener(listener)
+        onDispose {
+            session.removeLockListener(listener)
+            main.removeCallbacks(leave)
+        }
+    }
+}
+
+/**
+ * If any entry of the back stack (not only the current one) is protected, replace the whole stack with [Lock] and
+ * finish the pop at once: the popped entries are DESTROYED and their ViewModels cleared now, even in the background.
+ * Their composables are disposed when composition resumes, before the first frame is drawn, and [Protected] draws
+ * nothing while locked.
+ */
+internal fun leaveProtectedScreens(nav: NavHostController) {
+    val before = nav.screenEntries()
+    if (before.none { it.destination.isProtected() }) return
+    nav.goTo(Lock)
+    val after = nav.screenEntries().map { it.id }.toSet()
+    val composeNavigator = nav.navigatorProvider.getNavigator(ComposeNavigator::class.java)
+    before.filter { it.id !in after }.forEach(composeNavigator::onTransitionComplete)
+}
+
+/** The back stack of screens (every destination of this app is a composable), through public API. */
+internal fun NavHostController.screenEntries(): List<NavBackStackEntry> =
+    navigatorProvider.getNavigator(ComposeNavigator::class.java).backStack.value

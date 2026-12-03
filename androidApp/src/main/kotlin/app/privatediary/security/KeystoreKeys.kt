@@ -4,7 +4,6 @@ import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
-import android.security.keystore.StrongBoxUnavailableException
 import android.security.keystore.UserNotAuthenticatedException
 import app.privatediary.shared.crypto.Dek
 import app.privatediary.shared.crypto.KeyWrapAd
@@ -31,6 +30,9 @@ sealed class BiometricKeyException(message: String, cause: Throwable? = null) : 
         BiometricKeyException("Bio slot authentication failed", cause)
 
     class KeyMissing : BiometricKeyException("Biometric key missing")
+
+    /** Any other Keystore failure: drop to the password, never loop on BiometricPrompt. */
+    class Failed(cause: Throwable? = null) : BiometricKeyException("Keystore operation failed", cause)
 }
 
 /**
@@ -44,32 +46,27 @@ sealed class BiometricKeyException(message: String, cause: Throwable? = null) : 
 class KeystoreKeys internal constructor(
     private val alias: String,
     private val keySpec: (alias: String, strongBox: Boolean) -> KeyGenParameterSpec,
-) {
+    private val generator: (KeyGenParameterSpec) -> Unit = ::generateInKeystore,
+) : BiometricKeys {
     private val keyStore: KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
 
     fun hasKey(): Boolean = keyStore.containsAlias(alias)
 
     /** Replaces any existing key. Returns true if StrongBox backs the key, false after falling back. */
-    fun createKey(): Boolean {
+    override fun createKey(): Boolean {
         deleteKey()
-        return try {
-            generate(strongBox = true)
-            true
-        } catch (ignored: StrongBoxUnavailableException) {
-            generate(strongBox = false)
-            false
-        }
+        return generateWithStrongBoxFallback { strongBox -> generator(keySpec(alias, strongBox)) }
     }
 
-    fun deleteKey() {
+    override fun deleteKey() {
         if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
     }
 
     /** Cipher to authorize with BiometricPrompt before [wrapDek]. */
-    fun encryptCipher(): Cipher = initCipher { cipher, key -> cipher.init(Cipher.ENCRYPT_MODE, key) }
+    override fun encryptCipher(): Cipher = initCipher { cipher, key -> cipher.init(Cipher.ENCRYPT_MODE, key) }
 
     /** Cipher to authorize with BiometricPrompt before [unwrapDek]. */
-    fun decryptCipher(slot: BioSlot): Cipher {
+    override fun decryptCipher(slot: BioSlot): Cipher {
         require(slot.alias == alias) { "bio slot belongs to another key alias" }
         return initCipher { cipher, key ->
             cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, slot.iv))
@@ -77,14 +74,14 @@ class KeystoreKeys internal constructor(
     }
 
     /** Wraps [dek] with an authorized encrypt [cipher]; the IV comes from the Keystore. */
-    fun wrapDek(cipher: Cipher, dek: ByteArray): BioSlot {
+    override fun wrapDek(cipher: Cipher, dek: ByteArray): BioSlot {
         require(dek.size == Dek.SIZE_BYTES) { "wrong DEK size" }
         val ciphertext = finish(cipher, dek)
         return BioSlot(alias, cipher.iv, ciphertext)
     }
 
     /** Unwraps the DEK with an authorized decrypt [cipher]. The caller must wipe the result after use. */
-    fun unwrapDek(cipher: Cipher, slot: BioSlot): ByteArray {
+    override fun unwrapDek(cipher: Cipher, slot: BioSlot): ByteArray {
         val dek = finish(cipher, slot.ciphertext)
         if (dek.size != Dek.SIZE_BYTES) {
             dek.fill(0)
@@ -99,8 +96,7 @@ class KeystoreKeys internal constructor(
     } catch (e: AEADBadTagException) {
         throw BiometricKeyException.AuthenticationFailed(e)
     } catch (e: IllegalBlockSizeException) {
-        // The Keystore reports a missing per-use authentication this way (KeyStoreException as the cause).
-        throw BiometricKeyException.NotAuthenticated(e)
+        throw classifyDoFinalError(e)
     }
 
     private fun initCipher(init: (Cipher, SecretKey) -> Unit): Cipher {
@@ -112,17 +108,10 @@ class KeystoreKeys internal constructor(
             throw when (e) {
                 is KeyPermanentlyInvalidatedException -> BiometricKeyException.KeyInvalidated(e)
                 is UserNotAuthenticatedException -> BiometricKeyException.NotAuthenticated(e)
-                else -> e
+                else -> BiometricKeyException.Failed(e) // review finding 1: drop to the password, never crash
             }
         }
         return cipher
-    }
-
-    private fun generate(strongBox: Boolean) {
-        KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE).run {
-            init(keySpec(alias, strongBox))
-            generateKey()
-        }
     }
 
     companion object {
@@ -133,6 +122,13 @@ class KeystoreKeys internal constructor(
         private const val GCM_TAG_BITS = 128
 
         fun production(): KeystoreKeys = KeystoreKeys(ALIAS, ::productionSpec)
+
+        internal fun generateInKeystore(spec: KeyGenParameterSpec) {
+            KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE).run {
+                init(spec)
+                generateKey()
+            }
+        }
 
         /** The SPEC 6.3 key: strong biometric for every use, invalidated by a new enrollment, StrongBox if present. */
         internal fun productionSpec(alias: String, strongBox: Boolean): KeyGenParameterSpec =

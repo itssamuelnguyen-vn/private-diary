@@ -1,0 +1,82 @@
+package app.privatediary.ui.home
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.activity.compose.LocalActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import app.privatediary.R
+import app.privatediary.domain.BiometricInteractor
+import app.privatediary.security.BiometricUnlock
+import app.privatediary.ui.UiTags
+import app.privatediary.ui.components.ErrorText
+import app.privatediary.ui.components.Screen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * TEMPORARY phase 1 home: the diary comes in phase 2. Lock now, change password (phase 1 "done when"), and the
+ * fingerprint switch (needed to enable it again after a new fingerprint invalidated the key, SPEC 6.3). Turning it
+ * on opens the password check first (review finding 2).
+ */
+@Composable
+fun HomeScreen(
+    bio: BiometricInteractor,
+    onLock: () -> Unit,
+    onChangePassword: () -> Unit,
+    onEnableBio: () -> Unit,
+) {
+    val activity = LocalActivity.current
+    val scope = rememberCoroutineScope()
+    var bioEnabled by remember { mutableStateOf<Boolean?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val bioAvailable = activity != null && BiometricUnlock.isStrongAvailable(activity)
+    LaunchedEffect(Unit) { bioEnabled = withContext(Dispatchers.IO) { bio.isEnabled() } }
+
+    Screen(stringResource(R.string.home_title), tag = UiTags.HOME) {
+        Text(stringResource(R.string.home_body))
+        Button(onClick = onLock, modifier = Modifier.fillMaxWidth().testTag(UiTags.HOME_LOCK)) {
+            Text(stringResource(R.string.home_lock))
+        }
+        OutlinedButton(
+            onClick = onChangePassword,
+            modifier = Modifier.fillMaxWidth().testTag(UiTags.HOME_CHANGE_PASSWORD),
+        ) {
+            Text(stringResource(R.string.home_change_password))
+        }
+        val enabled = bioEnabled
+        if (bioAvailable && enabled != null) {
+            OutlinedButton(
+                onClick = {
+                    if (enabled) {
+                        // Turning it off needs no password: it only takes a credential away.
+                        busy = true
+                        error = null
+                        scope.launch {
+                            error = withContext(Dispatchers.IO) { bio.disable() }
+                            bioEnabled = withContext(Dispatchers.IO) { bio.isEnabled() }
+                            busy = false
+                        }
+                    } else {
+                        onEnableBio() // the current password first (review finding 2)
+                    }
+                },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth().testTag(UiTags.HOME_BIO_TOGGLE),
+            ) { Text(stringResource(if (enabled) R.string.home_bio_disable else R.string.home_bio_enable)) }
+        }
+        error?.let { ErrorText(stringResource(R.string.home_bio_disable_failed, it), UiTags.BIO_ERROR) }
+    }
+}

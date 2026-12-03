@@ -13,6 +13,17 @@ style:
         reason: 'Use libsodium randombytes_buf (SPEC 6.1, 6.7).'
       - value: 'kotlin.random.Random'
         reason: 'Use libsodium randombytes_buf (SPEC 6.1, 6.7).'
+      # SPEC 9.1 (T2): every dialog/popup window needs FLAG_SECURE. Use SecureAlertDialog (security/SecureUi.kt).
+      - value: 'androidx.compose.material3.AlertDialog'
+        reason: 'Use SecureAlertDialog: FLAG_SECURE and no autofill on the dialog window (SPEC 9.1).'
+      - value: 'androidx.compose.material3.BasicAlertDialog'
+        reason: 'Use SecureAlertDialog: FLAG_SECURE and no autofill on the dialog window (SPEC 9.1).'
+      - value: 'androidx.compose.ui.window.Dialog'
+        reason: 'Dialogs need SecureFlagPolicy.SecureOn; add a secure wrapper in security/SecureUi.kt (SPEC 9.1).'
+      - value: 'androidx.compose.material3.ModalBottomSheet'
+        reason: 'Bottom sheets are windows too; add a secure wrapper in security/SecureUi.kt (SPEC 9.1).'
+      - value: 'androidx.compose.ui.window.Popup'
+        reason: 'Popups are windows too; add a secure wrapper in security/SecureUi.kt (SPEC 9.1).'
 
 naming:
   FunctionNaming:

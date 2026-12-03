@@ -5,6 +5,8 @@ import org.w3c.dom.Element
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    // Type-safe Navigation Compose routes.
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -50,6 +52,10 @@ android {
 
     buildFeatures { compose = true }
 
+    testOptions {
+        unitTests.all { it.useJUnit() }
+    }
+
     lint {
         abortOnError = true
         warningsAsErrors = true
@@ -67,14 +73,32 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.process)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.zxcvbn)
+    implementation(libs.koin.android)
+    implementation(libs.koin.compose)
+    implementation(libs.kotlinx.serialization.json)
 
-    // Phase 0 only uses it to prove SQLCipher has FTS5; Room comes in phase 2.
+    // Room comes in phase 2; the phase 0 FTS5 check now lives in androidTest.
     implementation(libs.sqlcipher.android)
     implementation(libs.androidx.sqlite)
 
+    testImplementation(libs.junit)
+    testImplementation(kotlin("test-junit"))
+    testImplementation(libs.kotlinx.coroutines.test)
+
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(kotlin("test"))
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
 
 // ---------------------------------------------------------------------------------------------
