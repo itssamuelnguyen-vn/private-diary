@@ -1,5 +1,6 @@
 package app.privatediary.data
 
+import androidx.paging.PagingSource
 import androidx.room.withTransaction
 import app.privatediary.data.db.EntryEntity
 import app.privatediary.data.db.EntrySummary
@@ -50,6 +51,10 @@ private const val MIN_MOOD = 1
 private const val MAX_MOOD = 5
 private const val SECONDS_PER_MINUTE = 60
 
+private fun checkMood(mood: Int?) {
+    require(mood == null || mood in MIN_MOOD..MAX_MOOD) { "mood is 1..5 or none" }
+}
+
 /**
  * Entries (SPEC 3, 4.4, 4.11). Every call runs on IO through [DatabaseHolder] and fails with
  * `SessionLockedException` while the app is locked. Nothing here logs titles, bodies or tags.
@@ -59,13 +64,16 @@ class EntryRepository(
     private val clock: () -> Long = System::currentTimeMillis,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     private val newId: () -> String = { Uuid7.generate(clock()) },
-) {
-    suspend fun create(
-        title: String = "",
-        body: String = "",
-        entryDate: LocalDate? = null,
-        mood: Int? = null,
-        isFavorite: Boolean = false,
+) : EntryStore {
+    override fun timeline(filter: TimelineFilter): PagingSource<Int, EntrySummary> =
+        holder.openBlocking().entryDao().timeline(filter.favoritesOnly, filter.tagId)
+
+    override suspend fun create(
+        title: String,
+        body: String,
+        entryDate: LocalDate?,
+        mood: Int?,
+        isFavorite: Boolean,
     ): EntryEntity {
         checkMood(mood)
         val now = clock()
@@ -78,10 +86,10 @@ class EntryRepository(
         return entry
     }
 
-    suspend fun get(id: String): EntryEntity? = holder.withDb { it.entryDao().get(id) }
+    override suspend fun get(id: String): EntryEntity? = holder.withDb { it.entryDao().get(id) }
 
     /** Saves an editor's state: bumps `version` and `updated_at`, recounts the words (SPEC 3.2). */
-    suspend fun save(draft: EntryDraft) {
+    override suspend fun save(draft: EntryDraft) {
         checkMood(draft.mood)
         LocalDate.parse(draft.entryDate) // 'YYYY-MM-DD' only
         holder.withDb { db ->
@@ -112,18 +120,22 @@ class EntryRepository(
         }
     }
 
-    suspend fun moveToTrash(id: String) {
+    override suspend fun setFavorite(id: String, favorite: Boolean) {
+        holder.withDb { it.entryDao().setFavorite(id, favorite, clock()) }
+    }
+
+    override suspend fun moveToTrash(id: String) {
         holder.withDb { it.trashDao().moveToTrash(id, clock()) }
     }
 
-    suspend fun restore(id: String) {
+    override suspend fun restore(id: String) {
         holder.withDb { it.trashDao().restore(id) }
     }
 
-    suspend fun trash(): List<EntrySummary> = holder.withDb { it.trashDao().trash() }
+    override suspend fun trash(): List<EntrySummary> = holder.withDb { it.trashDao().trash() }
 
     /** Deletes an entry for good; only from the trash (its tags and attachments rows cascade). */
-    suspend fun deleteForever(id: String) {
+    override suspend fun deleteForever(id: String) {
         val deleted = holder.withDb { it.trashDao().deleteTrashed(id) }
         check(deleted == 1) { "only an entry in the trash can be deleted for good" }
     }
@@ -132,10 +144,6 @@ class EntryRepository(
     suspend fun search(text: String, limit: Int = DEFAULT_PAGE): List<EntrySummary> {
         val match = ftsMatch(text) ?: return emptyList()
         return holder.withDb { it.searchDao().search(match, limit) }
-    }
-
-    private fun checkMood(mood: Int?) {
-        require(mood == null || mood in MIN_MOOD..MAX_MOOD) { "mood is 1..5 or none" }
     }
 
     companion object {

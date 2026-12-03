@@ -6,6 +6,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import app.privatediary.data.DatabaseHolder
 import app.privatediary.data.EntryRepository
+import app.privatediary.data.EntryStore
+import app.privatediary.data.TagStore
 import app.privatediary.data.TagRepository
 import app.privatediary.data.installDataLayer
 import app.privatediary.domain.AutosaveRegistry
@@ -30,6 +32,7 @@ import app.privatediary.security.SessionManager
 import app.privatediary.shared.crypto.keyfile.KeyfileStore
 import kotlinx.coroutines.Dispatchers
 import org.koin.android.ext.koin.androidContext
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 /**
@@ -46,8 +49,8 @@ val appModule = module {
     // Phase 2a data layer: autosave flush, then close the database, before the DEK is wiped (SPEC 6.6).
     single { AutosaveRegistry() }
     single { DatabaseHolder(androidContext(), get()).also { installDataLayer(get(), get(), it) } }
-    single { EntryRepository(get()) }
-    single { TagRepository(get()) }
+    single { EntryRepository(get()) } bind EntryStore::class
+    single { TagRepository(get()) } bind TagStore::class
     single<MonotonicClock> { AndroidMonotonicClock(androidContext()) }
     single<AttemptStore> { DataStoreAttemptStore(androidContext().unlockAttempts) }
     single { FailedAttempts(get(), get()) }

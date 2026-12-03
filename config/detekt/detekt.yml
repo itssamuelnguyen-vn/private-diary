@@ -18,6 +18,8 @@ style:
         reason: 'Use SecureAlertDialog: FLAG_SECURE and no autofill on the dialog window (SPEC 9.1).'
       - value: 'androidx.compose.material3.BasicAlertDialog'
         reason: 'Use SecureAlertDialog: FLAG_SECURE and no autofill on the dialog window (SPEC 9.1).'
+      - value: 'androidx.compose.material3.DatePickerDialog'
+        reason: 'Use SecureDatePickerDialog: FLAG_SECURE and no autofill on the dialog window (SPEC 9.1).'
       - value: 'androidx.compose.ui.window.Dialog'
         reason: 'Dialogs need SecureFlagPolicy.SecureOn; add a secure wrapper in security/SecureUi.kt (SPEC 9.1).'
       - value: 'androidx.compose.material3.ModalBottomSheet'

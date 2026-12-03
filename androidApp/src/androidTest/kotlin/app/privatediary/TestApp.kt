@@ -7,6 +7,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import app.privatediary.domain.KeyCrypto
 import app.privatediary.domain.SodiumKeyCrypto
@@ -101,3 +103,10 @@ fun ComposeTestRule.waitForTag(tag: String, timeoutMs: Long = 15_000) {
 
 fun ComposeTestRule.textOfTag(tag: String): String =
     onAllNodesWithTag(tag).fetchSemanticsNodes().single().config[SemanticsProperties.Text].joinToString("")
+
+/** After an unlock the app shows the timeline (phase 2b); lock, change password and fingerprint are in Settings. */
+fun ComposeTestRule.openSettings(timeoutMs: Long = 30_000) {
+    waitForTag(app.privatediary.ui.UiTags.TAB_SETTINGS, timeoutMs)
+    onNodeWithTag(app.privatediary.ui.UiTags.TAB_SETTINGS).performClick()
+    waitForTag(app.privatediary.ui.UiTags.HOME)
+}

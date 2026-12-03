@@ -1,0 +1,64 @@
+package app.privatediary.data
+
+import androidx.paging.PagingSource
+import app.privatediary.data.db.EntryEntity
+import app.privatediary.data.db.EntrySummary
+import app.privatediary.data.db.TagEntity
+import java.time.LocalDate
+
+/** Timeline filters (SPEC 4.3). "With photos" comes with photos in phase 3. */
+data class TimelineFilter(val favoritesOnly: Boolean = false, val tagId: String? = null)
+
+/**
+ * What the UI needs from the entries (SPEC 4.3-4.5, 4.11). Implemented by [EntryRepository] (SQLCipher); an
+ * interface so the screens can be tested on the JVM, where SQLCipher's native library is not available.
+ */
+interface EntryStore {
+    /** Called on an IO thread by Paging; throws `SessionLockedException` while locked. */
+    fun timeline(filter: TimelineFilter): PagingSource<Int, EntrySummary>
+
+    suspend fun create(
+        title: String = "",
+        body: String = "",
+        entryDate: LocalDate? = null,
+        mood: Int? = null,
+        isFavorite: Boolean = false,
+    ): EntryEntity
+
+    suspend fun get(id: String): EntryEntity?
+
+    suspend fun save(draft: EntryDraft)
+
+    suspend fun setFavorite(id: String, favorite: Boolean)
+
+    suspend fun moveToTrash(id: String)
+
+    suspend fun restore(id: String)
+
+    suspend fun trash(): List<EntrySummary>
+
+    suspend fun deleteForever(id: String)
+}
+
+/** Tags (SPEC 4.10). Implemented by [TagRepository]. */
+interface TagStore {
+    suspend fun all(): List<TagEntity>
+
+    suspend fun getOrCreate(name: String, color: Int? = null): TagEntity
+
+    suspend fun attach(entryId: String, tagId: String)
+
+    suspend fun detach(entryId: String, tagId: String)
+
+    suspend fun tagsOf(entryId: String): List<TagEntity>
+
+    /** False if another tag already has this name (ignoring case). */
+    suspend fun rename(id: String, name: String): Boolean
+
+    suspend fun setColor(id: String, color: Int?)
+
+    /** Every entry of [fromId] gets [intoId]; then [fromId] is deleted. */
+    suspend fun merge(fromId: String, intoId: String)
+
+    suspend fun delete(id: String)
+}

@@ -10,6 +10,8 @@ import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.OutlinedSecureTextField
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -111,6 +113,36 @@ fun RecoveryKeyField(
                 keyboardType = KeyboardType.Ascii,
                 imeAction = ImeAction.Next,
             ),
+            onKeyboardAction = onKeyboardAction,
+        )
+    }
+}
+
+/**
+ * Diary text input (SPEC 4.4, 9.1): no keyboard learning (Gboard incognito), suggestions allowed. [state] must come
+ * from `remember { TextFieldState() }` or a ViewModel, never saveable state: the content lives in the database.
+ */
+@Composable
+fun ContentTextField(
+    state: TextFieldState,
+    tag: String,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    placeholder: String? = null,
+    singleLine: Boolean = false,
+    textStyle: TextStyle = TextStyle.Default,
+    imeAction: ImeAction = ImeAction.Default,
+    onKeyboardAction: KeyboardActionHandler? = null,
+) {
+    NoPersonalizedLearning {
+        OutlinedTextField(
+            state = state,
+            modifier = modifier.testTag(tag),
+            label = label?.let { { Text(it) } },
+            placeholder = placeholder?.let { { Text(it) } },
+            textStyle = textStyle,
+            lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = imeAction),
             onKeyboardAction = onKeyboardAction,
         )
     }

@@ -5,7 +5,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.toRoute
+import app.privatediary.data.EntryStore
+import app.privatediary.data.TagStore
+import app.privatediary.domain.AutosaveRegistry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -21,7 +26,18 @@ import app.privatediary.security.BiometricUnlock
 import app.privatediary.security.MonotonicClock
 import app.privatediary.security.SessionManager
 import app.privatediary.security.SessionState
-import app.privatediary.ui.home.HomeScreen
+import app.privatediary.ui.editor.EditorScreen
+import app.privatediary.ui.editor.EditorViewModel
+import app.privatediary.ui.entry.EntryScreen
+import app.privatediary.ui.entry.EntryViewModel
+import app.privatediary.ui.main.MainScaffold
+import app.privatediary.ui.settings.SettingsScreen
+import app.privatediary.ui.tags.TagsScreen
+import app.privatediary.ui.tags.TagsViewModel
+import app.privatediary.ui.timeline.TimelineScreen
+import app.privatediary.ui.timeline.TimelineViewModel
+import app.privatediary.ui.trash.TrashScreen
+import app.privatediary.ui.trash.TrashViewModel
 import app.privatediary.ui.lock.LockScreen
 import app.privatediary.ui.lock.LockViewModel
 import app.privatediary.ui.lock.RecoveryUnlockScreen
@@ -48,6 +64,12 @@ import org.koin.compose.koinInject
 @Serializable internal data object Home
 @Serializable internal data object ChangePassword
 @Serializable internal data object EnableBiometricSettings
+@Serializable internal data class EntryView(val id: String)
+
+/** [id] null: a new entry. Only the id is ever in a route or saved state, never content (SPEC 4.4). */
+@Serializable internal data class Editor(val id: String? = null)
+@Serializable internal data object Tags
+@Serializable internal data object Trash
 
 /** The services the screens need, resolved once from Koin. */
 private class Deps(
@@ -57,12 +79,18 @@ private class Deps(
     val bio: BiometricInteractor,
     val policy: PasswordPolicy,
     val clock: MonotonicClock,
+    val entries: EntryStore,
+    val tags: TagStore,
+    val autosave: AutosaveRegistry,
 )
 
 /** [nav] is a parameter only so the instrumented tests can inspect the back stack. */
 @Composable
 fun AppNavHost(nav: NavHostController = rememberNavController()) {
-    val deps = Deps(koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject())
+    val deps = Deps(
+        koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
+        koinInject(), koinInject(), koinInject(),
+    )
     val keyfiles = koinInject<KeyfileGateway>()
     // Not lifecycle-aware on purpose (finding 6): the state must be current even while the app is in the background.
     val state by deps.session.state.collectAsState()
@@ -146,14 +174,58 @@ private fun NavGraphBuilder.lockGraph(nav: NavHostController, deps: Deps) {
 private fun NavGraphBuilder.unlockedGraph(nav: NavHostController, deps: Deps, state: SessionState) {
     composable<Home> {
         Protected(state) {
-            HomeScreen(
-                deps.bio,
-                onLock = { deps.session.lock() },
-                onChangePassword = { nav.navigate(ChangePassword) },
-                onEnableBio = { nav.navigate(EnableBiometricSettings) },
+            val timelineVm = viewModel { TimelineViewModel(deps.entries, deps.tags) }
+            MainScaffold(
+                timeline = {
+                    TimelineScreen(
+                        timelineVm,
+                        onOpen = { nav.navigate(EntryView(it)) },
+                        onNew = { nav.navigate(Editor()) },
+                    )
+                },
+                settings = {
+                    SettingsScreen(
+                        deps.bio,
+                        onLock = { deps.session.lock() },
+                        onChangePassword = { nav.navigate(ChangePassword) },
+                        onEnableBio = { nav.navigate(EnableBiometricSettings) },
+                        onTags = { nav.navigate(Tags) },
+                        onTrash = { nav.navigate(Trash) },
+                    )
+                },
             )
         }
     }
+    composable<EntryView> { entry ->
+        Protected(state) {
+            val id = entry.toRoute<EntryView>().id
+            val vm = viewModel { EntryViewModel(id, deps.entries, deps.tags) }
+            EntryScreen(vm, onEdit = { nav.navigate(Editor(id)) }, onBack = { nav.popBackStack() })
+        }
+    }
+    composable<Editor> { entry ->
+        Protected(state) {
+            val id = entry.toRoute<Editor>().id
+            val vm = viewModel { EditorViewModel(id, deps.entries, deps.tags, deps.autosave, createSavedStateHandle()) }
+            EditorScreen(vm, onDone = { nav.popBackStack() })
+        }
+    }
+    composable<Tags> {
+        Protected(state) {
+            val vm = viewModel { TagsViewModel(deps.tags) }
+            TagsScreen(vm, onBack = { nav.popBackStack() })
+        }
+    }
+    composable<Trash> {
+        Protected(state) {
+            val vm = viewModel { TrashViewModel(deps.entries) }
+            TrashScreen(vm, onBack = { nav.popBackStack() })
+        }
+    }
+    unlockedSettingsGraph(nav, deps, state)
+}
+
+private fun NavGraphBuilder.unlockedSettingsGraph(nav: NavHostController, deps: Deps, state: SessionState) {
     composable<ChangePassword> {
         Protected(state) {
             val vm = viewModel { ChangePasswordViewModel(deps.unlock) }
