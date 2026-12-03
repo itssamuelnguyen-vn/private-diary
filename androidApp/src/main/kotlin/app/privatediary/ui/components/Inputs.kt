@@ -1,0 +1,127 @@
+package app.privatediary.ui.components
+
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.OutlinedSecureTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.PlatformTextInputMethodRequest
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+
+/**
+ * SPEC 9.1 (T4): adds `IME_FLAG_NO_PERSONALIZED_LEARNING` to every text input below, so the keyboard neither learns
+ * nor syncs what is typed (Gboard shows its incognito icon). With [noSuggestions] the field also asks for no
+ * suggestion strip (`TYPE_TEXT_FLAG_NO_SUGGESTIONS`).
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun NoPersonalizedLearning(noSuggestions: Boolean = false, content: @Composable () -> Unit) {
+    InterceptPlatformTextInput(
+        interceptor = { request, nextHandler ->
+            val modified = object : PlatformTextInputMethodRequest {
+                override fun createInputConnection(outAttributes: EditorInfo): InputConnection {
+                    val connection = request.createInputConnection(outAttributes)
+                    outAttributes.imeOptions = outAttributes.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                    if (noSuggestions) {
+                        val withoutAutoCorrect = outAttributes.inputType and InputType.TYPE_TEXT_FLAG_AUTO_CORRECT.inv()
+                        outAttributes.inputType = withoutAutoCorrect or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                    }
+                    return connection
+                }
+            }
+            nextHandler.startInputMethod(modified)
+        },
+        content = content,
+    )
+}
+
+/**
+ * Password input (SPEC 9.1): masked, password keyboard without suggestions or auto-correct, no learning.
+ * [state] must come from `remember { TextFieldState() }`, never `rememberTextFieldState()`/saveable state: the
+ * typed password must not end up in the saved instance state (SPEC 6.6).
+ */
+@Composable
+fun PasswordField(
+    state: TextFieldState,
+    label: String,
+    tag: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    imeAction: ImeAction = ImeAction.Done,
+    onKeyboardAction: KeyboardActionHandler? = null,
+) {
+    NoPersonalizedLearning(noSuggestions = true) {
+        OutlinedSecureTextField(
+            state = state,
+            modifier = modifier.fillMaxWidth().testTag(tag),
+            enabled = enabled,
+            label = { Text(label) },
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+                autoCorrectEnabled = false,
+                imeAction = imeAction,
+            ),
+            onKeyboardAction = onKeyboardAction,
+        )
+    }
+}
+
+/**
+ * Recovery key input (SPEC 6.2): capitals, monospace, no suggestions, no learning, never saved state.
+ *
+ * Review finding 5: a secure text field with visible text. The characters are shown (the user compares them with
+ * the paper copy), but Cut and Copy are disabled, in the menu and on a hardware keyboard, so the key never reaches
+ * the clipboard (SPEC 9.1). Paste still works. A secure field is single-line; the text scrolls horizontally.
+ */
+@Composable
+fun RecoveryKeyField(
+    state: TextFieldState,
+    label: String,
+    tag: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onKeyboardAction: KeyboardActionHandler? = null,
+) {
+    NoPersonalizedLearning(noSuggestions = true) {
+        OutlinedSecureTextField(
+            state = state,
+            modifier = modifier.fillMaxWidth().testTag(tag),
+            enabled = enabled,
+            label = { Text(label) },
+            textStyle = TextStyle(fontFamily = FontFamily.Monospace),
+            textObfuscationMode = TextObfuscationMode.Visible,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Characters,
+                autoCorrectEnabled = false,
+                keyboardType = KeyboardType.Ascii,
+                imeAction = ImeAction.Next,
+            ),
+            onKeyboardAction = onKeyboardAction,
+        )
+    }
+}
+
+/**
+ * Empties a secret input for good (review finding 4, SPEC 6.6). `clearText()` alone records the clear as an
+ * undoable edit, so Ctrl+Z (hardware keyboard or an IME undo key) would bring the secret back; the undo history is
+ * dropped as well.
+ */
+fun TextFieldState.clearSecret() {
+    clearText()
+    undoState.clearHistory()
+}

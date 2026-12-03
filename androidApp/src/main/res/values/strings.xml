@@ -3,14 +3,83 @@
     <!-- Display name is the same in every language. -->
     <string name="app_name" translatable="false">Nhật Ký</string>
 
-    <!-- Temporary Phase 0 self-check screen (removed in Phase 1). UI strings stay Vietnamese: default app language (SPEC 1.4). -->
-    <string name="selfcheck_title">Tự kiểm tra (Giai đoạn 0)</string>
-    <string name="selfcheck_running">Đang kiểm tra…</string>
-    <string name="selfcheck_sodium_ok">libsodium: đạt (XChaCha20-Poly1305, Argon2id)</string>
-    <string name="selfcheck_sodium_fail">libsodium: LỖI (%1$s)</string>
-    <string name="selfcheck_sqlcipher">SQLCipher %1$s, FTS5: %2$s</string>
-    <string name="selfcheck_sqlcipher_fail">SQLCipher: LỖI (%1$s)</string>
-    <string name="selfcheck_yes">có</string>
-    <string name="selfcheck_no">KHÔNG</string>
-    <string name="selfcheck_device">Android API %1$d, trang bộ nhớ %2$d KB</string>
+    <!-- Default app language is Vietnamese (SPEC 1.4); English is in values-en. -->
+    <string name="action_continue">Tiếp tục</string>
+    <string name="action_confirm">Xác nhận</string>
+    <string name="action_back">Quay lại</string>
+
+    <!-- Onboarding (SPEC 4.1) -->
+    <string name="intro_title">Chào mừng</string>
+    <string name="intro_body">Nhật ký chỉ nằm trên điện thoại này và luôn được mã hoá. Không có tài khoản, không có máy chủ, không có cloud.</string>
+    <string name="intro_warning">Quên mật khẩu và mất recovery key là mất dữ liệu vĩnh viễn: không ai, kể cả nhà phát triển, khôi phục được.</string>
+    <string name="create_password_title">Tạo mật khẩu</string>
+    <string name="creating_keys">Đang tạo khoá…</string>
+    <string name="password">Mật khẩu</string>
+    <string name="password_new">Mật khẩu mới</string>
+    <string name="password_repeat">Nhập lại mật khẩu</string>
+    <string name="password_mismatch">Hai mật khẩu chưa giống nhau.</string>
+    <string name="password_tip">Gợi ý: dùng một cụm 4–6 từ mà chỉ bạn nghĩ ra, ví dụ ghép các từ không liên quan với nhau.</string>
+    <string name="strength_empty">Tối thiểu 10 ký tự.</string>
+    <string name="strength_too_short">Quá ngắn: cần tối thiểu 10 ký tự.</string>
+    <string name="strength_weak">Còn yếu: thêm từ hoặc ký tự khó đoán.</string>
+    <string name="strength_ok">Đủ mạnh.</string>
+    <string name="strength_strong">Rất mạnh.</string>
+    <string name="recovery_title">Recovery key</string>
+    <string name="recovery_reminder">Chép tay ra giấy và cất ở nơi an toàn. Không chụp ảnh, không lưu trên điện thoại này.</string>
+    <string name="recovery_loss_warning">Đây là cách duy nhất mở nhật ký khi quên mật khẩu. Recovery key chỉ hiện một lần.</string>
+    <string name="recovery_written">Tôi đã chép xong</string>
+    <string name="confirm_title">Kiểm tra lại</string>
+    <string name="confirm_body">Nhập lại hai nhóm dưới đây từ bản bạn vừa chép.</string>
+    <string name="confirm_group">Nhóm số %1$d</string>
+    <string name="confirm_mismatch">Không khớp. Xem lại bản đã chép.</string>
+    <string name="confirm_show_again">Xem lại recovery key</string>
+    <string name="bio_title">Mở khoá bằng vân tay</string>
+    <string name="bio_body">Bạn có thể mở nhật ký bằng vân tay thay vì gõ mật khẩu. Mật khẩu vẫn cần khi thêm vân tay mới vào máy. Mã PIN của điện thoại không mở được nhật ký.</string>
+    <string name="bio_enable">Bật vân tay</string>
+    <string name="bio_later">Để sau</string>
+    <string name="bio_enable_failed">Không bật được vân tay trên máy này.</string>
+    <string name="recovery_hidden">Recovery key đã được ẩn vì màn hình tắt hoặc app chuyển sang nền. Nhập mật khẩu vừa tạo để xem lại.</string>
+    <string name="recovery_show_again">Hiện lại recovery key</string>
+    <string name="create_keys_failed">Không tạo được khoá trên máy này (mã lỗi: %1$s).</string>
+    <string name="confirm_save_failed">Không lưu được tệp khoá (mã lỗi: %1$s).</string>
+    <string name="bio_prompt_title">Mở Nhật Ký</string>
+    <string name="bio_use_password">Dùng mật khẩu</string>
+
+    <!-- Lock screen (SPEC 4.2): never any information about the diary. -->
+    <string name="lock_unlock">Mở khoá</string>
+    <string name="lock_wrong_password">Sai mật khẩu.</string>
+    <string name="lock_lockout">Nhập sai nhiều lần. Thử lại sau %1$d phút %2$02d giây.</string>
+    <string name="lock_keyfile_unreadable">Không đọc được tệp khoá của app.</string>
+    <string name="lock_bio_invalidated">Vân tay trên máy đã thay đổi. Nhập mật khẩu, rồi bật lại vân tay.</string>
+    <string name="lock_bio_failed">Không mở được bằng vân tay (mã lỗi: %1$s). Hãy nhập mật khẩu.</string>
+    <string name="lock_bio_disable">Tắt mở khoá bằng vân tay</string>
+    <string name="lock_bio_disabled">Đã tắt mở khoá bằng vân tay. Có thể bật lại sau khi mở khoá.</string>
+    <string name="lock_use_bio">Dùng vân tay</string>
+    <string name="lock_use_recovery">Dùng recovery key</string>
+    <string name="recovery_unlock_title">Mở bằng recovery key</string>
+    <string name="recovery_unlock_body">Nhập 14 nhóm ký tự đã chép. Khoảng trắng, dấu gạch và chữ hoa/thường không quan trọng.</string>
+    <string name="recovery_key">Recovery key</string>
+    <string name="recovery_typo">Recovery key gõ sai (thiếu ký tự hoặc sai nhóm kiểm tra).</string>
+    <string name="recovery_wrong">Recovery key này không mở được nhật ký trên máy này.</string>
+    <string name="recovery_failed">Không lưu được mật khẩu mới.</string>
+    <string name="recovery_interrupted">Đã đặt mật khẩu mới, nhưng app vừa bị khoá lại. Hãy mở khoá bằng mật khẩu mới.</string>
+    <string name="recovery_new_password">Đặt mật khẩu mới ngay:</string>
+
+    <!-- Temporary phase 1 home -->
+    <string name="home_title">Đã mở khoá</string>
+    <string name="home_body">Nhật ký sẽ có ở giai đoạn 2.</string>
+    <string name="home_lock">Khoá ngay</string>
+    <string name="home_change_password">Đổi mật khẩu</string>
+    <string name="home_bio_enable">Bật vân tay</string>
+    <string name="home_bio_disable">Tắt vân tay</string>
+    <string name="bio_reauth_title">Bật vân tay</string>
+    <string name="bio_reauth_body">Nhập mật khẩu hiện tại để bật mở khoá bằng vân tay. Lần nhập sai được tính như ở màn hình khoá.</string>
+    <string name="bio_reauth_submit">Tiếp tục với vân tay</string>
+    <string name="home_bio_disable_failed">Không tắt được vân tay (mã lỗi: %1$s).</string>
+    <string name="change_title">Đổi mật khẩu</string>
+    <string name="change_old">Mật khẩu hiện tại</string>
+    <string name="change_submit">Đổi mật khẩu</string>
+    <string name="change_done">Đã đổi mật khẩu.</string>
+    <string name="change_failed">Không lưu được mật khẩu mới.</string>
+    <string name="change_locked_out">Nhập sai nhiều lần. Thử lại sau %1$d giây.</string>
 </resources>
