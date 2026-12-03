@@ -28,15 +28,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -46,7 +43,7 @@ import app.privatediary.R
 import app.privatediary.security.SecureDatePickerDialog
 import app.privatediary.ui.UiTags
 import app.privatediary.ui.components.ContentTextField
-import com.mikepenz.markdown.m3.Markdown
+import app.privatediary.ui.components.MarkdownView
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -99,7 +96,7 @@ fun EditorScreen(vm: EditorViewModel, onDone: () -> Unit) {
                 if (!preview) MarkdownToolbar(vm.body)
             }
             if (preview) {
-                MarkdownPreview(vm.body.text.toString(), Modifier.weight(1f).fillMaxWidth())
+                MarkdownView(vm.body.text.toString(), Modifier.weight(1f).fillMaxWidth())
             } else {
                 ContentTextField(
                     vm.body,
@@ -251,16 +248,4 @@ private fun DatePick(current: LocalDate, onPicked: (LocalDate) -> Unit, onClose:
         },
         dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.action_cancel)) } },
     ) { DatePicker(state) }
-}
-
-/** Rendered Markdown (SPEC 4.5): Compose only, no WebView; links are shown but never opened (no network). */
-@Composable
-fun MarkdownPreview(text: String, modifier: Modifier = Modifier) {
-    CompositionLocalProvider(LocalUriHandler provides NoLinks) {
-        Column(modifier.verticalScroll(rememberScrollState())) { Markdown(content = text) }
-    }
-}
-
-private object NoLinks : UriHandler {
-    override fun openUri(uri: String) = Unit
 }

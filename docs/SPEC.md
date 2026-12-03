@@ -766,6 +766,7 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
 ### 9.3 Mã nguồn và chuỗi cung ứng
 
 - [ ] Version catalog + Gradle dependency verification (`verification-metadata.xml` có checksum) (T3)
+- [ ] (Giai đoạn 7) Robolectric chạy offline với file `android-all` khai báo qua Gradle để được kiểm tra checksum. Hiện Robolectric tự tải `android-all-instrumented` từ Maven lúc chạy test, ngoài `verification-metadata.xml` (T3)
 - [ ] Không dùng thư viện ngoài bảng mục 2.2
 - [ ] detekt + Android Lint (nhóm Security) chạy trong `./gradlew check`, không có cảnh báo bị bỏ qua không lý do
 - [ ] Tìm bằng grep toàn repo: không còn `Log.`, `println`, `printStackTrace` ở code nội dung; không còn các mục trong danh sách cấm 6.7

@@ -128,4 +128,5 @@
     <string name="tags_delete">Xoá</string>
     <string name="tags_delete_confirm">Xoá tag \"%1$s\"? Các bài viết vẫn giữ nguyên.</string>
     <string name="tags_name_taken">Đã có tag trùng tên này.</string>
+    <string name="markdown_remote_image">[ảnh ngoài: không tải]</string>
 </resources>

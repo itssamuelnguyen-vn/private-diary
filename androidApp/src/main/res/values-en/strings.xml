@@ -123,4 +123,5 @@
     <string name="tags_delete">Delete</string>
     <string name="tags_delete_confirm">Delete the tag \"%1$s\"? The entries stay.</string>
     <string name="tags_name_taken">Another tag already has this name.</string>
+    <string name="markdown_remote_image">[remote image: not loaded]</string>
 </resources>

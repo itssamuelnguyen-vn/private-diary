@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import app.privatediary.R
 import app.privatediary.security.SecureAlertDialog
 import app.privatediary.ui.UiTags
-import app.privatediary.ui.editor.MarkdownPreview
+import app.privatediary.ui.components.MarkdownView
 import app.privatediary.ui.editor.moodEmoji
 
 /** SPEC 4.5: rendered Markdown; Edit, Favourite, Delete (to the trash). No "share" (1.0); export in phase 3. */
@@ -58,7 +58,7 @@ fun EntryScreen(vm: EntryViewModel, onEdit: () -> Unit, onBack: () -> Unit) {
                 )
                 if (e.title.isNotBlank()) Text(e.title, style = MaterialTheme.typography.headlineSmall)
                 if (vm.tags.isNotEmpty()) Text(vm.tags.joinToString(" · ") { it.name })
-                MarkdownPreview(e.body, Modifier.weight(1f).fillMaxWidth())
+                MarkdownView(e.body, Modifier.weight(1f).fillMaxWidth())
             }
         }
     }
