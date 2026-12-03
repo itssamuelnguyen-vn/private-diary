@@ -8,6 +8,8 @@ package app.privatediary.shared.crypto
  * Implementations: lazysodium-android (androidMain) and lazysodium-java (jvmMain). Input sizes are checked by the
  * layers above before calling.
  */
+// TooManyFunctions: one function per libsodium function by design (SPEC 6.1); grows with the SPEC 6.1 list.
+@Suppress("TooManyFunctions")
 interface SodiumPrimitives {
     /** `randombytes_buf`. */
     fun randomBytes(size: Int): ByteArray
@@ -41,6 +43,18 @@ interface SodiumPrimitives {
 
     /** `sodium_memcmp` (constant time). Both arrays must have the same length. */
     fun memcmp(a: ByteArray, b: ByteArray): Boolean
+
+    /** `crypto_box_keypair` (X25519): fills [publicKey] and [secretKey]. */
+    fun boxKeypair(publicKey: ByteArray, secretKey: ByteArray)
+
+    /** `crypto_box_seal`: null when libsodium refuses the public key (e.g. a low-order point). */
+    fun boxSeal(message: ByteArray, recipientPublicKey: ByteArray): ByteArray?
+
+    /** `crypto_box_seal_open`: null when authentication fails. */
+    fun boxSealOpen(ciphertext: ByteArray, publicKey: ByteArray, secretKey: ByteArray): ByteArray?
+
+    /** `crypto_hash_sha256`. */
+    fun sha256(input: ByteArray): ByteArray
 }
 
 /** libsodium secretstream state (holds key material). [close] wipes it from memory. */

@@ -38,3 +38,6 @@ internal class CountingSodium(private val delegate: SodiumPrimitives = Sodium.pr
         return delegate.kdfDerive(outputBytes, subkeyId, context, key)
     }
 }
+
+internal fun hexBytes(s: String): ByteArray =
+    ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }

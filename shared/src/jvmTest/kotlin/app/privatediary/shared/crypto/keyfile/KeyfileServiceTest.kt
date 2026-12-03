@@ -165,9 +165,10 @@ class KeyfileServiceTest {
     @Test
     fun resetPasswordAfterRecoveryUnlock() {
         val s = setup()
-        val dek = service.unlockWithRecoveryKey(s.created.keyfile, s.created.recoveryKey)
         val newPassword = randomText()
-        val reset = Password.fromChars(newPassword).use { service.resetPassword(s.created.keyfile, dek, it) }
+        val reset = Password.fromChars(newPassword).use {
+            service.resetPassword(s.created.keyfile, s.created.recoveryKey, it)
+        }
         assertContentEquals(s.created.dek, unlockPass(reset, newPassword))
         assertFailsWith<CryptoException.WrongPassword> { unlockPass(reset, s.password) }
     }
@@ -175,7 +176,7 @@ class KeyfileServiceTest {
     @Test
     fun rotatingRecoveryKeyInvalidatesOldKeyOnly() {
         val s = setup()
-        val rotated = service.rotateRecoveryKey(s.created.keyfile, s.created.dek)
+        val rotated = Password.fromChars(s.password).use { service.rotateRecoveryKey(s.created.keyfile, it) }
         rotated.recoveryKey.use { newKey ->
             assertContentEquals(s.created.dek, service.unlockWithRecoveryKey(rotated.keyfile, newKey))
         }
@@ -194,5 +195,47 @@ class KeyfileServiceTest {
         assertEquals("pd_bio_v1", withBio.bio?.alias)
         assertContentEquals(s.created.dek, unlockPass(withBio, s.password))
         assertEquals(null, service.setBio(withBio, null).bio)
+    }
+
+    // Review finding 1: the session DEK is wiped by the lock flow (SPEC 6.6) while a "new recovery key" or
+    // "new password" action is still running. The new slot must still wrap THIS keyfile's DEK, never 32 zero bytes.
+    // (The first version of these tests called the old API with a wiped / foreign DEK and failed: it was accepted.)
+    @Test
+    fun rotateRecoveryKeyWrapsTheKeyfilesDekEvenIfTheSessionDekWasWiped() {
+        val s = setup()
+        val expected = s.created.dek.copyOf()
+        s.created.dek.fill(0)
+        val rotated = Password.fromChars(s.password).use { service.rotateRecoveryKey(s.created.keyfile, it) }
+        rotated.recoveryKey.use { assertContentEquals(expected, service.unlockWithRecoveryKey(rotated.keyfile, it)) }
+    }
+
+    @Test
+    fun rotateRecoveryKeyNeedsTheRightPassword() {
+        val s = setup()
+        assertFailsWith<CryptoException.WrongPassword> {
+            Password.fromChars(randomText()).use { service.rotateRecoveryKey(s.created.keyfile, it) }
+        }
+    }
+
+    @Test
+    fun resetPasswordWrapsTheKeyfilesDekEvenIfTheSessionDekWasWiped() {
+        val s = setup()
+        val expected = s.created.dek.copyOf()
+        s.created.dek.fill(0)
+        val newPassword = randomText()
+        val reset = Password.fromChars(newPassword).use {
+            service.resetPassword(s.created.keyfile, s.created.recoveryKey, it)
+        }
+        assertContentEquals(expected, unlockPass(reset, newPassword))
+    }
+
+    @Test
+    fun resetPasswordNeedsTheRightRecoveryKey() {
+        val s = setup()
+        RecoveryKey.generate(sodium).use { other ->
+            assertFailsWith<CryptoException.WrongRecoveryKey> {
+                Password.fromChars(randomText()).use { service.resetPassword(s.created.keyfile, other, it) }
+            }
+        }
     }
 }
