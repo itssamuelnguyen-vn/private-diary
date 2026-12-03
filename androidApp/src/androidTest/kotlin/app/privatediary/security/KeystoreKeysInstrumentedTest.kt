@@ -3,7 +3,9 @@ package app.privatediary.security
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
+import android.security.keystore.UserNotAuthenticatedException
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.shared.crypto.KdfParams
 import app.privatediary.shared.crypto.Password
@@ -14,12 +16,15 @@ import app.privatediary.shared.crypto.keyfile.KeyfileCodec
 import app.privatediary.shared.crypto.keyfile.KeyfileService
 import java.security.InvalidAlgorithmParameterException
 import java.security.KeyStore
+import java.security.ProviderException
+import javax.crypto.IllegalBlockSizeException
 import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import org.junit.After
 import org.junit.Assume.assumeTrue
@@ -130,6 +135,30 @@ class KeystoreKeysInstrumentedTest {
             assertEquals(KeyProperties.AUTH_BIOMETRIC_STRONG, info.userAuthenticationType)
         }
         assertFailsWith<BiometricKeyException.NotAuthenticated> { prod.wrapDek(prod.encryptCipher(), dek()) }
+    }
+
+    @Test
+    fun strongBoxFailureReportedAsProviderExceptionFallsBackToARegularKey() {
+        // Review finding 5b: some devices throw ProviderException (not StrongBoxUnavailableException).
+        val fallback = KeystoreKeys(alias, ::authFreeTestSpec) { spec ->
+            if (spec.isStrongBoxBacked) throw ProviderException("simulated StrongBox failure")
+            KeystoreKeys.generateInKeystore(spec)
+        }
+        assertFalse(fallback.createKey())
+        assertTrue(fallback.hasKey())
+        val dek = dek()
+        val slot = fallback.wrapDek(fallback.encryptCipher(), dek)
+        assertContentEquals(dek, fallback.unwrapDek(fallback.decryptCipher(slot), slot))
+    }
+
+    @Test
+    fun doFinalErrorsAreClassifiedByTheirCause() {
+        // Review finding 6, with the real Android exception types.
+        fun failure(cause: Throwable) = IllegalBlockSizeException("doFinal").apply { initCause(cause) }
+        val invalidated = classifyDoFinalError(failure(KeyPermanentlyInvalidatedException()))
+        assertIs<BiometricKeyException.KeyInvalidated>(invalidated)
+        assertIs<BiometricKeyException.NotAuthenticated>(classifyDoFinalError(failure(UserNotAuthenticatedException())))
+        assertIs<BiometricKeyException.Failed>(classifyDoFinalError(failure(RuntimeException("hardware"))))
     }
 
     private companion object {
