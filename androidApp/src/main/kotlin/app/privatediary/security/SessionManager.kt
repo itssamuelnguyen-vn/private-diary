@@ -1,31 +1,57 @@
 package app.privatediary.security
 
 import app.privatediary.shared.crypto.wipe
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.asContextElement
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 enum class SessionState { Locked, Unlocked }
 
 class SessionLockedException : IllegalStateException("The app is locked")
 
 /**
- * Holds the DEK while the app is unlocked (SPEC 6.6). Locking wipes it ([wipe] = zero fill) and runs the lock
- * listeners (later phases: save the draft, close Room, clear the Coil cache, cancel sync).
+ * Holds the DEK while the app is unlocked (SPEC 6.6, 2.3).
  *
  * The DEK never leaves this class except inside [withDek]; [lock] waits for a running [withDek] to finish, so the
- * array is never wiped while an operation (e.g. wrapping the DEK for the fingerprint slot) is using it.
+ * array is never used after it is handed to the cleanup.
  *
  * Every [lock] increments a generation counter, even when the session is already locked (review finding 3): an
  * unlock captures [lockGeneration] before Argon2id or BiometricPrompt, and [open] refuses (and wipes the DEK) if a
  * lock happened in between, e.g. the screen was turned off while the KDF was running.
+ *
+ * Lock order (SPEC 6.6, phase 2a): [lock] switches to Locked at once, on the calling thread, and runs the lock
+ * listeners (the UI shows the lock screen; the data layer refuses new queries). Then, on ONE dedicated cleanup
+ * thread and in order: the save steps (autosave flush, suspending), bounded by [saveTimeoutMs]; the close steps
+ * (close the database), always; and only then the DEK is wiped. Past the timeout the last few characters may be
+ * lost, but the database is closed and the DEK wiped anyway. Code running a cleanup step may still use the
+ * database ([cleanupAccess], also inside the coroutines of a save step); a new unlock waits for the previous
+ * cleanup before the database reopens ([awaitCleanup]).
  */
-class SessionManager {
+class SessionManager(private val saveTimeoutMs: Long = DEFAULT_SAVE_TIMEOUT_MS) {
     private val guard = Any()
     private var dek: ByteArray? = null
     private var generation = 0L
     private val listeners = mutableListOf<() -> Unit>()
+    private val saveSteps = CopyOnWriteArrayList<suspend () -> Unit>()
+    private val closeSteps = CopyOnWriteArrayList<() -> Unit>()
     private val mutableState = MutableStateFlow(SessionState.Locked)
+    private val access = ThreadLocal.withInitial { false }
+    private val cleanupThread: ExecutorService = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "session-cleanup").apply { isDaemon = true }
+    }
+
+    @Volatile
+    private var lastCleanup: Future<*>? = null
 
     val state: StateFlow<SessionState> = mutableState.asStateFlow()
 
@@ -51,19 +77,76 @@ class SessionManager {
         block(dek ?: throw SessionLockedException())
     }
 
-    /** Wipes the DEK and runs the lock listeners, also when already locked (a lock event during onboarding). */
+    /** Locked at once; save → close → wipe the DEK follow on the cleanup thread (see the class comment). */
     fun lock() {
-        val toNotify = synchronized(guard) {
+        val (old, toNotify) = synchronized(guard) {
             generation++
-            dek?.wipe()
+            val current = dek
             dek = null
             mutableState.value = SessionState.Locked
-            listeners.toList()
+            current to listeners.toList()
         }
         toNotify.forEach { it() }
+        lastCleanup = cleanupThread.submit { cleanUp(old) }
+    }
+
+    private fun cleanUp(oldDek: ByteArray?) {
+        access.set(true)
+        try {
+            // Save steps are suspending (Room), so the timeout cancels them at their next suspension point, on
+            // this same thread. Past it the last few characters are lost; the database is closed anyway.
+            runBlocking(access.asContextElement(true)) {
+                withTimeoutOrNull(saveTimeoutMs) {
+                    saveSteps.forEach { step -> runStep { step() } }
+                }
+            }
+            closeSteps.forEach { step -> runStep(step) }
+        } finally {
+            oldDek?.wipe()
+            access.set(false)
+        }
+    }
+
+    /** Waits for the cleanup of the last [lock]; true when it has finished. */
+    fun awaitCleanup(timeoutMs: Long): Boolean {
+        val pending = lastCleanup ?: return true
+        return try {
+            pending.get(timeoutMs, TimeUnit.MILLISECONDS)
+            true
+        } catch (expectedTimeout: TimeoutException) {
+            false
+        }
+    }
+
+    /** True on the threads that run the cleanup steps: they may still use the database while Locked. */
+    fun cleanupAccess(): Boolean = access.get() == true
+
+    /** Runs on the cleanup thread after [lock], before the close steps; bounded by the save timeout. */
+    fun addSaveStep(step: suspend () -> Unit) {
+        saveSteps += step
+    }
+
+    /** Runs on the cleanup thread after the save steps, before the DEK is wiped; always. */
+    fun addCloseStep(step: () -> Unit) {
+        closeSteps += step
     }
 
     fun addLockListener(listener: () -> Unit) = synchronized(guard) { listeners += listener }
 
     fun removeLockListener(listener: () -> Unit) = synchronized(guard) { listeners -= listener }
+
+    private companion object {
+        const val DEFAULT_SAVE_TIMEOUT_MS = 2_000L
+    }
+}
+
+/** A failing step must not stop the next one (above all, never the DEK wipe). Nothing is logged. */
+private inline fun runStep(step: () -> Unit) {
+    try {
+        step()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught") ignored: Exception) {
+        // The next steps still run; the DEK is wiped in any case.
+    }
 }

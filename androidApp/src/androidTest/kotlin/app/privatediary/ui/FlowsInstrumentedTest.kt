@@ -17,6 +17,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.MainActivity
 import app.privatediary.TestApp
 import app.privatediary.hasTestTagPrefix
+import app.privatediary.openSettings
 import app.privatediary.security.BiometricUnlock
 import app.privatediary.security.FailedAttempts
 import app.privatediary.security.SessionManager
@@ -115,10 +116,10 @@ class FlowsInstrumentedTest {
         // Fingerprint step only appears on phones with a strong biometric; skip it either way.
         compose.waitUntil(15_000) {
             compose.onAllNodesWithTag(UiTags.BIO_SKIP).fetchSemanticsNodes().isNotEmpty() ||
-                compose.onAllNodesWithTag(UiTags.HOME).fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithTag(UiTags.TAB_SETTINGS).fetchSemanticsNodes().isNotEmpty()
         }
         if (compose.onAllNodesWithTag(UiTags.BIO_SKIP).fetchSemanticsNodes().isNotEmpty()) click(UiTags.BIO_SKIP)
-        compose.waitForTag(UiTags.HOME)
+        compose.openSettings()
         assertEquals(SessionState.Unlocked, session.state.value)
 
         val loaded = TestApp.keyfileStore().read()
@@ -136,7 +137,7 @@ class FlowsInstrumentedTest {
         assertEquals(1, runBlocking { TestApp.get<FailedAttempts>().failures() })
 
         unlockWith(installed.password)
-        compose.waitForTag(UiTags.HOME)
+        compose.openSettings()
         assertEquals(0, runBlocking { TestApp.get<FailedAttempts>().failures() })
         session.withDek { assertContentEquals(installed.dek, it) }
 
@@ -144,6 +145,7 @@ class FlowsInstrumentedTest {
         compose.waitForTag(UiTags.LOCK_SCREEN)
         assertEquals(SessionState.Locked, session.state.value)
         assertEquals(0, compose.onAllNodesWithTag(UiTags.HOME).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithTag(UiTags.TAB_TIMELINE).fetchSemanticsNodes().size)
     }
 
     @Test
@@ -174,7 +176,7 @@ class FlowsInstrumentedTest {
         type(UiTags.PASSWORD, newPassword)
         type(UiTags.PASSWORD_CONFIRM, newPassword)
         click(UiTags.RECOVERY_SUBMIT)
-        compose.waitForTag(UiTags.HOME, timeoutMs = 30_000)
+        compose.openSettings()
         session.withDek { assertContentEquals(installed.dek, it) }
 
         val keyfile = TestApp.keyfileStore().read().keyfile
@@ -189,7 +191,7 @@ class FlowsInstrumentedTest {
         val installed = TestApp.installKeyfile()
         launch()
         unlockWith(installed.password)
-        compose.waitForTag(UiTags.HOME)
+        compose.openSettings()
         click(UiTags.HOME_CHANGE_PASSWORD)
 
         val newPassword = TestApp.randomPassword()
@@ -212,7 +214,7 @@ class FlowsInstrumentedTest {
         val installed = TestApp.installKeyfile()
         launch()
         unlockWith(installed.password)
-        compose.waitForTag(UiTags.HOME)
+        compose.openSettings()
         click(UiTags.HOME_BIO_TOGGLE)
         compose.waitForTag(UiTags.BIO_REAUTH_PASSWORD)
         assertEquals(0, compose.onAllNodesWithTag(UiTags.BIO_ENABLE).fetchSemanticsNodes().size)

@@ -7,6 +7,13 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     // Type-safe Navigation Compose routes.
     alias(libs.plugins.kotlin.serialization)
+    // Room compiler (SPEC 3) and the exported schema JSON, committed under androidApp/schemas.
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
+}
+
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 android {
@@ -54,6 +61,8 @@ android {
 
     testOptions {
         unitTests.all { it.useJUnit() }
+        // Robolectric + Compose UI tests on the JVM (phase 2b): they need the merged resources.
+        unitTests.isIncludeAndroidResources = true
     }
 
     lint {
@@ -84,13 +93,26 @@ dependencies {
     implementation(libs.koin.compose)
     implementation(libs.kotlinx.serialization.json)
 
-    // Room comes in phase 2; the phase 0 FTS5 check now lives in androidTest.
+    // SPEC 3, 6.2: Room on SQLCipher (raw key derived from the DEK).
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.paging)
+    implementation(libs.androidx.paging.runtime)
+    implementation(libs.androidx.paging.compose)
+    // SPEC 2.2: Markdown rendered with Compose (no WebView, SPEC 9.1).
+    implementation(libs.markdown.renderer.m3)
+    ksp(libs.androidx.room.compiler)
     implementation(libs.sqlcipher.android)
     implementation(libs.androidx.sqlite)
 
     testImplementation(libs.junit)
     testImplementation(kotlin("test-junit"))
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.paging.testing)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
@@ -98,6 +120,7 @@ dependencies {
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(kotlin("test"))
+    androidTestImplementation(libs.kotlinx.coroutines.test)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
 

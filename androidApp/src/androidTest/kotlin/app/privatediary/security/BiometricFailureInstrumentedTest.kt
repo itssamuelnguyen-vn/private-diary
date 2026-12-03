@@ -9,6 +9,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.MainActivity
 import app.privatediary.TestApp
+import app.privatediary.openSettings
 import app.privatediary.domain.BiometricInteractor
 import app.privatediary.shared.crypto.keyfile.BioSlot
 import app.privatediary.shared.crypto.keyfile.KeyfileService
@@ -84,7 +85,7 @@ class BiometricFailureInstrumentedTest {
         compose.waitForTag(UiTags.LOCK_PASSWORD)
         compose.onNodeWithTag(UiTags.LOCK_PASSWORD).performTextReplacement(installed.password)
         compose.onNodeWithTag(UiTags.LOCK_SUBMIT).performClick()
-        compose.waitForTag(UiTags.HOME, timeoutMs = 30_000)
+        compose.openSettings()
         assertEquals(SessionState.Unlocked, TestApp.get<SessionManager>().state.value)
         assertEquals(0, runBlocking { TestApp.get<FailedAttempts>().failures() })
     }

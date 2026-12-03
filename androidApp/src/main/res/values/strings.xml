@@ -66,8 +66,6 @@
     <string name="recovery_new_password">Đặt mật khẩu mới ngay:</string>
 
     <!-- Temporary phase 1 home -->
-    <string name="home_title">Đã mở khoá</string>
-    <string name="home_body">Nhật ký sẽ có ở giai đoạn 2.</string>
     <string name="home_lock">Khoá ngay</string>
     <string name="home_change_password">Đổi mật khẩu</string>
     <string name="home_bio_enable">Bật vân tay</string>
@@ -82,4 +80,53 @@
     <string name="change_done">Đã đổi mật khẩu.</string>
     <string name="change_failed">Không lưu được mật khẩu mới.</string>
     <string name="change_locked_out">Nhập sai nhiều lần. Thử lại sau %1$d giây.</string>
+
+    <!-- Phase 2b: diary screens (SPEC 4.3-4.5, 4.10, 4.11) -->
+    <string name="action_cancel">Huỷ</string>
+    <string name="settings_title">Cài đặt</string>
+    <string name="tab_timeline">Dòng thời gian</string>
+    <string name="tab_calendar">Lịch</string>
+    <string name="tab_search">Tìm kiếm</string>
+    <string name="tab_stats">Thống kê</string>
+    <string name="tab_settings">Cài đặt</string>
+    <string name="coming_soon">Sắp có</string>
+    <string name="timeline_month">Tháng %1$d, %2$d</string>
+    <string name="timeline_new">Viết bài</string>
+    <string name="timeline_from_laptop">từ laptop</string>
+    <string name="favorite">Yêu thích</string>
+    <string name="editor_title_hint">Tiêu đề</string>
+    <string name="editor_body_hint">Hôm nay thế nào?</string>
+    <string name="editor_done">Xong</string>
+    <string name="editor_undo">Hoàn tác</string>
+    <string name="editor_redo">Làm lại</string>
+    <string name="editor_mode_view">Xem</string>
+    <string name="editor_mode_edit">Sửa</string>
+    <string name="editor_focus_on">Tập trung</string>
+    <string name="editor_focus_off">Thoát tập trung</string>
+    <plurals name="editor_words">
+        <item quantity="other">%1$d từ</item>
+    </plurals>
+    <string name="editor_tag_hint">Thêm tag</string>
+    <string name="editor_tag_new">Tạo tag \"%1$s\"</string>
+    <string name="view_edit">Sửa</string>
+    <string name="view_unfavorite">Bỏ yêu thích</string>
+    <string name="view_delete">Xoá</string>
+    <string name="view_delete_confirm">Chuyển bài này vào thùng rác? Bài được giữ 30 ngày rồi xoá vĩnh viễn.</string>
+    <string name="trash_title">Thùng rác</string>
+    <string name="trash_empty">Thùng rác trống.</string>
+    <plurals name="trash_days_left">
+        <item quantity="other">Còn %1$d ngày</item>
+    </plurals>
+    <string name="trash_restore">Khôi phục</string>
+    <string name="trash_delete_forever">Xoá vĩnh viễn</string>
+    <string name="trash_delete_confirm">Xoá vĩnh viễn bài này? Không thể khôi phục.</string>
+    <string name="tags_title">Quản lý tag</string>
+    <string name="tags_empty">Chưa có tag nào.</string>
+    <string name="tags_rename">Đổi tên</string>
+    <string name="tags_merge">Gộp</string>
+    <string name="tags_merge_into">Gộp \"%1$s\" vào tag:</string>
+    <string name="tags_delete">Xoá</string>
+    <string name="tags_delete_confirm">Xoá tag \"%1$s\"? Các bài viết vẫn giữ nguyên.</string>
+    <string name="tags_name_taken">Đã có tag trùng tên này.</string>
+    <string name="markdown_remote_image">[ảnh ngoài: không tải]</string>
 </resources>
