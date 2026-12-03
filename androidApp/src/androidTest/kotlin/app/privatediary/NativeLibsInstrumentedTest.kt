@@ -2,23 +2,17 @@ package app.privatediary
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.data.SqlCipherSelfCheck
-import app.privatediary.shared.crypto.SodiumSelfCheck
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Phase 0 (SPEC 11.1): runs on a real device when a phone is plugged in
+ * Phase 0 (SPEC 11.1): SQLCipher has FTS5. libsodium on Android is covered by crypto/SodiumAndroidInstrumentedTest.
+ * Runs on a real device when a phone is plugged in
  * (`.\gradlew.bat connectedFullDebugAndroidTest`). No emulator.
  */
 @RunWith(AndroidJUnit4::class)
 class NativeLibsInstrumentedTest {
-
-    @Test
-    fun lazysodiumRunsOnAndroid() {
-        assertNull(SodiumSelfCheck.run(), "libsodium step failed")
-    }
 
     @Test
     fun sqlcipherHasFts5() {

@@ -309,15 +309,20 @@ App có 15 màn hình dưới đây; mỗi mục ghi rõ hành vi bắt buộc v
 
 1. Màn giới thiệu ngắn: dữ liệu chỉ nằm trên máy, quên mật khẩu và mất recovery key là mất dữ liệu vĩnh viễn.
 2. Tạo mật khẩu: tối thiểu 10 ký tự và điểm zxcvbn ≥ 3. Có thanh độ mạnh và ô nhập lại. Gợi ý dùng cụm từ 4–6 từ.
-3. Sinh **recovery key**: 32 byte ngẫu nhiên, hiển thị 14 nhóm × 4 ký tự (định dạng ở mục 6.2). Có nút "In / Lưu PDF" (tạo PDF trong RAM và đưa thẳng cho trình in của hệ thống, không ghi ra đĩa).
+3. Sinh **recovery key**: 32 byte ngẫu nhiên, hiển thị 14 nhóm × 4 ký tự (định dạng ở mục 6.2), kèm lời nhắc: "Chép tay ra giấy và cất ở nơi an toàn. Không chụp ảnh, không lưu trên điện thoại này." Không có nút sao chép, in hay lưu PDF: một bản recovery key dạng rõ nằm trên chính điện thoại cho phép bất kỳ ai cầm máy vượt qua mật khẩu (T1, T2). Màn hình giữ sáng (`FLAG_KEEP_SCREEN_ON`) khi key đang hiện. Tắt màn hình hoặc app vào nền thì key bị ẩn ngay; muốn hiện lại phải nhập mật khẩu vừa tạo (tính vào bộ đếm ở 4.2). Không sinh key mới.
 4. Xác nhận đã ghi lại: bắt nhập lại 2 nhóm chọn ngẫu nhiên.
-5. Bật mở khoá bằng vân tay (tuỳ chọn), chỉ khi máy có sinh trắc học loại `BIOMETRIC_STRONG`.
+5. Bật mở khoá bằng vân tay (tuỳ chọn), chỉ khi máy có sinh trắc học loại `BIOMETRIC_STRONG`. Bước này không bắt nhập lại mật khẩu (vừa đặt vài giây trước, trong cùng luồng): xác nhận recovery key xong thì được cấp một lần bật vân tay, dùng một lần duy nhất.
 6. Xin quyền thông báo nếu người dùng bật nhắc nhở.
 
 ### 4.2 Màn hình khoá
 
 - Nhập mật khẩu hoặc vân tay; có liên kết "Dùng recovery key".
+- Lỗi vân tay hoặc Keystore bất kỳ không bao giờ làm app crash: hiện mã lỗi (chỉ loại lỗi, không có nội dung), giữ ô mật khẩu, ẩn lựa chọn vân tay đến hết phiên chạy của app. Khi có mục `bio`, màn hình khoá luôn có nút "Tắt mở khoá bằng vân tay" (xoá mục `bio`, không cần mật khẩu vì chỉ bớt đi một cách mở).
 - Sai mật khẩu: sau 5 lần sai, khoá 30 giây; từ đó mỗi lần sai tiếp thì gấp đôi (tối đa 1 giờ). Bộ đếm và mốc thời gian lưu trong DataStore.
+  - Bộ đếm được tăng và ghi xuống đĩa **trước** khi chạy Argon2id, và chỉ reset khi mở khoá thành công (bằng mật khẩu, vân tay hay recovery key), nên tắt app giữa chừng không lách được.
+  - Thời gian khoá đo bằng `SystemClock.elapsedRealtime`, không bao giờ dùng giờ hệ thống (người dùng tự chỉnh được). Mốc lưu kèm `Settings.Global.BOOT_COUNT`; nếu máy đã khởi động lại (BOOT_COUNT khác, hoặc `elapsedRealtime` nhỏ hơn mốc) thì thời gian khoá được tính lại đủ từ đầu kể từ lúc đó: khởi động lại máy chỉ làm khoá lâu hơn.
+  - Tính vào bộ đếm: mật khẩu ở màn hình khoá, mật khẩu cũ ở màn hình đổi mật khẩu (nếu không, người cầm máy đã mở khoá dò được mật khẩu qua màn hình đổi mật khẩu), mật khẩu nhập lại khi bật vân tay (6.3), và mật khẩu nhập lại để hiện lại recovery key trong onboarding (4.1). Không tính recovery key sai (256 bit, không dò được; lỗi gõ bị phát hiện trước khi dẫn xuất khoá), và recovery key vẫn dùng được khi đang bị khoá.
+  - Kiểm tra khoá, tăng và ghi bộ đếm nằm trong một giao dịch DataStore duy nhất: hai lần thử song song (hai cửa sổ) đều bị tính. File bộ đếm hỏng được thay bằng trạng thái "đang bị khoá" (5 lần sai, mốc mới), không bao giờ về 0.
 - Tuỳ chọn "Xoá toàn bộ dữ liệu sau 20 lần sai": mặc định TẮT, khi bật phải cảnh báo rõ.
 - Không hiển thị bất kỳ thông tin nào về nhật ký (số bài, ngày viết gần nhất...).
 
@@ -388,7 +393,7 @@ Danh sách máy desktop (tên, ngày ghép, lần đồng bộ cuối), nút "Gh
 
 | Nhóm | Mục |
 | --- | --- |
-| Bảo mật | Thời gian tự khoá (ngay lập tức / 30 giây / 1 phút / 5 phút, mặc định 30 giây); bật/tắt vân tay; đổi mật khẩu; tạo recovery key mới; xoá dữ liệu sau N lần sai |
+| Bảo mật | Thời gian tự khoá (ngay lập tức / 30 giây / 1 phút / 5 phút, mặc định 30 giây); bật/tắt vân tay (bật phải nhập lại mật khẩu hiện tại, mục 6.3; tắt không cần); đổi mật khẩu; tạo recovery key mới; xoá dữ liệu sau N lần sai |
 | Hiển thị | Giao diện sáng/tối/theo hệ thống, cỡ chữ, ngày đầu tuần, ngôn ngữ |
 | Viết | Mẫu bài, tâm trạng bật/tắt, "Ngày này năm xưa" bật/tắt |
 | Nhắc nhở | Bật/tắt, giờ nhắc |
@@ -521,6 +526,8 @@ File `keyfile.json` ở `noBackupFilesDir`, không chứa bí mật nào ở d�
 - **Mật khẩu:** đọc keyfile → Argon2id → mở bọc DEK (sai mật khẩu thì AEAD báo lỗi) → mở CSDL → kiểm tra `SELECT count(*) FROM sqlite_master`.
 - **Vân tay:** đây là **ngoại lệ duy nhất** cho quy tắc chỉ dùng libsodium: KEK_bio là khoá `AES/GCM/NoPadding` 256 bit của Android Keystore, IV 12 B do Keystore tự sinh (không truyền IV khi mã hoá), AD `"pd-keywrap-v1|bio"`. Khoá Keystore tạo với `setUserAuthenticationRequired(true)`, `setUserAuthenticationParameters(0, AUTH_BIOMETRIC_STRONG)`, `setInvalidatedByBiometricEnrollment(true)`, `setIsStrongBoxBacked(true)` (bắt `StrongBoxUnavailableException` thì tạo lại không dùng StrongBox). Mở khoá bằng `BiometricPrompt` kèm `CryptoObject(Cipher ở chế độ DECRYPT)`: vân tay thật sự giải mã DEK, không phải chỉ trả về đúng/sai. Khoá đối xứng đòi xác thực cho cả mã hoá, nên bật vân tay cũng phải qua `BiometricPrompt` với `Cipher` ở chế độ ENCRYPT. Android 10 (API 29) không có `setUserAuthenticationParameters`: dùng `setUserAuthenticationValidityDurationSeconds(-1)` (xác thực mỗi lần dùng, chỉ sinh trắc học).
 - **Khoá vân tay bị vô hiệu** (`KeyPermanentlyInvalidatedException`, ví dụ sau khi thêm vân tay mới): xoá mục `bio`, bắt nhập mật khẩu, mời bật lại vân tay.
+- **Lỗi Keystore khác** (khoá hỏng, `ProviderException`, `KeyStoreException`, alias lạ...): giữ mục `bio`, chuyển sang mật khẩu, hiện mã lỗi, không tự mở prompt vân tay lại trong phiên chạy đó; người dùng có thể tắt vân tay ngay từ màn hình khoá (4.2).
+- **Bật vân tay** (Cài đặt): phải nhập lại mật khẩu hiện tại, qua cùng bộ đếm sai của 4.2, rồi mới tạo khoá Keystore và mở `BiometricPrompt`. Lý do: phiên đang mở cộng với một vân tay vừa thêm trong Cài đặt Android (người mượn máy biết PIN) không được phép tạo thêm một cách mở nhật ký lâu dài. Ngoại lệ duy nhất: bước 5 của onboarding (4.1).
 - **Recovery key:** nhập key → mở bọc DEK → bắt buộc đặt mật khẩu mới ngay.
 - **Đổi mật khẩu:** cần đang mở khoá và nhập lại mật khẩu cũ; salt mới; bọc lại DEK; CSDL giữ nguyên.
 - **Tạo recovery key mới:** key cũ hết tác dụng với app, nhưng vẫn mở được các backup cũ đã tạo trước đó. Phải hiện cảnh báo này.
@@ -552,6 +559,9 @@ DEK_desktop mã hoá outbox/index.bin, chứa:
 - Mật khẩu từ `TextField` của Compose là `String` (không xoá được). Chấp nhận giới hạn này nhưng: chuyển sang `ByteArray` ngay, xóa state của ô nhập sau khi dùng, không giữ trong ViewModel.
 - **Khoá app khi:** app vào nền quá thời gian cài đặt (`ProcessLifecycleOwner` `ON_STOP` + hẹn giờ), tắt màn hình (`ACTION_SCREEN_OFF`, khoá ngay), bấm nút khoá.
 - **Khi khoá:** lưu bản đang soạn → đóng Room → xoá DEK → xoá cache ảnh trong RAM của Coil → xoá back stack, về màn hình khoá → huỷ phiên đồng bộ đang chạy.
+  - Việc xoá back stack chạy từ listener khoá của `SessionManager`, không qua recomposition, vì Compose dừng recompose khi Activity đã `onStop`. Mọi màn hình đều cần mở khoá, trừ onboarding, màn hình khoá và màn hình recovery key. Các entry bị pop bị huỷ (DESTROYED) và ViewModel của chúng bị xoá ngay cả khi app đang ở nền; phần composable còn lại được giải phóng ngay khi app quay lại, trước khung hình đầu tiên.
+  - Khoá trong lúc đang mở khoá (ví dụ tắt màn hình khi Argon2id đang chạy): mỗi lần khoá tăng một bộ đếm "lần khoá"; lần mở khoá nào bắt đầu trước lần khoá đó thì khi KDF xong sẽ xoá DEK và giữ app ở trạng thái khoá.
+- Ô nhập mật khẩu và recovery key: sau khi dùng, xoá cả nội dung lẫn lịch sử hoàn tác (Ctrl+Z không khôi phục được). Ô recovery key không cho cắt/sao chép (dán vẫn được).
 
 ### 6.7 Danh sách cấm (review phải tìm và loại bỏ)
 
@@ -725,7 +735,7 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
 - [ ] `FLAG_SECURE` trên mọi Activity và Dialog; `setRecentsScreenshotEnabled(false)` trên API 33+ (T2)
 - [ ] Mọi ô nhập nội dung có `IME_FLAG_NO_PERSONALIZED_LEARNING`. Compose không có tham số trực tiếp: dùng `InterceptPlatformTextInput` để thêm cờ vào `EditorInfo.imeOptions`. Kiểm tra thực tế bằng Gboard: biểu tượng ẩn danh phải hiện khi gõ trong app (T4)
 - [ ] Ô mật khẩu dùng `KeyboardType.Password`, tắt gợi ý và tự sửa (T4)
-- [ ] Tắt autofill cho toàn bộ nội dung: `importantForAutofill = NO_EXCLUDE_DESCENDANTS` trên `ComposeView` gốc (trừ ô mật khẩu nếu muốn dùng trình quản lý mật khẩu) (T3)
+- [ ] Tắt autofill cho toàn bộ app, **kể cả ô mật khẩu**: `importantForAutofill = NO_EXCLUDE_DESCENDANTS` trên view gốc, để trình quản lý mật khẩu của bên thứ ba không lưu được mật khẩu nhật ký (T3)
 - [ ] Khi copy từ app: gắn `ClipDescription.EXTRA_IS_SENSITIVE` (API 33+) và xoá clipboard sau 60 giây nếu nội dung chưa đổi (T3)
 - [ ] Thông báo không chứa nội dung, `VISIBILITY_SECRET` (T2, T3)
 - [ ] Chỉ Activity launcher được `exported="true"`; không có ContentProvider, Service, Receiver nào được export (T3)
@@ -850,6 +860,7 @@ Dự án chia thành 8 giai đoạn (0–7). Mỗi giai đoạn có sản phẩm
 - `shared/crypto` có đủ primitive mục 6.1 và qua mọi test nhóm AEAD/Argon2id/Secretstream ở mục 10.1.
 - Onboarding tạo được keyfile đúng định dạng 6.2; mở khoá bằng mật khẩu, vân tay, recovery key đều chạy; đổi mật khẩu chạy.
 - Tự khoá theo mục 6.6; FLAG\_SECURE và cờ bàn phím đã bật.
+- Dời sang Giai đoạn 3 (cùng trang Cài đặt 4.15): tuỳ chọn xoá dữ liệu sau N lần sai (mục 4.2), chọn thời gian tự khoá (Giai đoạn 1 dùng cố định mặc định 30 giây), tạo recovery key mới, xin quyền thông báo (bước 6 mục 4.1, chỉ cần khi bật nhắc nhở).
 
 **Giai đoạn 2**
 

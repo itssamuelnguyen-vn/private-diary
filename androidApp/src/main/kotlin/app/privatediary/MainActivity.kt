@@ -1,27 +1,29 @@
 package app.privatediary
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
-import app.privatediary.ui.SelfCheckScreen
+import androidx.fragment.app.FragmentActivity
+import app.privatediary.security.excludeFromAutofill
+import app.privatediary.security.secureWindow
+import app.privatediary.ui.AppNavHost
+import app.privatediary.ui.theme.DiaryTheme
 
-/** Phase 0: empty screen with the self-check block. The real UI starts in Phase 1. */
-class MainActivity : ComponentActivity() {
+/**
+ * The only Activity. A [FragmentActivity] because BiometricPrompt needs one.
+ *
+ * [secureWindow] runs BEFORE `super.onCreate` and `setContent` (SPEC 9.1, requirement 5): FLAG_SECURE and the blank
+ * recents thumbnail are in place before anything is drawn; autofill is off before any content exists.
+ */
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        secureWindow()
         super.onCreate(savedInstanceState)
+        excludeFromAutofill()
         enableEdgeToEdge()
         setContent {
-            val colors = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
-            MaterialTheme(colorScheme = colors) {
-                Surface {
-                    SelfCheckScreen()
-                }
+            DiaryTheme {
+                AppNavHost()
             }
         }
     }
