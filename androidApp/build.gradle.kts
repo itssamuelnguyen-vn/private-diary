@@ -7,6 +7,13 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     // Type-safe Navigation Compose routes.
     alias(libs.plugins.kotlin.serialization)
+    // Room compiler (SPEC 3) and the exported schema JSON, committed under androidApp/schemas.
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
+}
+
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 android {
@@ -84,7 +91,9 @@ dependencies {
     implementation(libs.koin.compose)
     implementation(libs.kotlinx.serialization.json)
 
-    // Room comes in phase 2; the phase 0 FTS5 check now lives in androidTest.
+    // SPEC 3, 6.2: Room on SQLCipher (raw key derived from the DEK).
+    implementation(libs.androidx.room.runtime)
+    ksp(libs.androidx.room.compiler)
     implementation(libs.sqlcipher.android)
     implementation(libs.androidx.sqlite)
 
@@ -98,6 +107,7 @@ dependencies {
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(kotlin("test"))
+    androidTestImplementation(libs.kotlinx.coroutines.test)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
 
