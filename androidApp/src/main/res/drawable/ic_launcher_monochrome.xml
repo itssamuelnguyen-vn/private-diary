@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nhật Ký: bản đơn sắc cho themed icon (Android 13+). Hệ thống chỉ dùng độ trong suốt, không dùng màu. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.85" android:scaleY="0.85">
+        <group android:translateY="6">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M53.165,20.038 A9,9 0 1,0 61.951,33.218 A8,8 0 0,1 53.165,20.038 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M53,46 C45,40 34,40 25,45 V72 C34,67 45,67 53,73 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M55,46 C63,40 74,40 83,45 V72 C74,67 63,67 55,73 Z" />
+        </group>
+    </group>
+</vector>

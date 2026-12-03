@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="vi">
-    <string name="app_name">Nhật ký riêng</string>
+    <!-- Display name is the same in every language. -->
+    <string name="app_name" translatable="false">Nhật Ký</string>
 
     <!-- Màn hình tự kiểm tra tạm thời của Giai đoạn 0 (xoá ở Giai đoạn 1). -->
     <string name="selfcheck_title">Tự kiểm tra (Giai đoạn 0)</string>

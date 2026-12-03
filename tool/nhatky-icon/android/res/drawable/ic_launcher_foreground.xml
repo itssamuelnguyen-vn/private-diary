@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nhật Ký: lớp hình adaptive icon (sổ mở dưới trăng). Hạ hình xuống 6 đơn vị cho cân giữa, rồi thu 85% quanh tâm để nằm trong vùng an toàn 66dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.85" android:scaleY="0.85">
+        <group android:translateY="6">
+        <path android:fillColor="#F2C46D" android:pathData="M53.165,20.038 A9,9 0 1,0 61.951,33.218 A8,8 0 0,1 53.165,20.038 Z" />
+        <path android:fillColor="#F4EBDD" android:pathData="M54,46 C46,40 35,40 26,45 V72 C35,67 46,67 54,73 Z" />
+        <path android:fillColor="#E6D8BF" android:pathData="M54,46 C62,40 73,40 82,45 V72 C73,67 62,67 54,73 Z" />
+        <path android:strokeColor="#C4B394" android:strokeWidth="1.6" android:strokeLineCap="round" android:pathData="M33,53 C38,51 43,51 47,53 M33,59 C38,57 43,57 47,59" />
+        </group>
+    </group>
+</vector>
