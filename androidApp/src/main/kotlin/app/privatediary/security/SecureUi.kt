@@ -6,7 +6,9 @@ import android.app.Activity
 import android.os.Build
 import android.view.View
 import android.view.WindowManager
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
@@ -52,6 +54,26 @@ fun SecureAlertDialog(
         title = title,
         text = text,
         properties = secureDialogProperties,
+    )
+}
+
+/** The date picker dialog of the editor (SPEC 4.4): its own window, so FLAG_SECURE and no autofill too. */
+@Composable
+fun SecureDatePickerDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: @Composable (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    DatePickerDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = {
+            NoAutofillWindow()
+            confirmButton()
+        },
+        dismissButton = dismissButton,
+        properties = secureDialogProperties,
+        content = content,
     )
 }
 

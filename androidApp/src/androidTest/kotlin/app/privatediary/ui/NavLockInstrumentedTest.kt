@@ -13,6 +13,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.MainActivity
 import app.privatediary.TestApp
+import app.privatediary.openSettings
 import app.privatediary.security.AppLock
 import app.privatediary.security.AutoLockTimer
 import app.privatediary.security.SessionManager
@@ -68,7 +69,7 @@ class NavLockInstrumentedTest {
         compose.waitForTag(UiTags.LOCK_SCREEN)
         compose.onNodeWithTag(UiTags.LOCK_PASSWORD).performTextReplacement(installed.password)
         compose.onNodeWithTag(UiTags.LOCK_SUBMIT).performClick()
-        compose.waitForTag(UiTags.HOME, timeoutMs = 30_000)
+        compose.openSettings()
         compose.onNodeWithTag(UiTags.HOME_CHANGE_PASSWORD).performClick()
         compose.waitForTag(UiTags.CHANGE_OLD)
         return checkNotNull(nav)

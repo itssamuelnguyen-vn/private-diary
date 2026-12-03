@@ -30,6 +30,7 @@ class SessionManagerTest {
         val dek = dek()
         session.open(dek, session.lockGeneration())
         session.lock()
+        assertTrue(session.awaitCleanup(5_000))
         assertTrue(dek.all { it == 0.toByte() }, "the DEK array must be zeroed, not just dropped")
         assertEquals(SessionState.Locked, session.state.value)
         assertFailsWith<SessionLockedException> { session.withDek { } }

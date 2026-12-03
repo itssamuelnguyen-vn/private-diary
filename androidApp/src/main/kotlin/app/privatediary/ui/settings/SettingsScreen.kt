@@ -1,4 +1,4 @@
-package app.privatediary.ui.home
+package app.privatediary.ui.settings
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
@@ -26,16 +26,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * TEMPORARY phase 1 home: the diary comes in phase 2. Lock now, change password (phase 1 "done when"), and the
+ * Settings tab (phase 2b; the full SPEC 4.15 page comes in phase 3): lock now, change password, the
  * fingerprint switch (needed to enable it again after a new fingerprint invalidated the key, SPEC 6.3). Turning it
  * on opens the password check first (review finding 2).
  */
 @Composable
-fun HomeScreen(
+fun SettingsScreen(
     bio: BiometricInteractor,
     onLock: () -> Unit,
     onChangePassword: () -> Unit,
     onEnableBio: () -> Unit,
+    onTags: () -> Unit,
+    onTrash: () -> Unit,
 ) {
     val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
@@ -45,8 +47,13 @@ fun HomeScreen(
     val bioAvailable = activity != null && BiometricUnlock.isStrongAvailable(activity)
     LaunchedEffect(Unit) { bioEnabled = withContext(Dispatchers.IO) { bio.isEnabled() } }
 
-    Screen(stringResource(R.string.home_title), tag = UiTags.HOME) {
-        Text(stringResource(R.string.home_body))
+    Screen(stringResource(R.string.settings_title), tag = UiTags.HOME) {
+        OutlinedButton(onClick = onTags, modifier = Modifier.fillMaxWidth().testTag(UiTags.SETTINGS_TAGS)) {
+            Text(stringResource(R.string.tags_title))
+        }
+        OutlinedButton(onClick = onTrash, modifier = Modifier.fillMaxWidth().testTag(UiTags.SETTINGS_TRASH)) {
+            Text(stringResource(R.string.trash_title))
+        }
         Button(onClick = onLock, modifier = Modifier.fillMaxWidth().testTag(UiTags.HOME_LOCK)) {
             Text(stringResource(R.string.home_lock))
         }

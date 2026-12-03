@@ -148,7 +148,7 @@ Claude Code phải kiểm tra phiên bản mới nhất của từng thư viện
 | Mục đích | Android | Desktop | Ghi chú |
 | --- | --- | --- | --- |
 | Giao diện | Jetpack Compose, Material 3, Navigation Compose | Compose Multiplatform Desktop | Dark mode, cỡ chữ điều chỉnh được |
-| CSDL | Room + `net.zetetic:sqlcipher-android` | Không dùng CSDL; outbox là file mã hoá | Không dùng `android-database-sqlcipher`, thư viện này đã ngừng phát triển ([nguồn](https://github.com/sqlcipher/android-database-sqlcipher)) |
+| CSDL | Room + `net.zetetic:sqlcipher-android` | Không dùng CSDL; outbox là file mã hoá | Không dùng `android-database-sqlcipher`, thư viện này đã ngừng phát triển ([nguồn](https://github.com/sqlcipher/android-database-sqlcipher)). Giai đoạn 2a chọn **Room 2.8.5** (dòng 2.x ổn định mới nhất) với `SupportOpenHelperFactory` của SQLCipher 4.21.0, không chọn Room 3 (`androidx.room3`): theo quyết định của chủ dự án, Room 2.x là dòng lâu đời, nhiều tài liệu, và đường tích hợp SQLCipher qua `SupportSQLiteOpenHelper` đã được dùng rộng rãi. Bộ biên dịch Room chạy qua KSP. |
 | Mã hoá | `lazysodium-android` | `lazysodium-java` | Cùng primitives libsodium ở hai bên |
 | Kênh đồng bộ | `noise-java` | `noise-java` | `Noise_XX_25519_ChaChaPoly_BLAKE2b`, Java thuần |
 | Khoá phần cứng | Android Keystore + `androidx.biometric` | Không có | Không dùng `androidx.security:security-crypto` (EncryptedSharedPreferences), đã ngừng phát triển ([nguồn](https://developer.android.com/reference/androidx/security/crypto/package-summary)) |
@@ -338,6 +338,8 @@ App có 15 màn hình dưới đây; mỗi mục ghi rõ hành vi bắt buộc v
 - Trường: tiêu đề, nội dung Markdown, ngày (cho phép chọn ngày trong quá khứ), tâm trạng 1–5, tag (gõ để tạo mới hoặc chọn tag có sẵn), ảnh, yêu thích.
 - Thanh công cụ định dạng: đậm, nghiêng, tiêu đề, danh sách, checklist, trích dẫn, đường kẻ. Chuyển qua lại chế độ Sửa / Xem.
 - **Tự lưu**: debounce 2 giây sau lần gõ cuối, và luôn lưu khi app vào nền (trước khi khoá). Không bao giờ mất chữ đã gõ.
+  - Giới hạn đã biết: nếu app bị giết đột ngột (force-stop, hết pin, crash) trong vòng 2 giây sau lần gõ cuối mà chưa kịp vào nền, phần chữ gõ trong khoảng đó có thể mất. App bị hệ thống giết khi đang ở nền thì không mất, vì đã lưu lúc `ON_STOP`. Khi khoá, việc lưu bị giới hạn 2 giây (mục 6.6); quá hạn thì vài chữ cuối có thể mất.
+  - Nội dung bài không bao giờ nằm trong `rememberSaveable`/SavedState: trình soạn thảo chỉ giữ id bài, Activity tạo lại thì nạp lại từ CSDL (bản tự lưu là nguồn sự thật).
 - Hoàn tác / làm lại trong phiên sửa; đếm số từ; chế độ tập trung (ẩn mọi thứ trừ văn bản).
 - Chèn mẫu (template) khi tạo bài mới.
 - Thêm ảnh bằng **Photo Picker** của hệ thống (không xin quyền đọc thư viện ảnh). Quy trình: đọc vào RAM → xoay theo EXIF → thu nhỏ cạnh dài tối đa 2560 px → nén lại JPEG/WebP (việc này tự loại bỏ toàn bộ EXIF, kể cả GPS) → mã hoá → ghi file. Tối đa 20 ảnh mỗi bài.
@@ -559,6 +561,8 @@ DEK_desktop mã hoá outbox/index.bin, chứa:
 - Mật khẩu từ `TextField` của Compose là `String` (không xoá được). Chấp nhận giới hạn này nhưng: chuyển sang `ByteArray` ngay, xóa state của ô nhập sau khi dùng, không giữ trong ViewModel.
 - **Khoá app khi:** app vào nền quá thời gian cài đặt (`ProcessLifecycleOwner` `ON_STOP` + hẹn giờ), tắt màn hình (`ACTION_SCREEN_OFF`, khoá ngay), bấm nút khoá.
 - **Khi khoá:** lưu bản đang soạn → đóng Room → xoá DEK → xoá cache ảnh trong RAM của Coil → xoá back stack, về màn hình khoá → huỷ phiên đồng bộ đang chạy.
+  - Thứ tự thực hiện (giai đoạn 2a): `lock()` chuyển sang Locked **ngay** trên luồng gọi (main), chạy các listener khoá (màn hình khoá hiện ra, back stack bị xoá); từ lúc đó mọi truy vấn CSDL mới bị từ chối (`SessionLockedException`). Sau đó, trên **một luồng riêng**, tuần tự: lưu (flush tự lưu) → đóng CSDL → xoá DEK. Bước lưu bị giới hạn 2 giây; quá hạn thì vẫn đóng CSDL và xoá DEK (chấp nhận mất vài chữ cuối). Chỉ chính các bước dọn dẹp này được dùng CSDL sau khi đã Locked. Mở khoá lại ngay: truy vấn đầu tiên chờ việc dọn dẹp lần trước xong rồi mới mở lại CSDL.
+  - CSDL mở lười ở truy vấn đầu tiên sau khi mở khoá, trên luồng IO: khoá SQLCipher = `kdf(DEK, id 1, "pdsqlcph")`, truyền dạng `x'<hex>'`, `PRAGMA cipher_memory_security = ON`; ngay khi mở thì xoá thật bài quá 30 ngày trong thùng rác, sau đó mỗi giờ khi CSDL còn mở.
   - Việc xoá back stack chạy từ listener khoá của `SessionManager`, không qua recomposition, vì Compose dừng recompose khi Activity đã `onStop`. Mọi màn hình đều cần mở khoá, trừ onboarding, màn hình khoá và màn hình recovery key. Các entry bị pop bị huỷ (DESTROYED) và ViewModel của chúng bị xoá ngay cả khi app đang ở nền; phần composable còn lại được giải phóng ngay khi app quay lại, trước khung hình đầu tiên.
   - Khoá trong lúc đang mở khoá (ví dụ tắt màn hình khi Argon2id đang chạy): mỗi lần khoá tăng một bộ đếm "lần khoá"; lần mở khoá nào bắt đầu trước lần khoá đó thì khi KDF xong sẽ xoá DEK và giữ app ở trạng thái khoá.
 - Ô nhập mật khẩu và recovery key: sau khi dùng, xoá cả nội dung lẫn lịch sử hoàn tác (Ctrl+Z không khôi phục được). Ô recovery key không cho cắt/sao chép (dán vẫn được).
@@ -762,6 +766,7 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
 ### 9.3 Mã nguồn và chuỗi cung ứng
 
 - [ ] Version catalog + Gradle dependency verification (`verification-metadata.xml` có checksum) (T3)
+- [ ] (Giai đoạn 7) Robolectric chạy offline với file `android-all` khai báo qua Gradle để được kiểm tra checksum. Hiện Robolectric tự tải `android-all-instrumented` từ Maven lúc chạy test, ngoài `verification-metadata.xml` (T3)
 - [ ] Không dùng thư viện ngoài bảng mục 2.2
 - [ ] detekt + Android Lint (nhóm Security) chạy trong `./gradlew check`, không có cảnh báo bị bỏ qua không lý do
 - [ ] Tìm bằng grep toàn repo: không còn `Log.`, `println`, `printStackTrace` ở code nội dung; không còn các mục trong danh sách cấm 6.7
@@ -827,6 +832,7 @@ Hai bên của giao thức sync được test bằng cặp socket trong bộ nh�
 | Mở app đến màn hình khoá | < 1 giây | Máy tầm trung 3 năm tuổi |
 | Mở khoá bằng mật khẩu | 0,5–1,5 giây | Như trên |
 | Tìm kiếm 10.000 bài | < 300 ms | Dữ liệu sinh tự động |
+| Một trang danh sách 50 bài trong CSDL 5.000 bài | < 100 ms (trung vị) | Dữ liệu sinh tự động, máy thật |
 | Backup 1.000 bài + 500 ảnh | < 60 giây | Như trên |
 | Đồng bộ 10 bài kèm 20 ảnh qua WiFi | < 15 giây | WiFi 5 GHz trong nhà |
 
