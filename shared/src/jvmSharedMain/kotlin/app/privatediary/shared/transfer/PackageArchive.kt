@@ -1,13 +1,12 @@
 package app.privatediary.shared.transfer
 
 import app.privatediary.shared.container.ArchivePaths
+import app.privatediary.shared.container.ContentRules
 import app.privatediary.shared.container.TagNames
 import app.privatediary.shared.container.ensureThat
 import app.privatediary.shared.model.OutboxItem
 import app.privatediary.shared.model.PackageAttachmentInfo
 import app.privatediary.shared.model.PackageManifest
-import java.time.LocalDate
-import java.time.format.DateTimeParseException
 
 /** The fixed names of a package archive (SPEC 5.4). */
 internal object PackageArchiveNames {
@@ -37,13 +36,6 @@ internal object PackageArchiveNames {
  * package the phone refuses.
  */
 internal object PackageRules {
-    /** SPEC 3.2 / 4.4: images are re-encoded to one of these before they are stored. */
-    private val MIMES = setOf("image/jpeg", "image/webp")
-    private const val KIND = "image"
-    private val MOODS = 1..5
-    private val DATE = Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
-    private val SHA256 = Regex("^[0-9a-f]{64}$")
-
     fun checkManifest(m: PackageManifest, limits: PackageLimits) {
         ensureThat(m.format == PackageManifest.FORMAT) { PackageException.BadArchive("Unknown manifest format") }
         ensureThat(m.deviceId.isNotBlank() && m.deviceId.none { it.isISOControl() }) {
@@ -64,8 +56,10 @@ internal object PackageRules {
         ensureThat(ArchivePaths.UUID.matches(info.id) && ArchivePaths.UUID.matches(info.itemId)) {
             PackageException.ManifestMismatch("Attachment ids")
         }
-        ensureThat(info.kind == KIND && info.mime in MIMES) { PackageException.ManifestMismatch("Attachment type") }
-        ensureThat(info.size >= 0 && SHA256.matches(info.sha256)) {
+        ensureThat(ContentRules.isImageType(info.kind, info.mime)) {
+            PackageException.ManifestMismatch("Attachment type")
+        }
+        ensureThat(info.size >= 0 && ContentRules.isSha256(info.sha256)) {
             PackageException.ManifestMismatch("Attachment size or hash")
         }
         ensureThat(info.size <= limits.maxAttachmentBytes) { PackageException.TooLarge("declared attachment") }
@@ -78,16 +72,9 @@ internal object PackageRules {
      */
     fun normalizeItem(item: OutboxItem): OutboxItem {
         ensureThat(ArchivePaths.UUID.matches(item.itemId)) { PackageException.InvalidItem("Item id") }
-        ensureThat(isRealDate(item.entryDate)) { PackageException.InvalidItem("Entry date") }
-        ensureThat(item.mood == null || item.mood in MOODS) { PackageException.InvalidItem("Mood") }
+        ensureThat(ContentRules.isRealDate(item.entryDate)) { PackageException.InvalidItem("Entry date") }
+        ensureThat(ContentRules.isMood(item.mood)) { PackageException.InvalidItem("Mood") }
         return item.copy(tags = normalizeTags(item.tags))
-    }
-
-    private fun isRealDate(text: String): Boolean = DATE.matches(text) && try {
-        LocalDate.parse(text) // ISO_LOCAL_DATE is strict: 2026-02-31 is refused
-        true
-    } catch (expected: DateTimeParseException) {
-        false
     }
 
     private fun normalizeTags(tags: List<String>): List<String> {
