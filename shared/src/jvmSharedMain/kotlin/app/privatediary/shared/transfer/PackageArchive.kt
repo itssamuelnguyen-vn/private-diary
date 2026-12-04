@@ -1,14 +1,13 @@
 package app.privatediary.shared.transfer
 
 import app.privatediary.shared.container.ArchivePaths
+import app.privatediary.shared.container.TagNames
 import app.privatediary.shared.container.ensureThat
 import app.privatediary.shared.model.OutboxItem
 import app.privatediary.shared.model.PackageAttachmentInfo
 import app.privatediary.shared.model.PackageManifest
-import java.text.Normalizer
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
-import java.util.Locale
 
 /** The fixed names of a package archive (SPEC 5.4). */
 internal object PackageArchiveNames {
@@ -41,7 +40,6 @@ internal object PackageRules {
     /** SPEC 3.2 / 4.4: images are re-encoded to one of these before they are stored. */
     private val MIMES = setOf("image/jpeg", "image/webp")
     private const val KIND = "image"
-    private const val MAX_TAG_CHARS = 64
     private val MOODS = 1..5
     private val DATE = Regex("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
     private val SHA256 = Regex("^[0-9a-f]{64}$")
@@ -75,8 +73,8 @@ internal object PackageRules {
 
     /**
      * Checks [item] and returns it with its tags normalized: trimmed, refused when empty, longer than 64 characters
-     * (counted after NFC) or holding a control character, and merged when equal ignoring case (and Unicode form); the
-     * first spelling stays, byte for byte.
+     * (counted after NFC) or holding an invisible character ([TagNames]), and merged when their [TagNames.key] is
+     * equal (case and Unicode form ignored); the first spelling stays, byte for byte.
      */
     fun normalizeItem(item: OutboxItem): OutboxItem {
         ensureThat(ArchivePaths.UUID.matches(item.itemId)) { PackageException.InvalidItem("Item id") }
@@ -97,15 +95,8 @@ internal object PackageRules {
         val out = ArrayList<String>(tags.size)
         for (raw in tags) {
             val name = raw.trim()
-            ensureThat(name.isNotEmpty()) { PackageException.InvalidItem("Empty tag") }
-            ensureThat(name.codePoints().noneMatch { Character.getType(it) == Character.CONTROL.toInt() }) {
-                PackageException.InvalidItem("Control character in a tag")
-            }
-            val nfc = Normalizer.normalize(name, Normalizer.Form.NFC)
-            ensureThat(nfc.codePointCount(0, nfc.length) <= MAX_TAG_CHARS) {
-                PackageException.InvalidItem("Tag too long")
-            }
-            if (seen.add(nfc.lowercase(Locale.ROOT))) out += name
+            TagNames.problem(name)?.let { throw PackageException.InvalidItem(it) }
+            if (seen.add(TagNames.key(name))) out += name
         }
         return out
     }

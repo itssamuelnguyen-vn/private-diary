@@ -84,6 +84,27 @@ class PackageItemTest {
     }
 
     @Test
+    fun `refuses invisible format and separator characters in tag names`() {
+        // Look-alikes of a real tag (zero-width space, BOM), text shown reversed (bidi override), hidden line breaks.
+        for (bad in listOf(
+            "Gia đình\u200B", "a\u200Db", "\u202Eabc", "a\u2066b\u2069", "\uFEFFx", "a\u2028b", "a\u2029b",
+        )) {
+            refusedItem(item(tags = listOf(bad)))
+        }
+    }
+
+    @Test
+    fun `refuses a lone surrogate in a tag name`() {
+        // Only a JSON escape can carry one (UTF-8 cannot): write the line by hand.
+        val line = itemsBytes(item(tags = listOf("PLACEHOLDER"))).decodeToString().replace("PLACEHOLDER", "a\\ud800b")
+        val zip = zipOf("manifest.json" to manifestBytes(items = 1), "items.jsonl" to line.encodeToByteArray())
+        assertFailsWith<PackageException.InvalidItem> { read(zip) }
+        assertFailsWith<PackageException.InvalidItem> {
+            writePackage(MemoryPackage(listOf(item(tags = listOf("a\uD800b")))), wrap)
+        }
+    }
+
+    @Test
     fun `counts the 64 tag characters after NFC`() {
         // "\u1EC7" (one character) typed as "e" + two combining marks: still one character.
         val decomposed = "e\u0302\u0323".repeat(64)
