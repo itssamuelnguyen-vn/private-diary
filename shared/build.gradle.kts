@@ -57,3 +57,23 @@ kotlin {
     }
 }
 
+// Backup streaming proof (phase 4a): BackupMemoryTest runs alone with a 128 MiB heap; the normal jvmTest skips it.
+tasks.named<Test>("jvmTest") {
+    filter { excludeTestsMatching("*BackupMemoryTest") }
+    // Golden file regeneration, only on purpose: gradlew :shared:jvmTest -PregenerateGolden --tests *BackupGoldenTest*
+    if (project.hasProperty("regenerateGolden")) {
+        systemProperty("backup.golden.out", file("src/jvmTest/resources/fixtures/backup-v1.pdbak").absolutePath)
+    }
+}
+
+val jvmBackupMemoryTest by tasks.registering(Test::class) {
+    description = "Backup with 300 MB of attachments under a 128 MiB heap (streaming, SPEC 7.1)."
+    group = "verification"
+    val jvmTest = tasks.named<Test>("jvmTest").get()
+    testClassesDirs = jvmTest.testClassesDirs
+    classpath = jvmTest.classpath
+    maxHeapSize = "128m"
+    filter { includeTestsMatching("*BackupMemoryTest") }
+}
+
+tasks.named("check") { dependsOn(jvmBackupMemoryTest) }
