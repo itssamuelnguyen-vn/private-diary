@@ -43,7 +43,11 @@ interface BackupSink {
 
     fun entry(entry: BackupEntry)
 
-    /** [data] holds exactly the bytes whose SHA-256 matched the manifest. */
+    /**
+     * [data] holds exactly the bytes whose size and SHA-256 matched the manifest. The sink MUST read all of [data]
+     * before it returns (for 4b: encrypt it to its provisional file now): the buffer behind it is wiped as soon as
+     * this call returns, and a later read throws `IOException`.
+     */
     fun attachment(info: BackupAttachmentInfo, data: InputStream)
 
     fun commit()

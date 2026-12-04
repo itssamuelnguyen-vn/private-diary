@@ -1,6 +1,7 @@
 package app.privatediary.shared.transfer
 
 import app.privatediary.shared.container.ArchiveSource
+import app.privatediary.shared.container.AttachmentInput
 import app.privatediary.shared.container.ContainerCodec
 import app.privatediary.shared.container.ContainerFormat
 import app.privatediary.shared.container.ContainerPrefix
@@ -16,7 +17,6 @@ import app.privatediary.shared.crypto.SodiumPrimitives
 import app.privatediary.shared.crypto.wipe
 import app.privatediary.shared.model.OutboxItem
 import app.privatediary.shared.model.PackageManifest
-import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.util.zip.ZipInputStream
 import kotlinx.serialization.KSerializer
@@ -175,7 +175,14 @@ class PackageReader(
                     PackageException.AttachmentMismatch(id)
                 }
                 attachmentsSeen += id
-                sink?.attachment(info, ByteArrayInputStream(bytes))
+                if (sink != null) {
+                    val data = AttachmentInput(bytes)
+                    try {
+                        sink.attachment(info, data)
+                    } finally {
+                        data.expire()
+                    }
+                }
             } finally {
                 bytes.wipe()
             }

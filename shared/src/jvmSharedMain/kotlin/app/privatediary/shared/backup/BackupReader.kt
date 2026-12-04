@@ -1,6 +1,7 @@
 package app.privatediary.shared.backup
 
 import app.privatediary.shared.container.ArchiveSource
+import app.privatediary.shared.container.AttachmentInput
 import app.privatediary.shared.container.ContainerCodec
 import app.privatediary.shared.container.ContainerFormat
 import app.privatediary.shared.container.DecryptingInputStream
@@ -14,7 +15,6 @@ import app.privatediary.shared.crypto.SodiumPrimitives
 import app.privatediary.shared.crypto.wipe
 import app.privatediary.shared.model.BackupAttachmentInfo
 import app.privatediary.shared.model.BackupManifest
-import java.io.ByteArrayInputStream
 import java.io.InputStream
 import java.util.zip.ZipInputStream
 import kotlinx.serialization.KSerializer
@@ -188,7 +188,14 @@ class BackupReader(
                     BackupException.AttachmentMismatch(id)
                 }
                 attachmentsSeen += id
-                sink?.attachment(info, ByteArrayInputStream(bytes))
+                if (sink != null) {
+                    val data = AttachmentInput(bytes)
+                    try {
+                        sink.attachment(info, data)
+                    } finally {
+                        data.expire()
+                    }
+                }
             } finally {
                 bytes.wipe()
             }

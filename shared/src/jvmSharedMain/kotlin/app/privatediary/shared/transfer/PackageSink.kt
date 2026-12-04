@@ -19,7 +19,11 @@ interface PackageSink {
     /** One checked item, its tag names normalized (trimmed, merged ignoring case). */
     fun item(item: OutboxItem)
 
-    /** [data] holds exactly the bytes whose size and SHA-256 matched the manifest. */
+    /**
+     * [data] holds exactly the bytes whose size and SHA-256 matched the manifest. The sink MUST read all of [data]
+     * before it returns (for 5b: encrypt it to its provisional file now): the buffer behind it is wiped as soon as
+     * this call returns, and a later read throws `IOException`.
+     */
     fun attachment(info: PackageAttachmentInfo, data: InputStream)
 
     /** The whole package authenticated and checked: make the import permanent. */
