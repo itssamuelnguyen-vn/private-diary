@@ -32,12 +32,15 @@ object LockoutPolicy {
  * Time: the desktop has no clock that survives a restart and that the user cannot set, so the lockout window is
  * measured on [clock] from the last counted attempt of this run, and on the first read of a run it restarts in full
  * from that moment: restarting the app only makes a lockout longer. An unreadable file fails closed (as if the 5th
- * wrong password had just been typed), never to 0. One app instance at a time (instance lock), so no two writers.
+ * wrong password had just been typed), never to 0; so does a missing file once [keyfileExists] (setup writes the
+ * file with 0 before the keyfile, so after setup it is missing only if someone deleted it). One app instance at a
+ * time (instance lock), so no two writers.
  */
 class FailedAttempts(
     private val file: Path,
     private val clock: MonotonicClock,
     private val files: FileOps = FileOps.SYSTEM,
+    private val keyfileExists: () -> Boolean = { false },
 ) {
     sealed interface Gate {
         data object Proceed : Gate
@@ -77,7 +80,7 @@ class FailedAttempts(
         return Gate.Proceed
     }
 
-    /** After a successful unlock: the count goes back to 0 on disk. Throws `IOException`. */
+    /** After a successful unlock, and at setup before the keyfile: the count is 0 on disk. Throws `IOException`. */
     @Synchronized
     fun onSuccess() {
         load()
@@ -98,7 +101,7 @@ class FailedAttempts(
         val bytes = try {
             AtomicFiles.readBounded(file, MAX_FILE_BYTES)
         } catch (expectedMissing: NoSuchFileException) {
-            return 0
+            return if (keyfileExists()) LockoutPolicy.FAILURES_BEFORE_LOCKOUT else 0
         } catch (ignoredUnreadable: IOException) {
             null
         }

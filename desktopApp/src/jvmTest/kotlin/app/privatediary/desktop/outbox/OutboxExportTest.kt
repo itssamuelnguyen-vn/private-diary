@@ -29,6 +29,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -189,6 +190,7 @@ class OutboxExportTest {
             }
         }
         assertFalse(target.exists())
+        // TEST FIXTURE ONLY — not a real secret
         exporter.exportWithPassword(store, target, "0123456789", TEST_KDF)
         assertTrue(target.exists())
     }
@@ -199,6 +201,16 @@ class OutboxExportTest {
         target.writeBytes(byteArrayOf(7))
         assertFailsWith<OutboxException.TargetExists> { export() }
         assertContentEquals(byteArrayOf(7), target.readBytes())
+    }
+
+    @Test
+    fun `an existing part file is never overwritten nor deleted`() {
+        ready("x")
+        val part = target.resolveSibling(target.fileName.toString() + ".part")
+        part.writeBytes(byteArrayOf(9))
+        assertFailsWith<OutboxException.TargetExists> { export() }
+        assertContentEquals(byteArrayOf(9), part.readBytes())
+        assertFalse(target.exists())
     }
 
     @Test
@@ -266,6 +278,44 @@ class OutboxExportTest {
         }
         exporter.confirmMarkSent(store, confirmation)
         assertFailsWith<OutboxException.ConfirmationMismatch> { exporter.confirmMarkSent(store, confirmation) }
+    }
+
+    @Test
+    fun `mark as sent can also delete the package it exported, found unchanged`() {
+        ready("A")
+        val confirmation = exporter.prepareMarkSent(store, export())
+        assertEquals(target, confirmation.packageFile)
+        assertEquals(1, exporter.confirmMarkSent(store, confirmation, deletePackage = true))
+        assertFalse(target.exists())
+    }
+
+    @Test
+    fun `mark as sent keeps the package unless asked`() {
+        ready("A")
+        exporter.confirmMarkSent(store, exporter.prepareMarkSent(store, export()))
+        assertTrue(target.exists())
+    }
+
+    @Test
+    fun `a package replaced since the export is never deleted`() {
+        ready("A")
+        ready("B")
+        val receipt = export()
+        target.writeBytes(byteArrayOf(1, 2, 3))
+        val replacedBefore = exporter.prepareMarkSent(store, receipt)
+        assertNull(replacedBefore.packageFile)
+        exporter.confirmMarkSent(store, replacedBefore, deletePackage = true)
+        assertContentEquals(byteArrayOf(1, 2, 3), target.readBytes())
+    }
+
+    @Test
+    fun `a package replaced between the question and the confirmation is never deleted`() {
+        ready("A")
+        val confirmation = exporter.prepareMarkSent(store, export())
+        assertEquals(target, confirmation.packageFile)
+        target.writeBytes(byteArrayOf(4, 5))
+        exporter.confirmMarkSent(store, confirmation, deletePackage = true)
+        assertContentEquals(byteArrayOf(4, 5), target.readBytes())
     }
 
     @Test

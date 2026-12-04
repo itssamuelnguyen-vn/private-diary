@@ -266,6 +266,21 @@ class OutboxStoreTest {
     }
 
     @Test
+    fun `discard wipes the discarded draft's key in RAM and keeps the others`() {
+        initialize().use { store ->
+            val gone = store.newDraft(content()).itemId
+            val kept = store.newDraft(content(title = "giữ")).itemId
+            val keys = store.keyMaterial() // device secret key, then the drafts in index order
+            val goneKey = keys[1]
+            val keptKey = keys[2]
+            store.discard(gone)
+            assertTrue(goneKey.all { it == 0.toByte() })
+            assertTrue(keptKey.any { it != 0.toByte() })
+            assertEquals("giữ", store.load(kept).content.title)
+        }
+    }
+
+    @Test
     fun `close wipes every key it held and refuses further use`() {
         val store = initialize()
         val id = store.newDraft(content()).itemId

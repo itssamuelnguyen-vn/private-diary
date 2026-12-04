@@ -65,6 +65,8 @@ class OutboxPlaintextTest {
             scan("remove attachment")
             store.renameDevice("$device 2")
             scan("rename")
+            // No key in clear either: not the DEK, the device secret key or a draft key.
+            PlaintextScan.assertClean(root, emptyList(), listOf(dek) + store.keyMaterial().map { it.copyOf() }, "keys")
             id
         }
         OutboxStore.open(dir, dek, options()).use { store ->

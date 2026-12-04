@@ -16,11 +16,14 @@ import app.privatediary.shared.transfer.PackageWrap
 import app.privatediary.shared.transfer.PackageWriter
 import java.io.BufferedOutputStream
 import java.io.ByteArrayInputStream
-import java.io.FileOutputStream
 import java.io.InputStream
+import java.io.OutputStream
+import java.nio.channels.Channels
+import java.nio.channels.FileChannel
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardOpenOption
 
 /**
  * "Export .pdpkg" of SPEC 5.4, the transfer-password kind (not paired yet): every Ready draft goes into one package
@@ -65,7 +68,7 @@ class OutboxExporter(
         Password.fromChars(transferPassword).use { password ->
             writeAtomically(target) { out -> writer.write(out, source, PackageWrap.TransferPassword(password, params)) }
         }
-        return ExportReceipt(target, drafts.map { it.itemId to it.revision }, deviceId)
+        return ExportReceipt(target, drafts.map { it.itemId to it.revision }, deviceId, PackageStamp.of(target))
     }
 
     /** Sorts the drafts of [receipt] by what "mark as sent" would do now. Changes nothing. */
@@ -80,26 +83,35 @@ class OutboxExporter(
                 else -> changed += itemId
             }
         }
+        val stillOurs = receipt.stamp?.takeIf { it.matches(receipt.target) }
         return MarkSentConfirmation(
-            destroy.sorted(), changed.sorted(), gone.sorted(), receipt.items.toMap(), receipt.deviceId,
+            destroy.sorted(), changed.sorted(), gone.sorted(), receipt.target.takeIf { stillOurs != null },
+            receipt.items.toMap(), receipt.deviceId, stillOurs,
         )
     }
 
     /**
      * After the user confirmed: destroys every draft of [confirmation] still Ready at its exported revision (checked
-     * again now, so text written since the question survives). Returns how many were destroyed. Throws
-     * [OutboxException.ConfirmationMismatch] if [confirmation] was used already or belongs to another outbox.
+     * again now, so text written since the question survives). With [deletePackage] it then deletes
+     * [MarkSentConfirmation.packageFile] too, only if that file is still the unchanged package of this export (checked
+     * again now). Returns how many drafts were destroyed. Throws [OutboxException.ConfirmationMismatch] if
+     * [confirmation] was used already or belongs to another outbox, `IOException` if the package cannot be deleted.
      */
-    fun confirmMarkSent(store: OutboxStore, confirmation: MarkSentConfirmation): Int {
+    fun confirmMarkSent(store: OutboxStore, confirmation: MarkSentConfirmation, deletePackage: Boolean = false): Int {
         synchronized(confirmation) {
             if (confirmation.used || confirmation.deviceId != store.identity.deviceId) {
                 throw OutboxException.ConfirmationMismatch()
             }
             confirmation.used = true
         }
-        return confirmation.toDestroy.count { id ->
+        val destroyed = confirmation.toDestroy.count { id ->
             store.discardIfUnchanged(id, confirmation.revisions.getValue(id))
         }
+        val packageFile = confirmation.packageFile
+        if (deletePackage && packageFile != null && confirmation.stamp?.matches(packageFile) == true) {
+            Files.delete(packageFile)
+        }
+        return destroyed
     }
 
     private fun manifest(drafts: List<Draft>, deviceId: String) = PackageManifest(
@@ -118,15 +130,25 @@ class OutboxExporter(
         },
     )
 
-    private fun writeAtomically(target: Path, write: (BufferedOutputStream) -> Unit) {
+    /**
+     * Writes into a new `<target>.part` (never an existing file: [OutboxException.TargetExists]), fsyncs it and renames
+     * it to [target] (never over an existing file). On any error the part file this call created is deleted.
+     */
+    private fun writeAtomically(target: Path, write: (OutputStream) -> Unit) {
         val part = target.resolveSibling(target.fileName.toString() + PART_SUFFIX)
+        val channel = try {
+            FileChannel.open(part, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
+        } catch (expected: FileAlreadyExistsException) {
+            // Someone else's file (or a part file left by an interrupted export): never touched.
+            throw OutboxException.TargetExists()
+        }
         var done = false
         try {
-            FileOutputStream(part.toFile()).use { file ->
-                val out = BufferedOutputStream(file)
+            channel.use {
+                val out = BufferedOutputStream(Channels.newOutputStream(it))
                 write(out)
                 out.flush()
-                file.fd.sync()
+                it.force(true)
             }
             try {
                 Files.move(part, target)

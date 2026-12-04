@@ -60,11 +60,11 @@ class DesktopEndToEndTest {
         val scan = { step: String -> PlaintextScan.assertClean(temp, markers, raw, step) }
         val clock = FakeClock()
         val session = DesktopSession(cleanupExecutor = Executor { it.run() })
-        val vault = DesktopVault(dataDir.root, session, clock, TEST_KDF, OutboxOptions(sodium = sodium))
         val autoLock = AutoLock(session, clock)
         val exporter = OutboxExporter(sodium = sodium)
 
-        dataDir.acquireInstanceLock().use {
+        dataDir.acquireInstanceLock().use { instanceLock ->
+            val vault = DesktopVault(instanceLock, session, clock, TEST_KDF, OutboxOptions(sodium = sodium))
             assertEquals(DesktopVault.StartupState.NeedsSetup, vault.startupState())
             vault.setup(pw, deviceName)
             scan("setup")

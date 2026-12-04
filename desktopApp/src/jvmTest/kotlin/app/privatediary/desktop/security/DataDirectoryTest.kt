@@ -1,10 +1,17 @@
 package app.privatediary.desktop.security
 
+import app.privatediary.desktop.FakeClock
+import app.privatediary.desktop.TEST_KDF
+import app.privatediary.desktop.outbox.OutboxOptions
+import app.privatediary.desktop.randomPasswordText
+import app.privatediary.desktop.sodium
 import app.privatediary.desktop.tempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import kotlin.io.path.deleteRecursively
+import kotlin.io.path.exists
 import kotlin.io.path.isDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -126,6 +133,22 @@ class DataDirectoryTest {
         }
         assertTrue(Files.exists(dir.root.resolve(DataDirectory.INSTANCE_LOCK_FILE)))
         dir.acquireInstanceLock().close()
+    }
+
+    @Test
+    fun `a vault works only while its instance lock is held`() {
+        val dir = locate("LOCALAPPDATA" to temp.toString())
+        val lock = dir.acquireInstanceLock()
+        val session = DesktopSession(cleanupExecutor = Executor { it.run() })
+        val vault = DesktopVault(lock, session, FakeClock(), TEST_KDF, OutboxOptions(sodium = sodium))
+        assertEquals(dir.root, lock.root)
+        assertTrue(lock.isHeld)
+        lock.close()
+        assertFalse(lock.isHeld)
+        assertFailsWith<DataDirectoryException.NotLocked> { vault.startupState() }
+        assertFailsWith<DataDirectoryException.NotLocked> { vault.setup(randomPasswordText(), "Laptop") }
+        assertFalse(dir.root.resolve("desktop_keyfile.json").exists())
+        assertFalse(dir.root.resolve("outbox").exists())
     }
 
     private companion object {

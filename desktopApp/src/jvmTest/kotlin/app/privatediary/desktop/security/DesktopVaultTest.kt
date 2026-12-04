@@ -55,7 +55,10 @@ private class HookedSodium(
  */
 @OptIn(kotlin.io.path.ExperimentalPathApi::class)
 class DesktopVaultTest {
-    private val root: Path = tempDir()
+    private val base: Path = tempDir()
+    private val dataDirectory = DataDirectory.locate(mapOf("LOCALAPPDATA" to base.toString()))
+    private val instanceLock = dataDirectory.acquireInstanceLock()
+    private val root: Path = dataDirectory.root
     private val clock = FakeClock()
     private val hooked = HookedSodium()
     private val session = DesktopSession(cleanupExecutor = Executor { it.run() })
@@ -64,11 +67,12 @@ class DesktopVaultTest {
 
     @AfterTest
     fun cleanUp() {
-        root.deleteRecursively()
+        instanceLock.close()
+        base.deleteRecursively()
     }
 
     private fun vault(s: DesktopSession = session) =
-        DesktopVault(root, s, clock, TEST_KDF, OutboxOptions(sodium = hooked))
+        DesktopVault(instanceLock, s, clock, TEST_KDF, OutboxOptions(sodium = hooked))
 
     private val keyfile get() = root.resolve("desktop_keyfile.json")
     private val prev get() = root.resolve("desktop_keyfile.json.prev")
@@ -105,6 +109,7 @@ class DesktopVaultTest {
             assertFailsWith<VaultException.PasswordTooShort> { vault.setup(short, "Laptop") }
         }
         assertFalse(keyfile.exists())
+        // TEST FIXTURE ONLY — not a real secret
         assertTrue(DesktopPasswordPolicy.isLongEnough("0123456789"))
     }
 
@@ -167,6 +172,34 @@ class DesktopVaultTest {
     }
 
     @Test
+    fun `setup writes a zero attempt counter before the keyfile`() {
+        var keyfileExistedAtCounterWrite: Boolean? = null
+        val watching = object : FileOps by FileOps.SYSTEM {
+            override fun writeSynced(file: Path, bytes: ByteArray) {
+                if (file.fileName.toString() == "attempts.json.tmp") keyfileExistedAtCounterWrite = keyfile.exists()
+                FileOps.SYSTEM.writeSynced(file, bytes)
+            }
+        }
+        DesktopVault(instanceLock, session, clock, TEST_KDF, OutboxOptions(sodium = hooked, files = watching))
+            .setup(pw, "Laptop")
+        assertEquals(false, keyfileExistedAtCounterWrite)
+        assertEquals("""{"failures":0}""", attempts.readText())
+    }
+
+    @Test
+    fun `a deleted attempt counter is a lockout once a keyfile exists, not zero failures`() {
+        setUpAndLock()
+        Files.deleteIfExists(attempts)
+        val calls = hooked.argonCalls
+        // A new vault, as after a restart: nothing of the count is left in RAM.
+        val restarted = vault()
+        assertEquals(DesktopVault.UnlockResult.LockedOut(30_000), restarted.unlock(pw))
+        assertEquals(calls, hooked.argonCalls)
+        clock.advance(30_000)
+        assertEquals(DesktopVault.UnlockResult.Unlocked, restarted.unlock(pw))
+    }
+
+    @Test
     fun `a damaged main keyfile falls back to prev and promotes it`() {
         setUpAndLock()
         prev.writeBytes(keyfile.readBytes())
@@ -187,6 +220,26 @@ class DesktopVaultTest {
         prev.writeBytes(old)
         assertEquals(DesktopVault.UnlockResult.WrongPassword, vault.unlock(pw))
         assertEquals(DesktopVault.UnlockResult.Unlocked, vault.unlock(newPw))
+    }
+
+    @Test
+    fun `a malformed keyfile or one with out-of-range KDF parameters runs no KDF and counts no attempt`() {
+        setUpAndLock()
+        val good = keyfile.readText()
+        val bad = listOf(
+            good.replace("\"ops\":2", "\"ops\":11"),
+            good.replace("\"mem\":33554432", "\"mem\":16777216"),
+            good.replace("argon2id13", "argon2i13"),
+            "{broken",
+        )
+        for (text in bad) {
+            assertNotEquals(good, text)
+            keyfile.writeText(text)
+            val calls = hooked.argonCalls
+            assertEquals(DesktopVault.UnlockResult.KeyfileDamaged, vault.unlock(pw), text)
+            assertEquals(calls, hooked.argonCalls, text)
+            assertEquals("""{"failures":0}""", attempts.readText(), text)
+        }
     }
 
     @Test

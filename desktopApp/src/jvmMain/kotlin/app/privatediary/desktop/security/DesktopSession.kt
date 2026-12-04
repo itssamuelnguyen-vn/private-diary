@@ -99,8 +99,13 @@ class DesktopSession(
         cleanupExecutor.execute(task)
     }
 
-    /** Waits for the cleanup of the last [lock]; true when it has finished. */
-    fun awaitCleanup(timeoutMs: Long): Boolean {
+    /**
+     * Waits until the cleanup of the last [lock] has finished: its save steps are done, its outbox is closed and its
+     * DEK wiped, so no older outbox can still write. True when it has; false after [timeoutMs] (default: no limit).
+     * An unlock waits without limit before it opens the outbox again (SPEC 6.6: "Mở khoá lại ngay … chờ việc dọn dẹp
+     * lần trước xong"). Cleanups run in order on one executor, so the last one finishing means all have.
+     */
+    fun awaitCleanup(timeoutMs: Long = Long.MAX_VALUE): Boolean {
         val pending = lastCleanup ?: return true
         return try {
             pending.get(timeoutMs, TimeUnit.MILLISECONDS)

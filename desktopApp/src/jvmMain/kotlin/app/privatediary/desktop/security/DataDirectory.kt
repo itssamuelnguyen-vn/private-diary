@@ -17,6 +17,9 @@ sealed class DataDirectoryException(message: String, cause: Throwable? = null) :
 
     /** Another running copy of the app holds the instance lock. */
     class AlreadyRunning(cause: Throwable? = null) : DataDirectoryException("The app is already running", cause)
+
+    /** The [InstanceLock] given to the vault was released: the data directory may no longer be touched. */
+    class NotLocked : DataDirectoryException("The instance lock is not held")
 }
 
 /**
@@ -32,9 +35,10 @@ class DataDirectory private constructor(val root: Path, val oneDriveRoot: String
     /**
      * Creates [root] if needed and takes an exclusive lock on [INSTANCE_LOCK_FILE] with `FileChannel.tryLock`, so two
      * running copies never write the outbox index at once. The operating system releases the lock when the process
-     * ends, even on a crash. Close the result on exit. Throws [DataDirectoryException.AlreadyRunning] or `IOException`.
+     * ends, even on a crash. Close the result on exit; [DesktopVault] needs it. Throws
+     * [DataDirectoryException.AlreadyRunning] or `IOException`.
      */
-    fun acquireInstanceLock(): AutoCloseable {
+    fun acquireInstanceLock(): InstanceLock {
         Files.createDirectories(root)
         val file = root.resolve(INSTANCE_LOCK_FILE)
         val channel = FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.WRITE)
@@ -48,11 +52,7 @@ class DataDirectory private constructor(val root: Path, val oneDriveRoot: String
         } finally {
             if (lock == null) channel.close()
         }
-        val held: FileLock = lock
-        return AutoCloseable {
-            held.release()
-            channel.close()
-        }
+        return InstanceLock(root, lock, channel)
     }
 
     companion object {
