@@ -1,23 +1,13 @@
-package app.privatediary.shared.backup
+package app.privatediary.shared.container
 
 import app.privatediary.shared.crypto.wipe
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 
-/** The fixed names of a backup archive (SPEC 7.1). */
-internal object ArchiveNames {
-    const val MANIFEST = "manifest.json"
-    const val TAGS = "tags.json"
-    const val TEMPLATES = "templates.json"
-    const val SETTINGS = "settings.json"
-    const val ENTRIES = "entries.jsonl"
-    const val ATTACHMENTS_DIR = "attachments/"
-
-    val REQUIRED = listOf(MANIFEST, TAGS, TEMPLATES, SETTINGS, ENTRIES)
-
+/** Paths inside the archives of `.pdbak` (SPEC 7.1) and `.pdpkg` (SPEC 5.4). */
+internal object ArchivePaths {
     /** Lower-case 8-4-4-4-12 hex: the ids of the app (UUIDv7, SPEC 3.1). */
     val UUID = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
-
-    fun attachment(id: String) = ATTACHMENTS_DIR + id
 
     /** Empty, absolute, Windows-style, drive letter, or a "." / ".." segment. */
     private val UNSAFE: List<(String) -> Boolean> = listOf(
@@ -28,26 +18,18 @@ internal object ArchiveNames {
         { n -> n.split('/').any { it == ".." || it == "." } },
     )
 
-    /**
-     * The attachment id of [name], null for one of [REQUIRED]; anything else (an unsafe path, an unknown name, an
-     * id that is not a UUID) is refused.
-     */
-    fun classify(name: String): String? {
-        ensure(UNSAFE.none { it(name) }) { BackupException.BadArchive("Unsafe path in the archive") }
-        if (name in REQUIRED) return null
-        val id = name.removePrefix(ATTACHMENTS_DIR)
-        if (id != name && UUID.matches(id)) return id
-        throw BackupException.BadArchive("Unexpected file in the archive")
+    fun requireSafe(name: String, errors: ContainerErrors) {
+        ensureThat(UNSAFE.none { it(name) }) { errors.badArchive("Unsafe path in the archive") }
     }
 }
 
 /** Counts every decompressed byte of the archive against [limit] (zip bomb guard on what is really read). */
-internal class TotalBudget(private val limit: Long) {
+internal class TotalBudget(private val limit: Long, private val errors: ContainerErrors) {
     private var used = 0L
 
     fun take(n: Int) {
         used += n
-        if (used > limit) throw BackupException.TooLarge("archive")
+        if (used > limit) throw errors.tooLarge("archive")
     }
 }
 
@@ -57,7 +39,13 @@ private const val READ_BLOCK = 64 * 1024
  * Reads [input] to its end, refusing more than [limit] bytes AS THEY ARRIVE: memory grows in 64 KiB blocks with
  * what is really read, never by a size declared in the ZIP or the manifest (SPEC 7.1). The blocks are wiped.
  */
-internal fun readBounded(input: InputStream, limit: Long, what: String, budget: TotalBudget? = null): ByteArray {
+internal fun readBounded(
+    input: InputStream,
+    limit: Long,
+    what: String,
+    errors: ContainerErrors,
+    budget: TotalBudget? = null,
+): ByteArray {
     val blocks = mutableListOf<ByteArray>()
     var total = 0L
     try {
@@ -72,7 +60,7 @@ internal fun readBounded(input: InputStream, limit: Long, what: String, budget: 
                 budget?.take(n)
                 if (total > limit) {
                     block.wipe()
-                    throw BackupException.TooLarge(what)
+                    throw errors.tooLarge(what)
                 }
             }
             blocks += if (filled == block.size) block else block.copyOf(filled).also { block.wipe() }
@@ -91,14 +79,17 @@ internal fun readBounded(input: InputStream, limit: Long, what: String, budget: 
 }
 
 /**
- * Lines of `entries.jsonl` (UTF-8, '\n'-terminated), each at most [maxLine] bytes, [maxTotal] for the file. A line
- * is held only while it is decoded.
+ * Lines of a JSON Lines file (UTF-8, '\n'-terminated), each at most [maxLine] bytes, [maxTotal] for the file. A line
+ * is held only while it is decoded. [fileWhat] and [lineWhat] name the limits in the error.
  */
 internal class LineReader(
     private val input: InputStream,
     private val maxLine: Int,
     private val maxTotal: Long,
     private val budget: TotalBudget,
+    private val errors: ContainerErrors,
+    private val fileWhat: String,
+    private val lineWhat: String,
 ) {
     private var total = 0L
     private val buffer = ByteArray(READ_BLOCK)
@@ -107,7 +98,7 @@ internal class LineReader(
 
     /** The next line without its '\n', or null at the end. */
     fun next(): ByteArray? {
-        val line = java.io.ByteArrayOutputStream()
+        val line = ByteArrayOutputStream()
         while (true) {
             if (pos == end) {
                 end = input.read(buffer, 0, buffer.size)
@@ -118,12 +109,24 @@ internal class LineReader(
                 }
                 total += end
                 budget.take(end)
-                if (total > maxTotal) throw BackupException.TooLarge("entries")
+                if (total > maxTotal) throw errors.tooLarge(fileWhat)
             }
             val b = buffer[pos++]
             if (b == '\n'.code.toByte()) return line.toByteArray()
             line.write(b.toInt())
-            if (line.size() > maxLine) throw BackupException.TooLarge("entry")
+            if (line.size() > maxLine) throw errors.tooLarge(lineWhat)
         }
+    }
+}
+
+private const val HEX = "0123456789abcdef"
+private const val NIBBLE = 4
+private const val LOW_NIBBLE = 0x0F
+
+/** Lower-case hex, as in the manifests' sha256. */
+internal fun hex(bytes: ByteArray): String = buildString(bytes.size * 2) {
+    for (b in bytes) {
+        append(HEX[(b.toInt() shr NIBBLE) and LOW_NIBBLE])
+        append(HEX[b.toInt() and LOW_NIBBLE])
     }
 }

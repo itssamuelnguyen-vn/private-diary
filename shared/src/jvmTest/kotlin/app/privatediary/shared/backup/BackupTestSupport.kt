@@ -1,5 +1,6 @@
 package app.privatediary.shared.backup
 
+import app.privatediary.shared.container.hex
 import app.privatediary.shared.crypto.KdfParams
 import app.privatediary.shared.crypto.Password
 import app.privatediary.shared.crypto.RecoveryKey

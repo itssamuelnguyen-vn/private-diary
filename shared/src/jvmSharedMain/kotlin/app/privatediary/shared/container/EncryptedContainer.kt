@@ -1,4 +1,4 @@
-package app.privatediary.shared.backup
+package app.privatediary.shared.container
 
 import app.privatediary.shared.crypto.CryptoException
 import app.privatediary.shared.crypto.SecretStream
@@ -13,13 +13,14 @@ import java.io.InputStream
 import java.io.OutputStream
 
 /**
- * The encrypted envelope shared by `.pdbak` (SPEC 7.2) and, later, `.pdpkg` (SPEC 5.4, magic "PDPK"):
+ * The encrypted envelope shared by `.pdbak` (SPEC 7.2) and `.pdpkg` (SPEC 5.4, magic "PDPK"):
  *
  * ```
  * magic 4 B | version u16 BE | hdr_len u32 BE | header JSON | secretstream header 24 B | chunks (≤ 64 KiB + 17 B)
  * ```
  * The whole prefix (magic .. header JSON) is the AD of the first chunk, so no byte of it can change. Only the
- * header JSON (how the stream key is wrapped) differs between the two formats.
+ * header JSON (how the stream key is wrapped) differs between the two formats. Failures are reported through
+ * [ContainerErrors], so each format throws its own exception type.
  */
 internal class ContainerFormat(val magic: String, val version: Int) {
     init {
@@ -59,18 +60,23 @@ internal object ContainerCodec {
      * Reads and checks the prefix: magic, a version this app knows ("newer version" otherwise), a header length
      * within [maxHeaderBytes] checked BEFORE the header is read or allocated.
      */
-    fun readPrefix(input: InputStream, format: ContainerFormat, maxHeaderBytes: Int): ContainerPrefix {
+    fun readPrefix(
+        input: InputStream,
+        format: ContainerFormat,
+        maxHeaderBytes: Int,
+        errors: ContainerErrors,
+    ): ContainerPrefix {
         val fixed = readExactly(input, ContainerFormat.PREFIX_BYTES) ?: ByteArray(0)
         val magic = format.magic.encodeToByteArray()
-        ensure(fixed.size == ContainerFormat.PREFIX_BYTES && fixed.copyOf(magic.size).contentEquals(magic)) {
-            BackupException.NotABackup()
+        ensureThat(fixed.size == ContainerFormat.PREFIX_BYTES && fixed.copyOf(magic.size).contentEquals(magic)) {
+            errors.notThisFormat()
         }
         val version = ((fixed[4].toInt() and BYTE_MASK) shl SHIFT_8) or (fixed[5].toInt() and BYTE_MASK)
-        ensure(version == format.version) { BackupException.NewerVersion(version) }
+        ensureThat(version == format.version) { errors.newerVersion(version) }
         val len = ((fixed[6].toLong() and 0xFFL) shl SHIFT_24) or ((fixed[7].toLong() and 0xFFL) shl SHIFT_16) or
             ((fixed[8].toLong() and 0xFFL) shl SHIFT_8) or (fixed[9].toLong() and 0xFFL)
-        ensure(len <= maxHeaderBytes) { BackupException.HeaderTooLarge() }
-        val json = readExactly(input, len.toInt()) ?: throw BackupException.Corrupted("Truncated header")
+        ensureThat(len <= maxHeaderBytes) { errors.headerTooLarge() }
+        val json = readExactly(input, len.toInt()) ?: throw errors.corrupted("Truncated header")
         return ContainerPrefix(version, json, fixed + json)
     }
 
@@ -151,16 +157,17 @@ internal class EncryptingOutputStream(
 
 /**
  * Decrypts chunk by chunk. Reaching the end of input before TAG_FINAL, any byte after it, a modified, reordered or
- * duplicated chunk: [BackupException.Corrupted]. Returns -1 only after TAG_FINAL authenticated AND the input ended.
+ * duplicated chunk: [ContainerErrors.corrupted]. Returns -1 only after TAG_FINAL authenticated AND the input ended.
  *
  * Data comes out before the end is authenticated (streaming): callers must treat it as provisional until this
- * stream returned -1 (SPEC 6.7). [BackupReader] only calls `commit` after that.
+ * stream returned -1 (SPEC 6.7). The readers only call `commit` after that.
  */
 internal class DecryptingInputStream(
     private val input: InputStream,
     key: ByteArray,
     private var firstAd: ByteArray?,
     sodium: SodiumPrimitives,
+    private val errors: ContainerErrors,
 ) : InputStream() {
     private val decryptor: SecretStreamDecryptor
     private var chunk = ByteArray(0)
@@ -169,11 +176,11 @@ internal class DecryptingInputStream(
 
     init {
         val header = ContainerCodec.readExactly(input, SecretStream.HEADER_BYTES)
-            ?: throw BackupException.Corrupted("Truncated stream header")
+            ?: throw errors.corrupted("Truncated stream header")
         decryptor = try {
             SecretStreamDecryptor(key, header, sodium)
         } catch (e: CryptoException) {
-            throw BackupException.Corrupted("Bad stream header", e)
+            throw errors.corrupted("Bad stream header", e)
         }
     }
 
@@ -195,16 +202,16 @@ internal class DecryptingInputStream(
     private fun nextChunk() {
         chunk.wipe()
         val frame = readFrame()
-        ensure(frame.isNotEmpty()) { BackupException.Corrupted("Truncated: no final chunk") }
+        ensureThat(frame.isNotEmpty()) { errors.corrupted("Truncated: no final chunk") }
         chunk = try {
             decryptor.pull(frame, firstAd)
         } catch (e: CryptoException) {
-            throw BackupException.Corrupted("Authentication failed", e)
+            throw errors.corrupted("Authentication failed", e)
         }
         firstAd = null
         pos = 0
         if (decryptor.isComplete) {
-            ensure(input.read() == -1) { BackupException.Corrupted("Data after the final chunk") }
+            ensureThat(input.read() == -1) { errors.corrupted("Data after the final chunk") }
             decryptor.close()
             ended = true
         }

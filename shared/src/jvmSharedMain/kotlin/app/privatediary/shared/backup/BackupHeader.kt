@@ -1,5 +1,7 @@
 package app.privatediary.shared.backup
 
+import app.privatediary.shared.container.KdfJson
+import app.privatediary.shared.container.WrapJson
 import app.privatediary.shared.crypto.Aead
 import app.privatediary.shared.crypto.Argon2id
 import app.privatediary.shared.crypto.CryptoException
@@ -22,12 +24,6 @@ internal object BackupWrapAd {
     const val PASS = "pd-backup-v1|pass"
     const val RECOVERY = "pd-backup-v1|recovery"
 }
-
-@Serializable
-internal data class KdfJson(val alg: String, val ops: Long, val mem: Long, val salt: String)
-
-@Serializable
-internal data class WrapJson(val nonce: String, val ct: String)
 
 /** The `.pdbak` header of SPEC 7.2, nothing else (no counts, dates or device name). Unknown fields are refused. */
 @Serializable

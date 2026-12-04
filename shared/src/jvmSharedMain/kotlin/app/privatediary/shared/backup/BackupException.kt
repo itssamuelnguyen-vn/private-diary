@@ -1,8 +1,25 @@
 package app.privatediary.shared.backup
 
+import app.privatediary.shared.container.ContainerErrors
+
 /** Throws [error] unless [condition] holds (like `require`, with a backup error). */
 internal inline fun ensure(condition: Boolean, error: () -> BackupException) {
     if (!condition) throw error()
+}
+
+/** The backup's exceptions for the failures the shared envelope and archive code detect. */
+internal object BackupErrors : ContainerErrors {
+    override fun notThisFormat() = BackupException.NotABackup()
+
+    override fun newerVersion(version: Int) = BackupException.NewerVersion(version)
+
+    override fun headerTooLarge() = BackupException.HeaderTooLarge()
+
+    override fun corrupted(reason: String, cause: Throwable?) = BackupException.Corrupted(reason, cause)
+
+    override fun badArchive(reason: String) = BackupException.BadArchive(reason)
+
+    override fun tooLarge(what: String) = BackupException.TooLarge(what)
 }
 
 /** Why a backup cannot be written or read. Messages never contain diary content or key material. */
