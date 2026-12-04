@@ -635,6 +635,11 @@ Không đưa vào backup: khoá thiết bị X25519, danh sách máy đã ghép 
 - Thứ tự bắt buộc (đúng thứ tự writer ghi): `manifest.json`, `tags.json`, `templates.json`, `settings.json`, `entries.jsonl`, rồi mới tới các `attachments/<id>`. Nhờ vậy khi khôi phục, tag có trước bài dùng nó và bài có trước ảnh của nó (khoá ngoại mục 3.2 luôn thoả theo thứ tự đến).
 - Chỉ chấp nhận đúng các tên ở trên; `attachments/<id>` với `id` là UUID chữ thường dạng 8-4-4-4-12 và phải có trong manifest. Từ chối `..`, `.`, đường dẫn tuyệt đối, `\`, `:`.
 - Mỗi ảnh phải đúng kích thước và SHA-256 ghi trong manifest; số bài, tag, mẫu bài phải khớp `counts`.
+- Nội dung phải ghi được vào schema mục 3.2. Reader và writer dùng chung một bộ kiểm tra (`BackupRules`), nên "Kiểm tra file backup" không bao giờ báo hợp lệ một file mà lúc khôi phục bị từ chối, và điện thoại không tạo ra file như vậy:
+  - `id` của bài, tag, mẫu bài, ảnh và `entry_id` của ảnh là UUID chữ thường, không trùng; `entry_date` là ngày có thật (`LocalDate`); `mood` rỗng hoặc 1–5; `origin` là `android`, `desktop` hoặc `import`.
+  - Tag: tên không rỗng, không trùng theo `TagNames.key` (mục 5.4, đúng cách điện thoại so tên tag). Luật 64 ký tự và ký tự vô hình của `.pdpkg` **không** áp dụng cho backup, vì điện thoại không chặn chúng khi người dùng gõ tag: backup phải luôn sao lưu và khôi phục được dữ liệu thật.
+  - Mọi `tag_ids` của bài có trong `tags.json`, không lặp.
+  - Ảnh: `kind = image`, `mime` là `image/jpeg` hoặc `image/webp`, `sha256` là 64 ký tự hex chữ thường, `size` từ 0 tới 32 MiB; mọi `attachment_ids` của bài có trong manifest và thuộc đúng bài đó, mỗi ảnh thuộc đúng một bài, không có ảnh thừa.
 
 **Giới hạn chống zip bomb** (đếm trên số byte thật sự đọc được trong lúc giải nén, dừng ngay khi vượt, không bao giờ tin kích thước khai báo trong ZIP hay manifest, không cấp phát trước theo kích thước đó):
 

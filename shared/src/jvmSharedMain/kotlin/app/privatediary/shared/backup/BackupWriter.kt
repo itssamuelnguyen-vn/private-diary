@@ -29,7 +29,7 @@ class BackupWriter(
 
     fun write(out: OutputStream, source: BackupSource, keys: BackupWrapKeys, createdAt: Long) {
         val manifest = source.manifest()
-        checkManifest(manifest)
+        BackupRules.checkManifest(manifest, limits)
         writePayload(out, keys, createdAt) { payload ->
             // `use` ends the Deflater (native plaintext window) even on failure; closing does not end the stream.
             ZipOutputStream(payload).use { zip -> writeArchive(zip, manifest, source) }
@@ -37,20 +37,27 @@ class BackupWriter(
     }
 
     private fun writeArchive(zip: ZipOutputStream, manifest: BackupManifest, source: BackupSource) {
+        val check = BackupContentCheck(manifest)
+        val tags = source.tags().onEach(check::tag)
+        val templates = source.templates().onEach(check::template)
+        ensure(tags.size == manifest.counts.tags && templates.size == manifest.counts.templates) {
+            BackupException.ManifestMismatch("Counts")
+        }
         zip.file(ArchiveNames.MANIFEST, json.encodeToString(BackupManifest.serializer(), manifest).bytes())
-        zip.file(ArchiveNames.TAGS, json.encodeToString(ListSerializer(TagSer), source.tags()).bytes())
-        val templates = json.encodeToString(ListSerializer(TemplateSer), source.templates())
-        zip.file(ArchiveNames.TEMPLATES, templates.bytes())
+        zip.file(ArchiveNames.TAGS, json.encodeToString(ListSerializer(TagSer), tags).bytes())
+        zip.file(ArchiveNames.TEMPLATES, json.encodeToString(ListSerializer(TemplateSer), templates).bytes())
         zip.file(ArchiveNames.SETTINGS, json.encodeToString(SettingsSer, source.settings()).bytes())
         zip.putNextEntry(ZipEntry(ArchiveNames.ENTRIES))
         var entries = 0
         for (entry in source.entries()) {
+            check.entry(entry)
             zip.write(json.encodeToString(EntrySer, entry).encodeToByteArray())
             zip.write('\n'.code)
             entries++
         }
         zip.closeEntry()
         if (entries != manifest.counts.entries) throw BackupException.ManifestMismatch("Entry count")
+        check.finish()
         for (info in manifest.attachments) {
             val data = source.openAttachment(info.id).use {
                 readBounded(it, limits.maxAttachmentBytes.toLong(), "attachment", BackupErrors)
@@ -65,17 +72,6 @@ class BackupWriter(
             }
         }
         zip.finish()
-    }
-
-    private fun checkManifest(manifest: BackupManifest) {
-        ensure(manifest.attachments.size == manifest.counts.attachments) {
-            BackupException.ManifestMismatch("Attachment count")
-        }
-        ensure(manifest.attachments.size <= limits.maxAttachments) { BackupException.TooLarge("attachments") }
-        for (info in manifest.attachments) {
-            ensure(ArchiveNames.UUID.matches(info.id)) { BackupException.ManifestMismatch("Attachment id") }
-            ensure(info.size <= limits.maxAttachmentBytes) { BackupException.TooLarge("declared attachment") }
-        }
     }
 
     /**

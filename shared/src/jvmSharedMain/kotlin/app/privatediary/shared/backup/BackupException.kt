@@ -56,6 +56,9 @@ sealed class BackupException(message: String, cause: Throwable? = null) : Except
 
     class ManifestMismatch(reason: String) : BackupException(reason)
 
+    /** Content a restore cannot write into the schema (SPEC 3.2): an id, date, mood, origin, tag or template. */
+    class InvalidContent(reason: String) : BackupException(reason)
+
     /** The file given to [BackupReader.read] is not the one [BackupReader.verify] checked. */
     class ChangedBetweenPasses : BackupException("The backup file changed after it was verified")
 }

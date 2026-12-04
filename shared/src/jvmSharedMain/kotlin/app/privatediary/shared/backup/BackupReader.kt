@@ -61,8 +61,8 @@ class BackupReader(
      * First pass over the whole of [input] (SPEC 7.4): derives BK from [secret] and checks everything; calls no sink.
      * Throws [BackupException]: NotABackup, NewerVersion, HeaderTooLarge, MalformedHeader, UnsafeKdfParams (before
      * any key derivation), WrongPassword, WrongRecoveryKey, Corrupted, BadArchive, TooLarge, ManifestMismatch,
-     * AttachmentMismatch. Only a read error of [input] itself escapes as `IOException`. [secret] stays the caller's
-     * (not wiped). Security: the result holds BK; close it after [read].
+     * AttachmentMismatch, InvalidContent (BackupRules). Only a read error of [input] itself escapes as
+     * `IOException`. [secret] stays the caller's (not wiped). Security: the result holds BK; close it after [read].
      */
     fun verify(input: InputStream, secret: BackupSecret): Verified {
         val prefix = ContainerCodec.readPrefix(input, ContainerFormat.PDBAK, limits.maxHeaderBytes, BackupErrors)
@@ -139,6 +139,7 @@ class BackupReader(
         private val seen = HashSet<String>()
         private val order = ArchiveOrder(ArchiveNames.REQUIRED, BackupErrors)
         private var manifest: BackupManifest? = null
+        private var content: BackupContentCheck? = null
         private var expected: Map<String, BackupAttachmentInfo> = emptyMap()
         private val attachmentsSeen = HashSet<String>()
         private var entries = 0
@@ -162,10 +163,12 @@ class BackupReader(
                 attachmentId != null -> onAttachment(attachmentId, data)
                 name == ArchiveNames.MANIFEST -> onManifest(data)
                 name == ArchiveNames.TAGS -> decodeList(data, TagSer, "tags").forEach {
+                    checkNotNull(content).tag(it)
                     tags++
                     sink?.tag(it)
                 }
                 name == ArchiveNames.TEMPLATES -> decodeList(data, TemplateSer, "templates").forEach {
+                    checkNotNull(content).template(it)
                     templates++
                     sink?.template(it)
                 }
@@ -178,19 +181,11 @@ class BackupReader(
         private fun onManifest(data: InputStream) {
             val bytes = readBounded(data, limits.maxManifestBytes, "manifest", BackupErrors, budget)
             val m = decodeAndWipe(bytes, BackupManifest.serializer(), "manifest")
-            ensure(m.format == BackupManifest.FORMAT) { BackupException.BadArchive("Unknown manifest format") }
-            ensure(m.attachments.size <= limits.maxAttachments) {
-                BackupException.TooLarge("attachments")
-            }
-            ensure(m.attachments.size == m.counts.attachments) {
-                BackupException.ManifestMismatch("Attachment count")
-            }
-            val byId = m.attachments.associateBy { it.id }
-            ensure(byId.size == m.attachments.size && byId.keys.all { ArchiveNames.UUID.matches(it) }) {
-                BackupException.ManifestMismatch("Attachment ids")
-            }
+            BackupRules.checkManifest(m, limits)
+            val check = BackupContentCheck(m)
             manifest = m
-            expected = byId
+            content = check
+            expected = check.expected
             sink?.begin(m)
         }
 
@@ -201,6 +196,7 @@ class BackupReader(
             try {
                 for (line in generateSequence { lines.next() }.filter { it.isNotEmpty() }) {
                     val entry = decodeAndWipe(line, EntrySer, "entries")
+                    checkNotNull(content).entry(entry)
                     entries++
                     if (firstDate == null || entry.entryDate < firstDate!!) firstDate = entry.entryDate
                     if (lastDate == null || entry.entryDate > lastDate!!) lastDate = entry.entryDate
@@ -238,6 +234,7 @@ class BackupReader(
             ensure(seen.containsAll(ArchiveNames.REQUIRED)) {
                 BackupException.BadArchive("Missing file in the archive")
             }
+            checkNotNull(content).finish()
             ensure(attachmentsSeen == expected.keys) { BackupException.ManifestMismatch("Missing attachment") }
             ensure(entries == m.counts.entries && tags == m.counts.tags && templates == m.counts.templates) {
                 BackupException.ManifestMismatch("Counts")

@@ -118,14 +118,17 @@ class BackupMemoryTest {
 
     /** A hostile archive whose attachment is [actual] bytes while the manifest claims [declared]. */
     private fun writeHostile(declared: Long, actual: Int) {
-        val info = BackupAttachmentInfo(uuid(), uuid(), "image", "image/jpeg", declared, "00".repeat(32), createdAt = 1)
+        val owner = BackupEntry(uuid(), "2026-12-03", 420, 1, 1, origin = "android")
+        val info =
+            BackupAttachmentInfo(uuid(), owner.id, "image", "image/jpeg", declared, "00".repeat(32), createdAt = 1)
         val manifest = BackupManifest(
             schemaVersion = 1,
             appVersion = "t",
             createdAt = 1,
-            counts = BackupCounts(0, 0, 0, 1),
+            counts = BackupCounts(1, 0, 0, 1),
             attachments = listOf(info),
         )
+        val ownerLine = Json.encodeToString(owner.copy(attachmentIds = listOf(info.id))) + "\n"
         tmp.outputStream().buffered().use { out ->
             BackupWriter().writePayload(out, keys, 1) { payload ->
                 val zip = ZipOutputStream(payload)
@@ -134,7 +137,7 @@ class BackupMemoryTest {
                     "tags.json" to "[]".encodeToByteArray(),
                     "templates.json" to "[]".encodeToByteArray(),
                     "settings.json" to "{}".encodeToByteArray(),
-                    "entries.jsonl" to ByteArray(0),
+                    "entries.jsonl" to ownerLine.encodeToByteArray(),
                 )
                 for ((name, data) in files) {
                     zip.putNextEntry(ZipEntry(name))
@@ -150,18 +153,23 @@ class BackupMemoryTest {
     }
 
     @Test
-    fun aThirtyThreeMiBAttachmentIsRefusedWhileReading() {
+    fun aThirtyThreeMiBAttachmentIsRefusedWhileReadingAlthoughTheManifestDeclares1000Bytes() {
+        // Counted on the bytes read: the size declared in the manifest plays no part.
+        assertEquals("attachment", readHostile(declared = 1_000L).what)
+    }
+
+    @Test
+    fun aManifestDeclaringAnAttachmentOver32MiBIsRefusedBeforeReadingIt() {
+        assertEquals("declared attachment", readHostile(declared = 33L * 1024 * 1024).what)
+    }
+
+    private fun readHostile(declared: Long): BackupException.TooLarge {
         assertSmallHeap()
-        val big = 33 * 1024 * 1024
-        for (declared in listOf(1_000L, big.toLong())) {
-            writeHostile(declared, big)
-            val e = assertFailsWith<BackupException.TooLarge> {
-                tmp.inputStream().buffered().use {
-                    BackupReader().verify(it, BackupSecret.WithPassword(Password.fromChars(pw)))
-                }
+        writeHostile(declared, 33 * 1024 * 1024)
+        return assertFailsWith<BackupException.TooLarge> {
+            tmp.inputStream().buffered().use {
+                BackupReader().verify(it, BackupSecret.WithPassword(Password.fromChars(pw)))
             }
-            // Counted on the bytes read: the size declared in the manifest plays no part.
-            assertEquals("attachment", e.what)
         }
     }
 
@@ -175,9 +183,10 @@ class BackupMemoryTest {
     private fun writerRefuses(declared: Long, what: String) {
         assertSmallHeap()
         val big = 33 * 1024 * 1024
-        val entry = BackupEntry(uuid(), "2026-12-03", 420, 1, 1, origin = "android")
         val info =
-            BackupAttachmentInfo(uuid(), entry.id, "image", "image/jpeg", declared, "00".repeat(32), createdAt = 1)
+            BackupAttachmentInfo(uuid(), uuid(), "image", "image/jpeg", declared, "00".repeat(32), createdAt = 1)
+        val entry =
+            BackupEntry(info.entryId, "2026-12-03", 420, 1, 1, origin = "android", attachmentIds = listOf(info.id))
         val source = object : BackupSource {
             override fun manifest() = BackupManifest(
                 schemaVersion = 1,

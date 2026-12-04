@@ -21,12 +21,22 @@ class BackupZipTest {
     private val pw = randomPasswordText()
     private val keys = passwordKeys(pw, RecoveryKey.generate())
 
-    private fun manifest(vararg attachments: app.privatediary.shared.model.BackupAttachmentInfo) = Json.encodeToString(
-        BackupManifest(
-            schemaVersion = 1, appVersion = "t", createdAt = 1, counts = BackupCounts(0, 0, 0, attachments.size),
-            attachments = attachments.toList(),
-        ),
-    ).encodeToByteArray()
+    private fun manifest(vararg attachments: app.privatediary.shared.model.BackupAttachmentInfo, entries: Int = 0) =
+        Json.encodeToString(
+            BackupManifest(
+                schemaVersion = 1, appVersion = "t", createdAt = 1,
+                counts = BackupCounts(entries, 0, 0, attachments.size), attachments = attachments.toList(),
+            ),
+        ).encodeToByteArray()
+
+    /** One valid entry that owns [attachments], as an entries.jsonl file. */
+    private fun ownerOf(id: String, vararg attachments: String) = (
+        Json.encodeToString(
+            app.privatediary.shared.model.BackupEntry(
+                id, "2026-12-04", 420, 1, 1, origin = "android", attachmentIds = attachments.toList(),
+            ),
+        ) + "\n"
+        ).encodeToByteArray()
 
     private val base: List<Pair<String, ByteArray>> = listOf(
         "manifest.json" to manifest(),
@@ -95,8 +105,10 @@ class BackupZipTest {
     @Test
     fun attachmentsMustMatchTheManifest() {
         val data = Sodium.primitives.randomBytes(1_000)
-        val info = attachment(uuid(), data)
-        val withManifest = listOf("manifest.json" to manifest(info)) + base.drop(1)
+        val owner = uuid()
+        val info = attachment(owner, data)
+        val withManifest = listOf("manifest.json" to manifest(info, entries = 1)) + base.drop(1).dropLast(1) +
+            ("entries.jsonl" to ownerOf(owner, info.id))
         // Not in the manifest.
         rejected<BackupException.ManifestMismatch>(base + ("attachments/${info.id}" to data))
         // Listed but missing.
