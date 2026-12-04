@@ -190,6 +190,7 @@ class OutboxExportTest {
             }
         }
         assertFalse(target.exists())
+        // TEST FIXTURE ONLY — not a real secret
         exporter.exportWithPassword(store, target, "0123456789", TEST_KDF)
         assertTrue(target.exists())
     }

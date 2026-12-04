@@ -109,6 +109,7 @@ class DesktopVaultTest {
             assertFailsWith<VaultException.PasswordTooShort> { vault.setup(short, "Laptop") }
         }
         assertFalse(keyfile.exists())
+        // TEST FIXTURE ONLY — not a real secret
         assertTrue(DesktopPasswordPolicy.isLongEnough("0123456789"))
     }
 
@@ -219,6 +220,26 @@ class DesktopVaultTest {
         prev.writeBytes(old)
         assertEquals(DesktopVault.UnlockResult.WrongPassword, vault.unlock(pw))
         assertEquals(DesktopVault.UnlockResult.Unlocked, vault.unlock(newPw))
+    }
+
+    @Test
+    fun `a malformed keyfile or one with out-of-range KDF parameters runs no KDF and counts no attempt`() {
+        setUpAndLock()
+        val good = keyfile.readText()
+        val bad = listOf(
+            good.replace("\"ops\":2", "\"ops\":11"),
+            good.replace("\"mem\":33554432", "\"mem\":16777216"),
+            good.replace("argon2id13", "argon2i13"),
+            "{broken",
+        )
+        for (text in bad) {
+            assertNotEquals(good, text)
+            keyfile.writeText(text)
+            val calls = hooked.argonCalls
+            assertEquals(DesktopVault.UnlockResult.KeyfileDamaged, vault.unlock(pw), text)
+            assertEquals(calls, hooked.argonCalls, text)
+            assertEquals("""{"failures":0}""", attempts.readText(), text)
+        }
     }
 
     @Test

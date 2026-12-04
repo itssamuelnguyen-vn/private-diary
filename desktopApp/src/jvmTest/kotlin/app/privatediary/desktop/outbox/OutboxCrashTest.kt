@@ -38,7 +38,9 @@ class OutboxCrashTest {
 
     /**
      * Runs [operation] with a crash at step 1, 2, … of its file-system calls until it completes. After each crash a
-     * new "process" opens the outbox and runs [check]; no `.tmp` file survives that open.
+     * new "process" opens the outbox and runs [check]; no `.tmp` file survives that open. Right after each crash,
+     * before that open, the directory (half-written `.tmp` files included) holds no draft text, image bytes, DEK or
+     * draft key in clear.
      */
     private fun crashEverywhere(operation: (OutboxStore, Before) -> Unit, check: (OutboxStore, Before) -> Unit) {
         var step = 1
@@ -55,6 +57,8 @@ class OutboxCrashTest {
             } catch (expected: SimulatedCrash) {
                 true
             }
+            val secrets = listOf(dek, before.attData.copyOfRange(100, 132)) + store.keyMaterial().map { it.copyOf() }
+            PlaintextScan.assertClean(dir, listOf(content().body), secrets, "crash at step $step")
             // The crashed process never closes anything; the next run opens the directory as it is.
             OutboxStore.open(dir, dek, options()).use { reopened ->
                 assertTrue(reopened.list().none { it.damaged }, "damaged draft after a crash at step $step")
