@@ -7,6 +7,7 @@ import app.privatediary.shared.backup.passwordKeys
 import app.privatediary.shared.backup.sampleSource
 import app.privatediary.shared.backup.writeBackup
 import app.privatediary.shared.crypto.CountingSodium
+import app.privatediary.shared.crypto.KdfParams
 import app.privatediary.shared.crypto.Password
 import app.privatediary.shared.crypto.RecoveryKey
 import app.privatediary.shared.crypto.fromChars
@@ -151,5 +152,36 @@ class PackageHeaderTest {
         assertFailsWith<PackageException.MalformedHeader> {
             PackageReader().wrapMethod(ByteArrayInputStream(passWithNull))
         }
+    }
+
+    @Test
+    fun `rejects Argon2id memory over 256 MiB in a package before running the KDF`() {
+        // SPEC 5.4: a package is opened on the phone; the desktop always writes 256 MiB.
+        val mem = Regex(""""mem":(\d+)""").find(headerJsonOf(pass))!!.value
+        val bad = withHeaderJson(pass) { it.replace(mem, "\"mem\":${256L * 1024 * 1024 + 1024}") }
+        val sodium = CountingSodium()
+        assertFailsWith<PackageException.UnsafeKdfParams> {
+            verifyPackage(bad, passwordSecret(pw), PackageReader(sodium))
+        }
+        assertEquals(0, sodium.argon2Calls, "the KDF must not run")
+    }
+
+    @Test
+    fun `accepts Argon2id memory of exactly 256 MiB in a package header`() {
+        val mem = Regex(""""mem":(\d+)""").find(headerJsonOf(pass))!!.value
+        val edge = withHeaderJson(pass) { it.replace(mem, "\"mem\":${256L * 1024 * 1024}") }
+        assertEquals(WrapMethod.PASSWORD, PackageReader().wrapMethod(ByteArrayInputStream(edge)))
+    }
+
+    @Test
+    fun `refuses to write a package with Argon2id memory over 256 MiB`() {
+        val params = KdfParams.of(KdfParams.MIN_OPS, 512L * 1024 * 1024)
+        val sodium = CountingSodium()
+        assertFailsWith<PackageException.UnsafeKdfParams> {
+            java.io.ByteArrayOutputStream().use {
+                PackageWriter(sodium).write(it, samplePackage(1_000), passwordWrap(pw, params))
+            }
+        }
+        assertEquals(0, sodium.argon2Calls, "the KDF must not run")
     }
 }

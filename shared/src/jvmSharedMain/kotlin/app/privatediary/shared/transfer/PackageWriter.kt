@@ -31,9 +31,9 @@ class PackageWriter(
 
     /**
      * Writes the whole package for [source] to [out] (not closed), wrapping a new PK as [wrap] says. Throws
-     * [PackageException] (InvalidItem, ManifestMismatch, AttachmentMismatch, TooLarge) before or while writing, and
-     * `CryptoException.InvalidInput` for a public key libsodium refuses; on any error the bytes already written are
-     * not a valid package and must be discarded. PK and attachment plaintext are wiped after use.
+     * [PackageException] (UnsafeKdfParams, InvalidItem, ManifestMismatch, AttachmentMismatch, TooLarge) before or
+     * while writing, and `CryptoException.InvalidInput` for a public key libsodium refuses; on any error the bytes
+     * already written are not a valid package and must be discarded. PK and attachment plaintext are wiped after use.
      */
     fun write(out: OutputStream, source: PackageSource, wrap: PackageWrap) {
         val manifest = source.manifest()

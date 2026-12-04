@@ -7,7 +7,8 @@ import app.privatediary.shared.crypto.Password
 sealed interface PackageWrap {
     /**
      * Argon2id over [password] (already NFC, see `Password.fromChars`) with [params] and a NEW random salt for every
-     * package. The desktop uses SPEC 6.1 desktop parameters.
+     * package. The desktop uses SPEC 6.1 desktop parameters; memory above 256 MiB is refused (SPEC 5.4,
+     * [PackageException.UnsafeKdfParams]) because the phone must be able to open the package.
      */
     class TransferPassword(val password: Password, val params: KdfParams) : PackageWrap
 
