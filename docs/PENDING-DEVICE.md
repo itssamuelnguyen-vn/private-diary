@@ -177,11 +177,17 @@ rồi xoá thư mục đó (chỉ khi không có bản nháp thật).
 - [ ] Copy trong app rồi bấm `Ctrl+L`: clipboard bị xoá ngay.
 - [ ] Ô mật khẩu: không copy/cut được; sau khi bấm Mở khoá, ô trống và `Ctrl+Z` không đưa mật khẩu về.
 
-### Bộ cài MSI (SPEC 5.6) — chưa build được, xem mục 5.6 (cần JDK có `jpackage`)
+### Bộ cài MSI (SPEC 5.6)
 
-- [ ] `powershell -File tool\build_msi.ps1 -Jdk <JDK>`: build thành công; ghi lại SHA-256 in ra.
-- [ ] Tên bộ cài và shortcut hiện "Nhật Ký" (có dấu); nếu WiX lỗi với tên có dấu thì ghi lại và đổi sang `NhatKy`.
-- [ ] Cài không cần quyền admin; SmartScreen cảnh báo (chưa ký số) như SPEC 5.6; shortcut ở Start menu chạy được app.
+Đã build được `NhatKy-0.5.3.msi` (2026-12-04) bằng `powershell -File tool\build_msi.ps1` (JDK Temurin 25 ở
+`D:\dev\jdk-temurin-25`). Tên có dấu "Nhật Ký" bị WiX từ chối (LGHT0311), nên bộ cài và shortcut là `NhatKy`.
+**Chặn:** trên laptop này Windows từ chối chạy `NhatKy.exe` chưa ký số ("An Application Control policy has blocked
+this file", Smart App Control hoặc WDAC). Chủ dự án quyết định: ký số, hoặc đổi chính sách (lưu ý: tắt Smart App
+Control thì không bật lại được nếu không cài lại Windows).
+
+- [ ] Mở Windows Security → App & browser control → Smart App Control: ghi lại trạng thái (On / Evaluation / Off).
+- [ ] Cài MSI: có cần quyền admin không; SmartScreen / Smart App Control nói gì.
+- [ ] Nếu chạy được: shortcut "NhatKy" ở Start menu mở app, tiêu đề cửa sổ "Nhật Ký".
 - [ ] Khi app cài đặt đang chạy: `jcmd` và `jps` (từ một JDK bất kỳ) không thấy hoặc không gắn được vào tiến trình;
   không có file `hsperfdata_*` mới cho tiến trình này trong `%TEMP%`.
 - [ ] Gỡ cài đặt qua Settings → Apps: app biến mất; thư mục dữ liệu `%LOCALAPPDATA%\PrivateDiary\` vẫn còn (bản nháp
