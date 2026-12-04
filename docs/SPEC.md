@@ -667,7 +667,7 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
 }
 ```
 
-- Mỗi backup có một khoá ngẫu nhiên riêng BK (32 B), bọc hai lần: bằng khoá sinh từ mật khẩu (salt mới) và bằng khoá sinh từ recovery key. AD khi bọc: `"pd-backup-v1|pass"` và `"pd-backup-v1|recovery"`; `ct` 48 B, `nonce` 24 B, `salt` 16 B. Header JSON có đúng 4 trường trên; trường lạ, `alg` khác `argon2id13` hoặc tham số ngoài giới hạn mục 6.1 bị từ chối trước khi chạy Argon2id. `version` khác 1: báo "file từ phiên bản app mới hơn".
+- Mỗi backup có một khoá ngẫu nhiên riêng BK (32 B), bọc hai lần: bằng khoá sinh từ mật khẩu (salt mới) và bằng khoá sinh từ recovery key. AD khi bọc: `"pd-backup-v1|pass"` và `"pd-backup-v1|recovery"`; `ct` 48 B, `nonce` 24 B, `salt` 16 B. Header JSON có đúng 4 trường trên; trường lạ, `alg` khác `argon2id13` hoặc tham số ngoài giới hạn mục 6.1 bị từ chối trước khi chạy Argon2id. `version` lớn hơn 1: báo "file từ phiên bản app mới hơn"; `version` nhỏ hơn 1 (chưa từng có): báo file hỏng.
 - Đọc hai lượt, không cần file tạm: lượt 1 (kiểm tra) giải mã toàn bộ và đối chiếu mọi thứ; lượt 2 (khôi phục) dùng lại BK, so khớp lại header với lượt 1, đẩy dữ liệu vào đích và chỉ `commit` sau `TAG_FINAL`, không có byte thừa, mọi SHA-256 khớp; lỗi bất kỳ thì `abort` (CSDL rollback).
 - Header **không** chứa số lượng bài, khoảng ngày hay tên thiết bị (tránh lộ siêu dữ liệu). Những thông tin này nằm trong `manifest.json` đã mã hoá.
 - Tên file: `PrivateDiary-YYYYMMDD-HHmm.pdbak`. Ngày giờ trong tên file là siêu dữ liệu duy nhất bị lộ; có tuỳ chọn đặt tên ngẫu nhiên.
