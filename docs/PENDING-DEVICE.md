@@ -116,3 +116,74 @@ JVM. The phone still runs the real file system through it, so run the keyfile fl
 Desktop core (phase 5b): nothing pending on hardware. Its tests run on the Windows JVM through `gradlew.bat`, so
 the atomic renames, the instance lock (including a killed child process) and the data-directory paths ran on NTFS.
 The Windows hooks (Win+L, sleep, screen capture, clipboard) arrive with 5c and will add items here.
+
+## Desktop — cần ngồi trước laptop
+
+Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,
+DPAPI, `MoveFileEx`, message `WTS`/`POWERBROADCAST` gửi bằng `SendMessage`) đã chạy trong `gradlew.bat check`; các
+mục dưới đây cần mắt người hoặc thao tác thật của Windows. Đánh dấu kèm ngày và phiên bản Windows khi đã chạy.
+
+Chuẩn bị: chạy app bằng `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :desktopApp:run"` (bản phát
+triển), hoặc cài file MSI (mục cuối). Dữ liệu nằm ở `%LOCALAPPDATA%\PrivateDiary\`; muốn thử lại từ đầu thì thoát app
+rồi xoá thư mục đó (chỉ khi không có bản nháp thật).
+
+### Giao diện
+
+- [ ] Thiết lập: cảnh báo "không có recovery key" hiện trên cùng; thanh độ mạnh chạy theo mật khẩu; nút Tạo chỉ bật khi
+  mật khẩu ≥ 10 ký tự, đủ mạnh và gõ lại khớp; tên máy mặc định là tên máy tính; ô "Nhớ mật khẩu trên tài khoản Windows
+  này" mặc định tắt, bật thì hiện cảnh báo.
+- [ ] Gõ mật khẩu tiếng Việt bằng Unikey/EVKey (Telex) ở thiết lập, rồi mở khoá bằng cùng mật khẩu gõ lại: mở được.
+- [ ] Màn hình chính: 2 cột, danh sách bên trái, soạn thảo bên phải; dark mode theo Windows; chữ tiếng Việt hiển thị đúng.
+- [ ] Phím tắt: `Ctrl+N` bài mới, `Ctrl+S` lưu ("Đã lưu"), `Ctrl+B`/`Ctrl+I` bọc phần chọn, `Ctrl+Enter` chuyển
+  Nháp ↔ Sẵn sàng, `Ctrl+L` khoá, `F11` toàn màn hình chỉ còn tiêu đề và nội dung, `Esc` thoát.
+- [ ] Tự lưu: gõ, chờ 2 giây, trạng thái thành "Đã lưu"; gõ rồi bấm `Ctrl+L` ngay: mở khoá lại thì chữ vẫn còn.
+- [ ] Xem trước Markdown: tiêu đề, đậm, danh sách hiện đúng; `![](https://…)` hiện khung "không tải"; bấm liên kết
+  `https://` mở trình duyệt, liên kết `file:` không mở gì.
+- [ ] Ảnh: kéo thả 2–3 ảnh chụp bằng điện thoại (ảnh dọc, có GPS) từ Explorer vào khung soạn thảo, và thêm bằng nút
+  "Thêm ảnh": ảnh thu nhỏ hiện đúng chiều (không bị xoay ngang). Xuất gói, nhập trên điện thoại (khi có 5d) hoặc kiểm
+  bằng test: không còn EXIF/GPS.
+- [ ] Xuất gói: mật khẩu chuyển giao yếu thì nút xuất không bật; chọn nơi lưu (thử ổ USB); "Đánh dấu đã gửi" liệt kê
+  đúng bài, ô "Xoá luôn file gói" mặc định bật; sau khi xác nhận, bài biến mất khỏi danh sách và file gói bị xoá.
+- [ ] Cài đặt: đổi tên máy; đổi mật khẩu (mật khẩu cũ sai thì báo sai); bật "Nhớ mật khẩu…" (phải nhập mật khẩu), khoá
+  app, bấm "Mở bằng tài khoản Windows": mở được không cần mật khẩu; tắt lại thì nút biến mất.
+- [ ] Sai mật khẩu 5 lần ở màn hình khoá: hiện đếm ngược 30 giây, ô mật khẩu bị khoá; hết giờ thì thử lại được.
+- [ ] Cảnh báo OneDrive: trong `cmd`, `set OneDrive=%LOCALAPPDATA%` rồi chạy app từ chính cửa sổ đó: màn hình cảnh báo
+  hiện tên thư mục, "Thoát" đóng app, "Tôi hiểu, tiếp tục" đi tiếp; mở lại app thì cảnh báo hiện lại.
+- [ ] Mở app lần thứ hai khi app đang chạy: cửa sổ thứ hai báo "đang chạy ở một cửa sổ khác".
+
+### Chặn chụp màn hình (SPEC 5.5, 9.2)
+
+- [ ] Snipping Tool (`Win+Shift+S`) và `PrtScn`: cửa sổ app ra vùng trống/đen trong ảnh chụp, ở mọi màn hình (thiết
+  lập, khoá, chính, hộp thoại xuất gói, date picker, cài đặt).
+- [ ] Ghi màn hình (Snipping Tool ghi video, Xbox Game Bar `Win+Alt+R`) và chia sẻ màn hình Teams/Zoom/Meet: không thấy
+  nội dung app.
+- [ ] Hộp thoại chọn file của Windows (thêm ảnh, chọn nơi lưu gói) chỉ hiện tên file; ghi lại nó có bị che hay không.
+
+### Tự khoá (SPEC 5.5, 9.2)
+
+- [ ] `Win+L` khi đang soạn: mở khoá Windows thì app đang ở màn hình khoá, không còn nội dung; mở khoá app thì chữ vừa
+  gõ vẫn còn.
+- [ ] Start → Sleep (và gập máy nếu laptop dùng Modern Standby): mở lại thì app đã khoá.
+- [ ] Để màn hình tự tắt (Settings → Power → Screen) khi app mở: bật lại thì app đã khoá.
+- [ ] Rảnh 5 phút không chạm phím/chuột: app tự khoá.
+
+### Clipboard (SPEC 5.5, 9.2)
+
+- [ ] Bật Clipboard history (`Win+V`). Copy một đoạn trong app (`Ctrl+C`) rồi dán vào Notepad: dán được; mở `Win+V`:
+  đoạn đó **không** có trong lịch sử.
+- [ ] Nếu bật "Sync across devices": đoạn copy từ app không xuất hiện trên máy khác.
+- [ ] Copy trong app, chờ 60 giây, dán vào Notepad: không còn gì. Copy trong app, rồi copy một chữ ở Notepad, chờ 60
+  giây: chữ của Notepad vẫn còn.
+- [ ] Copy trong app rồi bấm `Ctrl+L`: clipboard bị xoá ngay.
+- [ ] Ô mật khẩu: không copy/cut được; sau khi bấm Mở khoá, ô trống và `Ctrl+Z` không đưa mật khẩu về.
+
+### Bộ cài MSI (SPEC 5.6) — chưa build được, xem mục 5.6 (cần JDK có `jpackage`)
+
+- [ ] `powershell -File tool\build_msi.ps1 -Jdk <JDK>`: build thành công; ghi lại SHA-256 in ra.
+- [ ] Tên bộ cài và shortcut hiện "Nhật Ký" (có dấu); nếu WiX lỗi với tên có dấu thì ghi lại và đổi sang `NhatKy`.
+- [ ] Cài không cần quyền admin; SmartScreen cảnh báo (chưa ký số) như SPEC 5.6; shortcut ở Start menu chạy được app.
+- [ ] Khi app cài đặt đang chạy: `jcmd` và `jps` (từ một JDK bất kỳ) không thấy hoặc không gắn được vào tiến trình;
+  không có file `hsperfdata_*` mới cho tiến trình này trong `%TEMP%`.
+- [ ] Gỡ cài đặt qua Settings → Apps: app biến mất; thư mục dữ liệu `%LOCALAPPDATA%\PrivateDiary\` vẫn còn (bản nháp
+  chưa gửi không bị xoá theo).
+- [ ] Cài bản mới hơn đè lên bản cũ: chỉ còn một mục trong Apps, bản nháp vẫn mở được.
