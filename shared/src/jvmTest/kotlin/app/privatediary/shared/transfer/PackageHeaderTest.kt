@@ -134,4 +134,22 @@ class PackageHeaderTest {
             }
         }
     }
+
+    @Test
+    fun `rejects an explicit null for a field of the other wrap method`() {
+        newPhone().use { phone ->
+            val device = writePackage(samplePackage(1_000), PackageWrap.ToDevice(phone.publicKey))
+            val deviceWithNulls = withHeaderJson(device) { it.dropLast(1) + ""","kdf":null,"wrap_pass":null}""" }
+            assertFailsWith<PackageException.MalformedHeader> {
+                PackageReader().wrapMethod(ByteArrayInputStream(deviceWithNulls))
+            }
+            assertFailsWith<PackageException.MalformedHeader> {
+                verifyPackage(deviceWithNulls, PackageSecret.DeviceKey(phone))
+            }
+        }
+        val passWithNull = withHeaderJson(pass) { it.dropLast(1) + ""","wrap_device":null}""" }
+        assertFailsWith<PackageException.MalformedHeader> {
+            PackageReader().wrapMethod(ByteArrayInputStream(passWithNull))
+        }
+    }
 }

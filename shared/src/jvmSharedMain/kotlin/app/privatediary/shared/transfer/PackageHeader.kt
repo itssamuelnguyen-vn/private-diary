@@ -17,6 +17,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 /**
  * AD of the transfer password wrap of PK: magic, version and wrap method (SPEC 5.4). The device wrap has no AD of its
@@ -94,8 +96,18 @@ internal object PackageHeaderCodec {
 
     private fun fieldsMismatch() = PackageException.MalformedHeader("Header fields do not match the wrap method")
 
+    /** Exactly the keys of each method (SPEC 5.4): an explicit `null` for the other method's field is refused too. */
+    private val KEYS = mapOf(
+        WrapMethod.PASSWORD.json to setOf("wrap", "kdf", "wrap_pass"),
+        WrapMethod.DEVICE.json to setOf("wrap", "wrap_device"),
+    )
+
     private fun parseJson(bytes: ByteArray): PdpkgHeader = try {
-        json.decodeFromString(PdpkgHeader.serializer(), bytes.decodeToString(throwOnInvalidSequence = true))
+        val tree = json.parseToJsonElement(bytes.decodeToString(throwOnInvalidSequence = true))
+        if (tree !is JsonObject) malformed(null)
+        val keys = KEYS[(tree["wrap"] as? JsonPrimitive)?.takeIf { it.isString }?.content]
+        if (keys != null && tree.keys != keys) throw fieldsMismatch()
+        json.decodeFromJsonElement(PdpkgHeader.serializer(), tree)
     } catch (e: SerializationException) {
         malformed(e)
     } catch (e: IllegalArgumentException) {
@@ -104,7 +116,7 @@ internal object PackageHeaderCodec {
         malformed(e)
     }
 
-    private fun malformed(cause: Throwable): Nothing =
+    private fun malformed(cause: Throwable?): Nothing =
         throw PackageException.MalformedHeader("Malformed header", cause)
 
     private fun checkedParams(kdf: KdfJson): KdfParams = try {
