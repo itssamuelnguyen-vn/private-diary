@@ -42,6 +42,7 @@ internal object PackageRules {
             PackageException.ManifestMismatch("Device id")
         }
         ensureThat(m.counts.items >= 0) { PackageException.ManifestMismatch("Item count") }
+        ensureThat(m.counts.items <= limits.maxItems) { PackageException.TooLarge("item count") }
         ensureThat(m.attachments.size <= limits.maxAttachments) { PackageException.TooLarge("attachments") }
         ensureThat(m.attachments.size == m.counts.attachments) {
             PackageException.ManifestMismatch("Attachment count")

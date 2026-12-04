@@ -7,6 +7,7 @@ package app.privatediary.shared.transfer
 data class PackageLimits(
     val maxHeaderBytes: Int = HEADER_BYTES,
     val maxAttachments: Int = ATTACHMENTS,
+    val maxItems: Int = ITEMS,
     val maxManifestBytes: Long = MANIFEST_BYTES,
     val maxItemsBytes: Long = ITEMS_BYTES,
     val maxItemLineBytes: Int = ITEM_LINE_BYTES,
@@ -19,6 +20,9 @@ data class PackageLimits(
         private const val GIB = 1024L * MIB
         const val HEADER_BYTES = 64 * KIB
         const val ATTACHMENTS = 100_000
+
+        /** SPEC 5.4: the confirmation list of pass 1 is held in RAM, one line per item. */
+        const val ITEMS = 10_000
         const val MANIFEST_BYTES = 64L * MIB
         const val ITEMS_BYTES = 2 * GIB
         const val ITEM_LINE_BYTES = 16 * MIB

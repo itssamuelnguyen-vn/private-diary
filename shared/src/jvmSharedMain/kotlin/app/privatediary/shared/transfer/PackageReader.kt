@@ -51,15 +51,16 @@ class PackageReader(
      * [PackageException] (WrongSecretKind, WrongPassword, NotForThisDevice, Corrupted, BadArchive, TooLarge,
      * ManifestMismatch, AttachmentMismatch, InvalidItem, and the header errors of [wrapMethod]); a damaged ZIP inside
      * the stream is BadArchive. Only a read error of [input] itself escapes as `IOException`. Security: the
-     * returned [VerifiedPackage.key] holds PK; close it after [read].
+     * returned [VerifiedPackage.key] holds PK; close it after [read]. [VerifiedPackage.preview] is the confirmation
+     * list (SPEC 5.4), returned only when everything passed; show it, and call [read] only after the user confirmed.
      */
     fun verify(input: InputStream, secret: PackageSecret): VerifiedPackage {
         val prefix = readPrefix(input)
         val parsed = PackageHeaderCodec.decode(prefix.headerJson)
         val pk = unwrapPk(parsed, secret, sodium)
         try {
-            val summary = readArchive(input, pk, prefix.ad, sink = null)
-            return VerifiedPackage(summary, PackageKey(pk, prefix.ad))
+            val state = readArchive(input, pk, prefix.ad, sink = null, expected = null)
+            return VerifiedPackage(state.summary(), state.preview, PackageKey(pk, prefix.ad, state.fingerprint()))
         } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) { // rethrown: cleanup only
             pk.wipe()
             throw t
@@ -69,14 +70,15 @@ class PackageReader(
     /**
      * Second pass over the SAME file: the same checks, handing the data to [sink]; `commit` only at the very end,
      * `abort` (then rethrow) on any error. Throws [PackageException.ChangedBetweenPasses] if the prefix differs from
-     * the verified one, and every error of [verify]. Does not close [key].
+     * the verified one or if the manifest or any item line differs from what [verify] read (the list the user
+     * confirmed), and every error of [verify]. Does not close [key].
      */
     fun read(input: InputStream, key: PackageKey, sink: PackageSink): PackageSummary {
         try {
             val prefix = readPrefix(input)
             ensureThat(prefix.ad.contentEquals(key.prefix)) { PackageException.ChangedBetweenPasses() }
             PackageHeaderCodec.decode(prefix.headerJson)
-            val summary = readArchive(input, key.pk, prefix.ad, sink)
+            val summary = readArchive(input, key.pk, prefix.ad, sink, expected = key.seen).summary()
             sink.commit()
             return summary
         } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) { // rethrown: the sink drops what it got
@@ -88,13 +90,20 @@ class PackageReader(
     private fun readPrefix(input: InputStream): ContainerPrefix =
         ContainerCodec.readPrefix(input, ContainerFormat.PDPKG, limits.maxHeaderBytes, PackageErrors)
 
-    private fun readArchive(input: InputStream, pk: ByteArray, ad: ByteArray, sink: PackageSink?): PackageSummary {
+    /** Reads the whole archive; with [expected] (pass 2), the manifest and every item line must hash as in pass 1. */
+    private fun readArchive(
+        input: InputStream,
+        pk: ByteArray,
+        ad: ByteArray,
+        sink: PackageSink?,
+        expected: PassFingerprint?,
+    ): ArchiveState {
         val source = ArchiveSource(input)
         val plain = DecryptingInputStream(source, pk, ad, sodium, PackageErrors)
         // Closing the ZIP ends its Inflater (native plaintext window) and closes `plain` (wipes the last chunk).
         val zip = ZipInputStream(plain)
         try {
-            val state = ArchiveState(sink)
+            val state = ArchiveState(sink, expected)
             source.zipErrorsAsBadArchive(PackageErrors) {
                 while (true) {
                     val entry = zip.nextEntry ?: break
@@ -104,7 +113,7 @@ class PackageReader(
             state.finish()
             // The rest (the ZIP central directory) must also authenticate, up to TAG_FINAL and the end of the file.
             drain(plain, state.budget)
-            return state.summary()
+            return state
         } finally {
             zip.close()
         }
@@ -120,7 +129,7 @@ class PackageReader(
     }
 
     /** What has been read so far; checks order, names, duplicates, items and counts. */
-    private inner class ArchiveState(private val sink: PackageSink?) {
+    private inner class ArchiveState(private val sink: PackageSink?, private val expected: PassFingerprint?) {
         val budget = TotalBudget(limits.maxTotalBytes, PackageErrors)
         private val seen = HashSet<String>()
         private val order = ArchiveOrder(PackageArchiveNames.REQUIRED, PackageErrors)
@@ -130,6 +139,9 @@ class PackageReader(
         private var items = 0
         private var firstDate: String? = null
         private var lastDate: String? = null
+        private var manifestHash = ByteArray(0)
+        private val itemHashes = ArrayList<ByteArray>()
+        val preview = ArrayList<PackageItemPreview>()
 
         fun onFile(name: String, data: InputStream) {
             // Redundant defence: every attachment must be in the manifest (at most maxAttachments) and names are
@@ -152,6 +164,10 @@ class PackageReader(
 
         private fun onManifest(data: InputStream) {
             val bytes = readBounded(data, limits.maxManifestBytes, "manifest", PackageErrors, budget)
+            manifestHash = Sha256(sodium).hash(bytes)
+            if (expected != null) {
+                ensureThat(manifestHash.contentEquals(expected.manifest)) { PackageException.ChangedBetweenPasses() }
+            }
             val m = decodeAndWipe(bytes, PackageManifest.serializer(), "manifest")
             PackageRules.checkManifest(m, limits)
             manifest = m
@@ -165,7 +181,10 @@ class PackageReader(
             )
             try {
                 for (line in generateSequence { lines.next() }.filter { it.isNotEmpty() }) {
+                    ensureThat(items < limits.maxItems) { PackageException.TooLarge("item count") }
+                    checkSameAsPassOne(Sha256(sodium).hash(line))
                     val item = content.item(decodeAndWipe(line, OutboxItem.serializer(), "items"))
+                    if (expected == null) preview += previewOf(item)
                     items++
                     if (firstDate.let { it == null || item.entryDate < it }) firstDate = item.entryDate
                     if (lastDate.let { it == null || item.entryDate > it }) lastDate = item.entryDate
@@ -205,11 +224,36 @@ class PackageReader(
                 PackageException.BadArchive("Missing file in the archive")
             }
             ensureThat(items == m.counts.items) { PackageException.ManifestMismatch("Item count") }
+            if (expected != null) {
+                ensureThat(items == expected.items.size) { PackageException.ChangedBetweenPasses() }
+            }
             content.finish()
             ensureThat(attachmentsSeen == content.expected.keys) {
                 PackageException.ManifestMismatch("Missing attachment")
             }
         }
+
+        /** Pass 1 keeps the hash of every item line; pass 2 compares each line with it. */
+        private fun checkSameAsPassOne(hash: ByteArray) {
+            if (expected == null) {
+                itemHashes += hash
+            } else {
+                val seen = expected.items.getOrNull(items)
+                ensureThat(seen != null && hash.contentEquals(seen)) { PackageException.ChangedBetweenPasses() }
+            }
+        }
+
+        private fun previewOf(item: OutboxItem): PackageItemPreview {
+            val title = item.title
+            val cut = if (title.codePointCount(0, title.length) <= PackageItemPreview.MAX_TITLE_CHARS) {
+                title
+            } else {
+                title.substring(0, title.offsetByCodePoints(0, PackageItemPreview.MAX_TITLE_CHARS))
+            }
+            return PackageItemPreview(item.itemId, item.entryDate, cut, item.tags.size, item.attachmentIds.size)
+        }
+
+        fun fingerprint() = PassFingerprint(manifestHash, itemHashes)
 
         fun summary(): PackageSummary {
             val m = checkNotNull(manifest)
