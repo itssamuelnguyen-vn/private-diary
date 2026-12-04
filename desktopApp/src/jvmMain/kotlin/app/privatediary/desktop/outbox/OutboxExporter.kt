@@ -65,7 +65,7 @@ class OutboxExporter(
         Password.fromChars(transferPassword).use { password ->
             writeAtomically(target) { out -> writer.write(out, source, PackageWrap.TransferPassword(password, params)) }
         }
-        return ExportReceipt(target, drafts.map { it.itemId to it.revision }, deviceId)
+        return ExportReceipt(target, drafts.map { it.itemId to it.revision }, deviceId, PackageStamp.of(target))
     }
 
     /** Sorts the drafts of [receipt] by what "mark as sent" would do now. Changes nothing. */
@@ -80,26 +80,35 @@ class OutboxExporter(
                 else -> changed += itemId
             }
         }
+        val stillOurs = receipt.stamp?.takeIf { it.matches(receipt.target) }
         return MarkSentConfirmation(
-            destroy.sorted(), changed.sorted(), gone.sorted(), receipt.items.toMap(), receipt.deviceId,
+            destroy.sorted(), changed.sorted(), gone.sorted(), receipt.target.takeIf { stillOurs != null },
+            receipt.items.toMap(), receipt.deviceId, stillOurs,
         )
     }
 
     /**
      * After the user confirmed: destroys every draft of [confirmation] still Ready at its exported revision (checked
-     * again now, so text written since the question survives). Returns how many were destroyed. Throws
-     * [OutboxException.ConfirmationMismatch] if [confirmation] was used already or belongs to another outbox.
+     * again now, so text written since the question survives). With [deletePackage] it then deletes
+     * [MarkSentConfirmation.packageFile] too, only if that file is still the unchanged package of this export (checked
+     * again now). Returns how many drafts were destroyed. Throws [OutboxException.ConfirmationMismatch] if
+     * [confirmation] was used already or belongs to another outbox, `IOException` if the package cannot be deleted.
      */
-    fun confirmMarkSent(store: OutboxStore, confirmation: MarkSentConfirmation): Int {
+    fun confirmMarkSent(store: OutboxStore, confirmation: MarkSentConfirmation, deletePackage: Boolean = false): Int {
         synchronized(confirmation) {
             if (confirmation.used || confirmation.deviceId != store.identity.deviceId) {
                 throw OutboxException.ConfirmationMismatch()
             }
             confirmation.used = true
         }
-        return confirmation.toDestroy.count { id ->
+        val destroyed = confirmation.toDestroy.count { id ->
             store.discardIfUnchanged(id, confirmation.revisions.getValue(id))
         }
+        val packageFile = confirmation.packageFile
+        if (deletePackage && packageFile != null && confirmation.stamp?.matches(packageFile) == true) {
+            Files.delete(packageFile)
+        }
+        return destroyed
     }
 
     private fun manifest(drafts: List<Draft>, deviceId: String) = PackageManifest(
