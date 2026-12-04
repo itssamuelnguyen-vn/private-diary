@@ -44,8 +44,11 @@ sealed class PackageException(message: String, cause: Throwable? = null) : Excep
     /** A name outside SPEC 5.4, an unsafe path, a duplicate, a missing file, or a misplaced manifest. */
     class BadArchive(reason: String) : PackageException(reason)
 
-    /** Over a size or count limit (zip bomb guard). */
-    class TooLarge(what: String) : PackageException("Too large: $what")
+    /**
+     * Over a size or count limit (zip bomb guard). [what] names the limit: "archive", "manifest", "items", "item" (one
+     * line), "attachment" (bytes read), "declared attachment" (size in the manifest), "attachments" (count), "files".
+     */
+    class TooLarge(val what: String) : PackageException("Too large: $what")
 
     class AttachmentMismatch(val id: String) : PackageException("Attachment does not match the manifest")
 

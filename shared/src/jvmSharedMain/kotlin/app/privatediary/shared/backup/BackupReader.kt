@@ -122,6 +122,8 @@ class BackupReader(
         private var lastDate: String? = null
 
         fun onFile(name: String, data: InputStream) {
+            // Redundant defence: every attachment must be in the manifest (at most maxAttachments) and names are
+            // unique, so this cannot fire today. Kept so a later change to those rules cannot lift the file count.
             val maxFiles = limits.maxAttachments + ArchiveNames.REQUIRED.size
             ensure(seen.size < maxFiles) { BackupException.TooLarge("files") }
             val attachmentId = ArchiveNames.classify(name)

@@ -129,6 +129,8 @@ class PackageReader(
         private var lastDate: String? = null
 
         fun onFile(name: String, data: InputStream) {
+            // Redundant defence: every attachment must be in the manifest (at most maxAttachments) and names are
+            // unique, so this cannot fire today. Kept so a later change to those rules cannot lift the file count.
             val maxFiles = limits.maxAttachments + PackageArchiveNames.REQUIRED.size
             ensureThat(seen.size < maxFiles) { PackageException.TooLarge("files") }
             val attachmentId = PackageArchiveNames.classify(name)

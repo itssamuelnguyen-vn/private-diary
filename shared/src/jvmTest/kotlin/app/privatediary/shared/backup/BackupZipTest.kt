@@ -8,6 +8,7 @@ import app.privatediary.shared.model.BackupCounts
 import app.privatediary.shared.model.BackupManifest
 import java.io.ByteArrayInputStream
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -38,8 +39,11 @@ class BackupZipTest {
     private inline fun <reified T : Throwable> rejected(
         files: List<Pair<String, ByteArray>>,
         limits: BackupLimits = BackupLimits.DEFAULT,
-    ) {
-        assertFailsWith<T> { verify(zipOf(*files.toTypedArray()), limits) }
+    ): T = assertFailsWith<T> { verify(zipOf(*files.toTypedArray()), limits) }
+
+    /** Rejected as too large, by the limit named [what]. */
+    private fun tooLarge(what: String, files: List<Pair<String, ByteArray>>, limits: BackupLimits) {
+        assertEquals(what, rejected<BackupException.TooLarge>(files, limits).what)
     }
 
     @Test
@@ -92,18 +96,26 @@ class BackupZipTest {
     fun zipBombLimitsCountTheBytesReallyRead() {
         // 8 MiB of spaces compress to a few KiB: the limit applies to what is decompressed.
         val bomb = "[" + " ".repeat(8 * 1024 * 1024) + "]"
-        rejected<BackupException.TooLarge>(
+        tooLarge(
+            "tags",
             listOf(base[0], "tags.json" to bomb.encodeToByteArray()) + base.drop(2),
             BackupLimits(maxSmallFileBytes = 1024 * 1024),
         )
-        rejected<BackupException.TooLarge>(base, BackupLimits(maxTotalBytes = 64))
-        rejected<BackupException.TooLarge>(
+        tooLarge("archive", base, BackupLimits(maxTotalBytes = 64))
+        tooLarge(
+            "entry",
             listOf(base[0]) + base.drop(1).dropLast(1) + ("entries.jsonl" to longLine()),
             BackupLimits(maxEntryLineBytes = 1024),
         )
+    }
+
+    @Test
+    fun aManifestListingMoreAttachmentsThanTheLimitIsRefused() {
+        // The manifest's own count check: it fires before any attachment file is read.
         val info = attachment(uuid(), ByteArray(10))
         val info2 = attachment(uuid(), ByteArray(10))
-        rejected<BackupException.TooLarge>(
+        tooLarge(
+            "attachments",
             listOf("manifest.json" to manifest(info, info2)) + base.drop(1) +
                 ("attachments/${info.id}" to ByteArray(10)) + ("attachments/${info2.id}" to ByteArray(10)),
             BackupLimits(maxAttachments = 1),

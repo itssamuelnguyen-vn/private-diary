@@ -155,21 +155,24 @@ class BackupMemoryTest {
         val big = 33 * 1024 * 1024
         for (declared in listOf(1_000L, big.toLong())) {
             writeHostile(declared, big)
-            assertFailsWith<BackupException.TooLarge> {
+            val e = assertFailsWith<BackupException.TooLarge> {
                 tmp.inputStream().buffered().use {
                     BackupReader().verify(it, BackupSecret.WithPassword(Password.fromChars(pw)))
                 }
             }
+            // Counted on the bytes read: the size declared in the manifest plays no part.
+            assertEquals("attachment", e.what)
         }
     }
 
     @Test
     fun theWriterRefusesAnAttachmentOver32MiB() {
         // Declared too large (refused at once) and declared small but really 33 MiB (refused while reading).
-        for (declared in listOf(33L * 1024 * 1024, 1_000L)) writerRefuses(declared)
+        writerRefuses(33L * 1024 * 1024, "declared attachment")
+        writerRefuses(1_000L, "attachment")
     }
 
-    private fun writerRefuses(declared: Long) {
+    private fun writerRefuses(declared: Long, what: String) {
         assertSmallHeap()
         val big = 33 * 1024 * 1024
         val entry = BackupEntry(uuid(), "2026-12-03", 420, 1, 1, origin = "android")
@@ -189,8 +192,9 @@ class BackupMemoryTest {
             override fun entries() = sequenceOf(entry)
             override fun openAttachment(id: String) = imageStream(0, big)
         }
-        assertFailsWith<BackupException.TooLarge> {
+        val e = assertFailsWith<BackupException.TooLarge> {
             tmp.outputStream().use { BackupWriter().write(it, source, keys, 1) }
         }
+        assertEquals(what, e.what)
     }
 }

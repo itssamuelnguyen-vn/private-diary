@@ -45,8 +45,12 @@ sealed class BackupException(message: String, cause: Throwable? = null) : Except
     /** A name outside SPEC 7.1, an unsafe path, a duplicate, or a misplaced manifest. */
     class BadArchive(reason: String) : BackupException(reason)
 
-    /** Over a SPEC 7.1 size or count limit (zip bomb guard). */
-    class TooLarge(what: String) : BackupException("Too large: $what")
+    /**
+     * Over a SPEC 7.1 size or count limit (zip bomb guard). [what] names the limit: "archive", "manifest", "tags",
+     * "templates", "settings", "entries", "entry" (one line), "attachment" (bytes read), "declared attachment" (size in
+     * the manifest), "attachments" (count), "files".
+     */
+    class TooLarge(val what: String) : BackupException("Too large: $what")
 
     class AttachmentMismatch(val id: String) : BackupException("Attachment does not match the manifest")
 

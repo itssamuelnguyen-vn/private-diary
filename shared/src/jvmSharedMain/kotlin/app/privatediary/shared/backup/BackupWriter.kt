@@ -70,7 +70,7 @@ class BackupWriter(
         ensure(manifest.attachments.size <= limits.maxAttachments) { BackupException.TooLarge("attachments") }
         for (info in manifest.attachments) {
             ensure(ArchiveNames.UUID.matches(info.id)) { BackupException.ManifestMismatch("Attachment id") }
-            ensure(info.size <= limits.maxAttachmentBytes) { BackupException.TooLarge("attachment") }
+            ensure(info.size <= limits.maxAttachmentBytes) { BackupException.TooLarge("declared attachment") }
         }
     }
 

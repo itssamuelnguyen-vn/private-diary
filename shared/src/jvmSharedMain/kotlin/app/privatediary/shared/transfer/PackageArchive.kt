@@ -70,7 +70,7 @@ internal object PackageRules {
         ensureThat(info.size >= 0 && SHA256.matches(info.sha256)) {
             PackageException.ManifestMismatch("Attachment size or hash")
         }
-        ensureThat(info.size <= limits.maxAttachmentBytes) { PackageException.TooLarge("attachment") }
+        ensureThat(info.size <= limits.maxAttachmentBytes) { PackageException.TooLarge("declared attachment") }
     }
 
     /**
