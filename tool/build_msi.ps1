@@ -1,7 +1,7 @@
 # Builds the desktop installer (SPEC 5.6) and prints its path and SHA-256 (README: users check it before installing).
-# Needs a JDK with jpackage and jmods for packaging only: -Jdk <dir> or $env:PD_PACKAGING_JDK. Gradle itself still runs
-# on the Android Studio JBR.
-param([string]$Jdk = $env:PD_PACKAGING_JDK)
+# Needs a JDK with jpackage for packaging only (SPEC 5.6: Eclipse Temurin 25 in D:\dev\jdk-temurin-25 by default;
+# -Jdk <dir> or $env:PD_PACKAGING_JDK to override). Gradle itself still runs on the Android Studio JBR.
+param([string]$Jdk = $(if ($env:PD_PACKAGING_JDK) { $env:PD_PACKAGING_JDK } else { 'D:\dev\jdk-temurin-25' }))
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $env:JAVA_HOME = 'D:\dev\android-sdk\jbr'

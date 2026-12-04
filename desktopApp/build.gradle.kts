@@ -69,17 +69,19 @@ compose.desktop {
         mainClass = "app.privatediary.desktop.MainKt"
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
-            // SPEC 1, 11.1: display name "Nhật Ký" for the installer and the shortcut (fallback: "NhatKy").
-            packageName = "Nhật Ký"
+            // SPEC 5.6, 11.1: "Nhật Ký" was tried first; WiX 3 refuses it (LGHT0311: "ậ" is not in the MSI code page
+            // 1252), so the installer, the shortcut and the .exe use the fallback "NhatKy". The window title stays
+            // "Nhật Ký". Every string WiX sees stays ASCII.
+            packageName = "NhatKy"
             packageVersion = "0.5.3"
-            description = "Nhật Ký — hộp thư đi trên máy tính"
+            description = "NhatKy - desktop outbox of the Nhat Ky diary"
             vendor = "PrivateDiary"
             // A JDK with jpackage and jmods (the Android Studio JBR has neither): -PpackagingJdk=<dir>.
             providers.gradleProperty("packagingJdk").orNull?.let { javaHome = it }
             modules("java.desktop", "java.naming", "jdk.unsupported", "jdk.zipfs")
             windows {
                 iconFile.set(project.file("icon.ico"))
-                menuGroup = "Nhật Ký"
+                menuGroup = "NhatKy"
                 shortcut = true
                 perUserInstall = true
                 dirChooser = false
@@ -101,7 +103,9 @@ val verifyPackagedJvmOptions = tasks.register("verifyPackagedJvmOptions") {
     val appDir = layout.buildDirectory.dir("compose/binaries/main/app")
     inputs.dir(appDir)
     doLast {
-        val cfgs = appDir.get().asFile.walkTopDown().filter { it.isFile && it.extension == "cfg" }.toList()
+        // The launcher config is <app>/app/<name>.cfg (runtime/lib/jvm.cfg belongs to the JRE, not the launcher).
+        val cfgs = appDir.get().asFile.walkTopDown()
+            .filter { it.isFile && it.extension == "cfg" && it.parentFile.name == "app" }.toList()
         if (cfgs.isEmpty()) throw GradleException("No packaged .cfg found under ${appDir.get().asFile}")
         for (cfg in cfgs) {
             val options = cfg.readLines(Charsets.UTF_8).filter { it.startsWith("java-options=") }
