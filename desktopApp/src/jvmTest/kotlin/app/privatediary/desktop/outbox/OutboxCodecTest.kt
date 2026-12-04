@@ -101,6 +101,13 @@ class OutboxCodecTest {
     }
 
     @Test
+    fun `an index item never prints its key`() {
+        val item = IndexItem(itemId, key, DraftState.DRAFT)
+        assertEquals("IndexItem(itemId=$itemId, key=***)", item.toString())
+        assertEquals("IndexItem(itemId=$itemId, key=***)", item.withState(DraftState.READY).toString())
+    }
+
+    @Test
     fun `a draft round-trips`() {
         val original = draft()
         val decoded = DraftFiles.decodeDraft(DraftFiles.encodeDraft(original, key, sodium), itemId, key, sodium)

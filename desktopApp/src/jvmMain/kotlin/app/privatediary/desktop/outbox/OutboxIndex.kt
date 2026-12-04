@@ -16,6 +16,8 @@ import kotlinx.serialization.json.JsonElement
 /** One draft in the index: its id, its own 32-byte key and its state. [key] is wiped when the outbox closes. */
 internal class IndexItem(val itemId: String, val key: ByteArray, val state: DraftState) {
     fun withState(newState: DraftState) = IndexItem(itemId, key, newState)
+
+    override fun toString(): String = "IndexItem(itemId=$itemId, key=***)"
 }
 
 /**
