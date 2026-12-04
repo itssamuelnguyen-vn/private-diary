@@ -40,6 +40,9 @@ internal object BackupRules {
         ensure(info.size >= 0 && ContentRules.isSha256(info.sha256)) {
             BackupException.ManifestMismatch("Attachment size or hash")
         }
+        ensure(ContentRules.isAttachmentLayout(info.width, info.height, info.position, info.createdAt)) {
+            BackupException.ManifestMismatch("Attachment dimensions, position or time")
+        }
         ensure(info.size <= limits.maxAttachmentBytes) { BackupException.TooLarge("declared attachment") }
     }
 
@@ -48,6 +51,10 @@ internal object BackupRules {
         ensure(ContentRules.isRealDate(e.entryDate)) { BackupException.InvalidContent("Entry date") }
         ensure(ContentRules.isMood(e.mood)) { BackupException.InvalidContent("Mood") }
         ensure(e.origin in ORIGINS) { BackupException.InvalidContent("Origin") }
+        ensure(ContentRules.isTzOffset(e.tzOffsetMin)) { BackupException.InvalidContent("Time zone offset") }
+        ensure(ContentRules.isTimestamp(e.createdAt) && ContentRules.isTimestamp(e.updatedAt)) {
+            BackupException.InvalidContent("Timestamps")
+        }
     }
 
     fun isId(text: String): Boolean = ArchivePaths.UUID.matches(text)

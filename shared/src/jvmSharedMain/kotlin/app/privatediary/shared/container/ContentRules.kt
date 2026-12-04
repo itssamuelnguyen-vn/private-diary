@@ -27,4 +27,22 @@ internal object ContentRules {
 
     /** Lower-case hex SHA-256, as the writers put it in the manifests. */
     fun isSha256(text: String): Boolean = SHA256.matches(text)
+
+    /** Largest image side accepted: far above the 2560 px images are re-encoded to (SPEC 4.4), well below overflow. */
+    const val MAX_IMAGE_SIDE = 16_384
+
+    /** ±18 h, the range of `java.time.ZoneOffset`: every real offset (−12 h … +14 h) fits. */
+    const val MAX_TZ_OFFSET_MIN = 18 * 60
+
+    /** Unknown (null), or 1 to [MAX_IMAGE_SIDE] pixels: no division by zero or huge layout from a declared size. */
+    fun isImageSide(pixels: Int?): Boolean = pixels == null || pixels in 1..MAX_IMAGE_SIDE
+
+    fun isTzOffset(minutes: Int): Boolean = minutes in -MAX_TZ_OFFSET_MIN..MAX_TZ_OFFSET_MIN
+
+    /** Epoch milliseconds (SPEC 3.1), never before 1970. */
+    fun isTimestamp(ms: Long): Boolean = ms >= 0
+
+    /** Width, height, position and creation time of an attachment, as listed in a manifest. */
+    fun isAttachmentLayout(width: Int?, height: Int?, position: Int, createdAt: Long): Boolean =
+        isImageSide(width) && isImageSide(height) && position >= 0 && isTimestamp(createdAt)
 }

@@ -160,6 +160,38 @@ class BackupRulesTest {
         refused<BackupException.ManifestMismatch>(source(a.copy(attachmentIds = listOf(info.id, uuid())), b))
     }
 
+    @Test
+    fun `requires a real time zone offset and non-negative timestamps on entries`() {
+        for (bad in listOf(
+            entry().copy(tzOffsetMin = 1081),
+            entry().copy(tzOffsetMin = -1081),
+            entry().copy(tzOffsetMin = Int.MAX_VALUE),
+            entry().copy(createdAt = -1), entry().copy(updatedAt = -1),
+        )) {
+            refused<BackupException.InvalidContent>(only(bad))
+        }
+        // The edges pass.
+        for (ok in listOf(entry().copy(tzOffsetMin = 1080), entry().copy(tzOffsetMin = -1080, createdAt = 0))) {
+            verifyWith(rawFile(only(ok)), pw).close()
+        }
+    }
+
+    @Test
+    fun `requires sane attachment dimensions, position and time`() {
+        val e = entry()
+        val data = Sodium.primitives.randomBytes(100)
+        val good = attachment(e.id, data)
+        for (bad in listOf(
+            good.copy(width = 0), good.copy(height = 0), good.copy(width = -5), good.copy(height = Int.MAX_VALUE),
+            good.copy(width = 16_385), good.copy(position = -1), good.copy(createdAt = -1),
+        )) {
+            refused<BackupException.ManifestMismatch>(withAttachment(e, bad, data))
+        }
+        for (ok in listOf(good.copy(width = null, height = null), good.copy(width = 16_384, height = 1))) {
+            verifyWith(rawFile(withAttachment(e, ok, data)), pw).close()
+        }
+    }
+
     /** One entry owning one attachment described by [info]. */
     private fun withAttachment(e: BackupEntry, info: BackupAttachmentInfo, data: ByteArray) = MemorySource(
         listOf(e.copy(attachmentIds = listOf(info.id))), emptyList(), emptyList(),

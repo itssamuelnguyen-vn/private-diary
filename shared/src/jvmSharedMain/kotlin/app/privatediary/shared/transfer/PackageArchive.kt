@@ -62,6 +62,9 @@ internal object PackageRules {
         ensureThat(info.size >= 0 && ContentRules.isSha256(info.sha256)) {
             PackageException.ManifestMismatch("Attachment size or hash")
         }
+        ensureThat(ContentRules.isAttachmentLayout(info.width, info.height, info.position, info.createdAt)) {
+            PackageException.ManifestMismatch("Attachment dimensions, position or time")
+        }
         ensureThat(info.size <= limits.maxAttachmentBytes) { PackageException.TooLarge("declared attachment") }
     }
 
@@ -74,6 +77,10 @@ internal object PackageRules {
         ensureThat(ArchivePaths.UUID.matches(item.itemId)) { PackageException.InvalidItem("Item id") }
         ensureThat(ContentRules.isRealDate(item.entryDate)) { PackageException.InvalidItem("Entry date") }
         ensureThat(ContentRules.isMood(item.mood)) { PackageException.InvalidItem("Mood") }
+        ensureThat(ContentRules.isTzOffset(item.tzOffsetMin)) { PackageException.InvalidItem("Time zone offset") }
+        ensureThat(ContentRules.isTimestamp(item.createdAt) && ContentRules.isTimestamp(item.updatedAt)) {
+            PackageException.InvalidItem("Timestamps")
+        }
         return item.copy(tags = normalizeTags(item.tags))
     }
 
