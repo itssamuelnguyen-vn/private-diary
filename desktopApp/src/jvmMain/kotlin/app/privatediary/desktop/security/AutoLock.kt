@@ -4,9 +4,10 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 
 /**
- * Locks the [session] after [idleTimeoutMs] without user input (default 5 minutes), and at once on a Windows session
- * lock or on sleep (SPEC 5.5, 9.2). Idle time is measured on [clock] (monotonic) from the later of the last input and
- * the unlock. The UI calls [onUserActivity] on every key or mouse event and drives [tick] (see [startTicking]).
+ * Locks the [session] after [idleTimeoutMs] without user input (default 5 minutes), and at once on a Windows
+ * session lock, on sleep and when the display turns off (SPEC 5.5, 9.2). Idle time is measured on [clock]
+ * (monotonic) from the later of the last input and the unlock. The UI calls [onUserActivity] on every key or mouse
+ * event and drives [tick] (see [startTicking]).
  */
 class AutoLock(
     private val session: DesktopSession,
@@ -35,6 +36,7 @@ class AutoLock(
         val reason = when (event) {
             SystemEvent.SESSION_LOCKED -> LockReason.WINDOWS_SESSION_LOCKED
             SystemEvent.SUSPEND -> LockReason.SLEEP
+            SystemEvent.DISPLAY_OFF -> LockReason.DISPLAY_OFF
         }
         session.lock(reason)
     }

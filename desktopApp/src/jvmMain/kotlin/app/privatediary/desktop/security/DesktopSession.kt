@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class SessionState { LOCKED, UNLOCKED }
 
 /** Why the session locked (SPEC 5.2 Ctrl+L, 5.5). */
-enum class LockReason { USER, IDLE, WINDOWS_SESSION_LOCKED, SLEEP }
+enum class LockReason { USER, IDLE, WINDOWS_SESSION_LOCKED, SLEEP, DISPLAY_OFF }
 
 class SessionLockedException : IllegalStateException("The app is locked")
 
