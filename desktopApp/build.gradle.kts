@@ -1,4 +1,7 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -44,17 +47,100 @@ tasks.named<Test>("jvmTest") {
     }
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Packaging (SPEC 5.6, 9.2, 9.3)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * JVM flags of the packaged app only (SPEC 9.2: no crash or memory dump that could hold diary text; no other process
+ * attaching to read the heap). `gradlew run` keeps the normal JVM diagnostics for development.
+ */
+val packagedJvmArgs = listOf(
+    "-XX:+DisableAttachMechanism", // no jcmd/jstack/agents attaching to read RAM
+    "-XX:-HeapDumpOnOutOfMemoryError", // no heap dump file
+    "-XX:+SuppressFatalErrorMessage", // a crash aborts at once: no hs_err file
+    "-XX:ErrorFile=NUL", // and should one be written, it goes nowhere
+    "-XX:-CreateCoredumpOnCrash", // no core dump / minidump
+    "-XX:-UsePerfData", // no hsperfdata file in %TEMP% (also hides the process from jps/jcmd)
+)
+
 compose.desktop {
     application {
         mainClass = "app.privatediary.desktop.MainKt"
-        // .msi/.exe packaging belongs to Phase 5 (SPEC 5.6).
-        // Only the display name and icon are set here (no targetFormats yet). Phase 5 tries the accented name
-        // with jpackage/WiX and falls back to "NhatKy" if it fails.
         nativeDistributions {
+            targetFormats(TargetFormat.Msi)
+            // SPEC 1, 11.1: display name "Nhật Ký" for the installer and the shortcut (fallback: "NhatKy").
             packageName = "Nhật Ký"
+            packageVersion = "0.5.3"
+            description = "Nhật Ký — hộp thư đi trên máy tính"
+            vendor = "PrivateDiary"
+            // A JDK with jpackage and jmods (the Android Studio JBR has neither): -PpackagingJdk=<dir>.
+            providers.gradleProperty("packagingJdk").orNull?.let { javaHome = it }
+            modules("java.desktop", "java.naming", "jdk.unsupported", "jdk.zipfs")
             windows {
                 iconFile.set(project.file("icon.ico"))
+                menuGroup = "Nhật Ký"
+                shortcut = true
+                perUserInstall = true
+                dirChooser = false
+                // Fixed so a new .msi replaces the installed version.
+                upgradeUuid = "9b72567a-fdb9-4d78-8c37-fc15e078c509"
             }
         }
     }
 }
+
+afterEvaluate {
+    tasks.withType<AbstractJPackageTask>().configureEach { launcherJvmArgs.addAll(packagedJvmArgs) }
+}
+
+/** SPEC 9.2: fails the build if the packaged launcher config misses any of [packagedJvmArgs]. */
+val verifyPackagedJvmOptions = tasks.register("verifyPackagedJvmOptions") {
+    group = "verification"
+    description = "Checks the packaged app's .cfg for the SPEC 9.2 JVM flags."
+    val appDir = layout.buildDirectory.dir("compose/binaries/main/app")
+    inputs.dir(appDir)
+    doLast {
+        val cfgs = appDir.get().asFile.walkTopDown().filter { it.isFile && it.extension == "cfg" }.toList()
+        if (cfgs.isEmpty()) throw GradleException("No packaged .cfg found under ${appDir.get().asFile}")
+        for (cfg in cfgs) {
+            val options = cfg.readLines(Charsets.UTF_8).filter { it.startsWith("java-options=") }
+                .map { it.removePrefix("java-options=") }
+            val missing = packagedJvmArgs.filterNot { it in options }
+            if (missing.isNotEmpty()) throw GradleException("${cfg.name} lacks JVM options: $missing")
+        }
+    }
+}
+
+tasks.matching { it.name == "createDistributable" }.configureEach { finalizedBy(verifyPackagedJvmOptions) }
+tasks.matching { it.name == "packageMsi" }.configureEach { dependsOn(verifyPackagedJvmOptions) }
+
+/**
+ * SPEC 9.3: packageMsi downloads the WiX 3.11.2 binaries (outside verification-metadata.xml). This checks the zip
+ * against the SHA-256 recorded in SPEC 9.3 before it is unpacked; a mismatch deletes it and fails the build.
+ */
+val wixSha256 = "2c1888d5d1dba377fc7fa14444cf556963747ff9a0a289a3599cf09da03b9e2e"
+val wixZip: File = gradle.gradleUserHomeDir.resolve("compose-jb/wix311.zip")
+val verifyWixDownload = tasks.register("verifyWixDownload") {
+    group = "verification"
+    description = "Checks the SHA-256 of the WiX download before it is used."
+    dependsOn(rootProject.tasks.matching { it.name == "downloadWix" })
+    doLast {
+        if (!wixZip.isFile) throw GradleException("WiX download not found at $wixZip")
+        val digest = MessageDigest.getInstance("SHA-256") // file checksum of a build tool, not a password
+        wixZip.inputStream().use { input ->
+            val buffer = ByteArray(1 shl 16)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+            }
+        }
+        val actual = digest.digest().joinToString("") { "%02x".format(it) }
+        if (actual != wixSha256) {
+            wixZip.delete()
+            throw GradleException("WiX download SHA-256 mismatch: $actual (expected $wixSha256); file deleted")
+        }
+    }
+}
+rootProject.tasks.matching { it.name == "unzipWix" }.configureEach { dependsOn(verifyWixDownload) }
