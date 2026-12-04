@@ -88,3 +88,17 @@ What still needs the phone:
 - [ ] Manual, rotate the phone in the editor and the entry view: text kept (ViewModel); kill the app from
   developer options while in the background and come back: text reloaded from the database, nothing lost.
 - [ ] Manual, large font size and a wide screen (split screen): editor and timeline still usable (SPEC 1.5).
+
+## Startup checks: keyfile × database (SPEC 4.1, 6.2; `ui/StartupCasesInstrumentedTest`, 8 tests)
+
+Written test-first: before the fix, the 5 tests of the two new cases failed on the phone (2026-12-04) and the 3
+regression guards passed.
+
+- [ ] `keyfileAndDatabaseShowTheLockScreen`, `onlyThePreviousKeyfileStillShowsTheLockScreen` (yes / yes)
+- [ ] `noKeyfileAndNoDatabaseStartOnboarding` (no / no)
+- [ ] `databaseWithoutKeyfileExplainsAndDeletesOnlyAfterTheWordIsTyped`: nothing deleted by itself; XOÁ deletes the
+  database, `att/` and the old KEK_bio, then onboarding (no / yes)
+- [ ] `theWipeWorksWithoutAFingerprintKeyAndThenOnboardingCreatesANewDiary` (NFD, lower case `xóa`)
+- [ ] `theOrphanedDiaryScreenSurvivesARelaunch`
+- [ ] `keyfileWithoutDatabaseAsksBeforeCreatingAnEmptyOne`, `keyfileWithoutDatabaseCanLockAgainWithoutCreatingAnything`
+  (yes / no)

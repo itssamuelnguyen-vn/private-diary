@@ -32,6 +32,7 @@ class OnboardingInteractorTest {
     private val attempts = FailedAttempts(store, FakeClock())
     private val session = SessionManager()
     private val keyfiles = FakeKeyfiles().apply { keyfile = null }
+    private val database = FakeDatabaseFile()
     private val crypto = FakeCrypto(store).apply {
         created = { KeyfileService.Created(dummyKeyfile(), ByteArray(32) { 3 }, RecoveryKey.generate(FixtureSodium)) }
     }
@@ -43,6 +44,7 @@ class OnboardingInteractorTest {
             crypto,
             session,
             PasswordGate(attempts, dispatcher),
+            database,
             dispatcher,
             randomBytes = FixtureSodium::randomBytes,
             constantTimeEquals = { a, b -> a.contentEquals(b) },
@@ -116,6 +118,43 @@ class OnboardingInteractorTest {
         assertEquals(SessionState.Unlocked, session.state.value)
         assertNotNull(onboarding.takeBiometricGrant())
         assertNull(onboarding.takeBiometricGrant())
+    }
+
+    @Test
+    fun confirmationCreatesTheEmptyDatabaseRightAfterTheKeyfile() = runTest {
+        // SPEC 4.1 / 6.2: a keyfile without a database means "diary data missing" at the next start, so onboarding
+        // creates the database at once, in the open session.
+        val onboarding = onboarding()
+        password().use { onboarding.prepare(it) }
+        val groups = onboarding.recoveryGroups()
+        val (i, j) = onboarding.confirmationIndices()
+        var keyfileWrittenFirst = false
+        var sessionOpenFirst = false
+        database.onCreate = {
+            keyfileWrittenFirst = keyfiles.writes == 1
+            sessionOpenFirst = session.state.value == SessionState.Unlocked
+        }
+        assertFalse(onboarding.confirm("ZZZZ", "ZZZZ"))
+        assertEquals(0, database.creates, "a wrong confirmation creates nothing")
+
+        assertTrue(onboarding.confirm(groups[i], groups[j]))
+        assertEquals(1, database.creates)
+        assertTrue(keyfileWrittenFirst, "the keyfile is written before the database is created")
+        assertTrue(sessionOpenFirst, "the database is created with the new session's key")
+    }
+
+    @Test
+    fun aLockDuringTheConfirmationCreatesNoDatabase() = runTest {
+        val onboarding = onboarding()
+        password().use { onboarding.prepare(it) }
+        val groups = onboarding.recoveryGroups()
+        val (i, j) = onboarding.confirmationIndices()
+        database.createError = app.privatediary.security.SessionLockedException()
+        // Locked between the session open and the database creation: no crash, the keyfile stays written and the
+        // next unlock reports the missing database (accepted false alarm, SPEC 4.1).
+        assertTrue(onboarding.confirm(groups[i], groups[j]))
+        assertEquals(1, keyfiles.writes)
+        assertEquals(0, database.creates)
     }
 }
 

@@ -303,7 +303,7 @@ File `keyfile.json` (mục 6.2) cũng nằm ngoài CSDL, nhưng chỉ chứa kho
 
 ## 4. App Android: tính năng theo màn hình
 
-App có 15 màn hình dưới đây; mỗi mục ghi rõ hành vi bắt buộc và các trường hợp biên mà Claude Code phải xử lý.
+App có 15 màn hình dưới đây, cộng 2 màn hình kiểm tra lúc khởi động ở mục 4.1 ("Không tìm thấy khoá", "Không tìm thấy dữ liệu nhật ký"); mỗi mục ghi rõ hành vi bắt buộc và các trường hợp biên mà Claude Code phải xử lý.
 
 ### 4.1 Thiết lập lần đầu (Onboarding)
 
@@ -313,6 +313,18 @@ App có 15 màn hình dưới đây; mỗi mục ghi rõ hành vi bắt buộc v
 4. Xác nhận đã ghi lại: bắt nhập lại 2 nhóm chọn ngẫu nhiên.
 5. Bật mở khoá bằng vân tay (tuỳ chọn), chỉ khi máy có sinh trắc học loại `BIOMETRIC_STRONG`. Bước này không bắt nhập lại mật khẩu (vừa đặt vài giây trước, trong cùng luồng): xác nhận recovery key xong thì được cấp một lần bật vân tay, dùng một lần duy nhất.
 6. Xin quyền thông báo nếu người dùng bật nhắc nhở.
+7. Ngay sau khi ghi `keyfile.json` ở bước 4, app mở phiên và tạo CSDL trống bằng DEK mới, để "có keyfile mà không có CSDL" luôn có nghĩa là dữ liệu đã mất (xem bảng dưới). Nếu app bị khoá đúng giữa hai việc này (vài mili giây), CSDL chưa được tạo và lần mở khoá sau sẽ báo nhầm "Không tìm thấy dữ liệu nhật ký"; chấp nhận rủi ro này vì không mất gì.
+
+**Kiểm tra lúc khởi động.** Trước khi hiện màn hình đầu tiên, app xét keyfile (có `keyfile.json` **hoặc** `keyfile.json.prev`, mục 6.2) và file CSDL (`diary.db`):
+
+| Keyfile | CSDL | Hành vi |
+|---|---|---|
+| Có | Có | Màn hình khoá (4.2). |
+| Không | Không | Onboarding (bước 1). |
+| Không | Có | Màn hình giải thích: "Không tìm thấy khoá. Nhật ký cũ không thể mở được." Hai lựa chọn: "Khôi phục từ backup" (ẩn cho đến giai đoạn 4b) và "Xoá dữ liệu cũ, bắt đầu lại". Nút xoá chỉ bật khi người dùng gõ `XOÁ` hoặc `XÓA` (không phân biệt hoa thường; chuỗi gõ vào được chuẩn hoá NFC trước khi so, vì bộ gõ Telex có thể sinh dạng tổ hợp). Khi xác nhận: xoá CSDL (kèm `-wal`, `-shm`, `-journal`), thư mục ảnh `att/` (3.4) và khoá KEK_bio cũ trong Android Keystore (bỏ qua nếu không có), rồi mới vào onboarding. |
+| Có | Không | Màn hình khoá như thường. Sau khi mở khoá: báo "Không tìm thấy dữ liệu nhật ký, có thể đã bị xoá", với hai lựa chọn "Tạo nhật ký trống" và "Khoá lại". CSDL trống chỉ được tạo khi người dùng chọn tạo. |
+
+App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và không crash ở bất kỳ ô nào của bảng. Hàm xoá từ chối chạy nếu có keyfile (nhật ký đó vẫn mở được).
 
 ### 4.2 Màn hình khoá
 
@@ -521,6 +533,7 @@ File `keyfile.json` ở `noBackupFilesDir`, không chứa bí mật nào ở d�
 - `keyfile.json.prev` chỉ được dùng khi `keyfile.json` bị mất hoặc không đọc/parse được (kể cả tham số KDF ngoài giới hạn). **Không bao giờ** thử `.prev` khi sai mật khẩu hay sai recovery key (nếu thử, mật khẩu cũ sẽ còn mở được app sau khi đã đổi).
 - Xoá `.prev` ngay sau lần mở khoá thành công bằng bản mới. Khi app tự ghi keyfile (đổi mật khẩu, tạo recovery key mới, bật/tắt vân tay), bản mới đã được mở thử bằng chính KEK mới trong RAM trước khi ghi; sau khi ghi, app đọc lại `keyfile.json`, so khớp từng byte với bản vừa ghi rồi xoá `.prev` ngay. Nếu tiến trình chết trước bước đó, `.prev` bị xoá ở lần mở khoá thành công kế tiếp bằng `keyfile.json`. Nếu phải dùng `.prev` và mở khoá thành công, `.prev` được đổi tên lại thành `keyfile.json`.
 - **Recovery key** không bao giờ được lưu (kể cả dạng mã hoá); chỉ hiển thị một lần. Định dạng hiển thị: Base32 RFC 4648 (chữ `A–Z`, `2–7`, không padding) của 32 byte key = 52 ký tự = 13 nhóm × 4, cộng **1 nhóm kiểm tra** = 4 ký tự đầu của Base32(BLAKE2b-256(key)) (`crypto_generichash`, không khoá, 32 B); tổng 14 nhóm. Khi nhập: bỏ mọi khoảng trắng và dấu `-`, không phân biệt hoa thường, tự đổi `0→O`, `1→I`, `8→B`; sai độ dài, ký tự lạ, bit thừa cuối khác 0 hoặc sai nhóm kiểm tra thì báo "recovery key gõ sai" trước khi dẫn xuất khoá.
+- **Keyfile và CSDL phải đi cùng nhau** (bảng ở mục 4.1). Mất keyfile (cả `keyfile.json` lẫn `.prev`) thì DEK mất theo: không mật khẩu hay recovery key nào mở được CSDL cũ, nên app không đi vào onboarding đè lên CSDL đó, mà hỏi người dùng (xoá sau khi gõ `XOÁ`/`XÓA`, hoặc khôi phục từ backup từ giai đoạn 4b). Mất CSDL mà còn keyfile: tầng dữ liệu không bao giờ tự tạo CSDL mới khi mở (`DatabaseMissingException`); chỉ onboarding (ngay sau khi ghi keyfile) và lựa chọn "Tạo nhật ký trống" của người dùng mới tạo CSDL.
 - SQLCipher: truyền khoá thô dạng chuỗi `x'<64 ký tự hex>'` để bỏ bước PBKDF2 nội bộ (khoá đã đủ ngẫu nhiên). Giữ cấu hình mặc định của SQLCipher 4, bật `PRAGMA cipher_memory_security = ON`.
 
 ### 6.3 Các luồng mở khoá

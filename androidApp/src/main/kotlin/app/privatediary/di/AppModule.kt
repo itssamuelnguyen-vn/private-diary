@@ -12,12 +12,14 @@ import app.privatediary.data.TagRepository
 import app.privatediary.data.installDataLayer
 import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.domain.BiometricInteractor
+import app.privatediary.domain.DiaryDatabaseFile
 import app.privatediary.domain.KeyCrypto
 import app.privatediary.domain.KeyfileGateway
 import app.privatediary.domain.OnboardingInteractor
 import app.privatediary.domain.PasswordGate
 import app.privatediary.domain.PasswordPolicy
 import app.privatediary.domain.SodiumKeyCrypto
+import app.privatediary.domain.StartupCheck
 import app.privatediary.domain.StoreKeyfileGateway
 import app.privatediary.domain.UnlockInteractor
 import app.privatediary.security.AndroidMonotonicClock
@@ -30,6 +32,7 @@ import app.privatediary.security.KeystoreKeys
 import app.privatediary.security.MonotonicClock
 import app.privatediary.security.SessionManager
 import app.privatediary.shared.crypto.keyfile.KeyfileStore
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.bind
@@ -48,7 +51,8 @@ val appModule = module {
     single { SessionManager() }
     // Phase 2a data layer: autosave flush, then close the database, before the DEK is wiped (SPEC 6.6).
     single { AutosaveRegistry() }
-    single { DatabaseHolder(androidContext(), get()).also { installDataLayer(get(), get(), it) } }
+    single { DatabaseHolder(androidContext(), get()).also { installDataLayer(get(), get(), it) } } bind
+        DiaryDatabaseFile::class
     single { EntryRepository(get()) } bind EntryStore::class
     single { TagRepository(get()) } bind TagStore::class
     single<MonotonicClock> { AndroidMonotonicClock(androidContext()) }
@@ -61,7 +65,9 @@ val appModule = module {
     single { PasswordPolicy() }
     single { UnlockInteractor(get(), get(), get(), get()) }
     single { PasswordGate(get(), Dispatchers.Default) }
-    single { OnboardingInteractor(get(), get(), get(), get()) }
+    single { OnboardingInteractor(get(), get(), get(), get(), get()) }
+    // SPEC 3.4: attachments live in noBackupFilesDir/att/.
+    single { StartupCheck(get(), get(), File(androidContext().noBackupFilesDir, "att"), get()) }
     single { BiometricInteractor(get(), get(), get(), get(), get()) }
     single { AppLock(get(), get(), get()) }
 }
