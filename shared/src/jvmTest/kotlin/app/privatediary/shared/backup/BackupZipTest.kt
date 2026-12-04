@@ -10,8 +10,8 @@ import java.io.ByteArrayInputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNotNull
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -204,6 +204,40 @@ class BackupZipTest {
             )
         }
         assertSame(error, thrown)
+    }
+
+    private fun manifestWith(counts: BackupCounts, format: Int = BackupManifest.FORMAT) = Json.encodeToString(
+        BackupManifest(format, 1, "t", 1, counts, emptyList()),
+    ).encodeToByteArray()
+
+    @Test
+    fun countsOfEntriesTagsAndTemplatesMustMatchTheManifest() {
+        // Regression guards: each count of the manifest against what the archive really holds.
+        for (counts in listOf(BackupCounts(1, 0, 0, 0), BackupCounts(0, 1, 0, 0), BackupCounts(0, 0, 1, 0))) {
+            rejected<BackupException.ManifestMismatch>(listOf("manifest.json" to manifestWith(counts)) + base.drop(1))
+        }
+    }
+
+    @Test
+    fun anUnknownManifestFormatIsABadArchive() {
+        // Regression guard.
+        val files = listOf("manifest.json" to manifestWith(BackupCounts(0, 0, 0, 0), format = 2)) + base.drop(1)
+        rejected<BackupException.BadArchive>(files)
+    }
+
+    @Test
+    fun aDuplicateAttachmentIdInTheManifestIsRefused() {
+        // Regression guard.
+        val info = attachment(uuid(), ByteArray(10))
+        rejected<BackupException.ManifestMismatch>(listOf("manifest.json" to manifest(info, info)) + base.drop(1))
+    }
+
+    @Test
+    fun theManifestAndEntriesSizeLimitsCountTheBytesRead() {
+        // Regression guards for the .pdbak limits of SPEC 7.1 (only .pdpkg had them), with small limits.
+        tooLarge("manifest", base, BackupLimits(maxManifestBytes = 16))
+        val twoLines = longLine() + longLine()
+        tooLarge("entries", base.dropLast(1) + ("entries.jsonl" to twoLines), BackupLimits(maxEntriesBytes = 6_000))
     }
 
     private fun longLine() = ("{" + "x".repeat(5_000) + "}").encodeToByteArray() + byteArrayOf('\n'.code.toByte())

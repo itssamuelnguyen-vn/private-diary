@@ -74,4 +74,17 @@ class BackupTamperTest {
         }
         assertEquals(0, sink.commits)
     }
+
+    @Test
+    fun bytesAfterTheFinalChunkAreRejectedInTheSecondPassToo() {
+        // Regression guard: pass 2 re-checks the end of the file, not only pass 1.
+        val sink = RecordingSink()
+        verify(file).use { verified ->
+            assertFailsWith<BackupException.Corrupted> {
+                BackupReader().read(ByteArrayInputStream(file + byteArrayOf(0)), verified.key, sink)
+            }
+        }
+        assertEquals(0, sink.commits)
+        assertEquals(1, sink.aborts)
+    }
 }

@@ -75,4 +75,17 @@ class PackageTamperTest {
         assertEquals(0, sink.commits)
         assertEquals(1, sink.aborts)
     }
+
+    @Test
+    fun `rejects bytes after the final chunk in the second pass too`() {
+        // Regression guard: pass 2 re-checks the end of the file, not only pass 1.
+        val sink = RecordingPackageSink()
+        verifyPackage(file, passwordSecret(pw)).use { verified ->
+            assertFailsWith<PackageException.Corrupted> {
+                PackageReader().read(ByteArrayInputStream(file + byteArrayOf(0)), verified.key, sink)
+            }
+        }
+        assertEquals(0, sink.commits)
+        assertEquals(1, sink.aborts)
+    }
 }

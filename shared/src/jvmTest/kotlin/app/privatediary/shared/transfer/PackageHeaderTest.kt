@@ -184,4 +184,15 @@ class PackageHeaderTest {
         }
         assertEquals(0, sodium.argon2Calls, "the KDF must not run")
     }
+
+    @Test
+    fun `lets a header of exactly 64 KiB past the size check`() {
+        // Regression guard for the edge: the padded header is still valid JSON; one byte more is refused unread.
+        val json = headerJsonOf(pass)
+        val pad = PackageLimits.HEADER_BYTES - json.encodeToByteArray().size
+        val edge = withHeaderJson(pass) { "{" + " ".repeat(pad) + it.drop(1) }
+        assertEquals(WrapMethod.PASSWORD, PackageReader().wrapMethod(ByteArrayInputStream(edge)))
+        val over = withHeaderJson(pass) { "{" + " ".repeat(pad + 1) + it.drop(1) }
+        assertFailsWith<PackageException.HeaderTooLarge> { PackageReader().wrapMethod(ByteArrayInputStream(over)) }
+    }
 }

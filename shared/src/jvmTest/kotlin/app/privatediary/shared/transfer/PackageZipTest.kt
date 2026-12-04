@@ -12,8 +12,8 @@ import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertNotNull
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 
 /** SPEC 5.4, 7.1: only the listed names, no unsafe path, no duplicate, zip bomb limits, attachment hashes. */
@@ -250,6 +250,19 @@ class PackageZipTest {
             PackageReader().verify(FailingInput(file, file.size - 20, error), passwordSecret(pw))
         }
         assertSame(error, thrown)
+    }
+
+    @Test
+    fun `reports an unknown manifest format as a bad archive`() {
+        // Regression guard.
+        val manifest = testJson.encodeToString(
+            app.privatediary.shared.model.PackageManifest.serializer(),
+            app.privatediary.shared.model.PackageManifest(
+                format = 2, appVersion = "t", createdAt = CREATED_AT, deviceId = DEVICE_ID,
+                counts = app.privatediary.shared.model.PackageCounts(0, 0), attachments = emptyList(),
+            ),
+        ).encodeToByteArray()
+        rejected<PackageException.BadArchive>(listOf("manifest.json" to manifest, base[1]))
     }
 
     /** [size] zero bytes, generated as they are read (never held whole). */
