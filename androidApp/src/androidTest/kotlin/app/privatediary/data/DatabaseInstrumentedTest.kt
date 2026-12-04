@@ -69,6 +69,7 @@ class DatabaseInstrumentedTest {
         dek = newDek()
         build(SessionManager())
         unlock()
+        holder.createEmpty() // as onboarding does: a missing database is never created implicitly (SPEC 6.2)
     }
 
     @After
@@ -83,7 +84,7 @@ class DatabaseInstrumentedTest {
     // --- Encryption (SPEC 6.2, 10.2) ---
 
     @Test
-    fun fileOnDiskIsNotPlainSqliteAndOpensWithNoOtherKey() = runBlocking {
+    fun fileOnDiskIsNotPlainSqliteAndOpensWithNoOtherKey() = runBlocking<Unit> {
         entries.create(title = "bí mật", body = "nội dung riêng tư")
         lockAndWait()
         val header = dbFile().inputStream().use { it.readNBytes(16) }
@@ -105,7 +106,7 @@ class DatabaseInstrumentedTest {
     }
 
     @Test
-    fun sqlcipherSettingsAndFts5() = runBlocking {
+    fun sqlcipherSettingsAndFts5() = runBlocking<Unit> {
         holder.withDb { db ->
             val c = db.query("PRAGMA cipher_memory_security", emptyArray())
             c.use { assertTrue(it.moveToFirst()); assertEquals("1", it.getString(0)) }
@@ -119,7 +120,7 @@ class DatabaseInstrumentedTest {
     // --- Entries, tags, trash (SPEC 3.1, 3.2, 4.11) ---
 
     @Test
-    fun createReadUpdateKeepsVersionWordCountAndTimes() = runBlocking {
+    fun createReadUpdateKeepsVersionWordCountAndTimes() = runBlocking<Unit> {
         val created = entries.create(title = "Ngày đầu", body = "Hôm nay trời đẹp")
         assertEquals(1, created.version)
         assertEquals(4, created.wordCount)
@@ -137,7 +138,7 @@ class DatabaseInstrumentedTest {
     }
 
     @Test
-    fun tagsAreCaseInsensitiveAndFollowTheirEntry() = runBlocking {
+    fun tagsAreCaseInsensitiveAndFollowTheirEntry() = runBlocking<Unit> {
         val e = entries.create(title = "t", body = "b")
         val work = tags.getOrCreate("Công việc")
         assertEquals(work.id, tags.getOrCreate("công VIỆC").id, "same name, other case: same tag")
@@ -155,7 +156,7 @@ class DatabaseInstrumentedTest {
     }
 
     @Test
-    fun softDeleteRestoreAndDeleteForever() = runBlocking {
+    fun softDeleteRestoreAndDeleteForever() = runBlocking<Unit> {
         val a = entries.create(title = "a", body = "")
         val b = entries.create(title = "b", body = "")
         entries.moveToTrash(a.id)
@@ -174,7 +175,7 @@ class DatabaseInstrumentedTest {
     }
 
     @Test
-    fun trashIsPurgedAfterThirtyDaysWhenTheDatabaseOpens() = runBlocking {
+    fun trashIsPurgedAfterThirtyDaysWhenTheDatabaseOpens() = runBlocking<Unit> {
         val old = entries.create(title = "old", body = "")
         val recent = entries.create(title = "recent", body = "")
         entries.moveToTrash(old.id)
@@ -191,7 +192,7 @@ class DatabaseInstrumentedTest {
     // --- Full-text search (SPEC 3.3) ---
 
     @Test
-    fun ftsFollowsInsertUpdateDeleteAndIgnoresDiacritics() = runBlocking {
+    fun ftsFollowsInsertUpdateDeleteAndIgnoresDiacritics() = runBlocking<Unit> {
         val e = entries.create(title = "Nhật ký", body = "Một ngày bình thường")
         assertEquals(listOf(e.id), entries.search("nhat ky").map { it.id }, "'nhat ky' finds 'nhật ký'")
         assertEquals(listOf(e.id), entries.search("binh thuong").map { it.id })
@@ -207,7 +208,7 @@ class DatabaseInstrumentedTest {
     }
 
     @Test
-    fun searchInputIsNotFtsSyntax() = runBlocking {
+    fun searchInputIsNotFtsSyntax() = runBlocking<Unit> {
         entries.create(title = "a", body = "c++ \"quoted\" OR NOT")
         // Characters that are FTS5 operators must not throw.
         for (q in listOf("\"", "c++", "OR", "NOT", "*", "a AND", "(", "title:x", "")) entries.search(q)
@@ -216,7 +217,7 @@ class DatabaseInstrumentedTest {
     // --- Lock (SPEC 6.6, 10.2) ---
 
     @Test
-    fun afterLockEveryQueryIsRefused() = runBlocking {
+    fun afterLockEveryQueryIsRefused() = runBlocking<Unit> {
         entries.create(title = "x", body = "y")
         session.lock()
         assertFailsWith<SessionLockedException> { entries.page(limit = 50) }
@@ -226,7 +227,7 @@ class DatabaseInstrumentedTest {
     }
 
     @Test
-    fun textTypedJustBeforeTheLockIsSaved() = runBlocking {
+    fun textTypedJustBeforeTheLockIsSaved() = runBlocking<Unit> {
         val e = entries.create(title = "", body = "")
         val saver = Autosaver<EntryDraft>(scope) { entries.save(it) }
         registry.register(saver)
@@ -238,7 +239,7 @@ class DatabaseInstrumentedTest {
     }
 
     @Test
-    fun lockWhileWritingLeavesConsistentData() = runBlocking {
+    fun lockWhileWritingLeavesConsistentData() = runBlocking<Unit> {
         val e = entries.create(title = "", body = "")
         val lastSaved = AtomicInteger(-1)
         val writer = scope.launch {
@@ -259,7 +260,7 @@ class DatabaseInstrumentedTest {
     }
 
     @Test
-    fun lockThenUnlockAtOnceWaitsForTheCleanupAndWorks() = runBlocking {
+    fun lockThenUnlockAtOnceWaitsForTheCleanupAndWorks() = runBlocking<Unit> {
         val e = entries.create(title = "t", body = "before")
         repeat(5) {
             session.lock()
@@ -271,7 +272,7 @@ class DatabaseInstrumentedTest {
     // --- Performance (owner's threshold for phase 2a) ---
 
     @Test
-    fun fiveThousandEntriesListQuickly() = runBlocking {
+    fun fiveThousandEntriesListQuickly() = runBlocking<Unit> {
         val bodies = listOf("Hôm nay trời mưa", "Đi làm về muộn", "Gặp lại bạn cũ", "Đọc xong cuốn sách")
         holder.withDb { db ->
             db.entryDao().insertAll(

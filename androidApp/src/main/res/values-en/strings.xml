@@ -124,4 +124,20 @@
     <string name="tags_delete_confirm">Delete the tag \"%1$s\"? The entries stay.</string>
     <string name="tags_name_taken">Another tag already has this name.</string>
     <string name="markdown_remote_image">[remote image: not loaded]</string>
+
+    <!-- Startup checks (SPEC 4.1, 6.2). The confirmation word stays XOÁ in every language. -->
+    <string name="key_missing_title">Key not found</string>
+    <string name="key_missing_body">Key not found. The old diary cannot be opened.</string>
+    <string name="key_missing_detail">The app\'s key file on this phone is gone. Without it, neither the password nor the recovery key can open the old diary. The app deletes nothing by itself.</string>
+    <string name="key_missing_restore">Restore from backup</string>
+    <string name="key_missing_wipe_warning">Permanently delete the old diary and all its photos on this phone, then set up again. This cannot be undone.</string>
+    <string name="key_missing_confirm_label">Type XOÁ to confirm</string>
+    <string name="key_missing_wipe">Delete old data, start over</string>
+    <string name="key_missing_failed">Could not delete the old data (error code: %1$s).</string>
+    <string name="db_missing_title">Diary data not found</string>
+    <string name="db_missing_body">Diary data not found; it may have been deleted.</string>
+    <string name="db_missing_detail">The password is right, but the diary file on this phone is gone. Create an empty diary to start over with the current password, or lock again if you are not ready to decide.</string>
+    <string name="db_missing_create">Create an empty diary</string>
+    <string name="db_missing_lock">Lock again</string>
+    <string name="db_missing_failed">Could not create the diary (error code: %1$s).</string>
 </resources>

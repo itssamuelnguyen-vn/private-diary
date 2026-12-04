@@ -129,4 +129,20 @@
     <string name="tags_delete_confirm">Xoá tag \"%1$s\"? Các bài viết vẫn giữ nguyên.</string>
     <string name="tags_name_taken">Đã có tag trùng tên này.</string>
     <string name="markdown_remote_image">[ảnh ngoài: không tải]</string>
+
+    <!-- Startup checks (SPEC 4.1, 6.2): keyfile missing next to an old database, database missing next to a keyfile -->
+    <string name="key_missing_title">Không tìm thấy khoá</string>
+    <string name="key_missing_body">Không tìm thấy khoá. Nhật ký cũ không thể mở được.</string>
+    <string name="key_missing_detail">Tệp khoá của app trên máy này đã mất. Không có nó thì cả mật khẩu lẫn recovery key đều không mở được nhật ký cũ. App không tự xoá gì.</string>
+    <string name="key_missing_restore">Khôi phục từ backup</string>
+    <string name="key_missing_wipe_warning">Xoá vĩnh viễn nhật ký cũ và toàn bộ ảnh trên máy này, rồi thiết lập lại từ đầu. Không hoàn tác được.</string>
+    <string name="key_missing_confirm_label">Gõ XOÁ để xác nhận</string>
+    <string name="key_missing_wipe">Xoá dữ liệu cũ, bắt đầu lại</string>
+    <string name="key_missing_failed">Không xoá được dữ liệu cũ (mã lỗi: %1$s).</string>
+    <string name="db_missing_title">Không tìm thấy dữ liệu nhật ký</string>
+    <string name="db_missing_body">Không tìm thấy dữ liệu nhật ký, có thể đã bị xoá.</string>
+    <string name="db_missing_detail">Mật khẩu đúng, nhưng tệp nhật ký trên máy này không còn. Tạo nhật ký trống để bắt đầu lại với mật khẩu hiện tại, hoặc khoá lại nếu chưa muốn quyết định.</string>
+    <string name="db_missing_create">Tạo nhật ký trống</string>
+    <string name="db_missing_lock">Khoá lại</string>
+    <string name="db_missing_failed">Không tạo được nhật ký (mã lỗi: %1$s).</string>
 </resources>
