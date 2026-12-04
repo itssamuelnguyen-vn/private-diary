@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import app.privatediary.data.DatabaseHolder
 import app.privatediary.domain.KeyCrypto
+import app.privatediary.domain.OnboardingInteractor
 import app.privatediary.domain.SodiumKeyCrypto
 import app.privatediary.security.FailedAttempts
 import app.privatediary.security.SessionManager
@@ -38,6 +39,9 @@ object TestApp {
 
     /** No keyfile, no failed attempts, session locked, fast KDF. Call before launching MainActivity. */
     fun reset() {
+        // A setup left half-way by the previous test lives in this process-wide singleton and would send the next test
+        // straight to the recovery key screen instead of the lock screen (device run 2026-12-04).
+        get<OnboardingInteractor>().discard()
         val session = get<SessionManager>()
         session.lock()
         // The database closes in the lock cleanup: wait for it, then delete it with the keyfile. Otherwise the next

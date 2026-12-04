@@ -142,6 +142,11 @@ class SecretInputsInstrumentedTest {
 
     // --- Saved instance state ---
 
+    /**
+     * The Activity's saved instance state, as bytes. Always the LAST step of a test: `ComponentActivity
+     * .onSaveInstanceState` lowers its lifecycle to CREATED, after which the Compose test finds no UI (device run
+     * 2026-12-04), and the app reacts to it as to a real stop (e.g. hides the recovery key, SPEC 4.1).
+     */
     private fun savedStateBytes(): ByteArray {
         val bundle = Bundle()
         checkNotNull(scenario).onActivity {
@@ -164,14 +169,20 @@ class SecretInputsInstrumentedTest {
     }
 
     @Test
-    fun typedPasswordAndRecoveryKeyAreNotInTheSavedState() {
-        val installed = TestApp.installKeyfile()
+    fun typedPasswordIsNotInTheSavedState() {
+        TestApp.installKeyfile()
         launch()
         compose.waitForTag(UiTags.LOCK_PASSWORD)
         val typed = TestApp.randomPassword()
         node(UiTags.LOCK_PASSWORD).performTextInput(typed)
         assertNotIn(savedStateBytes(), typed, "the typed password")
+    }
 
+    @Test
+    fun typedRecoveryKeyAndNewPasswordAreNotInTheSavedState() {
+        val installed = TestApp.installKeyfile()
+        launch()
+        compose.waitForTag(UiTags.LOCK_USE_RECOVERY)
         node(UiTags.LOCK_USE_RECOVERY).performClick()
         compose.waitForTag(UiTags.RECOVERY_INPUT)
         val key = installed.recoveryKey
@@ -186,7 +197,7 @@ class SecretInputsInstrumentedTest {
     }
 
     @Test
-    fun displayedRecoveryKeyIsNotInTheSavedState() {
+    fun newPasswordInOnboardingIsNotInTheSavedState() {
         launch()
         compose.waitForTag(UiTags.INTRO_CONTINUE)
         node(UiTags.INTRO_CONTINUE).performClick()
@@ -194,19 +205,38 @@ class SecretInputsInstrumentedTest {
         node(UiTags.PASSWORD).performTextReplacement(password)
         node(UiTags.PASSWORD_CONFIRM).performTextReplacement(password)
         assertNotIn(savedStateBytes(), password, "the new password")
+    }
+
+    /** Onboarding up to the displayed recovery key; returns its 14 groups. */
+    private fun showRecoveryKey(): List<String> {
+        launch()
+        compose.waitForTag(UiTags.INTRO_CONTINUE)
+        node(UiTags.INTRO_CONTINUE).performClick()
+        val password = TestApp.randomPassword()
+        node(UiTags.PASSWORD).performTextReplacement(password)
+        node(UiTags.PASSWORD_CONFIRM).performTextReplacement(password)
         node(UiTags.PASSWORD_SUBMIT).performClick()
         compose.waitForTag(UiTags.RECOVERY_CONTINUE, timeoutMs = 30_000)
-        val groups = (0 until 14).map { compose.textOfTag(UiTags.RECOVERY_GROUP_PREFIX + it) }
+        return (0 until 14).map { compose.textOfTag(UiTags.RECOVERY_GROUP_PREFIX + it) }
+    }
+
+    @Test
+    fun displayedRecoveryKeyIsNotInTheSavedState() {
+        val groups = showRecoveryKey()
         val saved = savedStateBytes()
         assertNotIn(saved, groups.joinToString(""), "the recovery key")
         assertNotIn(saved, groups.joinToString(" "), "the recovery key")
         // A single 4-character group could appear by chance in binary data; three in a row cannot.
         assertNotIn(saved, groups.take(3).joinToString(""), "the first recovery key groups")
+    }
 
-        // The confirmation fields are recovery key fields too: no Cut or Copy.
+    @Test
+    fun recoveryKeyConfirmationFieldsOfferNoCutOrCopy() {
+        showRecoveryKey()
         node(UiTags.RECOVERY_CONTINUE).performClick()
         compose.waitForTag(UiTags.CONFIRM_SUBMIT)
         val inputs = compose.onAllNodes(hasTestTagPrefix(UiTags.CONFIRM_INPUT_PREFIX)).fetchSemanticsNodes()
+        assertTrue(inputs.isNotEmpty(), "no confirmation field")
         for (input in inputs) {
             assertFalse(SemanticsActions.CopyText in input.config)
             assertFalse(SemanticsActions.CutText in input.config)
