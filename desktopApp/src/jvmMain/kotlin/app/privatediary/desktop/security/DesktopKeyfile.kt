@@ -1,29 +1,57 @@
 package app.privatediary.desktop.security
 
+import app.privatediary.shared.crypto.Aead
 import app.privatediary.shared.crypto.CryptoException
+import app.privatediary.shared.crypto.Dek
 import app.privatediary.shared.crypto.KdfParams
 import app.privatediary.shared.crypto.Sealed
 import app.privatediary.shared.crypto.keyfile.PassSlot
 import kotlin.io.encoding.Base64
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
 
 /**
- * Content of `desktop_keyfile.json` v1 (SPEC 6.5): DEK_desktop wrapped with KEK_pass = Argon2id(password, salt).
- * The `dpapi` slot (optional "remember on this Windows account", SPEC 5.1 step 4) is part of v1 but always null
- * until phase 5c defines it. Every size is checked on construction ([PassSlot]).
+ * Content of `desktop_keyfile.json` v1 (SPEC 6.5): DEK_desktop wrapped with KEK_pass = Argon2id(password, salt), and
+ * optionally ([dpapi], "remember on this Windows account", SPEC 5.1 step 4, defined in phase 5c without changing the
+ * version) with KEK_dpapi. Every size is checked on construction ([PassSlot], [DpapiSlot]).
  */
-class DesktopKeyfile(val kdf: KdfParams, val pass: PassSlot) {
-    override fun toString(): String = "DesktopKeyfile($kdf, pass=***)"
+class DesktopKeyfile(val kdf: KdfParams, val pass: PassSlot, val dpapi: DpapiSlot? = null) {
+    /** The same keyfile with [slot] as its Windows account slot (null removes it). */
+    fun withDpapi(slot: DpapiSlot?): DesktopKeyfile = DesktopKeyfile(kdf, pass, slot)
+
+    override fun toString(): String = "DesktopKeyfile($kdf, pass=***, dpapi=${if (dpapi == null) "none" else "***"})"
+}
+
+/**
+ * The Windows account slot (SPEC 6.5): [blob] is KEK_dpapi (32 random bytes) protected by Windows DPAPI for the
+ * current account; [wrapped] is DEK_desktop sealed with KEK_dpapi (XChaCha20-Poly1305, AD [DesktopKeyWrapAd.DPAPI]).
+ * Sizes are checked on construction: blob 1..[MAX_BLOB_BYTES], nonce 24 B, ct 48 B; otherwise
+ * [CryptoException.MalformedKeyfile].
+ */
+class DpapiSlot(val blob: ByteArray, val wrapped: Sealed) {
+    init {
+        val wrongSize = blob.isEmpty() || blob.size > MAX_BLOB_BYTES ||
+            wrapped.nonce.size != Aead.NONCE_BYTES || wrapped.ciphertext.size != Dek.SIZE_BYTES + Aead.TAG_BYTES
+        if (wrongSize) throw CryptoException.MalformedKeyfile("Wrong length in the dpapi slot")
+    }
+
+    override fun toString(): String = "DpapiSlot(***)"
+
+    companion object {
+        /** A DPAPI blob of a 32-byte secret is about 200–300 bytes; far more is refused before any call. */
+        const val MAX_BLOB_BYTES: Int = 4096
+    }
 }
 
 /** AD when wrapping DEK_desktop: differs from the Android `pd-keywrap-v1|pass`, so slots never cross apps. */
 object DesktopKeyWrapAd {
     const val PASS: String = "pd-desktop-keywrap-v1|pass"
+
+    /** The Windows account slot (SPEC 6.5): a slot cannot be opened as the other one. */
+    const val DPAPI: String = "pd-desktop-keywrap-v1|dpapi"
 }
 
 /**
@@ -51,7 +79,7 @@ object DesktopKeyfileCodec {
             v = VERSION,
             kdf = KdfDto(ALG, keyfile.kdf.opsLimit, keyfile.kdf.memLimitBytes),
             pass = PassDto(b64(pass.salt), b64(pass.wrapped.nonce), b64(pass.wrapped.ciphertext)),
-            dpapi = null,
+            dpapi = keyfile.dpapi?.let { DpapiDto(b64(it.blob), b64(it.wrapped.nonce), b64(it.wrapped.ciphertext)) },
         )
         return json.encodeToString(DesktopKeyfileDto.serializer(), dto).encodeToByteArray()
     }
@@ -59,15 +87,11 @@ object DesktopKeyfileCodec {
     fun decode(bytes: ByteArray): DesktopKeyfile {
         if (bytes.size > MAX_BYTES) throw CryptoException.MalformedKeyfile("Keyfile too large")
         val dto = parseDto(bytes)
-        val problem = when {
-            dto.kdf.alg != ALG -> "Unsupported KDF algorithm"
-            dto.dpapi != null -> "DPAPI slot not supported yet"
-            else -> null
-        }
-        if (problem != null) throw CryptoException.MalformedKeyfile(problem)
+        if (dto.kdf.alg != ALG) throw CryptoException.MalformedKeyfile("Unsupported KDF algorithm")
         return DesktopKeyfile(
             kdf = KdfParams.of(dto.kdf.ops, dto.kdf.mem),
             pass = PassSlot(unb64(dto.pass.salt), Sealed(unb64(dto.pass.nonce), unb64(dto.pass.ct))),
+            dpapi = dto.dpapi?.let { DpapiSlot(unb64(it.blob), Sealed(unb64(it.nonce), unb64(it.ct))) },
         )
     }
 
@@ -112,7 +136,10 @@ object DesktopKeyfileCodec {
 }
 
 @Serializable
-private class DesktopKeyfileDto(val v: Int, val kdf: KdfDto, val pass: PassDto, val dpapi: JsonElement?)
+private class DesktopKeyfileDto(val v: Int, val kdf: KdfDto, val pass: PassDto, val dpapi: DpapiDto?)
+
+@Serializable
+private class DpapiDto(val blob: String, val nonce: String, val ct: String)
 
 @Serializable
 private class KdfDto(val alg: String, val ops: Long, val mem: Long)

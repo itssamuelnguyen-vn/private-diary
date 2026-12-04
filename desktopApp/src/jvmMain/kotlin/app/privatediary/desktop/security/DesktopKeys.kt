@@ -59,13 +59,47 @@ class DesktopKeys(
         }
     }
 
-    /** New salt, same DEK and KDF parameters. Throws [CryptoException.WrongPassword] if [oldPassword] is wrong. */
+    /**
+     * New salt, same DEK and KDF parameters; the Windows account slot is kept (it wraps the same DEK). Throws
+     * [CryptoException.WrongPassword] if [oldPassword] is wrong.
+     */
     fun changePassword(keyfile: DesktopKeyfile, oldPassword: Password, newPassword: Password): DesktopKeyfile {
         val dek = unlock(keyfile, oldPassword)
         return try {
-            DesktopKeyfile(keyfile.kdf, wrapPass(dek, newPassword, keyfile.kdf))
+            DesktopKeyfile(keyfile.kdf, wrapPass(dek, newPassword, keyfile.kdf), keyfile.dpapi)
         } finally {
             dek.wipe()
+        }
+    }
+
+    /**
+     * The Windows account slot for [dek] (SPEC 6.5): a new random KEK_dpapi, protected by [accountKey] (DPAPI), wraps
+     * [dek] under AD [DesktopKeyWrapAd.DPAPI]; the slot is test-opened before it is returned and KEK_dpapi is wiped.
+     * Throws [WindowsAccountKeyException] when Windows refuses.
+     */
+    fun wrapForWindowsAccount(dek: ByteArray, accountKey: WindowsAccountKey): DpapiSlot {
+        val kek = sodium.randomBytes(Dek.SIZE_BYTES)
+        return try {
+            val wrapped = wrapAndVerify(kek, dek, DesktopKeyWrapAd.DPAPI)
+            DpapiSlot(accountKey.protect(kek), wrapped)
+        } finally {
+            kek.wipe()
+        }
+    }
+
+    /**
+     * The DEK from the Windows account slot of [keyfile] (the caller wipes it). Runs no KDF. Throws
+     * [WindowsAccountKeyException] when Windows refuses to unprotect the blob, and
+     * [CryptoException.AuthenticationFailed] when there is no slot or the slot does not open.
+     */
+    fun unlockWithWindowsAccount(keyfile: DesktopKeyfile, accountKey: WindowsAccountKey): ByteArray {
+        val slot = keyfile.dpapi ?: throw CryptoException.AuthenticationFailed()
+        val kek = accountKey.unprotect(slot.blob)
+        return try {
+            if (kek.size != Dek.SIZE_BYTES) throw CryptoException.AuthenticationFailed()
+            aead.open(kek, slot.wrapped, DesktopKeyWrapAd.DPAPI.encodeToByteArray())
+        } finally {
+            kek.wipe()
         }
     }
 
@@ -73,15 +107,15 @@ class DesktopKeys(
         val salt = sodium.randomBytes(Argon2id.SALT_BYTES)
         val kek = argon.deriveKey(password, salt, kdf)
         return try {
-            PassSlot(salt, wrapAndVerify(kek, dek))
+            PassSlot(salt, wrapAndVerify(kek, dek, DesktopKeyWrapAd.PASS))
         } finally {
             kek.wipe()
         }
     }
 
-    private fun wrapAndVerify(kek: ByteArray, dek: ByteArray): Sealed {
+    private fun wrapAndVerify(kek: ByteArray, dek: ByteArray, adText: String): Sealed {
         if (dek.size != Dek.SIZE_BYTES) throw CryptoException.InvalidInput("Wrong DEK size")
-        val ad = DesktopKeyWrapAd.PASS.encodeToByteArray()
+        val ad = adText.encodeToByteArray()
         val sealed = aead.seal(kek, dek, ad)
         val check = aead.open(kek, sealed, ad)
         try {
