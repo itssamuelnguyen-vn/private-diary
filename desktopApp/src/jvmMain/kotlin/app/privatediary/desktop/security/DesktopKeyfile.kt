@@ -83,6 +83,19 @@ object DesktopKeyfileCodec {
         throw CryptoException.MalformedKeyfile("Keyfile is not UTF-8", e)
     }
 
+    /**
+     * The integer `v` that [bytes] declares, or null when the bytes are not a JSON object with an integer `v`. Runs
+     * no other check: only used to tell a keyfile from a newer app version (SPEC 6.5).
+     */
+    fun declaredVersion(bytes: ByteArray): Int? = try {
+        val root = json.parseToJsonElement(bytes.decodeToString(throwOnInvalidSequence = true)) as? JsonObject
+        (root?.get("v") as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
+    } catch (expected: IllegalArgumentException) {
+        null
+    } catch (expected: CharacterCodingException) {
+        null
+    }
+
     private fun checkVersion(root: JsonObject) {
         val version = root["v"] as? JsonPrimitive
         if (version == null || version.isString) throw CryptoException.MalformedKeyfile("Missing or invalid v")

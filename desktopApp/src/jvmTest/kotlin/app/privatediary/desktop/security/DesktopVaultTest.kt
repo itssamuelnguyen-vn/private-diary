@@ -259,6 +259,19 @@ class DesktopVaultTest {
     }
 
     @Test
+    fun `a keyfile from a newer app version is reported and left alone`() {
+        setUpAndLock()
+        val newer = keyfile.readText().replace("\"v\":1", "\"v\":2")
+        keyfile.writeText(newer)
+        val argonBefore = hooked.argonCalls
+        assertEquals(DesktopVault.UnlockResult.KeyfileFromNewerVersion, vault.unlock(pw))
+        assertEquals(argonBefore, hooked.argonCalls)
+        assertEquals(0, FailedAttempts(attempts, clock).failures())
+        assertEquals(newer, keyfile.readText())
+        assertFalse(prev.exists())
+    }
+
+    @Test
     fun `change password needs the old one, counts it and keeps the drafts`() {
         setUpAndLock()
         vault.unlock(pw)

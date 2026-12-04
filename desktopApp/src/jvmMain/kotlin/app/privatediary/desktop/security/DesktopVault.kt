@@ -91,6 +91,9 @@ class DesktopVault(
 
         data object KeyfileMissing : UnlockResult
 
+        /** The keyfile comes from a newer app version: never replaced, `.prev` not used; update the app. */
+        data object KeyfileFromNewerVersion : UnlockResult
+
         /** Both keyfile copies unreadable. */
         data object KeyfileDamaged : UnlockResult
 
@@ -263,6 +266,8 @@ class DesktopVault(
         KeyfileRead.Found(keyfiles.read())
     } catch (expected: CryptoException.KeyfileNotFound) {
         KeyfileRead.Failed(UnlockResult.KeyfileMissing)
+    } catch (expected: KeyfileFromNewerAppException) {
+        KeyfileRead.Failed(UnlockResult.KeyfileFromNewerVersion)
     } catch (expected: CryptoException) {
         KeyfileRead.Failed(UnlockResult.KeyfileDamaged)
     }
