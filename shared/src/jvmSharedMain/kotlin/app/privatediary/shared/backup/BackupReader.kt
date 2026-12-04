@@ -1,5 +1,8 @@
 package app.privatediary.shared.backup
 
+import app.privatediary.shared.container.ArchiveOrder
+import app.privatediary.shared.container.ArchiveSource
+import app.privatediary.shared.container.AttachmentInput
 import app.privatediary.shared.container.ContainerCodec
 import app.privatediary.shared.container.ContainerFormat
 import app.privatediary.shared.container.DecryptingInputStream
@@ -13,22 +16,32 @@ import app.privatediary.shared.crypto.SodiumPrimitives
 import app.privatediary.shared.crypto.wipe
 import app.privatediary.shared.model.BackupAttachmentInfo
 import app.privatediary.shared.model.BackupManifest
-import java.io.ByteArrayInputStream
 import java.io.InputStream
-import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
-/** BK of a verified backup and the prefix it was verified with. [close] wipes BK. */
+/**
+ * BK of a verified backup and the prefix it was verified with, for [BackupReader.read] (no second Argon2id).
+ * Security: holds key material; [close] wipes BK, and the caller must close it (`use { }`).
+ */
 class BackupKey internal constructor(internal val bk: ByteArray, internal val prefix: ByteArray) : AutoCloseable {
     override fun close() = bk.wipe()
+
+    override fun toString() = "BackupKey(***)"
 }
 
-/** Result of the first pass: what the backup holds, and the key for the second pass (no second Argon2id). */
-class Verified(val summary: BackupSummary, val key: BackupKey)
+/**
+ * Result of the first pass: what the backup holds, and the key for the second pass. Security: [close] (or closing
+ * [key]) wipes BK; close it once the restore is done or abandoned.
+ */
+class Verified(val summary: BackupSummary, val key: BackupKey) : AutoCloseable {
+    override fun close() = key.close()
+
+    override fun toString() = "Verified(summary=$summary, key=***)"
+}
 
 /**
  * Reads a `.pdbak` in two passes, without temporary files (SPEC 7.4, 7.5):
@@ -44,6 +57,13 @@ class BackupReader(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
+    /**
+     * First pass over the whole of [input] (SPEC 7.4): derives BK from [secret] and checks everything; calls no sink.
+     * Throws [BackupException]: NotABackup, NewerVersion, HeaderTooLarge, MalformedHeader, UnsafeKdfParams (before
+     * any key derivation), WrongPassword, WrongRecoveryKey, Corrupted, BadArchive, TooLarge, ManifestMismatch,
+     * AttachmentMismatch, InvalidContent (BackupRules). Only a read error of [input] itself escapes as
+     * `IOException`. [secret] stays the caller's (not wiped). Security: the result holds BK; close it after [read].
+     */
     fun verify(input: InputStream, secret: BackupSecret): Verified {
         val prefix = ContainerCodec.readPrefix(input, ContainerFormat.PDBAK, limits.maxHeaderBytes, BackupErrors)
         val parsed = BackupHeaderCodec.decode(prefix.headerJson)
@@ -57,6 +77,11 @@ class BackupReader(
         }
     }
 
+    /**
+     * Second pass over the SAME file (SPEC 7.5): the same checks, handing the data to [sink]; `commit` only at the
+     * very end, `abort` (then rethrow) on any error. Throws [BackupException.ChangedBetweenPasses] if the prefix
+     * differs from the verified one, and every error of [verify]. Does not close [key].
+     */
     fun read(input: InputStream, key: BackupKey, sink: BackupSink): BackupSummary {
         try {
             val prefix = ContainerCodec.readPrefix(input, ContainerFormat.PDBAK, limits.maxHeaderBytes, BackupErrors)
@@ -78,24 +103,24 @@ class BackupReader(
         createdAt: Long,
         sink: BackupSink?,
     ): BackupSummary {
-        val plain = DecryptingInputStream(input, bk, ad, sodium, BackupErrors)
+        val source = ArchiveSource(input)
+        val plain = DecryptingInputStream(source, bk, ad, sodium, BackupErrors)
+        // Closing the ZIP ends its Inflater (native plaintext window) and closes `plain` (wipes the last chunk).
+        val zip = ZipInputStream(plain)
         try {
             val state = ArchiveState(sink)
-            val zip = ZipInputStream(plain)
-            while (true) {
-                val entry = try {
-                    zip.nextEntry
-                } catch (e: ZipException) {
-                    throw BackupException.BadArchive("Malformed archive").apply { initCause(e) }
-                } ?: break
-                state.onFile(entry.name, zip)
+            source.zipErrorsAsBadArchive(BackupErrors) {
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    state.onFile(entry.name, zip)
+                }
             }
             state.finish()
             // The rest (the ZIP central directory) must also authenticate, up to TAG_FINAL and the end of the file.
             drain(plain, state.budget)
             return state.summary(createdAt)
         } finally {
-            plain.close()
+            zip.close()
         }
     }
 
@@ -112,16 +137,21 @@ class BackupReader(
     private inner class ArchiveState(private val sink: BackupSink?) {
         val budget = TotalBudget(limits.maxTotalBytes, BackupErrors)
         private val seen = HashSet<String>()
+        private val order = ArchiveOrder(ArchiveNames.REQUIRED, BackupErrors)
         private var manifest: BackupManifest? = null
+        private var content: BackupContentCheck? = null
         private var expected: Map<String, BackupAttachmentInfo> = emptyMap()
         private val attachmentsSeen = HashSet<String>()
         private var entries = 0
         private var tags = 0
         private var templates = 0
+        private var ignoredSettings = 0
         private var firstDate: String? = null
         private var lastDate: String? = null
 
         fun onFile(name: String, data: InputStream) {
+            // Redundant defence: every attachment must be in the manifest (at most maxAttachments) and names are
+            // unique, so this cannot fire today. Kept so a later change to those rules cannot lift the file count.
             val maxFiles = limits.maxAttachments + ArchiveNames.REQUIRED.size
             ensure(seen.size < maxFiles) { BackupException.TooLarge("files") }
             val attachmentId = ArchiveNames.classify(name)
@@ -129,39 +159,38 @@ class BackupReader(
             ensure(manifest != null || name == ArchiveNames.MANIFEST) {
                 BackupException.BadArchive("Manifest not first")
             }
+            order.check(name, isAttachment = attachmentId != null)
             when {
                 attachmentId != null -> onAttachment(attachmentId, data)
                 name == ArchiveNames.MANIFEST -> onManifest(data)
                 name == ArchiveNames.TAGS -> decodeList(data, TagSer, "tags").forEach {
+                    checkNotNull(content).tag(it)
                     tags++
                     sink?.tag(it)
                 }
                 name == ArchiveNames.TEMPLATES -> decodeList(data, TemplateSer, "templates").forEach {
+                    checkNotNull(content).template(it)
                     templates++
                     sink?.template(it)
                 }
-                name == ArchiveNames.SETTINGS ->
-                    sink?.settings(decode(small(data, "settings"), SettingsSer, "settings"))
+                name == ArchiveNames.SETTINGS -> {
+                    val all = decodeAndWipe(small(data, "settings"), SettingsSer, "settings")
+                    val kept = BackupSettingKeys.keepAllowed(all)
+                    ignoredSettings = all.values.size - kept.values.size
+                    sink?.settings(kept)
+                }
                 else -> onEntries(data)
             }
         }
 
         private fun onManifest(data: InputStream) {
             val bytes = readBounded(data, limits.maxManifestBytes, "manifest", BackupErrors, budget)
-            val m = decode(bytes, BackupManifest.serializer(), "manifest")
-            ensure(m.format == BackupManifest.FORMAT) { BackupException.BadArchive("Unknown manifest format") }
-            ensure(m.attachments.size <= limits.maxAttachments) {
-                BackupException.TooLarge("attachments")
-            }
-            ensure(m.attachments.size == m.counts.attachments) {
-                BackupException.ManifestMismatch("Attachment count")
-            }
-            val byId = m.attachments.associateBy { it.id }
-            ensure(byId.size == m.attachments.size && byId.keys.all { ArchiveNames.UUID.matches(it) }) {
-                BackupException.ManifestMismatch("Attachment ids")
-            }
+            val m = decodeAndWipe(bytes, BackupManifest.serializer(), "manifest")
+            BackupRules.checkManifest(m, limits)
+            val check = BackupContentCheck(m)
             manifest = m
-            expected = byId
+            content = check
+            expected = check.expected
             sink?.begin(m)
         }
 
@@ -169,12 +198,17 @@ class BackupReader(
             val lines = LineReader(
                 data, limits.maxEntryLineBytes, limits.maxEntriesBytes, budget, BackupErrors, "entries", "entry",
             )
-            for (line in generateSequence { lines.next() }.filter { it.isNotEmpty() }) {
-                val entry = decode(line, EntrySer, "entries")
-                entries++
-                if (firstDate == null || entry.entryDate < firstDate!!) firstDate = entry.entryDate
-                if (lastDate == null || entry.entryDate > lastDate!!) lastDate = entry.entryDate
-                sink?.entry(entry)
+            try {
+                for (line in generateSequence { lines.next() }.filter { it.isNotEmpty() }) {
+                    val entry = decodeAndWipe(line, EntrySer, "entries")
+                    checkNotNull(content).entry(entry)
+                    entries++
+                    if (firstDate == null || entry.entryDate < firstDate!!) firstDate = entry.entryDate
+                    if (lastDate == null || entry.entryDate > lastDate!!) lastDate = entry.entryDate
+                    sink?.entry(entry)
+                }
+            } finally {
+                lines.wipe()
             }
         }
 
@@ -187,7 +221,14 @@ class BackupReader(
                     BackupException.AttachmentMismatch(id)
                 }
                 attachmentsSeen += id
-                sink?.attachment(info, ByteArrayInputStream(bytes))
+                if (sink != null) {
+                    val data = AttachmentInput(bytes)
+                    try {
+                        sink.attachment(info, data)
+                    } finally {
+                        data.expire()
+                    }
+                }
             } finally {
                 bytes.wipe()
             }
@@ -198,29 +239,34 @@ class BackupReader(
             ensure(seen.containsAll(ArchiveNames.REQUIRED)) {
                 BackupException.BadArchive("Missing file in the archive")
             }
+            checkNotNull(content).finish()
             ensure(attachmentsSeen == expected.keys) { BackupException.ManifestMismatch("Missing attachment") }
             ensure(entries == m.counts.entries && tags == m.counts.tags && templates == m.counts.templates) {
                 BackupException.ManifestMismatch("Counts")
             }
         }
 
-        fun summary(createdAt: Long) =
-            BackupSummary(entries, attachmentsSeen.size, tags, templates, firstDate, lastDate, createdAt)
+        fun summary(createdAt: Long) = BackupSummary(
+            entries, attachmentsSeen.size, tags, templates, firstDate, lastDate, createdAt, ignoredSettings,
+        )
 
         private fun small(data: InputStream, what: String) =
             readBounded(data, limits.maxSmallFileBytes, what, BackupErrors, budget)
 
         private fun <T> decodeList(data: InputStream, serializer: KSerializer<T>, what: String): List<T> =
-            decode(small(data, what), ListSerializer(serializer), what)
+            decodeAndWipe(small(data, what), ListSerializer(serializer), what)
 
-        private fun <T> decode(bytes: ByteArray, serializer: KSerializer<T>, what: String): T = try {
+        /** Decodes [bytes] (plaintext of the archive) and wipes them, whatever happens. */
+        private fun <T> decodeAndWipe(bytes: ByteArray, serializer: KSerializer<T>, what: String): T = try {
             json.decodeFromString(serializer, bytes.decodeToString(throwOnInvalidSequence = true))
         } catch (e: SerializationException) {
-            throw BackupException.BadArchive("Malformed $what").apply { initCause(e) }
+            throw BackupException.BadArchive("Malformed $what", e)
         } catch (e: IllegalArgumentException) {
-            throw BackupException.BadArchive("Malformed $what").apply { initCause(e) }
+            throw BackupException.BadArchive("Malformed $what", e)
         } catch (e: CharacterCodingException) {
-            throw BackupException.BadArchive("Malformed $what").apply { initCause(e) }
+            throw BackupException.BadArchive("Malformed $what", e)
+        } finally {
+            bytes.wipe()
         }
     }
 

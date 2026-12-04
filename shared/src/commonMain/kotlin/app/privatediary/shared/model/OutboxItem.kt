@@ -9,7 +9,11 @@ import kotlinx.serialization.Serializable
  * origin (always 'desktop'), origin_device, version. toString() never prints diary content (CLAUDE.md).
  */
 
-/** One line of `items.jsonl`: one draft. [itemId] becomes `entries.id` on the phone, so sending again is safe. */
+/**
+ * One line of `items.jsonl`: one draft. [itemId] becomes `entries.id` on the phone, so sending again is safe. It is
+ * chosen by the sender: importing only ADDS entries and skips an [itemId] that already exists, never overwriting it
+ * (SPEC 5.4), so a package cannot replace an entry whose id someone knows.
+ */
 @Serializable
 data class OutboxItem(
     @SerialName("item_id") val itemId: String,

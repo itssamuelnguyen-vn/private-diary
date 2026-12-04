@@ -17,7 +17,7 @@ internal object BackupErrors : ContainerErrors {
 
     override fun corrupted(reason: String, cause: Throwable?) = BackupException.Corrupted(reason, cause)
 
-    override fun badArchive(reason: String) = BackupException.BadArchive(reason)
+    override fun badArchive(reason: String, cause: Throwable?) = BackupException.BadArchive(reason, cause)
 
     override fun tooLarge(what: String) = BackupException.TooLarge(what)
 }
@@ -43,14 +43,21 @@ sealed class BackupException(message: String, cause: Throwable? = null) : Except
     class Corrupted(reason: String, cause: Throwable? = null) : BackupException(reason, cause)
 
     /** A name outside SPEC 7.1, an unsafe path, a duplicate, or a misplaced manifest. */
-    class BadArchive(reason: String) : BackupException(reason)
+    class BadArchive(reason: String, cause: Throwable? = null) : BackupException(reason, cause)
 
-    /** Over a SPEC 7.1 size or count limit (zip bomb guard). */
-    class TooLarge(what: String) : BackupException("Too large: $what")
+    /**
+     * Over a SPEC 7.1 size or count limit (zip bomb guard). [what] names the limit: "archive", "manifest", "tags",
+     * "templates", "settings", "entries", "entry" (one line), "attachment" (bytes read), "declared attachment" (size in
+     * the manifest), "attachments" (count), "files".
+     */
+    class TooLarge(val what: String) : BackupException("Too large: $what")
 
     class AttachmentMismatch(val id: String) : BackupException("Attachment does not match the manifest")
 
     class ManifestMismatch(reason: String) : BackupException(reason)
+
+    /** Content a restore cannot write into the schema (SPEC 3.2): an id, date, mood, origin, tag or template. */
+    class InvalidContent(reason: String) : BackupException(reason)
 
     /** The file given to [BackupReader.read] is not the one [BackupReader.verify] checked. */
     class ChangedBetweenPasses : BackupException("The backup file changed after it was verified")

@@ -65,9 +65,11 @@ class BackupGoldenTest {
         const val CREATED_AT = 1_764_480_000_000L
 
         /** PUBLIC TEST FIXTURE (SPEC 6.7 exception): the password of the golden file, not a real secret. */
+        // TEST FIXTURE ONLY — not a real secret
         const val PASSWORD = "golden-fixture: mật khẩu thử"
 
         /** PUBLIC TEST FIXTURE: the recovery key of the golden file is the bytes 0..31. */
+        // TEST FIXTURE ONLY — not a real secret
         fun recoveryKey(): RecoveryKey = RecoveryKey.fromBytes(ByteArray(32) { it.toByte() }, Sodium.primitives)
 
         const val ATTACHMENT_ID = "0193a000-0000-7000-8000-000000000001"

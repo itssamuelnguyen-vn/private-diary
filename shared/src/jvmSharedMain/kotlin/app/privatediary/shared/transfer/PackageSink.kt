@@ -11,6 +11,9 @@ import java.io.InputStream
  * Security: data arrives before the end of the file is authenticated. The sink keeps everything provisional until
  * [commit], called only after TAG_FINAL, no trailing bytes and every check passed; on any error [abort] is called
  * and the sink drops everything it received.
+ *
+ * Calls come in this order (the reader refuses an archive in any other order, SPEC 5.4): [begin], every [item],
+ * every [attachment], then [commit] or [abort]. So an item arrives before its attachments.
  */
 interface PackageSink {
     /** First call, with the checked manifest. */
@@ -19,7 +22,11 @@ interface PackageSink {
     /** One checked item, its tag names normalized (trimmed, merged ignoring case). */
     fun item(item: OutboxItem)
 
-    /** [data] holds exactly the bytes whose size and SHA-256 matched the manifest. */
+    /**
+     * [data] holds exactly the bytes whose size and SHA-256 matched the manifest. The sink MUST read all of [data]
+     * before it returns (for 5b: encrypt it to its provisional file now): the buffer behind it is wiped as soon as
+     * this call returns, and a later read throws `IOException`.
+     */
     fun attachment(info: PackageAttachmentInfo, data: InputStream)
 
     /** The whole package authenticated and checked: make the import permanent. */

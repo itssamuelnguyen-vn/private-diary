@@ -7,6 +7,7 @@ import app.privatediary.shared.backup.passwordKeys
 import app.privatediary.shared.backup.sampleSource
 import app.privatediary.shared.backup.writeBackup
 import app.privatediary.shared.crypto.CountingSodium
+import app.privatediary.shared.crypto.KdfParams
 import app.privatediary.shared.crypto.Password
 import app.privatediary.shared.crypto.RecoveryKey
 import app.privatediary.shared.crypto.fromChars
@@ -133,5 +134,65 @@ class PackageHeaderTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun `rejects an explicit null for a field of the other wrap method`() {
+        newPhone().use { phone ->
+            val device = writePackage(samplePackage(1_000), PackageWrap.ToDevice(phone.publicKey))
+            val deviceWithNulls = withHeaderJson(device) { it.dropLast(1) + ""","kdf":null,"wrap_pass":null}""" }
+            assertFailsWith<PackageException.MalformedHeader> {
+                PackageReader().wrapMethod(ByteArrayInputStream(deviceWithNulls))
+            }
+            assertFailsWith<PackageException.MalformedHeader> {
+                verifyPackage(deviceWithNulls, PackageSecret.DeviceKey(phone))
+            }
+        }
+        val passWithNull = withHeaderJson(pass) { it.dropLast(1) + ""","wrap_device":null}""" }
+        assertFailsWith<PackageException.MalformedHeader> {
+            PackageReader().wrapMethod(ByteArrayInputStream(passWithNull))
+        }
+    }
+
+    @Test
+    fun `rejects Argon2id memory over 256 MiB in a package before running the KDF`() {
+        // SPEC 5.4: a package is opened on the phone; the desktop always writes 256 MiB.
+        val mem = Regex(""""mem":(\d+)""").find(headerJsonOf(pass))!!.value
+        val bad = withHeaderJson(pass) { it.replace(mem, "\"mem\":${256L * 1024 * 1024 + 1024}") }
+        val sodium = CountingSodium()
+        assertFailsWith<PackageException.UnsafeKdfParams> {
+            verifyPackage(bad, passwordSecret(pw), PackageReader(sodium))
+        }
+        assertEquals(0, sodium.argon2Calls, "the KDF must not run")
+    }
+
+    @Test
+    fun `accepts Argon2id memory of exactly 256 MiB in a package header`() {
+        val mem = Regex(""""mem":(\d+)""").find(headerJsonOf(pass))!!.value
+        val edge = withHeaderJson(pass) { it.replace(mem, "\"mem\":${256L * 1024 * 1024}") }
+        assertEquals(WrapMethod.PASSWORD, PackageReader().wrapMethod(ByteArrayInputStream(edge)))
+    }
+
+    @Test
+    fun `refuses to write a package with Argon2id memory over 256 MiB`() {
+        val params = KdfParams.of(KdfParams.MIN_OPS, 512L * 1024 * 1024)
+        val sodium = CountingSodium()
+        assertFailsWith<PackageException.UnsafeKdfParams> {
+            java.io.ByteArrayOutputStream().use {
+                PackageWriter(sodium).write(it, samplePackage(1_000), passwordWrap(pw, params))
+            }
+        }
+        assertEquals(0, sodium.argon2Calls, "the KDF must not run")
+    }
+
+    @Test
+    fun `lets a header of exactly 64 KiB past the size check`() {
+        // Regression guard for the edge: the padded header is still valid JSON; one byte more is refused unread.
+        val json = headerJsonOf(pass)
+        val pad = PackageLimits.HEADER_BYTES - json.encodeToByteArray().size
+        val edge = withHeaderJson(pass) { "{" + " ".repeat(pad) + it.drop(1) }
+        assertEquals(WrapMethod.PASSWORD, PackageReader().wrapMethod(ByteArrayInputStream(edge)))
+        val over = withHeaderJson(pass) { "{" + " ".repeat(pad + 1) + it.drop(1) }
+        assertFailsWith<PackageException.HeaderTooLarge> { PackageReader().wrapMethod(ByteArrayInputStream(over)) }
     }
 }

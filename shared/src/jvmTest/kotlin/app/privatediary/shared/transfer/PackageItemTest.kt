@@ -84,6 +84,57 @@ class PackageItemTest {
     }
 
     @Test
+    fun `requires a real time zone offset and non-negative timestamps`() {
+        refusedItem(item().copy(tzOffsetMin = 1081))
+        refusedItem(item().copy(tzOffsetMin = -1081))
+        refusedItem(item().copy(createdAt = -1))
+        refusedItem(item().copy(updatedAt = -1))
+        val edges = listOf(item().copy(tzOffsetMin = 1080), item().copy(tzOffsetMin = -1080, createdAt = 0))
+        assertEquals(2, read(archive(edges)).items.size)
+    }
+
+    @Test
+    fun `requires sane attachment dimensions, position and time`() {
+        val data = Sodium.primitives.randomBytes(100)
+        val owner = item()
+        val good = attachmentInfo(owner.itemId, data)
+        for (bad in listOf(
+            good.copy(width = 0), good.copy(height = 0), good.copy(width = -5), good.copy(height = Int.MAX_VALUE),
+            good.copy(width = 16_385), good.copy(position = -1), good.copy(createdAt = -1),
+        )) {
+            val items = listOf(owner.copy(attachmentIds = listOf(bad.id)))
+            assertFailsWith<PackageException.ManifestMismatch> { read(archive(items, mapOf(bad to data))) }
+            assertFailsWith<PackageException.ManifestMismatch> {
+                writePackage(MemoryPackage(items, mapOf(bad to data)), wrap)
+            }
+        }
+        for (ok in listOf(good.copy(width = null, height = null), good.copy(width = 16_384, height = 1))) {
+            read(archive(listOf(owner.copy(attachmentIds = listOf(ok.id))), mapOf(ok to data)))
+        }
+    }
+
+    @Test
+    fun `refuses invisible format and separator characters in tag names`() {
+        // Look-alikes of a real tag (zero-width space, BOM), text shown reversed (bidi override), hidden line breaks.
+        for (bad in listOf(
+            "Gia đình\u200B", "a\u200Db", "\u202Eabc", "a\u2066b\u2069", "\uFEFFx", "a\u2028b", "a\u2029b",
+        )) {
+            refusedItem(item(tags = listOf(bad)))
+        }
+    }
+
+    @Test
+    fun `refuses a lone surrogate in a tag name`() {
+        // Only a JSON escape can carry one (UTF-8 cannot): write the line by hand.
+        val line = itemsBytes(item(tags = listOf("PLACEHOLDER"))).decodeToString().replace("PLACEHOLDER", "a\\ud800b")
+        val zip = zipOf("manifest.json" to manifestBytes(items = 1), "items.jsonl" to line.encodeToByteArray())
+        assertFailsWith<PackageException.InvalidItem> { read(zip) }
+        assertFailsWith<PackageException.InvalidItem> {
+            writePackage(MemoryPackage(listOf(item(tags = listOf("a\uD800b")))), wrap)
+        }
+    }
+
+    @Test
     fun `counts the 64 tag characters after NFC`() {
         // "\u1EC7" (one character) typed as "e" + two combining marks: still one character.
         val decomposed = "e\u0302\u0323".repeat(64)

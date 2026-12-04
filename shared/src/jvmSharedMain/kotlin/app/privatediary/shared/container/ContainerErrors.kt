@@ -16,7 +16,7 @@ internal interface ContainerErrors {
 
     fun corrupted(reason: String, cause: Throwable? = null): Exception
 
-    fun badArchive(reason: String): Exception
+    fun badArchive(reason: String, cause: Throwable? = null): Exception
 
     fun tooLarge(what: String): Exception
 }

@@ -210,3 +210,53 @@ internal fun refuseExisting(vararg files: java.io.File) {
 internal fun writeNew(file: java.io.File, write: (java.io.OutputStream) -> Unit) {
     java.nio.file.Files.newOutputStream(file.toPath(), java.nio.file.StandardOpenOption.CREATE_NEW).use(write)
 }
+
+/** Offset of the data of entry [name] in a ZIP written by [zipOf] (local header: 30 B + name, no extra field). */
+private fun dataOffset(zip: ByteArray, name: String): Int {
+    val encoded = name.encodeToByteArray()
+    val at = (0..zip.size - encoded.size).first { i ->
+        i >= 30 && zip[i - 30] == 'P'.code.toByte() && zip.copyOfRange(i, i + encoded.size).contentEquals(encoded)
+    }
+    return at + encoded.size
+}
+
+/** Hostile ZIPs whose damage is only seen while an entry's data is read (SPEC 7.1: still a bad archive). */
+internal object BrokenZip {
+    /** Flips bytes in the middle of the deflate data of [name]. */
+    fun badDeflate(zip: ByteArray, name: String): ByteArray = zip.copyOf().also {
+        val start = dataOffset(zip, name) + 2
+        for (i in start until start + 8) it[i] = (it[i].toInt() xor 0x55).toByte()
+    }
+
+    /** Changes the CRC in the data descriptor that follows [name]'s data. */
+    fun badCrc(zip: ByteArray, name: String): ByteArray = zip.copyOf().also {
+        val signature = byteArrayOf(0x50, 0x4b, 0x07, 0x08)
+        val dd = (dataOffset(zip, name) until zip.size - 4).first { i ->
+            zip.copyOfRange(i, i + 4).contentEquals(signature)
+        }
+        it[dd + 4] = (it[dd + 4].toInt() xor 0x01).toByte()
+    }
+
+    /** Cuts the ZIP in the middle of [name]'s data (the central directory is gone too). */
+    fun cutInside(zip: ByteArray, name: String): ByteArray = zip.copyOf(dataOffset(zip, name) + 4)
+}
+
+/** An input that fails with [error] after [goodBytes] bytes: a real I/O error of the source (disk, SAF). */
+internal class FailingInput(private val data: ByteArray, private val goodBytes: Int, val error: java.io.IOException) :
+    InputStream() {
+    private var pos = 0
+
+    override fun read(): Int {
+        val one = ByteArray(1)
+        return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xFF
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        if (pos >= goodBytes) throw error
+        val n = minOf(len, goodBytes - pos, data.size - pos)
+        if (n <= 0) return -1
+        data.copyInto(b, off, pos, pos + n)
+        pos += n
+        return n
+    }
+}

@@ -78,4 +78,16 @@ class BackupHeaderTest {
         )
         for (bad in cases) assertFailsWith<BackupException.MalformedHeader> { verify(bad) }
     }
+
+    @Test
+    fun aHeaderOfExactly64KiBPassesTheSizeCheck() {
+        // Regression guard for the edge. JSON white space keeps the fields valid; the changed prefix then fails the
+        // first chunk's AD (Corrupted), which shows the 64 KiB header got past the size check. One byte more stops.
+        val json = file.copyOfRange(10, streamStart(file)).decodeToString()
+        val pad = BackupLimits.HEADER_BYTES - json.encodeToByteArray().size
+        assertFailsWith<BackupException.Corrupted> { verify(withHeaderJson { "{" + " ".repeat(pad) + it.drop(1) }) }
+        assertFailsWith<BackupException.HeaderTooLarge> {
+            verify(withHeaderJson { "{" + " ".repeat(pad + 1) + it.drop(1) })
+        }
+    }
 }

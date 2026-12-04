@@ -58,8 +58,8 @@ internal object ContainerCodec {
     }
 
     /**
-     * Reads and checks the prefix: magic, a version this app knows ("newer version" otherwise), a header length
-     * within [maxHeaderBytes] checked BEFORE the header is read or allocated.
+     * Reads and checks the prefix: magic, a version this app knows ("newer version" above it, "corrupted" below 1), a
+     * header length within [maxHeaderBytes] checked BEFORE the header is read or allocated.
      */
     fun readPrefix(
         input: InputStream,
@@ -73,6 +73,8 @@ internal object ContainerCodec {
             errors.notThisFormat()
         }
         val version = ((fixed[4].toInt() and BYTE_MASK) shl SHIFT_8) or (fixed[5].toInt() and BYTE_MASK)
+        // Versions start at 1: a lower one is damage, not a file from a newer app (no update would help).
+        ensureThat(version >= 1) { errors.corrupted("Unknown format version") }
         ensureThat(version == format.version) { errors.newerVersion(version) }
         val len = ((fixed[6].toLong() and 0xFFL) shl SHIFT_24) or ((fixed[7].toLong() and 0xFFL) shl SHIFT_16) or
             ((fixed[8].toLong() and 0xFFL) shl SHIFT_8) or (fixed[9].toLong() and 0xFFL)
@@ -152,7 +154,18 @@ internal class EncryptingOutputStream(
         filled = 0
     }
 
-    /** Never closes [out]; call [finish] first. */
+    /**
+     * Gives up without a final chunk (the output is not a valid file and must be discarded): wipes the buffered
+     * plaintext and the stream state. Does nothing after [finish]. Writers call it in `finally`.
+     */
+    fun abandon() {
+        if (finished) return
+        finished = true
+        buffer.wipe()
+        encryptor.close()
+    }
+
+    /** Never closes [out] and never finishes the stream (closing the ZIP on top must not end it): see [finish]. */
     override fun close() = Unit
 }
 

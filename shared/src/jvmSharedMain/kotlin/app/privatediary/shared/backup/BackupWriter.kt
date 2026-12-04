@@ -29,49 +29,50 @@ class BackupWriter(
 
     fun write(out: OutputStream, source: BackupSource, keys: BackupWrapKeys, createdAt: Long) {
         val manifest = source.manifest()
-        checkManifest(manifest)
+        BackupRules.checkManifest(manifest, limits)
         writePayload(out, keys, createdAt) { payload ->
-            val zip = ZipOutputStream(payload)
-            zip.file(ArchiveNames.MANIFEST, json.encodeToString(BackupManifest.serializer(), manifest).bytes())
-            zip.file(ArchiveNames.TAGS, json.encodeToString(ListSerializer(TagSer), source.tags()).bytes())
-            val templates = json.encodeToString(ListSerializer(TemplateSer), source.templates())
-            zip.file(ArchiveNames.TEMPLATES, templates.bytes())
-            zip.file(ArchiveNames.SETTINGS, json.encodeToString(SettingsSer, source.settings()).bytes())
-            zip.putNextEntry(ZipEntry(ArchiveNames.ENTRIES))
-            var entries = 0
-            for (entry in source.entries()) {
-                zip.write(json.encodeToString(EntrySer, entry).encodeToByteArray())
-                zip.write('\n'.code)
-                entries++
-            }
-            zip.closeEntry()
-            if (entries != manifest.counts.entries) throw BackupException.ManifestMismatch("Entry count")
-            for (info in manifest.attachments) {
-                val data = source.openAttachment(info.id).use {
-                    readBounded(it, limits.maxAttachmentBytes.toLong(), "attachment", BackupErrors)
-                }
-                try {
-                    if (data.size.toLong() != info.size || hex(Sha256(sodium).hash(data)) != info.sha256) {
-                        throw BackupException.AttachmentMismatch(info.id)
-                    }
-                    zip.file(ArchiveNames.attachment(info.id), data)
-                } finally {
-                    data.wipe()
-                }
-            }
-            zip.finish()
+            // `use` ends the Deflater (native plaintext window) even on failure; closing does not end the stream.
+            ZipOutputStream(payload).use { zip -> writeArchive(zip, manifest, source) }
         }
     }
 
-    private fun checkManifest(manifest: BackupManifest) {
-        ensure(manifest.attachments.size == manifest.counts.attachments) {
-            BackupException.ManifestMismatch("Attachment count")
+    private fun writeArchive(zip: ZipOutputStream, manifest: BackupManifest, source: BackupSource) {
+        val check = BackupContentCheck(manifest)
+        val tags = source.tags().onEach(check::tag)
+        val templates = source.templates().onEach(check::template)
+        val settings = source.settings().also(BackupSettingKeys::requireAllowed)
+        ensure(tags.size == manifest.counts.tags && templates.size == manifest.counts.templates) {
+            BackupException.ManifestMismatch("Counts")
         }
-        ensure(manifest.attachments.size <= limits.maxAttachments) { BackupException.TooLarge("attachments") }
+        zip.file(ArchiveNames.MANIFEST, json.encodeToString(BackupManifest.serializer(), manifest).bytes())
+        zip.file(ArchiveNames.TAGS, json.encodeToString(ListSerializer(TagSer), tags).bytes())
+        zip.file(ArchiveNames.TEMPLATES, json.encodeToString(ListSerializer(TemplateSer), templates).bytes())
+        zip.file(ArchiveNames.SETTINGS, json.encodeToString(SettingsSer, settings).bytes())
+        zip.putNextEntry(ZipEntry(ArchiveNames.ENTRIES))
+        var entries = 0
+        for (entry in source.entries()) {
+            check.entry(entry)
+            zip.write(json.encodeToString(EntrySer, entry).encodeToByteArray())
+            zip.write('\n'.code)
+            entries++
+        }
+        zip.closeEntry()
+        if (entries != manifest.counts.entries) throw BackupException.ManifestMismatch("Entry count")
+        check.finish()
         for (info in manifest.attachments) {
-            ensure(ArchiveNames.UUID.matches(info.id)) { BackupException.ManifestMismatch("Attachment id") }
-            ensure(info.size <= limits.maxAttachmentBytes) { BackupException.TooLarge("attachment") }
+            val data = source.openAttachment(info.id).use {
+                readBounded(it, limits.maxAttachmentBytes.toLong(), "attachment", BackupErrors)
+            }
+            try {
+                if (data.size.toLong() != info.size || hex(Sha256(sodium).hash(data)) != info.sha256) {
+                    throw BackupException.AttachmentMismatch(info.id)
+                }
+                zip.file(ArchiveNames.attachment(info.id), data)
+            } finally {
+                data.wipe()
+            }
         }
+        zip.finish()
     }
 
     /**
@@ -90,8 +91,12 @@ class BackupWriter(
             check(header.size <= limits.maxHeaderBytes) { "header too large" }
             val ad = ContainerCodec.writePrefix(out, ContainerFormat.PDBAK, header)
             val encrypted = EncryptingOutputStream(out, bk, ad, sodium)
-            payload(encrypted)
-            encrypted.finish()
+            try {
+                payload(encrypted)
+                encrypted.finish()
+            } finally {
+                encrypted.abandon() // after finish: no-op; on failure: wipes the stream state and buffered plaintext
+            }
             out.flush()
         } finally {
             bk.wipe()

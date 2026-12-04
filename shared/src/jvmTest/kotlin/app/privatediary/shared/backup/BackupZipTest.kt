@@ -8,7 +8,11 @@ import app.privatediary.shared.model.BackupCounts
 import app.privatediary.shared.model.BackupManifest
 import java.io.ByteArrayInputStream
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertSame
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -17,12 +21,22 @@ class BackupZipTest {
     private val pw = randomPasswordText()
     private val keys = passwordKeys(pw, RecoveryKey.generate())
 
-    private fun manifest(vararg attachments: app.privatediary.shared.model.BackupAttachmentInfo) = Json.encodeToString(
-        BackupManifest(
-            schemaVersion = 1, appVersion = "t", createdAt = 1, counts = BackupCounts(0, 0, 0, attachments.size),
-            attachments = attachments.toList(),
-        ),
-    ).encodeToByteArray()
+    private fun manifest(vararg attachments: app.privatediary.shared.model.BackupAttachmentInfo, entries: Int = 0) =
+        Json.encodeToString(
+            BackupManifest(
+                schemaVersion = 1, appVersion = "t", createdAt = 1,
+                counts = BackupCounts(entries, 0, 0, attachments.size), attachments = attachments.toList(),
+            ),
+        ).encodeToByteArray()
+
+    /** One valid entry that owns [attachments], as an entries.jsonl file. */
+    private fun ownerOf(id: String, vararg attachments: String) = (
+        Json.encodeToString(
+            app.privatediary.shared.model.BackupEntry(
+                id, "2026-12-04", 420, 1, 1, origin = "android", attachmentIds = attachments.toList(),
+            ),
+        ) + "\n"
+        ).encodeToByteArray()
 
     private val base: List<Pair<String, ByteArray>> = listOf(
         "manifest.json" to manifest(),
@@ -38,8 +52,11 @@ class BackupZipTest {
     private inline fun <reified T : Throwable> rejected(
         files: List<Pair<String, ByteArray>>,
         limits: BackupLimits = BackupLimits.DEFAULT,
-    ) {
-        assertFailsWith<T> { verify(zipOf(*files.toTypedArray()), limits) }
+    ): T = assertFailsWith<T> { verify(zipOf(*files.toTypedArray()), limits) }
+
+    /** Rejected as too large, by the limit named [what]. */
+    private fun tooLarge(what: String, files: List<Pair<String, ByteArray>>, limits: BackupLimits) {
+        assertEquals(what, rejected<BackupException.TooLarge>(files, limits).what)
     }
 
     @Test
@@ -71,10 +88,27 @@ class BackupZipTest {
     }
 
     @Test
-    fun attachmentsMustMatchTheManifest() {
-        val data = Sodium.primitives.randomBytes(1_000)
+    fun filesMustComeInTheOrderTheWriterUses() {
+        // SPEC 7.1: manifest, tags, templates, settings, entries, then attachments (so a Room sink meets every
+        // foreign key in order: tags before entry_tags, entries before attachments).
+        val (manifest, tags, templates, settings, entries) = base
+        rejected<BackupException.BadArchive>(listOf(manifest, templates, tags, settings, entries))
+        rejected<BackupException.BadArchive>(listOf(manifest, tags, templates, entries, settings))
+        rejected<BackupException.BadArchive>(listOf(manifest, entries, tags, templates, settings))
+        val data = Sodium.primitives.randomBytes(100)
         val info = attachment(uuid(), data)
         val withManifest = listOf("manifest.json" to manifest(info)) + base.drop(1)
+        val early = withManifest.take(4) + ("attachments/${info.id}" to data) + withManifest.last()
+        rejected<BackupException.BadArchive>(early)
+    }
+
+    @Test
+    fun attachmentsMustMatchTheManifest() {
+        val data = Sodium.primitives.randomBytes(1_000)
+        val owner = uuid()
+        val info = attachment(owner, data)
+        val withManifest = listOf("manifest.json" to manifest(info, entries = 1)) + base.drop(1).dropLast(1) +
+            ("entries.jsonl" to ownerOf(owner, info.id))
         // Not in the manifest.
         rejected<BackupException.ManifestMismatch>(base + ("attachments/${info.id}" to data))
         // Listed but missing.
@@ -92,22 +126,118 @@ class BackupZipTest {
     fun zipBombLimitsCountTheBytesReallyRead() {
         // 8 MiB of spaces compress to a few KiB: the limit applies to what is decompressed.
         val bomb = "[" + " ".repeat(8 * 1024 * 1024) + "]"
-        rejected<BackupException.TooLarge>(
+        tooLarge(
+            "tags",
             listOf(base[0], "tags.json" to bomb.encodeToByteArray()) + base.drop(2),
             BackupLimits(maxSmallFileBytes = 1024 * 1024),
         )
-        rejected<BackupException.TooLarge>(base, BackupLimits(maxTotalBytes = 64))
-        rejected<BackupException.TooLarge>(
+        tooLarge("archive", base, BackupLimits(maxTotalBytes = 64))
+        tooLarge(
+            "entry",
             listOf(base[0]) + base.drop(1).dropLast(1) + ("entries.jsonl" to longLine()),
             BackupLimits(maxEntryLineBytes = 1024),
         )
+    }
+
+    @Test
+    fun aManifestListingMoreAttachmentsThanTheLimitIsRefused() {
+        // The manifest's own count check: it fires before any attachment file is read.
         val info = attachment(uuid(), ByteArray(10))
         val info2 = attachment(uuid(), ByteArray(10))
-        rejected<BackupException.TooLarge>(
+        tooLarge(
+            "attachments",
             listOf("manifest.json" to manifest(info, info2)) + base.drop(1) +
                 ("attachments/${info.id}" to ByteArray(10)) + ("attachments/${info2.id}" to ByteArray(10)),
             BackupLimits(maxAttachments = 1),
         )
+    }
+
+    @Test
+    fun malformedJsonInsideTheArchiveIsABadArchive() {
+        for ((name, bytes) in listOf(
+            "manifest.json" to "{not json".encodeToByteArray(),
+            "tags.json" to "[{]".encodeToByteArray(),
+            "entries.jsonl" to byteArrayOf(0xC3.toByte(), 0x28, '\n'.code.toByte()), // invalid UTF-8
+        )) {
+            val files = base.map { if (it.first == name) name to bytes else it }
+            val e = assertFailsWith<BackupException.BadArchive>(name) { verify(zipOf(*files.toTypedArray())) }
+            assertNotNull(e.cause, name)
+        }
+    }
+
+    /** A valid archive with one compressible attachment, then damaged by [damage]. */
+    private fun damagedAttachment(damage: (ByteArray, String) -> ByteArray): ByteArray {
+        val data = "PUBLIC FIXTURE: compressible image bytes ".repeat(2_000).encodeToByteArray()
+        val info = attachment(uuid(), data)
+        val name = "attachments/${info.id}"
+        val files = listOf("manifest.json" to manifest(info)) + base.drop(1) + (name to data)
+        return damage(zipOf(*files.toTypedArray()), name)
+    }
+
+    @Test
+    fun badDeflateDataInsideAnEntryIsABadArchive() {
+        val e = assertFailsWith<BackupException.BadArchive> { verify(damagedAttachment(BrokenZip::badDeflate)) }
+        assertIs<java.util.zip.ZipException>(e.cause)
+    }
+
+    @Test
+    fun aWrongEntryCrcIsABadArchive() {
+        val e = assertFailsWith<BackupException.BadArchive> { verify(damagedAttachment(BrokenZip::badCrc)) }
+        assertIs<java.util.zip.ZipException>(e.cause)
+    }
+
+    @Test
+    fun anArchiveCutInsideAnEntryIsABadArchive() {
+        val e = assertFailsWith<BackupException.BadArchive> { verify(damagedAttachment(BrokenZip::cutInside)) }
+        assertIs<java.io.EOFException>(e.cause)
+    }
+
+    @Test
+    fun aReadErrorOfTheSourceIsNotReportedAsABadArchive() {
+        // Regression guard: the source's own I/O errors must reach the caller unchanged (not "bad archive").
+        val file = encryptPayload(zipOf(*base.toTypedArray()), keys)
+        val error = java.io.IOException("disk")
+        val thrown = assertFailsWith<java.io.IOException> {
+            BackupReader().verify(
+                FailingInput(file, file.size - 20, error),
+                BackupSecret.WithPassword(Password.fromChars(pw)),
+            )
+        }
+        assertSame(error, thrown)
+    }
+
+    private fun manifestWith(counts: BackupCounts, format: Int = BackupManifest.FORMAT) = Json.encodeToString(
+        BackupManifest(format, 1, "t", 1, counts, emptyList()),
+    ).encodeToByteArray()
+
+    @Test
+    fun countsOfEntriesTagsAndTemplatesMustMatchTheManifest() {
+        // Regression guards: each count of the manifest against what the archive really holds.
+        for (counts in listOf(BackupCounts(1, 0, 0, 0), BackupCounts(0, 1, 0, 0), BackupCounts(0, 0, 1, 0))) {
+            rejected<BackupException.ManifestMismatch>(listOf("manifest.json" to manifestWith(counts)) + base.drop(1))
+        }
+    }
+
+    @Test
+    fun anUnknownManifestFormatIsABadArchive() {
+        // Regression guard.
+        val files = listOf("manifest.json" to manifestWith(BackupCounts(0, 0, 0, 0), format = 2)) + base.drop(1)
+        rejected<BackupException.BadArchive>(files)
+    }
+
+    @Test
+    fun aDuplicateAttachmentIdInTheManifestIsRefused() {
+        // Regression guard.
+        val info = attachment(uuid(), ByteArray(10))
+        rejected<BackupException.ManifestMismatch>(listOf("manifest.json" to manifest(info, info)) + base.drop(1))
+    }
+
+    @Test
+    fun theManifestAndEntriesSizeLimitsCountTheBytesRead() {
+        // Regression guards for the .pdbak limits of SPEC 7.1 (only .pdpkg had them), with small limits.
+        tooLarge("manifest", base, BackupLimits(maxManifestBytes = 16))
+        val twoLines = longLine() + longLine()
+        tooLarge("entries", base.dropLast(1) + ("entries.jsonl" to twoLines), BackupLimits(maxEntriesBytes = 6_000))
     }
 
     private fun longLine() = ("{" + "x".repeat(5_000) + "}").encodeToByteArray() + byteArrayOf('\n'.code.toByte())

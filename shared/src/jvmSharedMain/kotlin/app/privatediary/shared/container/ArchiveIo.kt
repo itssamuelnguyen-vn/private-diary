@@ -1,7 +1,6 @@
 package app.privatediary.shared.container
 
 import app.privatediary.shared.crypto.wipe
-import java.io.ByteArrayOutputStream
 import java.io.InputStream
 
 /** Paths inside the archives of `.pdbak` (SPEC 7.1) and `.pdpkg` (SPEC 5.4). */
@@ -20,6 +19,25 @@ internal object ArchivePaths {
 
     fun requireSafe(name: String, errors: ContainerErrors) {
         ensureThat(UNSAFE.none { it(name) }) { errors.badArchive("Unsafe path in the archive") }
+    }
+}
+
+/**
+ * The order the writers use and the readers require (SPEC 7.1, 5.4): the files of [required], each exactly once and
+ * in that order, then the attachments. A sink thus meets every foreign key in order (tags before the entries that
+ * use them, entries before their attachments).
+ */
+internal class ArchiveOrder(private val required: List<String>, private val errors: ContainerErrors) {
+    private var next = 0
+
+    /** Checks [name] (an attachment when [isAttachment]) against the order. */
+    fun check(name: String, isAttachment: Boolean) {
+        if (isAttachment) {
+            ensureThat(next == required.size) { errors.badArchive("Attachment before the other files") }
+        } else {
+            ensureThat(next < required.size && required[next] == name) { errors.badArchive("Files out of order") }
+            next++
+        }
     }
 }
 
@@ -51,20 +69,20 @@ internal fun readBounded(
     try {
         while (true) {
             val block = ByteArray(READ_BLOCK)
-            var filled = 0
-            while (filled < block.size) {
-                val n = input.read(block, filled, block.size - filled)
-                if (n < 0) break
-                filled += n
-                total += n
-                budget?.take(n)
-                if (total > limit) {
-                    block.wipe()
-                    throw errors.tooLarge(what)
+            var full = false
+            try {
+                val filled = fillBlock(input, block) { n ->
+                    total += n
+                    budget?.take(n)
+                    if (total > limit) throw errors.tooLarge(what)
                 }
+                full = filled == block.size
+                blocks += if (full) block else block.copyOf(filled)
+            } finally {
+                // Kept whole, or copied out (last block), or a read error / limit stopped mid-block: wipe it.
+                if (!full) block.wipe()
             }
-            blocks += if (filled == block.size) block else block.copyOf(filled).also { block.wipe() }
-            if (filled < READ_BLOCK) break
+            if (!full) break
         }
         val out = ByteArray(total.toInt())
         var pos = 0
@@ -78,9 +96,22 @@ internal fun readBounded(
     }
 }
 
+/** Reads into [block] until it is full or the input ends; [counted] sees every read. Returns the bytes filled. */
+private inline fun fillBlock(input: InputStream, block: ByteArray, counted: (Int) -> Unit): Int {
+    var filled = 0
+    while (filled < block.size) {
+        val n = input.read(block, filled, block.size - filled)
+        if (n < 0) break
+        filled += n
+        counted(n)
+    }
+    return filled
+}
+
 /**
  * Lines of a JSON Lines file (UTF-8, '\n'-terminated), each at most [maxLine] bytes, [maxTotal] for the file. A line
- * is held only while it is decoded. [fileWhat] and [lineWhat] name the limits in the error.
+ * is held only while it is decoded: the caller wipes each returned line, and [wipe] clears the internal buffers once
+ * the file is done (or failed). [fileWhat] and [lineWhat] name the limits in the error.
  */
 internal class LineReader(
     private val input: InputStream,
@@ -95,27 +126,53 @@ internal class LineReader(
     private val buffer = ByteArray(READ_BLOCK)
     private var pos = 0
     private var end = 0
+    private var line = ByteArray(LINE_START)
+    private var lineLen = 0
 
-    /** The next line without its '\n', or null at the end. */
+    /** The next line without its '\n', or null at the end. The caller wipes the returned array after use. */
     fun next(): ByteArray? {
-        val line = ByteArrayOutputStream()
-        while (true) {
+        lineLen = 0
+        var atEnd = false
+        while (!atEnd) {
             if (pos == end) {
                 end = input.read(buffer, 0, buffer.size)
                 pos = 0
                 if (end <= 0) {
                     end = 0
-                    return if (line.size() == 0) null else line.toByteArray()
+                    atEnd = true
+                    continue
                 }
                 total += end
                 budget.take(end)
                 if (total > maxTotal) throw errors.tooLarge(fileWhat)
             }
             val b = buffer[pos++]
-            if (b == '\n'.code.toByte()) return line.toByteArray()
-            line.write(b.toInt())
-            if (line.size() > maxLine) throw errors.tooLarge(lineWhat)
+            if (b == '\n'.code.toByte()) return takeLine()
+            append(b)
         }
+        return if (lineLen == 0) null else takeLine()
+    }
+
+    /** Wipes the read buffer and the line buffer. */
+    fun wipe() {
+        buffer.wipe()
+        line.wipe()
+    }
+
+    private fun append(b: Byte) {
+        if (lineLen == line.size) {
+            val bigger = line.copyOf(minOf(line.size * 2, maxLine + 1))
+            line.wipe()
+            line = bigger
+        }
+        line[lineLen++] = b
+        if (lineLen > maxLine) throw errors.tooLarge(lineWhat)
+    }
+
+    private fun takeLine(): ByteArray = line.copyOf(lineLen).also { line.fill(0, 0, lineLen) }
+
+    private companion object {
+        const val LINE_START = 4 * 1024
     }
 }
 

@@ -460,7 +460,7 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
 - **Chưa ghép đôi:** gói mã hoá bằng "mật khẩu chuyển giao" người dùng nhập mỗi lần (Argon2id, mục 6.1).
 - **Đã ghép đôi:** gói mã hoá tới khoá công khai X25519 của điện thoại (`crypto_box_seal` bọc khoá của gói), nên chỉ đúng điện thoại đó mở được, không cần gõ mật khẩu.
 - File chuyển qua kênh nào cũng được (USB, Google Drive, Telegram), vì đã mã hoá đầu-cuối.
-- Điện thoại nhập gói → hiện danh sách bài để xác nhận → lưu. Khác với đồng bộ LAN, laptop không nhận được ACK, nên người dùng tự bấm "Đánh dấu đã gửi" trên laptop (có hỏi xác nhận).
+- Điện thoại nhập gói → hiện danh sách bài để xác nhận → lưu. Danh sách xác nhận lấy từ lượt 1 (`verify`): mỗi item một dòng (`item_id`, `entry_date`, tiêu đề cắt còn 80 ký tự, số tag, số ảnh), giữ trong RAM và chỉ trả về sau `TAG_FINAL`, không byte thừa và mọi kiểm tra đạt; gói hỏng không lộ dòng nào. Lượt 2 (`read`, ghi vào CSDL) chỉ chạy sau khi người dùng bấm xác nhận, và phải đọc đúng nội dung lượt 1 đã thấy: lượt 1 giữ SHA-256 của `manifest.json` và của từng dòng `items.jsonl`, lượt 2 so từng cái, khác thì từ chối và `abort` (bên gửi biết PK nên tạo được luồng thứ hai dưới cùng header; file trên Drive có thể bị thay giữa hai lượt). Tối đa 10 000 item mỗi gói (cận bộ nhớ của danh sách), writer cũng từ chối gói lớn hơn. Khác với đồng bộ LAN, laptop không nhận được ACK, nên người dùng tự bấm "Đánh dấu đã gửi" trên laptop (có hỏi xác nhận).
 - Định dạng `.pdpkg` giống `.pdbak` (mục 7.2), chỉ khác `magic` là `PDPK` và trường `wrap`.
 
 **Định dạng `.pdpkg` (giai đoạn 5a).** Cùng lớp vỏ với `.pdbak`: `magic "PDPK"` | `version` u16 = 1 | `hdr_len` u32 | header JSON (tối đa 64 KiB, kiểm trước khi đọc) | secretstream header | các chunk 64 KiB, chunk cuối `TAG_FINAL`, không byte thừa sau đó. Toàn bộ phần đầu (magic, version, hdr_len, header JSON, gồm cả `wrap`) là AD của chunk đầu tiên. Mỗi gói có một khoá ngẫu nhiên PK 32 B, bọc theo đúng một trong hai cách:
@@ -471,16 +471,20 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
 { "wrap": "device", "wrap_device": { "ct": "<b64>" } }
 ```
 
-- `pass`: Argon2id trên mật khẩu chuyển giao (chuẩn hoá NFC, mục 6.1) với salt 16 B mới cho mỗi gói; bọc PK bằng AEAD, AD `"PDPK|1|pass"` (magic, version, cách bọc); `ct` 48 B, `nonce` 24 B. Tham số ngoài giới hạn mục 6.1 bị từ chối trước khi chạy Argon2id.
+- `pass`: Argon2id trên mật khẩu chuyển giao (chuẩn hoá NFC, mục 6.1) với salt 16 B mới cho mỗi gói; bọc PK bằng AEAD, AD `"PDPK|1|pass"` (magic, version, cách bọc); `ct` 48 B, `nonce` 24 B. Tham số ngoài giới hạn mục 6.1 bị từ chối trước khi chạy Argon2id. Riêng `.pdpkg`, `mem` tối đa 256 MiB (bằng tham số desktop; gói được mở trên điện thoại, nên không nhận tới 1 GiB như mục 6.1): reader từ chối trước khi chạy Argon2id, writer từ chối trước khi ghi.
 - `device`: `ct` = `crypto_box_seal(PK, khoá công khai X25519 của điện thoại)`, 80 B; mở bằng `crypto_box_seal_open` với cặp khoá của điện thoại. Sealed box không nhận AD: magic, version và cách bọc được ràng buộc qua AD của chunk đầu (đổi `wrap` hay header thì giải mã thất bại).
 - Header chỉ có các trường của cách bọc đã chọn; trường lạ, trường của cách bọc kia hoặc thiếu trường đều bị từ chối. Header **không** chứa số bài, ngày tháng, tên thiết bị hay khoá công khai. Mở bằng loại bí mật khác cách bọc (mật khẩu cho gói `device` hoặc ngược lại) bị từ chối trước mọi phép dẫn xuất khoá.
 - ZIP bên trong luồng: `manifest.json` (đứng đầu: `format`, `app_version`, `created_at`, `device_id` của máy desktop, `counts {items, attachments}`, danh sách ảnh `{id, item_id, kind, mime, size, sha256, width, height, position, created_at}`), `items.jsonl` (mỗi dòng một bài: `item_id`, `entry_date`, `tz_offset_min`, `created_at`, `updated_at`, `title`, `body`, `mood`, `is_favorite`, `tags` là danh sách TÊN, `attachment_ids`), và `attachments/<id>`. Không gửi `is_deleted`, `deleted_at`, `word_count`, `origin`, `origin_device`, `version`: điện thoại tự đặt khi nhập.
+- Thứ tự bắt buộc: `manifest.json`, `items.jsonl`, rồi các `attachments/<id>`.
 - Quy tắc tên file, đọc hai lượt và giới hạn chống zip bomb như mục 7.1–7.2 (mỗi ảnh 32 MiB, `items.jsonl` 2 GiB, mỗi dòng 16 MiB, tổng 32 GiB). Reader và writer dùng chung một bộ kiểm tra, nên desktop không tạo được gói mà điện thoại từ chối:
-  - `item_id` là UUID chữ thường, không trùng; `entry_date` là ngày có thật (`YYYY-MM-DD`, parse bằng `LocalDate`, từ chối `2026-02-31`); `mood` rỗng hoặc 1–5.
-  - Tên tag: cắt khoảng trắng hai đầu; từ chối nếu rỗng, dài hơn 64 ký tự (đếm sau NFC) hoặc có ký tự điều khiển; các tag trùng nhau không phân biệt hoa thường (và dạng Unicode) được gộp, giữ cách viết đầu tiên nguyên từng ký tự.
-  - Ảnh: `kind = image`, `mime` là `image/jpeg` hoặc `image/webp`; mọi `attachment_id` của một bài phải có trong manifest và thuộc đúng bài đó, mỗi ảnh chỉ thuộc một bài, không có ảnh nào thừa; kích thước và SHA-256 phải khớp.
+  - `item_id` là UUID chữ thường, không trùng; `entry_date` là ngày có thật (`YYYY-MM-DD`, parse bằng `LocalDate`, từ chối `2026-02-31`); `mood` rỗng hoặc 1–5; `tz_offset_min` trong khoảng ±1080 phút; `created_at`, `updated_at` ≥ 0.
+  - Tên tag: cắt khoảng trắng hai đầu; từ chối nếu rỗng, dài hơn 64 ký tự (đếm sau NFC) hoặc có ký tự điều khiển hay ký tự vô hình (loại Unicode `Cc`, `Cf` như U+200B, U+202E, U+FEFF; `Zl`, `Zp`; surrogate lẻ), để không có tag trông giống hệt tag khác hay hiển thị đảo ngược; các tag trùng nhau không phân biệt hoa thường (và dạng Unicode) được gộp, giữ cách viết đầu tiên nguyên từng ký tự.
+  - Khoá so sánh tag là `TagNames.key` trong `shared`: cắt khoảng trắng, NFC, rồi chuyển chữ thường (`Locale.ROOT`). Khi nhập gói (giai đoạn 5b), điện thoại khớp tag của gói với tag đã có bằng đúng khoá này, **không** dùng `COLLATE NOCASE` của SQL (chỉ gộp chữ hoa/thường ASCII, nên "Đà Lạt"/"đà lạt" và bản NFC/NFD sẽ thành tag trùng). Tên lưu vào CSDL vẫn giữ nguyên cách viết.
+  - Ảnh: `kind = image`, `mime` là `image/jpeg` hoặc `image/webp`; `width`, `height` rỗng hoặc 1–16384; `position` ≥ 0; `created_at` ≥ 0; mọi `attachment_id` của một bài phải có trong manifest và thuộc đúng bài đó, mỗi ảnh chỉ thuộc một bài, không có ảnh nào thừa; kích thước và SHA-256 phải khớp.
 - Golden file: `shared/src/jvmTest/resources/fixtures/pdpkg-v1-pass.pdpkg` và `pdpkg-v1-device.pdpkg` (tham số KDF tối thiểu; mật khẩu và cặp khoá X25519 là fixture công khai ghi trong test). Lệnh sinh lại không bao giờ ghi đè file đã có.
-- **Giới hạn đã biết:** `crypto_box_seal` không xác thực bên gửi; ai có khoá công khai của điện thoại đều tạo được gói hợp lệ. Giảm thiểu: bắt buộc xem trước danh sách bài khi nhập. Xem xét chuyển sang `crypto_box` (xác thực khoá desktop) ở Giai đoạn 6.
+- **Giới hạn đã biết:** `crypto_box_seal` không xác thực bên gửi; ai có khoá công khai của điện thoại đều tạo được gói hợp lệ. Giảm thiểu: bắt buộc xem trước danh sách bài khi nhập. Xem xét chuyển sang `crypto_box` (xác thực khoá desktop) ở Giai đoạn 6. Cho tới khi đó:
+  - `device_id` trong manifest chỉ là nhãn do bên gửi tự khai, chưa xác thực. Giao diện không được trình bày nó như bằng chứng về người gửi (không hiện "từ laptop của bạn" dựa trên `device_id`).
+  - Nhập gói chỉ **thêm mới**: `item_id` đã có trên máy (trong `entries`, kể cả bài trong thùng rác) thì bỏ qua item đó, không bao giờ ghi đè. Như vậy gửi lại một gói vẫn an toàn (mục 5.3), còn người biết `id` của một bài không ghi đè được bài đó.
 
 ### 5.5 Lưu trữ và bảo vệ trên Windows
 
@@ -627,11 +631,27 @@ attachments/<id>   # ảnh ở dạng rõ, nằm bên trong luồng đã mã ho�
 
 Không đưa vào backup: khoá thiết bị X25519, danh sách máy đã ghép đôi, `received_items`, keyfile. Sau khi khôi phục sang máy mới phải ghép đôi lại laptop.
 
+`settings.json` chỉ được chứa các khoá dưới đây (danh sách cho phép `BackupSettingKeys` trong `shared`). Writer gặp khoá hoặc giá trị khác thì ném lỗi, nên khoá trong `settings_secure` (`KEK_pass`, `KEK_rec`, khoá X25519) hay cài đặt bảo mật không thể lọt vào backup. Reader bỏ qua (và đếm, `ignoredSettings` trong bản tóm tắt) khoá lạ hoặc giá trị sai thay vì từ chối cả file: backup của người khác không ghi được cài đặt tuỳ ý vào máy (ví dụ `biometric_enabled`, `failed_attempts`), còn backup tạo từ bản app mới hơn có thêm cài đặt vẫn khôi phục được. Thêm khoá mới là thay đổi SPEC.
+
+| Khoá | Giá trị |
+| --- | --- |
+| `theme` | `light`, `dark`, `system` |
+| `font_scale` | số thập phân `0.5`–`2.0` (dạng `1.0`, `1.25`) |
+| `week_start` | `monday`, `saturday`, `sunday` |
+| `language` | `vi`, `en` |
+| `mood_enabled`, `on_this_day_enabled` | `true`, `false` |
+
 **Quy tắc khi đọc ZIP** (file backup có thể bị sửa hoặc do người khác tạo):
 
 - `manifest.json` bắt buộc là mục đầu tiên; mỗi tên chỉ xuất hiện một lần; phải có đủ 5 file JSON.
+- Thứ tự bắt buộc (đúng thứ tự writer ghi): `manifest.json`, `tags.json`, `templates.json`, `settings.json`, `entries.jsonl`, rồi mới tới các `attachments/<id>`. Nhờ vậy khi khôi phục, tag có trước bài dùng nó và bài có trước ảnh của nó (khoá ngoại mục 3.2 luôn thoả theo thứ tự đến).
 - Chỉ chấp nhận đúng các tên ở trên; `attachments/<id>` với `id` là UUID chữ thường dạng 8-4-4-4-12 và phải có trong manifest. Từ chối `..`, `.`, đường dẫn tuyệt đối, `\`, `:`.
 - Mỗi ảnh phải đúng kích thước và SHA-256 ghi trong manifest; số bài, tag, mẫu bài phải khớp `counts`.
+- Nội dung phải ghi được vào schema mục 3.2. Reader và writer dùng chung một bộ kiểm tra (`BackupRules`), nên "Kiểm tra file backup" không bao giờ báo hợp lệ một file mà lúc khôi phục bị từ chối, và điện thoại không tạo ra file như vậy:
+  - `id` của bài, tag, mẫu bài, ảnh và `entry_id` của ảnh là UUID chữ thường, không trùng; `entry_date` là ngày có thật (`LocalDate`); `mood` rỗng hoặc 1–5; `origin` là `android`, `desktop` hoặc `import`; `tz_offset_min` trong khoảng ±1080 phút (±18 giờ, mọi múi giờ thật đều nằm trong đó); `created_at`, `updated_at` ≥ 0.
+  - Tag: tên không rỗng, không trùng theo `TagNames.key` (mục 5.4, đúng cách điện thoại so tên tag). Luật 64 ký tự và ký tự vô hình của `.pdpkg` **không** áp dụng cho backup, vì điện thoại không chặn chúng khi người dùng gõ tag: backup phải luôn sao lưu và khôi phục được dữ liệu thật.
+  - Mọi `tag_ids` của bài có trong `tags.json`, không lặp.
+  - Ảnh: `kind = image`, `mime` là `image/jpeg` hoặc `image/webp`, `sha256` là 64 ký tự hex chữ thường, `size` từ 0 tới 32 MiB; `width`, `height` rỗng hoặc 1–16384 (tránh chia cho 0 hay bố cục khổng lồ khi hiển thị); `position` ≥ 0; `created_at` ≥ 0; mọi `attachment_ids` của bài có trong manifest và thuộc đúng bài đó, mỗi ảnh thuộc đúng một bài, không có ảnh thừa.
 
 **Giới hạn chống zip bomb** (đếm trên số byte thật sự đọc được trong lúc giải nén, dừng ngay khi vượt, không bao giờ tin kích thước khai báo trong ZIP hay manifest, không cấp phát trước theo kích thước đó):
 
@@ -667,7 +687,7 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
 }
 ```
 
-- Mỗi backup có một khoá ngẫu nhiên riêng BK (32 B), bọc hai lần: bằng khoá sinh từ mật khẩu (salt mới) và bằng khoá sinh từ recovery key. AD khi bọc: `"pd-backup-v1|pass"` và `"pd-backup-v1|recovery"`; `ct` 48 B, `nonce` 24 B, `salt` 16 B. Header JSON có đúng 4 trường trên; trường lạ, `alg` khác `argon2id13` hoặc tham số ngoài giới hạn mục 6.1 bị từ chối trước khi chạy Argon2id. `version` khác 1: báo "file từ phiên bản app mới hơn".
+- Mỗi backup có một khoá ngẫu nhiên riêng BK (32 B), bọc hai lần: bằng khoá sinh từ mật khẩu (salt mới) và bằng khoá sinh từ recovery key. AD khi bọc: `"pd-backup-v1|pass"` và `"pd-backup-v1|recovery"`; `ct` 48 B, `nonce` 24 B, `salt` 16 B. Header JSON có đúng 4 trường trên; trường lạ, `alg` khác `argon2id13` hoặc tham số ngoài giới hạn mục 6.1 bị từ chối trước khi chạy Argon2id. `version` lớn hơn 1: báo "file từ phiên bản app mới hơn"; `version` nhỏ hơn 1 (chưa từng có): báo file hỏng.
 - Đọc hai lượt, không cần file tạm: lượt 1 (kiểm tra) giải mã toàn bộ và đối chiếu mọi thứ; lượt 2 (khôi phục) dùng lại BK, so khớp lại header với lượt 1, đẩy dữ liệu vào đích và chỉ `commit` sau `TAG_FINAL`, không có byte thừa, mọi SHA-256 khớp; lỗi bất kỳ thì `abort` (CSDL rollback).
 - Header **không** chứa số lượng bài, khoảng ngày hay tên thiết bị (tránh lộ siêu dữ liệu). Những thông tin này nằm trong `manifest.json` đã mã hoá.
 - Tên file: `PrivateDiary-YYYYMMDD-HHmm.pdbak`. Ngày giờ trong tên file là siêu dữ liệu duy nhất bị lộ; có tuỳ chọn đặt tên ngẫu nhiên.

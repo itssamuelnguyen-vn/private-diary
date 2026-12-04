@@ -12,7 +12,7 @@ internal object PackageErrors : ContainerErrors {
 
     override fun corrupted(reason: String, cause: Throwable?) = PackageException.Corrupted(reason, cause)
 
-    override fun badArchive(reason: String) = PackageException.BadArchive(reason)
+    override fun badArchive(reason: String, cause: Throwable?) = PackageException.BadArchive(reason, cause)
 
     override fun tooLarge(what: String) = PackageException.TooLarge(what)
 }
@@ -42,10 +42,13 @@ sealed class PackageException(message: String, cause: Throwable? = null) : Excep
     class Corrupted(reason: String, cause: Throwable? = null) : PackageException(reason, cause)
 
     /** A name outside SPEC 5.4, an unsafe path, a duplicate, a missing file, or a misplaced manifest. */
-    class BadArchive(reason: String) : PackageException(reason)
+    class BadArchive(reason: String, cause: Throwable? = null) : PackageException(reason, cause)
 
-    /** Over a size or count limit (zip bomb guard). */
-    class TooLarge(what: String) : PackageException("Too large: $what")
+    /**
+     * Over a size or count limit (zip bomb guard). [what] names the limit: "archive", "manifest", "items", "item" (one
+     * line), "attachment" (bytes read), "declared attachment" (size in the manifest), "attachments" (count), "files".
+     */
+    class TooLarge(val what: String) : PackageException("Too large: $what")
 
     class AttachmentMismatch(val id: String) : PackageException("Attachment does not match the manifest")
 

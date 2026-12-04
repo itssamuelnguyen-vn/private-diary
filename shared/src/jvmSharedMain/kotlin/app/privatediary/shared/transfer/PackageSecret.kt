@@ -10,8 +10,12 @@ import app.privatediary.shared.crypto.Password
  */
 sealed interface PackageSecret {
     /** The transfer password the desktop user chose for this package. */
-    class TransferPassword(val password: Password) : PackageSecret
+    class TransferPassword(val password: Password) : PackageSecret {
+        override fun toString() = "PackageSecret.TransferPassword(***)"
+    }
 
     /** The phone's own X25519 key pair (`crypto_box_seal_open`). */
-    class DeviceKey(val keyPair: BoxKeyPair) : PackageSecret
+    class DeviceKey(val keyPair: BoxKeyPair) : PackageSecret {
+        override fun toString() = "PackageSecret.DeviceKey(***)"
+    }
 }
