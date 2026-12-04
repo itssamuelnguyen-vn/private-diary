@@ -1,5 +1,6 @@
 package app.privatediary.desktop.outbox
 
+import app.privatediary.desktop.security.DesktopPasswordPolicy
 import app.privatediary.shared.crypto.KdfParams
 import app.privatediary.shared.crypto.Password
 import app.privatediary.shared.crypto.Sodium
@@ -41,8 +42,9 @@ class OutboxExporter(
 
     /**
      * Writes the Ready drafts of [store] to [target], wrapped with [transferPassword] (NFC, Argon2id with [params]
-     * and a new salt; SPEC 5.4, 6.1). Throws [OutboxException.NothingReady], EmptyTransferPassword, TargetExists,
-     * Corrupted (a damaged draft), Closed, a `PackageException` from the writer, or `IOException`.
+     * and a new salt; SPEC 5.4, 6.1); it follows the main password rule ([DesktopPasswordPolicy], at least 10
+     * characters after NFC; zxcvbn joins in 5c). Throws [OutboxException.NothingReady], TransferPasswordTooShort,
+     * TargetExists, Corrupted (a damaged draft), Closed, a `PackageException` from the writer, or `IOException`.
      */
     fun exportWithPassword(
         store: OutboxStore,
@@ -52,7 +54,7 @@ class OutboxExporter(
     ): ExportReceipt {
         val drafts = store.readyDrafts()
         val refused = when {
-            transferPassword.isEmpty() -> OutboxException.EmptyTransferPassword()
+            !DesktopPasswordPolicy.isLongEnough(transferPassword) -> OutboxException.TransferPasswordTooShort()
             drafts.isEmpty() -> OutboxException.NothingReady()
             Files.exists(target) -> OutboxException.TargetExists()
             else -> null

@@ -17,6 +17,7 @@ import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.Path
+import java.text.Normalizer
 import kotlin.io.path.deleteRecursively
 import kotlin.io.path.exists
 import kotlin.io.path.inputStream
@@ -177,12 +178,19 @@ class OutboxExportTest {
     }
 
     @Test
-    fun `an empty transfer password is refused`() {
+    fun `a transfer password shorter than 10 characters after NFC is refused`() {
         ready("x")
-        assertFailsWith<OutboxException.EmptyTransferPassword> {
-            exporter.exportWithPassword(store, target, "", TEST_KDF)
+        val nineComposed = "abcdefgh\u1EA1"
+        val nineDecomposed = Normalizer.normalize(nineComposed, Normalizer.Form.NFD)
+        assertEquals(10, nineDecomposed.length)
+        for (short in listOf("", "123456789", nineComposed, nineDecomposed)) {
+            assertFailsWith<OutboxException.TransferPasswordTooShort> {
+                exporter.exportWithPassword(store, target, short, TEST_KDF)
+            }
         }
         assertFalse(target.exists())
+        exporter.exportWithPassword(store, target, "0123456789", TEST_KDF)
+        assertTrue(target.exists())
     }
 
     @Test

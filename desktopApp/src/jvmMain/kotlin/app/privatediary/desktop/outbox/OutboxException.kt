@@ -34,7 +34,11 @@ sealed class OutboxException(message: String, cause: Throwable? = null) : Except
     /** Export: the chosen file exists; it is never overwritten. */
     class TargetExists : OutboxException("The target file exists already")
 
-    class EmptyTransferPassword : OutboxException("Empty transfer password")
+    /**
+     * Export: the transfer password is shorter than the rule for the main password (SPEC 5.4: a package travels
+     * through untrusted channels, where its password can be guessed offline without limit).
+     */
+    class TransferPasswordTooShort : OutboxException("Transfer password too short")
 
     /** "Mark as sent": the confirmation was already used, or belongs to another outbox. */
     class ConfirmationMismatch : OutboxException("This confirmation cannot be used here")
