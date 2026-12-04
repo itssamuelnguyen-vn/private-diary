@@ -36,6 +36,16 @@ class PackageItemTest {
         assertFailsWith<PackageException.InvalidItem> { read(archive(items.toList())) }
         // The writer refuses them too.
         assertFailsWith<PackageException.InvalidItem> { writePackage(MemoryPackage(items.toList()), wrap) }
+        // And so does the check the desktop outbox runs when a draft is saved (one item at a time).
+        if (items.size == 1) {
+            assertFailsWith<PackageException.InvalidItem> { PackageWriter(Sodium.primitives).checkItem(items.single()) }
+        }
+    }
+
+    @Test
+    fun `checkItem returns the item with its tags normalized as the reader keeps them`() {
+        val checked = PackageWriter(Sodium.primitives).checkItem(item(tags = listOf("  Đà Lạt ", "đà lạt", "Biển")))
+        assertEquals(listOf("Đà Lạt", "Biển"), checked.tags)
     }
 
     @Test

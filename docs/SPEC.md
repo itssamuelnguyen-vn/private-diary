@@ -1,6 +1,6 @@
 # Đặc tả dự án: App nhật ký riêng tư (Android + Desktop)
 
-Phiên bản: 2026-12-03
+Phiên bản: 2026-12-04
 
 ## 0. Cách dùng tài liệu này với Claude Code
 
@@ -134,8 +134,8 @@ private-diary/
    └─ src/jvmMain/kotlin/app/privatediary/desktop/
       ├─ Main.kt
       ├─ ui/           # Compose Desktop
-      ├─ outbox/       # OutboxStore mã hoá
-      ├─ security/     # DesktopSession, auto-lock
+      ├─ outbox/       # OutboxStore mã hoá, xuất .pdpkg
+      ├─ security/     # DesktopVault, DesktopSession, auto-lock, keyfile, thư mục dữ liệu
       └─ sync/         # SyncServer
 ```
 
@@ -433,6 +433,8 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
 3. Đặt tên máy (mặc định là tên máy tính), tên này hiện trên điện thoại khi ghép đôi.
 4. Tuỳ chọn "Nhớ mật khẩu trên tài khoản Windows này" (bọc khoá bằng Windows DPAPI). Mặc định TẮT. Khi bật phải ghi rõ: ai đăng nhập được Windows của bạn thì mở được app.
 
+**Không có recovery key trên desktop** (quyết định giai đoạn 5b): quên mật khẩu desktop là mất các bản nháp chưa gửi (nhật ký trên điện thoại không bị ảnh hưởng). Màn hình thiết lập (5c) phải cảnh báo rõ điều này trước khi tạo mật khẩu. Ở 5b, lõi chỉ kiểm độ dài tối thiểu 10 ký tự (đếm sau NFC); điểm zxcvbn ≥ 3 thêm ở 5c cùng màn hình thiết lập (`zxcvbn4j` đã có trong mục 2.2 cho desktop).
+
 ### 5.2 Giao diện và trình soạn thảo
 
 - Bố cục 2 cột: trái là danh sách outbox, phải là trình soạn thảo.
@@ -449,10 +451,16 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
 | Sẵn sàng | Sẽ gửi ở lần đồng bộ tới, vẫn sửa được | Đã gửi (khi điện thoại xác nhận ACK) |
 | Đã gửi | Điện thoại đã lưu vào CSDL | Bị huỷ ngay sau ACK (crypto-shredding) |
 
-- Mỗi bản nháp là một file `outbox/<item_id>.bin` (nội dung + ảnh) mã hoá bằng khoá riêng của bản nháp đó.
+- Mỗi bản nháp là một file `outbox/<item_id>.bin` (nội dung) mã hoá bằng khoá riêng 32 B của bản nháp đó. Mỗi ảnh của bản nháp là một file riêng `outbox/<item_id>.<att_id>.bin`, mã hoá bằng **cùng khoá** đó (quyết định 5b: một bản nháp 20 ảnh không phải nằm trọn trong RAM). Mất khoá là mọi file của bản nháp đều không đọc được nữa. Định dạng ở mục 6.5.
 - Khoá của từng bản nháp nằm trong `outbox/index.bin`, file này mã hoá bằng DEK desktop.
-- **Huỷ bản nháp** = xoá khoá của nó khỏi `index.bin` (ghi lại file theo kiểu ghi file mới rồi đổi tên, atomic), sau đó xoá file `.bin`. Trên ổ SSD không thể ghi đè đáng tin cậy, nên bảo đảm nhờ việc khoá đã mất.
+- Trên đĩa chỉ lưu hai trạng thái Nháp và Sẵn sàng (trong `index.bin`). "Đã gửi" không được lưu: đánh dấu đã gửi là huỷ ngay.
+- **Huỷ bản nháp** = xoá khoá của nó khỏi `index.bin` (ghi `index.bin.tmp` → fsync → đổi tên đè lên `index.bin`, atomic) và xoá khoá khỏi RAM, sau đó xoá các file `.bin`. Trên ổ SSD không thể ghi đè đáng tin cậy, nên bảo đảm nhờ việc khoá đã mất. `index.bin` **không** có bản `.prev` (khác keyfile): một `.prev` sẽ giữ lại khoá của bản nháp vừa huỷ.
+- Thứ tự ghi, để tắt máy đột ngột ở bất kỳ bước nào cũng không mất bản nháp đã lưu (mỗi lần ghi đều atomic): tạo bản nháp = file bản nháp rồi `index.bin`; huỷ = `index.bin` rồi các file; thêm ảnh = file ảnh rồi file bản nháp; bỏ ảnh = file bản nháp rồi file ảnh. Lần mở sau xoá file `.tmp`, file không còn khoá trong `index.bin` và file ảnh mà bản nháp không liệt kê. Bản nháp còn khoá nhưng file hỏng hoặc mất thì hiện là "bị hỏng" và chỉ huỷ được.
+- Khi lưu, bản nháp được kiểm bằng đúng luật item của `.pdpkg` (`PackageWriter.checkItem`, mục 5.4), nên không lưu được bản nháp mà điện thoại sẽ từ chối. Giới hạn: 10 000 bản nháp; mỗi bản nháp 20 ảnh (JPEG/WebP, mỗi ảnh tối đa 32 MiB, cạnh 1–16384 px) và JSON tối đa 16 MiB.
 - `item_id` chính là `entries.id` trên điện thoại, nên gửi lại nhiều lần vẫn an toàn.
+- **Giới hạn đã biết:** trên SSD, các bản cũ của `index.bin` (trước lần huỷ) có thể còn trong các khối chưa bị ghi đè. Chúng vẫn chứa khoá của bản nháp đã huỷ, mã hoá bằng DEK_desktop: người vừa khôi phục được dữ liệu cũ của SSD vừa biết mật khẩu desktop thì đọc được bản nháp đã huỷ. Giảm thiểu: BitLocker / Device Encryption (mục 9.2).
+- **Giới hạn đã biết (đến 5c):** trên Windows, đổi tên file là atomic nhưng chưa chắc bền khi mất điện (không fsync được thư mục; `Files.move` không dùng `MOVEFILE_WRITE_THROUGH`). Mất điện ngay sau khi huỷ bản nháp có thể đưa `index.bin` cũ (còn khoá) quay lại. 5c đổi bước đổi tên sang `MoveFileExW(MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)` (review 5b #4).
+- **Giới hạn đã biết:** file bản nháp không gắn với một số phiên bản trong `index.bin`, nên người **ghi** được thư mục dữ liệu có thể đặt lại một bản cũ của chính file đó (rollback không bị phát hiện). Người đó vốn cũng xoá được file. Chặn hẳn cần đổi định dạng (`revision` trong `index.bin` và trong AD), để phiên bản định dạng sau (review 5b #9).
 
 ### 5.4 Gửi bằng file (dự phòng, không cần mạng)
 
@@ -461,6 +469,7 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
 - **Đã ghép đôi:** gói mã hoá tới khoá công khai X25519 của điện thoại (`crypto_box_seal` bọc khoá của gói), nên chỉ đúng điện thoại đó mở được, không cần gõ mật khẩu.
 - File chuyển qua kênh nào cũng được (USB, Google Drive, Telegram), vì đã mã hoá đầu-cuối.
 - Điện thoại nhập gói → hiện danh sách bài để xác nhận → lưu. Danh sách xác nhận lấy từ lượt 1 (`verify`): mỗi item một dòng (`item_id`, `entry_date`, tiêu đề cắt còn 80 ký tự, số tag, số ảnh), giữ trong RAM và chỉ trả về sau `TAG_FINAL`, không byte thừa và mọi kiểm tra đạt; gói hỏng không lộ dòng nào. Lượt 2 (`read`, ghi vào CSDL) chỉ chạy sau khi người dùng bấm xác nhận, và phải đọc đúng nội dung lượt 1 đã thấy: lượt 1 giữ SHA-256 của `manifest.json` và của từng dòng `items.jsonl`, lượt 2 so từng cái, khác thì từ chối và `abort` (bên gửi biết PK nên tạo được luồng thứ hai dưới cùng header; file trên Drive có thể bị thay giữa hai lượt). Tối đa 10 000 item mỗi gói (cận bộ nhớ của danh sách), writer cũng từ chối gói lớn hơn. Khác với đồng bộ LAN, laptop không nhận được ACK, nên người dùng tự bấm "Đánh dấu đã gửi" trên laptop (có hỏi xác nhận).
+- **Xuất trên desktop (giai đoạn 5b).** Chỉ kiểu mật khẩu chuyển giao; kiểu tới điện thoại đã ghép đôi làm ở giai đoạn 6. Gói gồm mọi bài Sẵn sàng, Argon2id với tham số desktop (256 MiB, ops 3). Mật khẩu chuyển giao theo **cùng luật với mật khẩu chính** (mục 4.1, 5.1): ở 5b, tối thiểu 10 ký tự đếm sau chuẩn hoá NFC; 5c thêm điểm zxcvbn ≥ 3 ở màn hình xuất gói. Lý do: gói đi qua kênh không tin cậy (USB, Google Drive, Telegram), ai lấy được file đều dò mật khẩu ngoại tuyến không giới hạn, không có bộ đếm sai nào chặn được; Argon2id chỉ làm chậm mỗi lần thử, nên độ mạnh mật khẩu là hàng rào chính. Gói được ghi vào `<tên>.part` (tạo mới; đã có file `.part` thì từ chối như file đích đã có), fsync rồi đổi tên; không bao giờ ghi đè file đã có; lỗi giữa chừng thì xoá `.part`. Ảnh được giải mã từng cái một trong RAM và xoá ngay sau khi writer đọc xong. Mỗi lần xuất trả về một biên nhận (`item_id` và số phiên bản `revision` của từng bài; `revision` tăng mỗi lần sửa nội dung hoặc ảnh). "Đánh dấu đã gửi" có hai bước: bước hỏi liệt kê bài sẽ huỷ, bài đã sửa hoặc chuyển về Nháp sau khi xuất (được giữ lại) và bài không còn nữa; bước xác nhận chỉ dùng được một lần, chỉ trên đúng outbox đó, và chỉ huỷ bài vẫn Sẵn sàng với đúng `revision` đã xuất (kiểm lại ngay lúc huỷ), nên chữ viết thêm sau khi xuất không bao giờ mất. File gói vẫn chứa mọi bài đã huỷ, chỉ được bảo vệ bằng mật khẩu chuyển giao, nên bước hỏi cũng cho biết file vừa xuất còn nằm nguyên chỗ cũ và chưa đổi (cùng kích thước và thời điểm sửa) hay không; nếu còn, người dùng có thể chọn xoá luôn file đó khi xác nhận (kiểm lại ngay lúc xoá; file đã bị chuyển đi hay thay thế thì không bao giờ bị xoá). Bản đã chép sang USB, Drive hay máy khác thì người dùng tự xoá.
 - Định dạng `.pdpkg` giống `.pdbak` (mục 7.2), chỉ khác `magic` là `PDPK` và trường `wrap`.
 
 **Định dạng `.pdpkg` (giai đoạn 5a).** Cùng lớp vỏ với `.pdbak`: `magic "PDPK"` | `version` u16 = 1 | `hdr_len` u32 | header JSON (tối đa 64 KiB, kiểm trước khi đọc) | secretstream header | các chunk 64 KiB, chunk cuối `TAG_FINAL`, không byte thừa sau đó. Toàn bộ phần đầu (magic, version, hdr_len, header JSON, gồm cả `wrap`) là AD của chunk đầu tiên. Mỗi gói có một khoá ngẫu nhiên PK 32 B, bọc theo đúng một trong hai cách:
@@ -488,8 +497,12 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
 
 ### 5.5 Lưu trữ và bảo vệ trên Windows
 
-- Thư mục dữ liệu: `%LOCALAPPDATA%\PrivateDiary\` (không dùng Roaming, Documents hay Desktop). Nếu đường dẫn nằm trong thư mục OneDrive (do Known Folder Move), hiện cảnh báo và không chạy tiếp cho đến khi người dùng xác nhận.
+- Thư mục dữ liệu: `%LOCALAPPDATA%\PrivateDiary\` (không dùng Roaming, Documents hay Desktop). Nếu đường dẫn nằm trong thư mục OneDrive (do Known Folder Move), hiện cảnh báo và không chạy tiếp cho đến khi người dùng xác nhận. Phát hiện qua biến môi trường `OneDrive`, `OneDriveConsumer`, `OneDriveCommercial` (so không phân biệt hoa thường, cả theo đường dẫn thật qua liên kết). Câu trả lời không được lưu: mỗi lần mở app đều kiểm lại (trường hợp hiếm).
+- Mỗi thư mục dữ liệu chỉ có một tiến trình app chạy: khoá độc quyền `instance.lock` bằng `FileChannel.tryLock`, hệ điều hành tự nhả khi app thoát hoặc crash. Hai cửa sổ app không bao giờ cùng ghi `index.bin`. Lõi bắt buộc điều này: `DesktopVault` (lối vào duy nhất tới keyfile và outbox) chỉ nhận một `InstanceLock` đang giữ, không nhận đường dẫn trần, và từ chối mọi thao tác khi khoá đã nhả.
 - Tự khoá sau 5 phút không thao tác, khi khoá màn hình Windows (`Win+L`), và khi máy ngủ. Khi khoá: lưu bản nháp, xoá khoá khỏi RAM, xoá nội dung trên màn hình.
+  - Thời gian rảnh đo bằng đồng hồ đơn điệu (`System.nanoTime`), tính từ lần thao tác cuối hoặc lúc mở khoá, không bao giờ bằng giờ hệ thống.
+  - Thứ tự khoá như Android (mục 6.6): chuyển Locked ngay trên luồng gọi và chạy listener (giao diện xoá màn hình); trên luồng dọn dẹp: lưu bản nháp (tối đa 2 giây) → đóng outbox (xoá khoá của mọi bản nháp và khoá bí mật X25519) → xoá DEK. Bước lưu quá hạn vẫn chạy tiếp nhưng gặp outbox đã đóng; một bước lỗi không chặn việc xoá khoá. Mở khoá lại ngay: chờ việc dọn dẹp của lần khoá trước xong (outbox cũ đã đóng) rồi mới mở outbox, để không bao giờ có hai outbox cùng ghi một thư mục; mở khoá khi đang mở bị từ chối trước mọi bước đọc keyfile, đếm lần thử hay dẫn xuất khoá. Có bộ đếm "lần khoá" như Android: máy ngủ đúng lúc Argon2id đang chạy thì app vẫn ở trạng thái khoá.
+  - Sự kiện khoá phiên Windows và ngủ đến qua interface `SystemEventSource`; phần nối với Windows (JNA: `WTSRegisterSessionNotification`, `PBT_APMSUSPEND`) làm ở 5c.
 - Chặn chụp/quay màn hình bằng `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` qua JNA.
 - Nội dung copy từ app được đánh dấu để không vào lịch sử clipboard (`Win+V`) và clipboard đám mây, và bị xoá khỏi clipboard sau 60 giây (chi tiết mục 9.2).
 - Không ghi log nội dung; file log (nếu có) chỉ chứa mã lỗi và trạng thái.
@@ -590,6 +603,33 @@ DEK_desktop mã hoá outbox/index.bin, chứa:
    ├─ khoá bí mật X25519 của máy desktop
    └─ danh sách điện thoại đã ghép đôi (tên, khoá công khai)
 ```
+
+**Định dạng và quy tắc (giai đoạn 5b).**
+
+- `desktop_keyfile.json` (v1), ở gốc thư mục dữ liệu:
+
+  ```json
+  { "v": 1, "kdf": { "alg": "argon2id13", "ops": 3, "mem": 268435456 },
+    "pass": { "salt": "<b64>", "nonce": "<b64>", "ct": "<b64>" },
+    "dpapi": null }
+  ```
+
+  AD khi bọc: `"pd-desktop-keywrap-v1|pass"` (khác AD của Android, nên mục bọc của app này không mở được ở app kia). Kích thước, giới hạn tham số và cách kiểm như mục 6.1/6.2; trường lạ hoặc thiếu bị từ chối. `dpapi` thuộc định dạng v1 nhưng luôn `null` cho tới 5c; 5c định nghĩa nội dung của nó mà không đổi số phiên bản. Ghi atomic và quy tắc `.prev` giống hệt `keyfile.json` (mục 6.2), dùng chung code `GuardedFileStore` trong `shared`. Đổi mật khẩu: nhập mật khẩu cũ (tính vào bộ đếm), salt mới, DEK và outbox giữ nguyên.
+- **Không có recovery key trên desktop** (mục 5.1).
+- Bộ đếm sai mật khẩu `attempts.json` (`{"failures":N}`, không chứa bí mật): cùng số với mục 4.2 (5 lần → 30 giây, gấp đôi, tối đa 1 giờ); tăng và ghi atomic xuống đĩa **trước** khi chạy Argon2id; chỉ reset khi mở khoá thành công. Tính vào bộ đếm: mật khẩu ở màn hình khoá, mật khẩu cũ khi đổi mật khẩu, mật khẩu nhập lại khi tạo outbox trống. Desktop không có đồng hồ vừa đơn điệu vừa sống qua lần khởi động lại, nên mỗi lần mở app thời gian khoá được tính lại đủ từ đầu (chỉ làm khoá lâu hơn). File hỏng được coi là đang bị khoá (5 lần sai), không bao giờ về 0. Thiết lập lần đầu ghi `{"failures":0}` **trước** keyfile, nên khi đã có keyfile mà thiếu file bộ đếm (bị xoá) cũng coi là đang bị khoá. Bộ đếm chỉ làm chậm việc dò qua giao diện; người sửa được thư mục dữ liệu vẫn chép được keyfile ra dò ngoại tuyến.
+- `outbox/index.bin` (v1): `"PDIX"` | version u16 big-endian = 1 | nonce 24 B | XChaCha20-Poly1305 với DEK_desktop, AD = 6 byte đầu + `"|pd-outbox-index-v1"`. Bản rõ: u32 big-endian độ dài JSON | JSON không chứa bí mật (`device_id`, `device_name`, `public_key`, `items [{item_id, state}]`, `peers []`) | khoá bí mật X25519 32 B | khoá 32 B của từng bản nháp theo thứ tự trong JSON. Khoá luôn nằm trong mảng byte, không bao giờ trong `String`; bộ đệm bản rõ được xoá trên mọi đường. `peers` thuộc v1 nhưng luôn rỗng cho tới giai đoạn 6. Tối đa 16 MiB.
+- `outbox/<item_id>.bin` (v1): `"PDOI"` | version u8 = 1 | secretstream (chunk 64 KiB, `TAG_FINAL`, không byte thừa) của JSON bản nháp; AD chunk đầu `"PDOI|1|<item_id>"`.
+- `outbox/<item_id>.<att_id>.bin` (v1): `"PDOA"` | version u8 = 1 | secretstream của ảnh; AD chunk đầu `"PDOA|1|<item_id>|<att_id>"`. ID trong AD ngăn mở một file như của bản nháp khác hay ảnh khác.
+- Danh tính thiết bị: `device_id` UUIDv7, tên máy (mặc định `COMPUTERNAME`; cắt khoảng trắng hai đầu, 1–64 ký tự sau NFC, không có ký tự vô hình, như tên tag), cặp khoá X25519 sinh bằng `crypto_box_keypair`.
+- Golden file: `desktopApp/src/jvmTest/resources/fixtures/desktop-v1/` (keyfile, `index.bin`, một bản nháp, một ảnh; tham số KDF tối thiểu; mật khẩu là fixture công khai ghi trong test). Lệnh sinh lại không bao giờ ghi đè.
+- Thiết lập lần đầu: ghi keyfile rồi tạo outbox (như mục 4.1 bước 7). Bảng kiểm tra lúc khởi động (keyfile, kể cả `.prev` × outbox):
+
+| Keyfile | Outbox | Hành vi |
+|---|---|---|
+| Có | Có | Màn hình khoá. |
+| Không | Không | Thiết lập lần đầu. |
+| Không | Có | "Không tìm thấy khoá": outbox không bao giờ mở được nữa; chỉ xoá khi người dùng xác nhận. Hàm xoá từ chối chạy nếu còn keyfile. |
+| Có | Không | Màn hình khoá; sau khi mở khoá hỏi "Tạo outbox trống" (danh tính mới, phải ghép đôi lại). Outbox đọc được, hoặc từ bản app mới hơn, không bao giờ bị thay. |
 
 ### 6.6 Phiên làm việc và vệ sinh bộ nhớ
 
@@ -964,7 +1004,10 @@ Dự án chia thành 8 giai đoạn (0–7). Mỗi giai đoạn có sản phẩm
 - Xuất `.pdpkg` bằng mật khẩu chuyển giao; điện thoại nhập được (cả hai flavor).
 - Đóng gói ra file `.msi` cài được trên Windows 11.
 - Thử tên hiển thị "Nhật Ký" (có dấu) cho bộ cài và shortcut; nếu WiX lỗi thì dùng `NhatKy`.
-- **Đã làm sớm (5a, 2026-12-04):** định dạng `.pdpkg` trong module `shared` (JVM thuần): mô hình `OutboxItem` trong `shared/model`, writer/reader hai lượt dùng chung lớp vỏ với `.pdbak` (tách ra `shared/container`; định dạng `.pdbak` không đổi, golden `backup-v1.pdbak` vẫn đọc được), hai cách bọc khoá (mật khẩu chuyển giao và `crypto_box_seal` tới điện thoại đã ghép đôi), kiểm tra bài và tag, golden file `pdpkg-v1-pass.pdpkg` và `pdpkg-v1-device.pdpkg` (mục 5.4). **Còn lại cho 5b:** app desktop (thiết lập, soạn thảo, outbox mã hoá, xuất gói), phần nhập trên Android (chọn file, xem trước danh sách, ghi Room trong một transaction, `origin = 'desktop'`), giao diện, đóng gói `.msi`.
+- **Đã làm (5b, 2026-12-04): lõi app desktop, chưa có giao diện**, test hết trên JVM: thư mục dữ liệu và cảnh báo OneDrive (logic), khoá một tiến trình, `desktop_keyfile.json` và bộ đếm sai mật khẩu, danh tính thiết bị, `OutboxStore` mã hoá (crypto-shredding, chịu được tắt đột ngột), `DesktopSession` và tự khoá (rảnh 5 phút, interface sự kiện Win+L và ngủ), xuất `.pdpkg` bằng mật khẩu chuyển giao và "Đánh dấu đã gửi" hai bước (mục 5.3–5.5, 6.5).
+- **Còn lại cho 5c:** giao diện Compose Desktop (thiết lập kèm cảnh báo không có recovery key và cảnh báo OneDrive, soạn thảo, tự lưu, danh sách outbox, xuất gói); phần nối Windows qua JNA (`WTSRegisterSessionNotification`, sự kiện ngủ, `WDA_EXCLUDEFROMCAPTURE`, clipboard mục 9.2; cần hỏi trước khi thêm `jna-platform`); DPAPI (nội dung mục `dpapi`); điểm zxcvbn (mật khẩu chính và mật khẩu chuyển giao ở màn hình xuất gói, mục 5.4); xử lý ảnh (xoay, thu nhỏ, bỏ EXIF); đóng gói `.msi`; tắt `hs_err`, heap dump và core dump của JVM trong bản đóng gói (mục 9.2: không có file crash chứa nội dung). Từ review 5b (`docs/reviews/phase-5b.md`): đổi tên file bền trên Windows qua `MoveFileExW` + `MOVEFILE_WRITE_THROUGH` cho outbox, bộ đếm và keyfile desktop (#4; cần JNA, và phần keyfile đụng `GuardedFileStore` dùng chung với Android: hỏi chủ repo trước); quyết định `dpapi` khác `null` sẽ được bản app cũ hơn đọc thế nào, và không bao giờ đổi tên `.prev` đè lên keyfile từ bản app mới hơn (#6; cũng đụng `GuardedFileStore`); kiểm độ dài mật khẩu trên byte của `Password` thay vì tạo thêm `String` NFC (#7b; cần API mới trong `shared`).
+- **5d (giai đoạn con riêng): nhập `.pdpkg` trên Android** (chọn file, xem trước danh sách, ghi Room trong một transaction, `origin = 'desktop'`, chỉ thêm mới, khớp tag bằng `TagNames.key`; mục 5.4). Cần điện thoại thật. Thứ tự: chạy hết `docs/PENDING-DEVICE.md` trên điện thoại → giai đoạn 4b → 5d.
+- **Đã làm sớm (5a, 2026-12-04):** định dạng `.pdpkg` trong module `shared` (JVM thuần): mô hình `OutboxItem` trong `shared/model`, writer/reader hai lượt dùng chung lớp vỏ với `.pdbak` (tách ra `shared/container`; định dạng `.pdbak` không đổi, golden `backup-v1.pdbak` vẫn đọc được), hai cách bọc khoá (mật khẩu chuyển giao và `crypto_box_seal` tới điện thoại đã ghép đôi), kiểm tra bài và tag, golden file `pdpkg-v1-pass.pdpkg` và `pdpkg-v1-device.pdpkg` (mục 5.4). **Còn lại cho 5b:** app desktop (thiết lập, soạn thảo, outbox mã hoá, xuất gói), phần nhập trên Android (chọn file, xem trước danh sách, ghi Room trong một transaction, `origin = 'desktop'`; chuyển sang 5d), giao diện, đóng gói `.msi`.
 
 **Giai đoạn 6**
 
