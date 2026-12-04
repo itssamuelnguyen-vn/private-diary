@@ -1,5 +1,6 @@
 package app.privatediary.shared.backup
 
+import app.privatediary.shared.container.ArchiveSource
 import app.privatediary.shared.container.ContainerCodec
 import app.privatediary.shared.container.ContainerFormat
 import app.privatediary.shared.container.DecryptingInputStream
@@ -15,7 +16,6 @@ import app.privatediary.shared.model.BackupAttachmentInfo
 import app.privatediary.shared.model.BackupManifest
 import java.io.ByteArrayInputStream
 import java.io.InputStream
-import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
@@ -78,17 +78,16 @@ class BackupReader(
         createdAt: Long,
         sink: BackupSink?,
     ): BackupSummary {
-        val plain = DecryptingInputStream(input, bk, ad, sodium, BackupErrors)
+        val source = ArchiveSource(input)
+        val plain = DecryptingInputStream(source, bk, ad, sodium, BackupErrors)
         try {
             val state = ArchiveState(sink)
             val zip = ZipInputStream(plain)
-            while (true) {
-                val entry = try {
-                    zip.nextEntry
-                } catch (e: ZipException) {
-                    throw BackupException.BadArchive("Malformed archive", e)
-                } ?: break
-                state.onFile(entry.name, zip)
+            source.zipErrorsAsBadArchive(BackupErrors) {
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    state.onFile(entry.name, zip)
+                }
             }
             state.finish()
             // The rest (the ZIP central directory) must also authenticate, up to TAG_FINAL and the end of the file.

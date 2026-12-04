@@ -1,5 +1,7 @@
 package app.privatediary.shared.transfer
 
+import app.privatediary.shared.backup.BrokenZip
+import app.privatediary.shared.backup.FailingInput
 import app.privatediary.shared.backup.uuid
 import app.privatediary.shared.backup.zipOf
 import app.privatediary.shared.crypto.Sodium
@@ -11,6 +13,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertIs
+import kotlin.test.assertSame
 
 /** SPEC 5.4, 7.1: only the listed names, no unsafe path, no duplicate, zip bomb limits, attachment hashes. */
 class PackageZipTest {
@@ -189,6 +193,49 @@ class PackageZipTest {
             val e = assertFailsWith<PackageException.BadArchive> { verify(zipOf(*files.toTypedArray())) }
             assertNotNull(e.cause)
         }
+    }
+
+    /** A valid package with one compressible attachment, then damaged by [damage]. */
+    private fun damagedAttachment(damage: (ByteArray, String) -> ByteArray): ByteArray {
+        val data = "PUBLIC FIXTURE: compressible image bytes ".repeat(2_000).encodeToByteArray()
+        val owner = item()
+        val info = attachmentInfo(owner.itemId, data)
+        val name = "attachments/${info.id}"
+        val zip = zipOf(
+            "manifest.json" to manifestBytes(info, items = 1),
+            "items.jsonl" to itemsBytes(owner.copy(attachmentIds = listOf(info.id))),
+            name to data,
+        )
+        return damage(zip, name)
+    }
+
+    @Test
+    fun `reports bad deflate data inside an entry as a bad archive`() {
+        val e = assertFailsWith<PackageException.BadArchive> { verify(damagedAttachment(BrokenZip::badDeflate)) }
+        assertIs<java.util.zip.ZipException>(e.cause)
+    }
+
+    @Test
+    fun `reports a wrong entry CRC as a bad archive`() {
+        val e = assertFailsWith<PackageException.BadArchive> { verify(damagedAttachment(BrokenZip::badCrc)) }
+        assertIs<java.util.zip.ZipException>(e.cause)
+    }
+
+    @Test
+    fun `reports an archive cut inside an entry as a bad archive`() {
+        val e = assertFailsWith<PackageException.BadArchive> { verify(damagedAttachment(BrokenZip::cutInside)) }
+        assertIs<java.io.EOFException>(e.cause)
+    }
+
+    @Test
+    fun `passes a read error of the source through unchanged`() {
+        // Regression guard: the source's own I/O errors must reach the caller unchanged (not "bad archive").
+        val file = encryptPackagePayload(zipOf(*base.toTypedArray()), wrap)
+        val error = java.io.IOException("disk")
+        val thrown = assertFailsWith<java.io.IOException> {
+            PackageReader().verify(FailingInput(file, file.size - 20, error), passwordSecret(pw))
+        }
+        assertSame(error, thrown)
     }
 
     /** [size] zero bytes, generated as they are read (never held whole). */

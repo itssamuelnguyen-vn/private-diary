@@ -1,5 +1,6 @@
 package app.privatediary.shared.transfer
 
+import app.privatediary.shared.container.ArchiveSource
 import app.privatediary.shared.container.ContainerCodec
 import app.privatediary.shared.container.ContainerFormat
 import app.privatediary.shared.container.ContainerPrefix
@@ -17,7 +18,6 @@ import app.privatediary.shared.model.OutboxItem
 import app.privatediary.shared.model.PackageManifest
 import java.io.ByteArrayInputStream
 import java.io.InputStream
-import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
@@ -48,7 +48,8 @@ class PackageReader(
     /**
      * First pass over the whole of [input]: unwraps PK with [secret] and checks everything; calls no sink. Throws
      * [PackageException] (WrongSecretKind, WrongPassword, NotForThisDevice, Corrupted, BadArchive, TooLarge,
-     * ManifestMismatch, AttachmentMismatch, InvalidItem, and the header errors of [wrapMethod]). Security: the
+     * ManifestMismatch, AttachmentMismatch, InvalidItem, and the header errors of [wrapMethod]); a damaged ZIP inside
+     * the stream is BadArchive. Only a read error of [input] itself escapes as `IOException`. Security: the
      * returned [VerifiedPackage.key] holds PK; close it after [read].
      */
     fun verify(input: InputStream, secret: PackageSecret): VerifiedPackage {
@@ -87,17 +88,16 @@ class PackageReader(
         ContainerCodec.readPrefix(input, ContainerFormat.PDPKG, limits.maxHeaderBytes, PackageErrors)
 
     private fun readArchive(input: InputStream, pk: ByteArray, ad: ByteArray, sink: PackageSink?): PackageSummary {
-        val plain = DecryptingInputStream(input, pk, ad, sodium, PackageErrors)
+        val source = ArchiveSource(input)
+        val plain = DecryptingInputStream(source, pk, ad, sodium, PackageErrors)
         try {
             val state = ArchiveState(sink)
             val zip = ZipInputStream(plain)
-            while (true) {
-                val entry = try {
-                    zip.nextEntry
-                } catch (e: ZipException) {
-                    throw PackageException.BadArchive("Malformed archive", e)
-                } ?: break
-                state.onFile(entry.name, zip)
+            source.zipErrorsAsBadArchive(PackageErrors) {
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    state.onFile(entry.name, zip)
+                }
             }
             state.finish()
             // The rest (the ZIP central directory) must also authenticate, up to TAG_FINAL and the end of the file.

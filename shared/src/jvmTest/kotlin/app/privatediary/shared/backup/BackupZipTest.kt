@@ -11,6 +11,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertIs
+import kotlin.test.assertSame
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -134,6 +136,47 @@ class BackupZipTest {
             val e = assertFailsWith<BackupException.BadArchive>(name) { verify(zipOf(*files.toTypedArray())) }
             assertNotNull(e.cause, name)
         }
+    }
+
+    /** A valid archive with one compressible attachment, then damaged by [damage]. */
+    private fun damagedAttachment(damage: (ByteArray, String) -> ByteArray): ByteArray {
+        val data = "PUBLIC FIXTURE: compressible image bytes ".repeat(2_000).encodeToByteArray()
+        val info = attachment(uuid(), data)
+        val name = "attachments/${info.id}"
+        val files = listOf("manifest.json" to manifest(info)) + base.drop(1) + (name to data)
+        return damage(zipOf(*files.toTypedArray()), name)
+    }
+
+    @Test
+    fun badDeflateDataInsideAnEntryIsABadArchive() {
+        val e = assertFailsWith<BackupException.BadArchive> { verify(damagedAttachment(BrokenZip::badDeflate)) }
+        assertIs<java.util.zip.ZipException>(e.cause)
+    }
+
+    @Test
+    fun aWrongEntryCrcIsABadArchive() {
+        val e = assertFailsWith<BackupException.BadArchive> { verify(damagedAttachment(BrokenZip::badCrc)) }
+        assertIs<java.util.zip.ZipException>(e.cause)
+    }
+
+    @Test
+    fun anArchiveCutInsideAnEntryIsABadArchive() {
+        val e = assertFailsWith<BackupException.BadArchive> { verify(damagedAttachment(BrokenZip::cutInside)) }
+        assertIs<java.io.EOFException>(e.cause)
+    }
+
+    @Test
+    fun aReadErrorOfTheSourceIsNotReportedAsABadArchive() {
+        // Regression guard: the source's own I/O errors must reach the caller unchanged (not "bad archive").
+        val file = encryptPayload(zipOf(*base.toTypedArray()), keys)
+        val error = java.io.IOException("disk")
+        val thrown = assertFailsWith<java.io.IOException> {
+            BackupReader().verify(
+                FailingInput(file, file.size - 20, error),
+                BackupSecret.WithPassword(Password.fromChars(pw)),
+            )
+        }
+        assertSame(error, thrown)
     }
 
     private fun longLine() = ("{" + "x".repeat(5_000) + "}").encodeToByteArray() + byteArrayOf('\n'.code.toByte())
