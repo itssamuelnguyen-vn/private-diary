@@ -73,7 +73,7 @@ class RecoveryInputInstrumentedTest {
     }
 
     @Test
-    fun everyAllowedSpellingOfTheKeyUnlocks() = runBlocking {
+    fun everyAllowedSpellingOfTheKeyUnlocks() = runBlocking<Unit> {
         val installed = TestApp.installKeyfile()
         val unlock = interactor(CountingCrypto())
         for (typed in variants(installed.recoveryKey)) {
@@ -101,7 +101,7 @@ class RecoveryInputInstrumentedTest {
     }
 
     @Test
-    fun wellFormedKeyOfAnotherDiaryIsWrongKeyAndNotCounted() = runBlocking {
+    fun wellFormedKeyOfAnotherDiaryIsWrongKeyAndNotCounted() = runBlocking<Unit> {
         TestApp.installKeyfile()
         val other = KeyfileService().create(Password.fromChars(TestApp.randomPassword()), TestApp.FAST_KDF)
         val otherKey = other.recoveryKey.toDisplayString()
@@ -117,7 +117,7 @@ class RecoveryInputInstrumentedTest {
     }
 
     @Test
-    fun lockDuringTheRecoveryUnlockKeepsTheAppLocked() = runBlocking {
+    fun lockDuringTheRecoveryUnlockKeepsTheAppLocked() = runBlocking<Unit> {
         // Finding 3: screen off while the recovery key is being checked.
         val installed = TestApp.installKeyfile()
         val newPassword = TestApp.randomPassword()

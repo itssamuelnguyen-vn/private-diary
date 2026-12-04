@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
+import app.privatediary.data.DatabaseHolder
 import app.privatediary.domain.KeyCrypto
 import app.privatediary.domain.SodiumKeyCrypto
 import app.privatediary.security.FailedAttempts
@@ -37,10 +38,16 @@ object TestApp {
 
     /** No keyfile, no failed attempts, session locked, fast KDF. Call before launching MainActivity. */
     fun reset() {
-        get<SessionManager>().lock()
+        val session = get<SessionManager>()
+        session.lock()
+        // The database closes in the lock cleanup: wait for it, then delete it with the keyfile. Otherwise the next
+        // test's new DEK meets the previous test's database ("file is not a database").
+        check(session.awaitCleanup(10_000)) { "lock cleanup did not finish" }
         for (name in listOf("keyfile.json", "keyfile.json.prev", "keyfile.json.tmp")) {
             File(context.noBackupFilesDir, name).delete()
         }
+        context.deleteDatabase(DatabaseHolder.FILE_NAME)
+        File(context.noBackupFilesDir, "att").deleteRecursively()
         runBlocking { get<FailedAttempts>().onSuccess() }
         loadKoinModules(
             module {
@@ -59,13 +66,24 @@ object TestApp {
 
     class Installed(val password: String, val recoveryKey: String, val dek: ByteArray)
 
-    /** Writes a keyfile directly, as onboarding would, without going through the UI. */
-    fun installKeyfile(): Installed {
+    /**
+     * Writes a keyfile directly, as onboarding would, without going through the UI. Like onboarding (SPEC 4.1), it
+     * also creates the empty database with the new DEK, unless [withDatabase] is false (the "database missing"
+     * case). Leaves the session locked. Call off the main thread.
+     */
+    fun installKeyfile(withDatabase: Boolean = true): Installed {
         val password = randomPassword()
         val created = Password.fromChars(password).use { KeyfileService().create(it, FAST_KDF) }
         KeyfileStore(context.noBackupFilesDir).write(created.keyfile)
         val display = created.recoveryKey.toDisplayString()
         created.recoveryKey.close()
+        if (withDatabase) {
+            val session = get<SessionManager>()
+            check(session.open(created.dek.copyOf(), session.lockGeneration()))
+            get<DatabaseHolder>().createEmpty()
+            session.lock()
+            check(session.awaitCleanup(10_000)) { "lock cleanup did not finish" }
+        }
         return Installed(password, display, created.dek)
     }
 

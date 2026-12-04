@@ -36,6 +36,17 @@ object UiTags {
     const val BIO_REAUTH_SUBMIT = "bio_reauth_submit"
     const val ONBOARDING_ERROR = "onboarding_error"
 
+    // Startup checks (SPEC 4.1, 6.2): keyfile missing next to a database, database missing next to a keyfile.
+    const val KEY_MISSING = "key_missing"
+    const val KEY_MISSING_RESTORE = "key_missing_restore"
+    const val KEY_MISSING_CONFIRM = "key_missing_confirm"
+    const val KEY_MISSING_WIPE = "key_missing_wipe"
+    const val KEY_MISSING_ERROR = "key_missing_error"
+    const val DB_MISSING = "db_missing"
+    const val DB_MISSING_CREATE = "db_missing_create"
+    const val DB_MISSING_LOCK = "db_missing_lock"
+    const val DB_MISSING_ERROR = "db_missing_error"
+
     const val RECOVERY_INPUT = "recovery_input"
     const val RECOVERY_SUBMIT = "recovery_submit"
     const val RECOVERY_ERROR = "recovery_error"

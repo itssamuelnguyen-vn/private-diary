@@ -18,7 +18,8 @@ import app.privatediary.security.SessionManager
  */
 private fun NavDestination.isPublic() =
     hasRoute(Intro::class) || hasRoute(CreatePassword::class) || hasRoute(ShowRecoveryKey::class) ||
-        hasRoute(ConfirmRecoveryKey::class) || hasRoute(Lock::class) || hasRoute(RecoveryUnlock::class)
+        hasRoute(ConfirmRecoveryKey::class) || hasRoute(Lock::class) || hasRoute(RecoveryUnlock::class) ||
+        hasRoute(KeyMissing::class)
 
 internal fun NavDestination.isProtected() = this !is NavGraph && !isPublic()
 
