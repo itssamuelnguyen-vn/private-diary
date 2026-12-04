@@ -124,7 +124,7 @@ DPAPI, `MoveFileEx`, message `WTS`/`POWERBROADCAST` gửi bằng `SendMessage`) 
 mục dưới đây cần mắt người hoặc thao tác thật của Windows. Đánh dấu kèm ngày và phiên bản Windows khi đã chạy.
 
 Chuẩn bị: chạy app bằng `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :desktopApp:run"` (bản phát
-triển), hoặc cài file MSI (mục cuối). Dữ liệu nằm ở `%LOCALAPPDATA%\PrivateDiary\`; muốn thử lại từ đầu thì thoát app
+triển), hoặc cài bản portable (mục cuối, cách dùng thật). Dữ liệu nằm ở `%LOCALAPPDATA%\PrivateDiary\`; muốn thử lại từ đầu thì thoát app
 rồi xoá thư mục đó (chỉ khi không có bản nháp thật).
 
 ### Giao diện
@@ -177,19 +177,32 @@ rồi xoá thư mục đó (chỉ khi không có bản nháp thật).
 - [ ] Copy trong app rồi bấm `Ctrl+L`: clipboard bị xoá ngay.
 - [ ] Ô mật khẩu: không copy/cut được; sau khi bấm Mở khoá, ô trống và `Ctrl+Z` không đưa mật khẩu về.
 
-### Bộ cài MSI (SPEC 5.6)
+### Cài, cập nhật, gỡ bản portable (SPEC 5.6) — anh tự làm
 
-Đã build được `NhatKy-0.5.3.msi` (2026-12-04) bằng `powershell -File tool\build_msi.ps1` (JDK Temurin 25 ở
-`D:\dev\jdk-temurin-25`). Tên có dấu "Nhật Ký" bị WiX từ chối (LGHT0311), nên bộ cài và shortcut là `NhatKy`.
-**Chặn:** trên laptop này Windows từ chối chạy `NhatKy.exe` chưa ký số ("An Application Control policy has blocked
-this file", Smart App Control hoặc WDAC). Chủ dự án quyết định: ký số, hoặc đổi chính sách (lưu ý: tắt Smart App
-Control thì không bật lại được nếu không cài lại Windows).
+MSI đã bỏ: Smart App Control chặn DLL custom action chưa ký của jpackage (lỗi 1723). Đã kiểm chứng tự động khi Smart
+App Control bật (2026-12-04): cài vào thư mục tạm, 44 test end-to-end trên JRE của bản cài, cửa sổ có
+`WDA_EXCLUDEFROMCAPTURE`, log CodeIntegrity không có sự kiện chặn nào. Các bước dưới đây là cài thật, bằng tay.
 
-- [ ] Mở Windows Security → App & browser control → Smart App Control: ghi lại trạng thái (On / Evaluation / Off).
-- [ ] Cài MSI: có cần quyền admin không; SmartScreen / Smart App Control nói gì.
-- [ ] Nếu chạy được: shortcut "NhatKy" ở Start menu mở app, tiêu đề cửa sổ "Nhật Ký".
-- [ ] Khi app cài đặt đang chạy: `jcmd` và `jps` (từ một JDK bất kỳ) không thấy hoặc không gắn được vào tiến trình;
-  không có file `hsperfdata_*` mới cho tiến trình này trong `%TEMP%`.
-- [ ] Gỡ cài đặt qua Settings → Apps: app biến mất; thư mục dữ liệu `%LOCALAPPDATA%\PrivateDiary\` vẫn còn (bản nháp
-  chưa gửi không bị xoá theo).
-- [ ] Cài bản mới hơn đè lên bản cũ: chỉ còn một mục trong Apps, bản nháp vẫn mở được.
+1. Build: `powershell -NoProfile -ExecutionPolicy Bypass -File tool\build_portable.ps1`. Ghi lại đường dẫn zip và
+   SHA-256 in ra.
+2. Giải nén zip vào một thư mục bất kỳ (ví dụ `Downloads`), mở PowerShell trong thư mục `NhatKy-<phiên bản>` vừa giải nén:
+   `powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1`
+
+- [ ] Cài không cần quyền admin, không có hộp thoại Smart App Control / SmartScreen; script in "Đã cài Nhật Ký …".
+- [ ] Start Menu có shortcut **"Nhật Ký"** (đúng dấu), icon là icon của app (không phải icon Java). Chuột phải →
+  Properties: Target là `…\Programs\NhatKy\<phiên bản>\runtime\bin\javaw.exe` và có đủ 6 cờ `-XX:`
+  (`+DisableAttachMechanism`, `-HeapDumpOnOutOfMemoryError`, `+SuppressFatalErrorMessage`, `ErrorFile=NUL`,
+  `-CreateCoredumpOnCrash`, `-UsePerfData`).
+- [ ] Mở app từ shortcut: tiêu đề cửa sổ "Nhật Ký"; chạy các mục "Giao diện", "Chặn chụp màn hình", "Tự khoá",
+  "Clipboard" ở trên **trên bản cài này** (không phải `gradlew run`).
+- [ ] Khi app đang chạy: `D:\dev\jdk-temurin-25\bin\jcmd.exe -l` không liệt kê nó; không có file `hsperfdata_*` mới
+  cho tiến trình này trong `%TEMP%`.
+- [ ] Sau khi dùng thử, Event Viewer → Applications and Services Logs → Microsoft → Windows → CodeIntegrity →
+  Operational: không có sự kiện 3077/3033/3118 nào nhắc tới `NhatKy`, `javaw.exe`, `jnidispatch`, `libsodium`, `skiko`.
+- [ ] Chạy `install.ps1` lần nữa khi app đang mở: script từ chối ("đang chạy"). Đóng app rồi chạy lại: cài được.
+- [ ] Cập nhật: build lại với `appVersion` cao hơn (hoặc thử bằng cách đổi `version.txt` trong thư mục giải nén thành
+  ví dụ `0.5.4`), chạy `install.ps1`: có thư mục `…\Programs\NhatKy\0.5.4`, shortcut trỏ sang bản mới, bản cũ
+  `0.5.3` vẫn còn (chỉ giữ một bản cũ); bản nháp vẫn mở được; `%LOCALAPPDATA%\PrivateDiary` không đổi.
+- [ ] Gỡ: `powershell -NoProfile -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\Programs\NhatKy\<phiên bản>\uninstall.ps1"`:
+  shortcut và thư mục `Programs\NhatKy` biến mất; script hỏi riêng về dữ liệu: **Enter** thì dữ liệu còn nguyên (mở
+  lại sau khi cài lại vẫn thấy bản nháp). Chỉ thử gõ `XOÁ` khi không có bản nháp thật.
