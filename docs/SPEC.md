@@ -147,10 +147,11 @@ Claude Code phải kiểm tra phiên bản mới nhất của từng thư viện
 
 | Mục đích | Android | Desktop | Ghi chú |
 | --- | --- | --- | --- |
-| Giao diện | Jetpack Compose, Material 3, Navigation Compose | Compose Multiplatform Desktop | Dark mode, cỡ chữ điều chỉnh được |
+| Giao diện | Jetpack Compose, Material 3, Navigation Compose | Compose Multiplatform Desktop, Material 3 (`org.jetbrains.compose.material3`, cùng phiên bản Compose Multiplatform) | Dark mode, cỡ chữ điều chỉnh được |
 | CSDL | Room + `net.zetetic:sqlcipher-android` | Không dùng CSDL; outbox là file mã hoá | Không dùng `android-database-sqlcipher`, thư viện này đã ngừng phát triển ([nguồn](https://github.com/sqlcipher/android-database-sqlcipher)). Giai đoạn 2a chọn **Room 2.8.5** (dòng 2.x ổn định mới nhất) với `SupportOpenHelperFactory` của SQLCipher 4.21.0, không chọn Room 3 (`androidx.room3`): theo quyết định của chủ dự án, Room 2.x là dòng lâu đời, nhiều tài liệu, và đường tích hợp SQLCipher qua `SupportSQLiteOpenHelper` đã được dùng rộng rãi. Bộ biên dịch Room chạy qua KSP. |
 | Mã hoá | `lazysodium-android` | `lazysodium-java` | Cùng primitives libsodium ở hai bên |
 | Kênh đồng bộ | `noise-java` | `noise-java` | `Noise_XX_25519_ChaChaPoly_BLAKE2b`, Java thuần |
+| Tích hợp Windows | Không có | `jna-platform` (cùng phiên bản JNA mà lazysodium dùng) | Giai đoạn 5c: chặn chụp màn hình, sự kiện khoá phiên/ngủ/tắt màn hình, clipboard, DPAPI, đổi tên file bền (mục 5.5, 9.2) |
 | Khoá phần cứng | Android Keystore + `androidx.biometric` | Không có | Không dùng `androidx.security:security-crypto` (EncryptedSharedPreferences), đã ngừng phát triển ([nguồn](https://developer.android.com/reference/androidx/security/crypto/package-summary)) |
 | Serialize | kotlinx.serialization (JSON) | như Android |  |
 | QR | `zxing-android-embedded` (quét) | `zxing core` (sinh mã) | Không dùng ML Kit để không phụ thuộc Google Play Services |
@@ -159,7 +160,7 @@ Claude Code phải kiểm tra phiên bản mới nhất của từng thư viện
 | Độ mạnh mật khẩu | `zxcvbn4j` | `zxcvbn4j` |  |
 | Nền | WorkManager, Paging 3, DataStore (chỉ cài đặt không nhạy cảm) | Không có |  |
 | DI | Koin | Koin |  |
-| Kiểm tra | kotlin.test, Turbine, Robolectric, Compose UI test | kotlin.test | detekt + Android Lint chạy trong `./gradlew check` |
+| Kiểm tra | kotlin.test, Turbine, Robolectric, Compose UI test | kotlin.test, kotlinx-coroutines-test, Compose UI test trên JVM (`org.jetbrains.compose.ui:ui-test-junit4`, cùng phiên bản Compose Multiplatform; kéo theo Truth/Guava, chỉ trong test) | detekt + Android Lint chạy trong `./gradlew check` |
 
 Nếu Lazysodium không còn được duy trì hoặc không build được với SDK 37, dùng Google Tink cho AEAD và Argon2id từ Bouncy Castle. Phải hỏi tôi trước khi đổi.
 

@@ -19,9 +19,19 @@ kotlin {
             implementation(libs.kotlinx.coroutines.swing)
             // desktop_keyfile.json and the outbox index/draft JSON (SPEC 2.2: kotlinx.serialization on both apps).
             implementation(libs.kotlinx.serialization.json)
+            // Phase 5c (SPEC 2.2): UI, Markdown preview, password strength, Windows integration through JNA.
+            implementation(libs.compose.mp.material3)
+            implementation(libs.markdown.renderer)
+            implementation(libs.markdown.renderer.m3)
+            implementation(libs.zxcvbn)
+            implementation(libs.jna)
+            implementation(libs.jnaPlatform)
         }
         jvmTest.dependencies {
             implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.compose.mp.ui.test.junit4)
+            implementation(libs.junit)
         }
     }
 }
