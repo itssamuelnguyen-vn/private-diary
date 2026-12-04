@@ -55,7 +55,10 @@ private class HookedSodium(
  */
 @OptIn(kotlin.io.path.ExperimentalPathApi::class)
 class DesktopVaultTest {
-    private val root: Path = tempDir()
+    private val base: Path = tempDir()
+    private val dataDirectory = DataDirectory.locate(mapOf("LOCALAPPDATA" to base.toString()))
+    private val instanceLock = dataDirectory.acquireInstanceLock()
+    private val root: Path = dataDirectory.root
     private val clock = FakeClock()
     private val hooked = HookedSodium()
     private val session = DesktopSession(cleanupExecutor = Executor { it.run() })
@@ -64,11 +67,12 @@ class DesktopVaultTest {
 
     @AfterTest
     fun cleanUp() {
-        root.deleteRecursively()
+        instanceLock.close()
+        base.deleteRecursively()
     }
 
     private fun vault(s: DesktopSession = session) =
-        DesktopVault(root, s, clock, TEST_KDF, OutboxOptions(sodium = hooked))
+        DesktopVault(instanceLock, s, clock, TEST_KDF, OutboxOptions(sodium = hooked))
 
     private val keyfile get() = root.resolve("desktop_keyfile.json")
     private val prev get() = root.resolve("desktop_keyfile.json.prev")

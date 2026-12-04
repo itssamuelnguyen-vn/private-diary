@@ -42,8 +42,10 @@ object DesktopPasswordPolicy {
 }
 
 /**
- * The desktop app's keys and data directory [root] (`%LOCALAPPDATA%\PrivateDiary\`): first-time setup, unlock,
- * password change and the startup table (SPEC 4.1 adapted, 5.1, 6.5). Opening goes into [session].
+ * The desktop app's keys and data directory (`%LOCALAPPDATA%\PrivateDiary\`, the root of [instanceLock]): first-time
+ * setup, unlock, password change and the startup table (SPEC 4.1 adapted, 5.1, 6.5). Opening goes into [session].
+ * It works only while [instanceLock] is held (SPEC 5.5: one process per data directory); every operation throws
+ * [DataDirectoryException.NotLocked] once it is released.
  *
  * There is no recovery key on the desktop (SPEC 6.5): a forgotten desktop password loses the unsent drafts. The
  * setup screen (5c) must say so plainly.
@@ -57,12 +59,13 @@ object DesktopPasswordPolicy {
  * outbox again, so the old outbox has finished writing and is closed.
  */
 class DesktopVault(
-    private val root: Path,
+    private val instanceLock: InstanceLock,
     val session: DesktopSession,
     private val clock: MonotonicClock = MonotonicClock.SYSTEM,
     kdfParams: KdfParams = DesktopKeys.DEFAULT_PARAMS,
     private val options: OutboxOptions = OutboxOptions(),
 ) {
+    private val root: Path = instanceLock.root
     private val keys = DesktopKeys(options.sodium, kdfParams)
     private val keyfiles = DesktopKeyfileStore(root.toFile())
     private val attempts = FailedAttempts(root.resolve(FailedAttempts.FILE_NAME), clock, options.files)
@@ -119,10 +122,13 @@ class DesktopVault(
         data object SessionLocked : ChangeResult
     }
 
-    fun startupState(): StartupState = when {
-        keyfiles.exists() -> StartupState.Locked
-        OutboxStore.hasData(outboxDir) -> StartupState.KeyMissing
-        else -> StartupState.NeedsSetup
+    fun startupState(): StartupState {
+        instanceLock.ensureHeld()
+        return when {
+            keyfiles.exists() -> StartupState.Locked
+            OutboxStore.hasData(outboxDir) -> StartupState.KeyMissing
+            else -> StartupState.NeedsSetup
+        }
     }
 
     /**
@@ -133,6 +139,7 @@ class DesktopVault(
      */
     @Synchronized
     fun setup(password: CharSequence, deviceName: String) {
+        instanceLock.ensureHeld()
         val refused: Exception? = when {
             keyfiles.exists() -> VaultException.AlreadySetUp()
             OutboxStore.hasData(outboxDir) -> VaultException.OrphanedOutbox()
@@ -168,6 +175,7 @@ class DesktopVault(
      */
     @Synchronized
     fun createEmptyOutbox(password: CharSequence, deviceName: String): UnlockResult {
+        instanceLock.ensureHeld()
         if (DeviceNames.normalize(deviceName) == null) throw OutboxException.InvalidDeviceName()
         return withDek(password) { dek, generation ->
             openInto(dek, generation) {
@@ -188,6 +196,7 @@ class DesktopVault(
      */
     @Synchronized
     fun changePassword(oldPassword: CharSequence, newPassword: CharSequence): ChangeResult {
+        instanceLock.ensureHeld()
         if (!DesktopPasswordPolicy.isLongEnough(newPassword)) throw VaultException.PasswordTooShort()
         if (session.state.value != SessionState.UNLOCKED) return ChangeResult.SessionLocked
         val loaded = keyfiles.read()
@@ -219,6 +228,7 @@ class DesktopVault(
      */
     @Synchronized
     fun deleteOrphanedOutbox() {
+        instanceLock.ensureHeld()
         if (keyfiles.exists()) throw VaultException.KeyfilePresent()
         session.awaitCleanup()
         if (!Files.isDirectory(outboxDir)) return
@@ -231,6 +241,7 @@ class DesktopVault(
      * settles `.prev` and hands the DEK to [block] (which owns it from then on).
      */
     private inline fun withDek(password: CharSequence, block: (ByteArray, Long) -> UnlockResult): UnlockResult {
+        instanceLock.ensureHeld()
         if (session.state.value == SessionState.UNLOCKED) return UnlockResult.AlreadyUnlocked
         val loaded = readKeyfile()
         val gate = if (loaded is KeyfileRead.Found) attempts.beforeAttempt() else null

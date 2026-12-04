@@ -290,9 +290,10 @@ class OutboxStore private constructor(
         /**
          * A new, empty outbox in [dir] with a new device identity (X25519 key pair, UUIDv7 id, [deviceName]),
          * replacing any index there; files of a previous outbox become orphans and are deleted. [dek] is borrowed.
-         * Throws [OutboxException.InvalidDeviceName], `IOException`.
+         * Throws [OutboxException.InvalidDeviceName], `IOException`. Internal: only `DesktopVault` opens an
+         * outbox, while it holds the instance lock of its data directory (SPEC 5.5).
          */
-        fun initialize(
+        internal fun initialize(
             dir: Path,
             dek: ByteArray,
             deviceName: String,
@@ -315,9 +316,9 @@ class OutboxStore private constructor(
         /**
          * Opens the outbox in [dir] with [dek] (borrowed) and cleans what a crash left behind. Throws
          * [OutboxException.IndexMissing], [OutboxException.Corrupted] (also for a wrong DEK), NewerVersion,
-         * `IOException`.
+         * `IOException`. Internal, as [initialize].
          */
-        fun open(dir: Path, dek: ByteArray, options: OutboxOptions = OutboxOptions()): OutboxStore {
+        internal fun open(dir: Path, dek: ByteArray, options: OutboxOptions = OutboxOptions()): OutboxStore {
             val index = OutboxDisk(dir, options).readIndex(dek)
             return OutboxStore(dir, dek, index, options).also { it.disk.cleanUp(index) }
         }

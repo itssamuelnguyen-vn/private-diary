@@ -63,7 +63,9 @@ private class CountingArgon(private val inner: SodiumPrimitives = sodium) : Sodi
  */
 @OptIn(kotlin.io.path.ExperimentalPathApi::class)
 class DesktopRelockTest {
-    private val root: Path = tempDir()
+    private val base: Path = tempDir()
+    private val dataDirectory = DataDirectory.locate(mapOf("LOCALAPPDATA" to base.toString()))
+    private val instanceLock = dataDirectory.acquireInstanceLock()
     private val clock = FakeClock()
     private val pw = randomPasswordText()
     private val runner = Executors.newSingleThreadExecutor()
@@ -72,7 +74,8 @@ class DesktopRelockTest {
     @AfterTest
     fun cleanUp() {
         runner.shutdownNow()
-        root.deleteRecursively()
+        instanceLock.close()
+        base.deleteRecursively()
     }
 
     @Test
@@ -80,7 +83,7 @@ class DesktopRelockTest {
         val ops = HeldIndexWrite()
         // A long save timeout: the unlock comes while the save step is still allowed to run.
         val session = DesktopSession(saveTimeoutMs = 60_000)
-        val vault = DesktopVault(root, session, clock, TEST_KDF, OutboxOptions(sodium = sodium, files = ops))
+        val vault = DesktopVault(instanceLock, session, clock, TEST_KDF, OutboxOptions(sodium = sodium, files = ops))
         vault.setup(pw, "Laptop")
         session.addSaveStep { it.newDraft(content(title = "lưu lúc khoá")) }
         ops.armed = true
@@ -106,7 +109,8 @@ class DesktopRelockTest {
     fun `an unlock while unlocked counts no attempt, runs no KDF and opens no second outbox`() {
         val ops = HeldIndexWrite()
         val session = DesktopSession()
-        val vault = DesktopVault(root, session, clock, TEST_KDF, OutboxOptions(sodium = counting, files = ops))
+        val vault =
+            DesktopVault(instanceLock, session, clock, TEST_KDF, OutboxOptions(sodium = counting, files = ops))
         vault.setup(pw, "Laptop")
         val live = session.withOutbox { it }
         // A draft file whose index write is still in flight in the live outbox: a second open would delete it.
