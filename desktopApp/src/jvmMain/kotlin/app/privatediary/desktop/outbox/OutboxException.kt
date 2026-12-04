@@ -27,6 +27,17 @@ sealed class OutboxException(message: String, cause: Throwable? = null) : Except
     class TooManyDrafts : OutboxException("Too many drafts")
 
     class TooManyAttachments : OutboxException("Too many attachments in one draft")
+
+    /** Export: no draft is Ready (SPEC 5.4 gathers only Ready drafts). */
+    class NothingReady : OutboxException("No draft is ready to send")
+
+    /** Export: the chosen file exists; it is never overwritten. */
+    class TargetExists : OutboxException("The target file exists already")
+
+    class EmptyTransferPassword : OutboxException("Empty transfer password")
+
+    /** "Mark as sent": the confirmation was already used, or belongs to another outbox. */
+    class ConfirmationMismatch : OutboxException("This confirmation cannot be used here")
 }
 
 /** Runs [block] (decoding authenticated plaintext); a malformed value becomes [OutboxException.Corrupted]. */

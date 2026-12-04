@@ -194,6 +194,17 @@ class OutboxStore private constructor(
         }
     }
 
+    /**
+     * Discards [itemId] only if it is still [DraftState.READY] at [revision], in one step (no edit can slip in
+     * between the check and the discard). Returns whether it was discarded.
+     */
+    @Synchronized
+    internal fun discardIfUnchanged(itemId: String, revision: Long): Boolean {
+        if (version(itemId) != (DraftState.READY to revision)) return false
+        discard(itemId)
+        return true
+    }
+
     /** The live key arrays (device secret key, draft keys), for tests that check [close] wipes them. */
     internal fun keyMaterial(): List<ByteArray> = listOf(index.secretKey) + index.items.map { it.key }
 

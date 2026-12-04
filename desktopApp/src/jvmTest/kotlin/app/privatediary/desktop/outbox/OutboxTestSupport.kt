@@ -1,6 +1,7 @@
 package app.privatediary.desktop.outbox
 
 import app.privatediary.desktop.FakeWallClock
+import app.privatediary.desktop.security.DataDirectory
 import app.privatediary.desktop.security.FileOps
 import app.privatediary.desktop.sodium
 import java.nio.file.Files
@@ -79,7 +80,8 @@ internal class FaultyFileOps(private val crashAt: Int) : FileOps {
 
 /**
  * Searches every file under a directory for diary plaintext (SPEC 5.3, 9.2: never on disk). Each marker is looked
- * for as UTF-8 in NFC and NFD, and as UTF-16 LE/BE; [raw] byte patterns (image bytes) as they are.
+ * for as UTF-8 in NFC and NFD, and as UTF-16 LE/BE; [raw] byte patterns (image bytes) as they are. Markers shorter
+ * than 6 bytes are refused: they could turn up by chance in random ciphertext and make the test flaky.
  */
 internal object PlaintextScan {
     private fun forms(text: String): List<ByteArray> = listOf(
@@ -91,14 +93,22 @@ internal object PlaintextScan {
 
     fun assertClean(root: Path, markers: List<String>, raw: List<ByteArray> = emptyList(), step: String = "") {
         val patterns = markers.flatMap(::forms) + raw
+        require(patterns.all { it.size >= MIN_PATTERN_BYTES }) { "marker too short to be meaningful" }
         val files = Files.walk(root).use { s -> s.filter { it.isRegularFile() }.toList() }
         for (file in files) {
+            // Windows refuses to read the locked byte range of the instance lock; it must stay empty anyway.
+            if (file.fileName.toString() == DataDirectory.INSTANCE_LOCK_FILE) {
+                if (Files.size(file) != 0L) fail("The instance lock file is not empty after $step")
+                continue
+            }
             val bytes = file.readBytes()
             for (pattern in patterns) {
                 if (indexOf(bytes, pattern) >= 0) fail("Plaintext found in ${root.relativize(file)} after $step")
             }
         }
     }
+
+    private const val MIN_PATTERN_BYTES = 6
 
     private fun indexOf(haystack: ByteArray, needle: ByteArray): Int {
         if (needle.isEmpty() || needle.size > haystack.size) return -1
