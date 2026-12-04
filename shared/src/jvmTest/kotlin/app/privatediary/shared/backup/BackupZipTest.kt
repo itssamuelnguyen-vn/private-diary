@@ -10,6 +10,7 @@ import java.io.ByteArrayInputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -120,6 +121,19 @@ class BackupZipTest {
                 ("attachments/${info.id}" to ByteArray(10)) + ("attachments/${info2.id}" to ByteArray(10)),
             BackupLimits(maxAttachments = 1),
         )
+    }
+
+    @Test
+    fun malformedJsonInsideTheArchiveIsABadArchive() {
+        for ((name, bytes) in listOf(
+            "manifest.json" to "{not json".encodeToByteArray(),
+            "tags.json" to "[{]".encodeToByteArray(),
+            "entries.jsonl" to byteArrayOf(0xC3.toByte(), 0x28, '\n'.code.toByte()), // invalid UTF-8
+        )) {
+            val files = base.map { if (it.first == name) name to bytes else it }
+            val e = assertFailsWith<BackupException.BadArchive>(name) { verify(zipOf(*files.toTypedArray())) }
+            assertNotNull(e.cause, name)
+        }
     }
 
     private fun longLine() = ("{" + "x".repeat(5_000) + "}").encodeToByteArray() + byteArrayOf('\n'.code.toByte())

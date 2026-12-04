@@ -86,7 +86,7 @@ class BackupReader(
                 val entry = try {
                     zip.nextEntry
                 } catch (e: ZipException) {
-                    throw BackupException.BadArchive("Malformed archive").apply { initCause(e) }
+                    throw BackupException.BadArchive("Malformed archive", e)
                 } ?: break
                 state.onFile(entry.name, zip)
             }
@@ -218,11 +218,11 @@ class BackupReader(
         private fun <T> decode(bytes: ByteArray, serializer: KSerializer<T>, what: String): T = try {
             json.decodeFromString(serializer, bytes.decodeToString(throwOnInvalidSequence = true))
         } catch (e: SerializationException) {
-            throw BackupException.BadArchive("Malformed $what").apply { initCause(e) }
+            throw BackupException.BadArchive("Malformed $what", e)
         } catch (e: IllegalArgumentException) {
-            throw BackupException.BadArchive("Malformed $what").apply { initCause(e) }
+            throw BackupException.BadArchive("Malformed $what", e)
         } catch (e: CharacterCodingException) {
-            throw BackupException.BadArchive("Malformed $what").apply { initCause(e) }
+            throw BackupException.BadArchive("Malformed $what", e)
         }
     }
 

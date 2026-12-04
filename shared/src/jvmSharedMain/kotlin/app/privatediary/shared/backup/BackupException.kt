@@ -17,7 +17,7 @@ internal object BackupErrors : ContainerErrors {
 
     override fun corrupted(reason: String, cause: Throwable?) = BackupException.Corrupted(reason, cause)
 
-    override fun badArchive(reason: String) = BackupException.BadArchive(reason)
+    override fun badArchive(reason: String, cause: Throwable?) = BackupException.BadArchive(reason, cause)
 
     override fun tooLarge(what: String) = BackupException.TooLarge(what)
 }
@@ -43,7 +43,7 @@ sealed class BackupException(message: String, cause: Throwable? = null) : Except
     class Corrupted(reason: String, cause: Throwable? = null) : BackupException(reason, cause)
 
     /** A name outside SPEC 7.1, an unsafe path, a duplicate, or a misplaced manifest. */
-    class BadArchive(reason: String) : BackupException(reason)
+    class BadArchive(reason: String, cause: Throwable? = null) : BackupException(reason, cause)
 
     /**
      * Over a SPEC 7.1 size or count limit (zip bomb guard). [what] names the limit: "archive", "manifest", "tags",

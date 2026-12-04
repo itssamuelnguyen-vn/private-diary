@@ -95,7 +95,7 @@ class PackageReader(
                 val entry = try {
                     zip.nextEntry
                 } catch (e: ZipException) {
-                    throw PackageException.BadArchive("Malformed archive").apply { initCause(e) }
+                    throw PackageException.BadArchive("Malformed archive", e)
                 } ?: break
                 state.onFile(entry.name, zip)
             }
@@ -202,11 +202,11 @@ class PackageReader(
         private fun <T> decode(bytes: ByteArray, serializer: KSerializer<T>, what: String): T = try {
             json.decodeFromString(serializer, bytes.decodeToString(throwOnInvalidSequence = true))
         } catch (e: SerializationException) {
-            throw PackageException.BadArchive("Malformed $what").apply { initCause(e) }
+            throw PackageException.BadArchive("Malformed $what", e)
         } catch (e: IllegalArgumentException) {
-            throw PackageException.BadArchive("Malformed $what").apply { initCause(e) }
+            throw PackageException.BadArchive("Malformed $what", e)
         } catch (e: CharacterCodingException) {
-            throw PackageException.BadArchive("Malformed $what").apply { initCause(e) }
+            throw PackageException.BadArchive("Malformed $what", e)
         }
     }
 

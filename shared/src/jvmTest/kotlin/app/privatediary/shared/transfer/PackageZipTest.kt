@@ -10,6 +10,7 @@ import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 
 /** SPEC 5.4, 7.1: only the listed names, no unsafe path, no duplicate, zip bomb limits, attachment hashes. */
 class PackageZipTest {
@@ -176,6 +177,17 @@ class PackageZipTest {
                 override fun openAttachment(id: String): InputStream = zeros(big)
             }
             assertEquals(what, assertFailsWith<PackageException.TooLarge> { writePackage(source, wrap) }.what)
+        }
+    }
+
+    @Test
+    fun `reports malformed JSON inside the archive as a bad archive`() {
+        for (files in listOf(
+            listOf("manifest.json" to "{not json".encodeToByteArray(), base[1]),
+            listOf(base[0], "items.jsonl" to "{]\n".encodeToByteArray()),
+        )) {
+            val e = assertFailsWith<PackageException.BadArchive> { verify(zipOf(*files.toTypedArray())) }
+            assertNotNull(e.cause)
         }
     }
 
