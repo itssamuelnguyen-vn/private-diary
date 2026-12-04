@@ -203,6 +203,16 @@ class OutboxExportTest {
     }
 
     @Test
+    fun `an existing part file is never overwritten nor deleted`() {
+        ready("x")
+        val part = target.resolveSibling(target.fileName.toString() + ".part")
+        part.writeBytes(byteArrayOf(9))
+        assertFailsWith<OutboxException.TargetExists> { export() }
+        assertContentEquals(byteArrayOf(9), part.readBytes())
+        assertFalse(target.exists())
+    }
+
+    @Test
     fun `a failure while writing leaves neither the package nor a part file`() {
         val draft = ready("x", imageBytes())
         val att = draft.attachments.single()

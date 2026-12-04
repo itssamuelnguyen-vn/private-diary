@@ -16,11 +16,14 @@ import app.privatediary.shared.transfer.PackageWrap
 import app.privatediary.shared.transfer.PackageWriter
 import java.io.BufferedOutputStream
 import java.io.ByteArrayInputStream
-import java.io.FileOutputStream
 import java.io.InputStream
+import java.io.OutputStream
+import java.nio.channels.Channels
+import java.nio.channels.FileChannel
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardOpenOption
 
 /**
  * "Export .pdpkg" of SPEC 5.4, the transfer-password kind (not paired yet): every Ready draft goes into one package
@@ -127,15 +130,25 @@ class OutboxExporter(
         },
     )
 
-    private fun writeAtomically(target: Path, write: (BufferedOutputStream) -> Unit) {
+    /**
+     * Writes into a new `<target>.part` (never an existing file: [OutboxException.TargetExists]), fsyncs it and renames
+     * it to [target] (never over an existing file). On any error the part file this call created is deleted.
+     */
+    private fun writeAtomically(target: Path, write: (OutputStream) -> Unit) {
         val part = target.resolveSibling(target.fileName.toString() + PART_SUFFIX)
+        val channel = try {
+            FileChannel.open(part, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
+        } catch (expected: FileAlreadyExistsException) {
+            // Someone else's file (or a part file left by an interrupted export): never touched.
+            throw OutboxException.TargetExists()
+        }
         var done = false
         try {
-            FileOutputStream(part.toFile()).use { file ->
-                val out = BufferedOutputStream(file)
+            channel.use {
+                val out = BufferedOutputStream(Channels.newOutputStream(it))
                 write(out)
                 out.flush()
-                file.fd.sync()
+                it.force(true)
             }
             try {
                 Files.move(part, target)
