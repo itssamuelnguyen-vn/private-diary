@@ -3,6 +3,7 @@ package app.privatediary.data
 import android.content.Context
 import androidx.room.Room
 import app.privatediary.data.db.DiaryDatabase
+import app.privatediary.domain.DiaryDatabaseFile
 import app.privatediary.security.SessionLockedException
 import app.privatediary.security.SessionManager
 import app.privatediary.security.SessionState
@@ -21,6 +22,10 @@ import kotlinx.coroutines.withContext
 import net.zetetic.database.sqlcipher.SQLiteConnection
 import net.zetetic.database.sqlcipher.SQLiteDatabaseHook
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+import java.io.IOException
+
+/** The database file is gone while a keyfile exists (SPEC 4.1, 6.2): ask the user, never create it silently. */
+class DatabaseMissingException : IllegalStateException("The diary database is missing")
 
 /**
  * The SQLCipher database of the open session (SPEC 2.3, 6.2, 6.6).
@@ -33,6 +38,9 @@ import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
  *   ([SessionManager.cleanupAccess]: the autosave flush). [close] is a close step of the lock: the database is
  *   closed before the DEK is wiped.
  * - The trash is purged on every open and then hourly while open; never while closed (SPEC 3.1).
+ * - A missing database file is never created implicitly (SPEC 4.1, 6.2): queries throw [DatabaseMissingException].
+ *   Only [createEmpty] creates it, called by onboarding and by the user's choice on the "diary data not found"
+ *   screen.
  */
 class DatabaseHolder(
     private val context: Context,
@@ -41,7 +49,7 @@ class DatabaseHolder(
     private val clock: () -> Long = System::currentTimeMillis,
     private val deriveKey: (ByteArray) -> ByteArray = { Kdf().derive(it, KdfContext.SQLCIPHER) },
     private val purgeIntervalMs: Long = PURGE_INTERVAL_MS,
-) {
+) : DiaryDatabaseFile {
     private val guard = Any()
     private var db: DiaryDatabase? = null
     private var passphrase: ByteArray? = null
@@ -60,7 +68,18 @@ class DatabaseHolder(
 
     fun isOpen(): Boolean = synchronized(guard) { db != null }
 
-    private fun acquire(): DiaryDatabase {
+    override fun exists(): Boolean = context.getDatabasePath(fileName).exists()
+
+    override fun createEmpty() {
+        acquire(create = true)
+    }
+
+    override fun delete() {
+        synchronized(guard) { check(db == null) { "The database is open" } }
+        if (exists() && !context.deleteDatabase(fileName)) throw IOException("Database not deleted")
+    }
+
+    private fun acquire(create: Boolean = false): DiaryDatabase {
         if (session.cleanupAccess()) {
             // The lock cleanup saves into the database that is still open; it never opens one.
             return synchronized(guard) { db } ?: throw SessionLockedException()
@@ -71,7 +90,7 @@ class DatabaseHolder(
         while (!session.awaitCleanup(CLEANUP_WAIT_SLICE_MS)) requireUnlocked(generation)
         return synchronized(guard) {
             requireUnlocked(generation)
-            db ?: open()
+            db ?: open(create)
         }
     }
 
@@ -83,7 +102,8 @@ class DatabaseHolder(
     }
 
     /** Called under [guard]. */
-    private fun open(): DiaryDatabase {
+    private fun open(create: Boolean): DiaryDatabase {
+        if (!create && !exists()) throw DatabaseMissingException()
         System.loadLibrary("sqlcipher")
         val pass = session.withDek { dek -> rawKeyLiteral(dek, deriveKey) }
         val database = Room.databaseBuilder(context, DiaryDatabase::class.java, fileName)

@@ -18,7 +18,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import app.privatediary.domain.BiometricInteractor
-import app.privatediary.domain.KeyfileGateway
+import app.privatediary.domain.DiaryDatabaseFile
+import app.privatediary.domain.StartRoute
+import app.privatediary.domain.StartupCheck
 import app.privatediary.domain.OnboardingInteractor
 import app.privatediary.domain.PasswordPolicy
 import app.privatediary.domain.UnlockInteractor
@@ -38,6 +40,8 @@ import app.privatediary.ui.timeline.TimelineScreen
 import app.privatediary.ui.timeline.TimelineViewModel
 import app.privatediary.ui.trash.TrashScreen
 import app.privatediary.ui.trash.TrashViewModel
+import app.privatediary.ui.lock.DatabaseMissingScreen
+import app.privatediary.ui.lock.DatabaseMissingViewModel
 import app.privatediary.ui.lock.LockScreen
 import app.privatediary.ui.lock.LockViewModel
 import app.privatediary.ui.lock.RecoveryUnlockScreen
@@ -45,6 +49,8 @@ import app.privatediary.ui.lock.RecoveryUnlockViewModel
 import app.privatediary.ui.onboarding.ConfirmRecoveryScreen
 import app.privatediary.ui.onboarding.CreatePasswordScreen
 import app.privatediary.ui.onboarding.IntroScreen
+import app.privatediary.ui.onboarding.KeyMissingScreen
+import app.privatediary.ui.onboarding.KeyMissingViewModel
 import app.privatediary.ui.onboarding.OnboardingViewModel
 import app.privatediary.ui.onboarding.RecoveryKeyScreen
 import app.privatediary.ui.settings.ChangePasswordScreen
@@ -61,6 +67,12 @@ import org.koin.compose.koinInject
 @Serializable internal data object EnableBiometric
 @Serializable internal data object Lock
 @Serializable internal data object RecoveryUnlock
+
+/** Database without keyfile (SPEC 4.1, 6.2): public, shown before any unlock. */
+@Serializable internal data object KeyMissing
+
+/** Keyfile without database (SPEC 4.1, 6.2): protected, shown right after the unlock. */
+@Serializable internal data object DatabaseMissing
 @Serializable internal data object Home
 @Serializable internal data object ChangePassword
 @Serializable internal data object EnableBiometricSettings
@@ -82,6 +94,8 @@ private class Deps(
     val entries: EntryStore,
     val tags: TagStore,
     val autosave: AutosaveRegistry,
+    val startup: StartupCheck,
+    val database: DiaryDatabaseFile,
 )
 
 /** [nav] is a parameter only so the instrumented tests can inspect the back stack. */
@@ -89,21 +103,23 @@ private class Deps(
 fun AppNavHost(nav: NavHostController = rememberNavController()) {
     val deps = Deps(
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
-        koinInject(), koinInject(), koinInject(),
+        koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
     )
-    val keyfiles = koinInject<KeyfileGateway>()
     // Not lifecycle-aware on purpose (finding 6): the state must be current even while the app is in the background.
     val state by deps.session.state.collectAsState()
     val start: Any = remember {
         when {
-            deps.session.state.value == SessionState.Unlocked -> Home
+            deps.session.state.value == SessionState.Unlocked -> homeOrDatabaseMissing(deps.database)
             deps.onboarding.hasPendingSetup -> ShowRecoveryKey
-            keyfiles.exists() -> Lock
-            else -> Intro
+            else -> when (deps.startup.route()) {
+                StartRoute.LOCK -> Lock
+                StartRoute.KEY_MISSING -> KeyMissing
+                StartRoute.ONBOARDING -> Intro
+            }
         }
     }
     LeaveProtectedScreensOnLock(nav, deps.session)
-    FollowSession(nav, state)
+    FollowSession(nav, state, deps.database)
     NavHost(nav, startDestination = start) {
         onboardingGraph(nav, deps, state)
         lockGraph(nav, deps)
@@ -111,18 +127,23 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
     }
 }
 
-/** After an unlock, go home; a protected route restored after process death goes to the lock screen. */
+/**
+ * After an unlock, go home, or to "diary data not found" when the database file is gone (SPEC 4.1, 6.2: never
+ * created silently); a protected route restored after process death goes to the lock screen.
+ */
 @Composable
-private fun FollowSession(nav: NavHostController, state: SessionState) {
+private fun FollowSession(nav: NavHostController, state: SessionState, database: DiaryDatabaseFile) {
     LaunchedEffect(state) {
         val current = nav.currentDestination ?: return@LaunchedEffect
         val onLockScreens = current.hasRoute(Lock::class) || current.hasRoute(RecoveryUnlock::class)
         when {
             state == SessionState.Locked -> leaveProtectedScreens(nav)
-            onLockScreens -> nav.goTo(Home)
+            onLockScreens -> nav.goTo(homeOrDatabaseMissing(database))
         }
     }
 }
+
+private fun homeOrDatabaseMissing(database: DiaryDatabaseFile): Any = if (database.exists()) Home else DatabaseMissing
 
 private fun NavGraphBuilder.onboardingGraph(nav: NavHostController, deps: Deps, state: SessionState) {
     val onboarding = deps.onboarding
@@ -161,6 +182,10 @@ private fun NavGraphBuilder.onboardingGraph(nav: NavHostController, deps: Deps, 
 }
 
 private fun NavGraphBuilder.lockGraph(nav: NavHostController, deps: Deps) {
+    composable<KeyMissing> {
+        val vm = viewModel { KeyMissingViewModel(deps.startup) }
+        KeyMissingScreen(vm.busy, vm.errorCode, onWipe = { vm.wipe { nav.goTo(Intro) } })
+    }
     composable<Lock> {
         val vm = viewModel { LockViewModel(deps.unlock, deps.bio, deps.clock) }
         LockScreen(vm, onUseRecoveryKey = { nav.navigate(RecoveryUnlock) })
@@ -172,6 +197,7 @@ private fun NavGraphBuilder.lockGraph(nav: NavHostController, deps: Deps) {
 }
 
 private fun NavGraphBuilder.unlockedGraph(nav: NavHostController, deps: Deps, state: SessionState) {
+    databaseMissingGraph(nav, deps, state)
     composable<Home> {
         Protected(state) {
             val timelineVm = viewModel { TimelineViewModel(deps.entries, deps.tags) }
@@ -223,6 +249,21 @@ private fun NavGraphBuilder.unlockedGraph(nav: NavHostController, deps: Deps, st
         }
     }
     unlockedSettingsGraph(nav, deps, state)
+}
+
+/** Keyfile without database (SPEC 4.1, 6.2): after the unlock, an empty database only if the user agrees. */
+private fun NavGraphBuilder.databaseMissingGraph(nav: NavHostController, deps: Deps, state: SessionState) {
+    composable<DatabaseMissing> {
+        Protected(state) {
+            val vm = viewModel { DatabaseMissingViewModel(deps.database) }
+            DatabaseMissingScreen(
+                vm.busy,
+                vm.errorCode,
+                onCreate = { vm.create { nav.goTo(Home) } },
+                onLock = { deps.session.lock() },
+            )
+        }
+    }
 }
 
 private fun NavGraphBuilder.unlockedSettingsGraph(nav: NavHostController, deps: Deps, state: SessionState) {

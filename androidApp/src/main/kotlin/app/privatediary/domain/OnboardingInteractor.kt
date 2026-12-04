@@ -1,5 +1,6 @@
 package app.privatediary.domain
 
+import app.privatediary.security.SessionLockedException
 import app.privatediary.security.SessionManager
 import app.privatediary.shared.crypto.Password
 import app.privatediary.shared.crypto.Sodium
@@ -27,6 +28,7 @@ class OnboardingInteractor(
     private val crypto: KeyCrypto,
     private val session: SessionManager,
     private val gate: PasswordGate,
+    private val database: DiaryDatabaseFile,
     private val kdfDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val randomBytes: (Int) -> ByteArray = { Sodium.primitives.randomBytes(it) },
     private val constantTimeEquals: (ByteArray, ByteArray) -> Boolean = { a, b -> secretEquals(a, b) },
@@ -100,8 +102,22 @@ class OnboardingInteractor(
         if (session.open(created.dek, generation)) {
             // Step 5 may enable the fingerprint without a second password: it was set seconds ago (finding 2).
             biometricGrant = Reauthenticated()
+            createDatabase()
         }
         return true
+    }
+
+    /**
+     * SPEC 4.1 / 6.2: the database is created right after the keyfile, so a keyfile without a database means the
+     * data was lost. If the app locks in between (screen off), it is not created: the next unlock then reports
+     * "diary data not found" and offers an empty one (accepted false alarm, nothing is lost).
+     */
+    private fun createDatabase() {
+        try {
+            database.createEmpty()
+        } catch (expected: SessionLockedException) {
+            // Locked meanwhile: see above.
+        }
     }
 
     /** The one-time proof for onboarding step 5, or null. */
