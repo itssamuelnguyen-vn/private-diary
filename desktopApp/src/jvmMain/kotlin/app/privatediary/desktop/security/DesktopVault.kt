@@ -12,7 +12,6 @@ import app.privatediary.shared.crypto.keyfile.GuardedRead
 import app.privatediary.shared.crypto.wipe
 import java.nio.file.Files
 import java.nio.file.Path
-import java.text.Normalizer
 
 /** Errors of [DesktopVault] that are programming or flow mistakes of the caller, not user input results. */
 sealed class VaultException(message: String) : Exception(message) {
@@ -26,19 +25,6 @@ sealed class VaultException(message: String) : Exception(message) {
 
     /** The outbox may only be deleted when no keyfile can open it. */
     class KeyfilePresent : VaultException("A keyfile exists; the outbox can still be opened")
-}
-
-/**
- * Desktop password rule of phase 5b: at least 10 characters, counted as code points after NFC (as the KDF sees the
- * password). The zxcvbn score ≥ 3 of SPEC 4.1 joins it in phase 5c with the setup screen.
- */
-object DesktopPasswordPolicy {
-    const val MIN_CHARS: Int = 10
-
-    fun isLongEnough(password: CharSequence): Boolean {
-        val nfc = Normalizer.normalize(password, Normalizer.Form.NFC)
-        return nfc.codePointCount(0, nfc.length) >= MIN_CHARS
-    }
 }
 
 /**
