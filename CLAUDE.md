@@ -2,6 +2,8 @@
 
 Đọc docs/SPEC.md trước khi làm bất cứ việc gì. SPEC.md là nguồn sự thật; nếu yêu cầu của tôi mâu thuẫn với SPEC, hỏi lại.
 
+Đọc CONVENTION.md cùng với file này: quy ước bắt buộc cho nhánh, commit, PR, code, test và golden file. Thứ tự ưu tiên khi mâu thuẫn: docs/SPEC.md > CLAUDE.md > CONVENTION.md; gặp mâu thuẫn thì dừng lại hỏi.
+
 ## Quy tắc bắt buộc
 - Chỉ làm giai đoạn được giao. Trước khi code: liệt kê file sẽ tạo/sửa và chờ tôi duyệt.
 - KHÔNG tự viết thuật toán mã hoá. Chỉ dùng libsodium (Lazysodium) và noise-java theo mục 6 và 8 của SPEC.
