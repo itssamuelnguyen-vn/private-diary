@@ -43,6 +43,7 @@ interface BackupSink {
 
     fun template(template: BackupTemplate)
 
+    /** Only allowed pairs ([BackupSettingKeys]); unknown keys and bad values were dropped by the reader. */
     fun settings(settings: BackupSettings)
 
     fun entry(entry: BackupEntry)
@@ -101,7 +102,10 @@ sealed interface BackupSecret {
     }
 }
 
-/** What [BackupReader.verify] reports (SPEC 7.4). Dates are 'YYYY-MM-DD'; null for an empty backup. */
+/**
+ * What [BackupReader.verify] reports (SPEC 7.4). Dates are 'YYYY-MM-DD'; null for an empty backup.
+ * [ignoredSettings] counts the settings.json pairs dropped as not allowed ([BackupSettingKeys]).
+ */
 data class BackupSummary(
     val entries: Int,
     val attachments: Int,
@@ -110,4 +114,5 @@ data class BackupSummary(
     val firstDate: String?,
     val lastDate: String?,
     val createdAt: Long,
+    val ignoredSettings: Int = 0,
 )

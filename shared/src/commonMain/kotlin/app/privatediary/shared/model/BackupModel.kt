@@ -45,7 +45,10 @@ data class BackupTemplate(val id: String, val name: String, val body: String, va
     override fun toString() = "BackupTemplate(id=$id)"
 }
 
-/** `settings.json`: display and writing settings only; never keys or paired devices (SPEC 7.1). */
+/**
+ * `settings.json`: display and writing settings only; never keys or paired devices (SPEC 7.1). The allowed keys and
+ * values are `BackupSettingKeys` (jvmShared): the writer refuses others, the reader drops them.
+ */
 @Serializable
 data class BackupSettings(val values: Map<String, String> = emptyMap())
 

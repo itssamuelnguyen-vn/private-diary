@@ -145,6 +145,7 @@ class BackupReader(
         private var entries = 0
         private var tags = 0
         private var templates = 0
+        private var ignoredSettings = 0
         private var firstDate: String? = null
         private var lastDate: String? = null
 
@@ -172,8 +173,12 @@ class BackupReader(
                     templates++
                     sink?.template(it)
                 }
-                name == ArchiveNames.SETTINGS ->
-                    sink?.settings(decodeAndWipe(small(data, "settings"), SettingsSer, "settings"))
+                name == ArchiveNames.SETTINGS -> {
+                    val all = decodeAndWipe(small(data, "settings"), SettingsSer, "settings")
+                    val kept = BackupSettingKeys.keepAllowed(all)
+                    ignoredSettings = all.values.size - kept.values.size
+                    sink?.settings(kept)
+                }
                 else -> onEntries(data)
             }
         }
@@ -241,8 +246,9 @@ class BackupReader(
             }
         }
 
-        fun summary(createdAt: Long) =
-            BackupSummary(entries, attachmentsSeen.size, tags, templates, firstDate, lastDate, createdAt)
+        fun summary(createdAt: Long) = BackupSummary(
+            entries, attachmentsSeen.size, tags, templates, firstDate, lastDate, createdAt, ignoredSettings,
+        )
 
         private fun small(data: InputStream, what: String) =
             readBounded(data, limits.maxSmallFileBytes, what, BackupErrors, budget)

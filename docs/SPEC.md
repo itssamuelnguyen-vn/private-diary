@@ -629,6 +629,16 @@ attachments/<id>   # ảnh ở dạng rõ, nằm bên trong luồng đã mã ho�
 
 Không đưa vào backup: khoá thiết bị X25519, danh sách máy đã ghép đôi, `received_items`, keyfile. Sau khi khôi phục sang máy mới phải ghép đôi lại laptop.
 
+`settings.json` chỉ được chứa các khoá dưới đây (danh sách cho phép `BackupSettingKeys` trong `shared`). Writer gặp khoá hoặc giá trị khác thì ném lỗi, nên khoá trong `settings_secure` (`KEK_pass`, `KEK_rec`, khoá X25519) hay cài đặt bảo mật không thể lọt vào backup. Reader bỏ qua (và đếm, `ignoredSettings` trong bản tóm tắt) khoá lạ hoặc giá trị sai thay vì từ chối cả file: backup của người khác không ghi được cài đặt tuỳ ý vào máy (ví dụ `biometric_enabled`, `failed_attempts`), còn backup tạo từ bản app mới hơn có thêm cài đặt vẫn khôi phục được. Thêm khoá mới là thay đổi SPEC.
+
+| Khoá | Giá trị |
+| --- | --- |
+| `theme` | `light`, `dark`, `system` |
+| `font_scale` | số thập phân `0.5`–`2.0` (dạng `1.0`, `1.25`) |
+| `week_start` | `monday`, `saturday`, `sunday` |
+| `language` | `vi`, `en` |
+| `mood_enabled`, `on_this_day_enabled` | `true`, `false` |
+
 **Quy tắc khi đọc ZIP** (file backup có thể bị sửa hoặc do người khác tạo):
 
 - `manifest.json` bắt buộc là mục đầu tiên; mỗi tên chỉ xuất hiện một lần; phải có đủ 5 file JSON.

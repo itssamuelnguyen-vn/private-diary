@@ -40,13 +40,14 @@ class BackupWriter(
         val check = BackupContentCheck(manifest)
         val tags = source.tags().onEach(check::tag)
         val templates = source.templates().onEach(check::template)
+        val settings = source.settings().also(BackupSettingKeys::requireAllowed)
         ensure(tags.size == manifest.counts.tags && templates.size == manifest.counts.templates) {
             BackupException.ManifestMismatch("Counts")
         }
         zip.file(ArchiveNames.MANIFEST, json.encodeToString(BackupManifest.serializer(), manifest).bytes())
         zip.file(ArchiveNames.TAGS, json.encodeToString(ListSerializer(TagSer), tags).bytes())
         zip.file(ArchiveNames.TEMPLATES, json.encodeToString(ListSerializer(TemplateSer), templates).bytes())
-        zip.file(ArchiveNames.SETTINGS, json.encodeToString(SettingsSer, source.settings()).bytes())
+        zip.file(ArchiveNames.SETTINGS, json.encodeToString(SettingsSer, settings).bytes())
         zip.putNextEntry(ZipEntry(ArchiveNames.ENTRIES))
         var entries = 0
         for (entry in source.entries()) {
