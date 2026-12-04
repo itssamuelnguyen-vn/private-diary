@@ -463,6 +463,25 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
 - Điện thoại nhập gói → hiện danh sách bài để xác nhận → lưu. Khác với đồng bộ LAN, laptop không nhận được ACK, nên người dùng tự bấm "Đánh dấu đã gửi" trên laptop (có hỏi xác nhận).
 - Định dạng `.pdpkg` giống `.pdbak` (mục 7.2), chỉ khác `magic` là `PDPK` và trường `wrap`.
 
+**Định dạng `.pdpkg` (giai đoạn 5a).** Cùng lớp vỏ với `.pdbak`: `magic "PDPK"` | `version` u16 = 1 | `hdr_len` u32 | header JSON (tối đa 64 KiB, kiểm trước khi đọc) | secretstream header | các chunk 64 KiB, chunk cuối `TAG_FINAL`, không byte thừa sau đó. Toàn bộ phần đầu (magic, version, hdr_len, header JSON, gồm cả `wrap`) là AD của chunk đầu tiên. Mỗi gói có một khoá ngẫu nhiên PK 32 B, bọc theo đúng một trong hai cách:
+
+```json
+{ "wrap": "pass", "kdf": { "alg": "argon2id13", "ops": 3, "mem": 268435456, "salt": "<b64>" },
+  "wrap_pass": { "nonce": "<b64>", "ct": "<b64>" } }
+{ "wrap": "device", "wrap_device": { "ct": "<b64>" } }
+```
+
+- `pass`: Argon2id trên mật khẩu chuyển giao (chuẩn hoá NFC, mục 6.1) với salt 16 B mới cho mỗi gói; bọc PK bằng AEAD, AD `"PDPK|1|pass"` (magic, version, cách bọc); `ct` 48 B, `nonce` 24 B. Tham số ngoài giới hạn mục 6.1 bị từ chối trước khi chạy Argon2id.
+- `device`: `ct` = `crypto_box_seal(PK, khoá công khai X25519 của điện thoại)`, 80 B; mở bằng `crypto_box_seal_open` với cặp khoá của điện thoại. Sealed box không nhận AD: magic, version và cách bọc được ràng buộc qua AD của chunk đầu (đổi `wrap` hay header thì giải mã thất bại).
+- Header chỉ có các trường của cách bọc đã chọn; trường lạ, trường của cách bọc kia hoặc thiếu trường đều bị từ chối. Header **không** chứa số bài, ngày tháng, tên thiết bị hay khoá công khai. Mở bằng loại bí mật khác cách bọc (mật khẩu cho gói `device` hoặc ngược lại) bị từ chối trước mọi phép dẫn xuất khoá.
+- ZIP bên trong luồng: `manifest.json` (đứng đầu: `format`, `app_version`, `created_at`, `device_id` của máy desktop, `counts {items, attachments}`, danh sách ảnh `{id, item_id, kind, mime, size, sha256, width, height, position, created_at}`), `items.jsonl` (mỗi dòng một bài: `item_id`, `entry_date`, `tz_offset_min`, `created_at`, `updated_at`, `title`, `body`, `mood`, `is_favorite`, `tags` là danh sách TÊN, `attachment_ids`), và `attachments/<id>`. Không gửi `is_deleted`, `deleted_at`, `word_count`, `origin`, `origin_device`, `version`: điện thoại tự đặt khi nhập.
+- Quy tắc tên file, đọc hai lượt và giới hạn chống zip bomb như mục 7.1–7.2 (mỗi ảnh 32 MiB, `items.jsonl` 2 GiB, mỗi dòng 16 MiB, tổng 32 GiB). Reader và writer dùng chung một bộ kiểm tra, nên desktop không tạo được gói mà điện thoại từ chối:
+  - `item_id` là UUID chữ thường, không trùng; `entry_date` là ngày có thật (`YYYY-MM-DD`, parse bằng `LocalDate`, từ chối `2026-02-31`); `mood` rỗng hoặc 1–5.
+  - Tên tag: cắt khoảng trắng hai đầu; từ chối nếu rỗng, dài hơn 64 ký tự (đếm sau NFC) hoặc có ký tự điều khiển; các tag trùng nhau không phân biệt hoa thường (và dạng Unicode) được gộp, giữ cách viết đầu tiên nguyên từng ký tự.
+  - Ảnh: `kind = image`, `mime` là `image/jpeg` hoặc `image/webp`; mọi `attachment_id` của một bài phải có trong manifest và thuộc đúng bài đó, mỗi ảnh chỉ thuộc một bài, không có ảnh nào thừa; kích thước và SHA-256 phải khớp.
+- Golden file: `shared/src/jvmTest/resources/fixtures/pdpkg-v1-pass.pdpkg` và `pdpkg-v1-device.pdpkg` (tham số KDF tối thiểu; mật khẩu và cặp khoá X25519 là fixture công khai ghi trong test). Lệnh sinh lại không bao giờ ghi đè file đã có.
+- **Giới hạn đã biết:** `crypto_box_seal` không xác thực bên gửi; ai có khoá công khai của điện thoại đều tạo được gói hợp lệ. Giảm thiểu: bắt buộc xem trước danh sách bài khi nhập. Xem xét chuyển sang `crypto_box` (xác thực khoá desktop) ở Giai đoạn 6.
+
 ### 5.5 Lưu trữ và bảo vệ trên Windows
 
 - Thư mục dữ liệu: `%LOCALAPPDATA%\PrivateDiary\` (không dùng Roaming, Documents hay Desktop). Nếu đường dẫn nằm trong thư mục OneDrive (do Known Folder Move), hiện cảnh báo và không chạy tiếp cho đến khi người dùng xác nhận.
@@ -925,6 +944,7 @@ Dự án chia thành 8 giai đoạn (0–7). Mỗi giai đoạn có sản phẩm
 - Xuất `.pdpkg` bằng mật khẩu chuyển giao; điện thoại nhập được (cả hai flavor).
 - Đóng gói ra file `.msi` cài được trên Windows 11.
 - Thử tên hiển thị "Nhật Ký" (có dấu) cho bộ cài và shortcut; nếu WiX lỗi thì dùng `NhatKy`.
+- **Đã làm sớm (5a, 2026-12-04):** định dạng `.pdpkg` trong module `shared` (JVM thuần): mô hình `OutboxItem` trong `shared/model`, writer/reader hai lượt dùng chung lớp vỏ với `.pdbak` (tách ra `shared/container`; định dạng `.pdbak` không đổi, golden `backup-v1.pdbak` vẫn đọc được), hai cách bọc khoá (mật khẩu chuyển giao và `crypto_box_seal` tới điện thoại đã ghép đôi), kiểm tra bài và tag, golden file `pdpkg-v1-pass.pdpkg` và `pdpkg-v1-device.pdpkg` (mục 5.4). **Còn lại cho 5b:** app desktop (thiết lập, soạn thảo, outbox mã hoá, xuất gói), phần nhập trên Android (chọn file, xem trước danh sách, ghi Room trong một transaction, `origin = 'desktop'`), giao diện, đóng gói `.msi`.
 
 **Giai đoạn 6**
 

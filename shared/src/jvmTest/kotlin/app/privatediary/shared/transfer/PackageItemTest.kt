@@ -1,0 +1,153 @@
+package app.privatediary.shared.transfer
+
+import app.privatediary.shared.backup.uuid
+import app.privatediary.shared.backup.zipOf
+import app.privatediary.shared.crypto.Sodium
+import app.privatediary.shared.model.OutboxItem
+import app.privatediary.shared.model.PackageAttachmentInfo
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+
+/**
+ * SPEC 5.4: the reader checks every item (it becomes `entries.id` on the phone) and normalizes its tag names; every
+ * attachment belongs to exactly one item, and no attachment is left over. The writer refuses the same items, so the
+ * desktop never makes a package the phone cannot read.
+ */
+class PackageItemTest {
+    private val pw = newPassword()
+    private val wrap = passwordWrap(pw)
+
+    /** A package with [items] and [attachments] (bytes per attachment), written as raw files. */
+    private fun archive(
+        items: List<OutboxItem>,
+        attachments: Map<PackageAttachmentInfo, ByteArray> = emptyMap(),
+        deviceId: String = DEVICE_ID,
+    ): ByteArray = zipOf(
+        "manifest.json" to manifestBytes(*attachments.keys.toTypedArray(), items = items.size, deviceId = deviceId),
+        "items.jsonl" to itemsBytes(*items.toTypedArray()),
+        *attachments.map { (info, data) -> "attachments/${info.id}" to data }.toTypedArray(),
+    )
+
+    private fun read(zip: ByteArray): RecordingPackageSink =
+        readPackage(encryptPackagePayload(zip, wrap), passwordSecret(pw)).second
+
+    private fun refusedItem(vararg items: OutboxItem) {
+        assertFailsWith<PackageException.InvalidItem> { read(archive(items.toList())) }
+        // The writer refuses them too.
+        assertFailsWith<PackageException.InvalidItem> { writePackage(MemoryPackage(items.toList()), wrap) }
+    }
+
+    @Test
+    fun `requires a unique lower-case UUID item id`() {
+        refusedItem(item(id = "not-a-uuid"))
+        refusedItem(item(id = uuid().uppercase()))
+        refusedItem(item(id = ""))
+        val id = uuid()
+        refusedItem(item(id = id), item(id = id))
+    }
+
+    @Test
+    fun `requires an entry date that exists in the calendar`() {
+        for (bad in listOf("2026-02-31", "2026-02-29", "2026-13-01", "2026-00-10", "2026-2-3", "26-01-01", "", "x")) {
+            refusedItem(item(date = bad))
+        }
+        assertEquals("2024-02-29", read(archive(listOf(item(date = "2024-02-29")))).items.single().entryDate)
+    }
+
+    @Test
+    fun `accepts only an empty mood or 1 to 5`() {
+        refusedItem(item(mood = 0))
+        refusedItem(item(mood = 6))
+        refusedItem(item(mood = -1))
+        val ok = (1..5).map { item(mood = it) } + item(mood = null)
+        assertEquals(ok.map { it.mood }, read(archive(ok)).items.map { it.mood })
+    }
+
+    @Test
+    fun `trims, checks and merges tag names`() {
+        val sixtyFour = "\u0110".repeat(64) // 64 characters, each 2 UTF-8 bytes
+        val read = read(
+            archive(listOf(item(tags = listOf("  a ", "A", "\tb\u00A0", sixtyFour, "\u0111".repeat(64))))),
+        ).items.single().tags
+        // Trimmed (any Unicode white space), then merged without regard to case: the first spelling stays.
+        assertEquals(listOf("a", "b", sixtyFour), read)
+
+        refusedItem(item(tags = listOf("x".repeat(65))))
+        refusedItem(item(tags = listOf("  " + "x".repeat(65) + "  "))) // 65 after trimming
+        refusedItem(item(tags = listOf("")))
+        refusedItem(item(tags = listOf("   ")))
+        refusedItem(item(tags = listOf("a\u0000b")))
+        refusedItem(item(tags = listOf("a\nb")))
+        refusedItem(item(tags = listOf("a\u007Fb")))
+        refusedItem(item(tags = listOf("a\u0085b")))
+    }
+
+    @Test
+    fun `counts the 64 tag characters after NFC`() {
+        // "\u1EC7" (one character) typed as "e" + two combining marks: still one character.
+        val decomposed = "e\u0302\u0323".repeat(64)
+        assertEquals(1, read(archive(listOf(item(tags = listOf(decomposed))))).items.single().tags.size)
+        refusedItem(item(tags = listOf("e\u0302\u0323".repeat(65))))
+    }
+
+    @Test
+    fun `requires every attachment to belong to exactly one item with none left over`() {
+        val data = Sodium.primitives.randomBytes(100)
+        val a = item()
+        val b = item()
+        val info = attachmentInfo(a.itemId, data)
+        // The item refers to an attachment that is not in the manifest.
+        assertFailsWith<PackageException.ManifestMismatch> {
+            read(archive(listOf(a.copy(attachmentIds = listOf(uuid())))))
+        }
+        // An attachment that no item refers to.
+        assertFailsWith<PackageException.ManifestMismatch> { read(archive(listOf(a), mapOf(info to data))) }
+        // Referred to by another item than the one the manifest names.
+        assertFailsWith<PackageException.ManifestMismatch> {
+            read(archive(listOf(a, b.copy(attachmentIds = listOf(info.id))), mapOf(info to data)))
+        }
+        // Referred to twice.
+        assertFailsWith<PackageException.ManifestMismatch> {
+            read(archive(listOf(a.copy(attachmentIds = listOf(info.id, info.id))), mapOf(info to data)))
+        }
+        // The manifest names an item that is not in the package.
+        val orphan = attachmentInfo(uuid(), data)
+        assertFailsWith<PackageException.ManifestMismatch> { read(archive(listOf(a), mapOf(orphan to data))) }
+        // And the right one passes.
+        val ok = read(archive(listOf(a.copy(attachmentIds = listOf(info.id)), b), mapOf(info to data)))
+        assertEquals(listOf(info.id), ok.attachments.keys.toList())
+    }
+
+    @Test
+    fun `accepts only JPEG or WebP image attachments`() {
+        val data = Sodium.primitives.randomBytes(100)
+        val a = item()
+        for (bad in listOf(
+            attachmentInfo(a.itemId, data, mime = "image/png"),
+            attachmentInfo(a.itemId, data, mime = "text/html"),
+            attachmentInfo(a.itemId, data).copy(kind = "video"),
+            attachmentInfo(a.itemId, data).copy(itemId = "not-a-uuid"),
+        )) {
+            assertFailsWith<PackageException.ManifestMismatch> {
+                read(archive(listOf(a.copy(attachmentIds = listOf(bad.id))), mapOf(bad to data)))
+            }
+        }
+    }
+
+    @Test
+    fun `requires the desktop device id in the manifest`() {
+        assertEquals(DEVICE_ID, read(archive(listOf(item()))).manifest?.deviceId)
+        assertFailsWith<PackageException.ManifestMismatch> { read(archive(listOf(item()), deviceId = "")) }
+        assertFailsWith<PackageException.ManifestMismatch> { read(archive(listOf(item()), deviceId = "a\u0000")) }
+    }
+
+    @Test
+    fun `rejects an item count that differs from the manifest`() {
+        val zip = zipOf(
+            "manifest.json" to manifestBytes(items = 2),
+            "items.jsonl" to itemsBytes(item()),
+        )
+        assertFailsWith<PackageException.ManifestMismatch> { read(zip) }
+    }
+}
