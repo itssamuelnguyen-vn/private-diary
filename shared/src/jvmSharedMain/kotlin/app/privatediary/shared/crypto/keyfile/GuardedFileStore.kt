@@ -5,8 +5,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.channels.FileChannel
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 
 /** Whether a keyfile was read from the main file or from its `.prev` copy. */
@@ -26,8 +24,15 @@ class GuardedRead<T>(val value: T, val source: KeyfileSource)
  *   [CryptoException.KdfParamsOutOfRange]). This class never sees a password, so a wrong password can never lead
  *   to `.prev`.
  * - Files larger than [maxBytes] are unreadable; no allocation follows a declared length.
+ * - Every rename goes through [rename]: [FileRename.ATOMIC] by default (unchanged behavior, Android); the Windows
+ *   desktop passes a rename that is also durable across a power loss (review 5b #4).
  */
-class GuardedFileStore(private val directory: File, fileName: String, private val maxBytes: Int) {
+class GuardedFileStore(
+    private val directory: File,
+    fileName: String,
+    private val maxBytes: Int,
+    private val rename: FileRename = FileRename.ATOMIC,
+) {
     private val main = File(directory, fileName)
     private val previous = File(directory, "$fileName.prev")
     private val temporary = File(directory, "$fileName.tmp")
@@ -133,7 +138,7 @@ class GuardedFileStore(private val directory: File, fileName: String, private va
     }
 
     private fun move(from: File, to: File) {
-        Files.move(from.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        rename.replace(from, to)
     }
 
     /** fsync the directory so renames are durable (Linux/Android). Windows cannot open a directory this way: skip. */
