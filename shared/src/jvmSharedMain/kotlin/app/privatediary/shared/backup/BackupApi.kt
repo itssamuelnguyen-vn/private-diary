@@ -55,28 +55,46 @@ interface BackupSink {
     fun abort()
 }
 
-/** How the writer gets the two key-encryption keys that wrap the backup key BK (SPEC 7.2, 7.3). */
+/**
+ * How the writer gets the two key-encryption keys that wrap the backup key BK (SPEC 7.2, 7.3). Security: the caller
+ * owns every key given here and wipes it after [BackupWriter.write] returns; the writer wipes only the KEK it derives
+ * itself (FromPassword).
+ */
 sealed interface BackupWrapKeys {
-    /** Manual backup: Argon2id over [password] with a NEW random salt and [params]. */
-    class FromPassword(val password: Password, val params: KdfParams, val recoveryKek: ByteArray) : BackupWrapKeys
+    /**
+     * Manual backup: Argon2id over [password] with a NEW random salt and [params]; [recoveryKek] from [recoveryKek]
+     * (the function), 32 bytes.
+     */
+    class FromPassword(val password: Password, val params: KdfParams, val recoveryKek: ByteArray) : BackupWrapKeys {
+        override fun toString() = "BackupWrapKeys.FromPassword(***)"
+    }
 
     /**
-     * Automatic backup (SPEC 7.3): KEK_pass already derived (with [salt] and [params]) and KEK_rec, both kept in
-     * settings_secure.
+     * Automatic backup (SPEC 7.3): KEK_pass already derived (with [salt], 16 bytes, and [params]) and KEK_rec, both
+     * kept in settings_secure, 32 bytes each.
      */
     class FromKeks(
         val passKek: ByteArray,
         val salt: ByteArray,
         val params: KdfParams,
         val recoveryKek: ByteArray,
-    ) : BackupWrapKeys
+    ) : BackupWrapKeys {
+        override fun toString() = "BackupWrapKeys.FromKeks(***)"
+    }
 }
 
-/** What opens a backup (SPEC 7, 6.3 input rules for the recovery key). */
+/**
+ * What opens a backup (SPEC 7, 6.3 input rules for the recovery key). The caller keeps ownership: the reader neither
+ * closes nor wipes it.
+ */
 sealed interface BackupSecret {
-    class WithPassword(val password: Password) : BackupSecret
+    class WithPassword(val password: Password) : BackupSecret {
+        override fun toString() = "BackupSecret.WithPassword(***)"
+    }
 
-    class WithRecoveryKey(val key: RecoveryKey) : BackupSecret
+    class WithRecoveryKey(val key: RecoveryKey) : BackupSecret {
+        override fun toString() = "BackupSecret.WithRecoveryKey(***)"
+    }
 }
 
 /** What [BackupReader.verify] reports (SPEC 7.4). Dates are 'YYYY-MM-DD'; null for an empty backup. */

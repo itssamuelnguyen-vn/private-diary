@@ -22,13 +22,25 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
-/** BK of a verified backup and the prefix it was verified with. [close] wipes BK. */
+/**
+ * BK of a verified backup and the prefix it was verified with, for [BackupReader.read] (no second Argon2id).
+ * Security: holds key material; [close] wipes BK, and the caller must close it (`use { }`).
+ */
 class BackupKey internal constructor(internal val bk: ByteArray, internal val prefix: ByteArray) : AutoCloseable {
     override fun close() = bk.wipe()
+
+    override fun toString() = "BackupKey(***)"
 }
 
-/** Result of the first pass: what the backup holds, and the key for the second pass (no second Argon2id). */
-class Verified(val summary: BackupSummary, val key: BackupKey)
+/**
+ * Result of the first pass: what the backup holds, and the key for the second pass. Security: [close] (or closing
+ * [key]) wipes BK; close it once the restore is done or abandoned.
+ */
+class Verified(val summary: BackupSummary, val key: BackupKey) : AutoCloseable {
+    override fun close() = key.close()
+
+    override fun toString() = "Verified(summary=$summary, key=***)"
+}
 
 /**
  * Reads a `.pdbak` in two passes, without temporary files (SPEC 7.4, 7.5):
@@ -44,6 +56,13 @@ class BackupReader(
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
+    /**
+     * First pass over the whole of [input] (SPEC 7.4): derives BK from [secret] and checks everything; calls no sink.
+     * Throws [BackupException]: NotABackup, NewerVersion, HeaderTooLarge, MalformedHeader, UnsafeKdfParams (before
+     * any key derivation), WrongPassword, WrongRecoveryKey, Corrupted, BadArchive, TooLarge, ManifestMismatch,
+     * AttachmentMismatch. Only a read error of [input] itself escapes as `IOException`. [secret] stays the caller's
+     * (not wiped). Security: the result holds BK; close it after [read].
+     */
     fun verify(input: InputStream, secret: BackupSecret): Verified {
         val prefix = ContainerCodec.readPrefix(input, ContainerFormat.PDBAK, limits.maxHeaderBytes, BackupErrors)
         val parsed = BackupHeaderCodec.decode(prefix.headerJson)
@@ -57,6 +76,11 @@ class BackupReader(
         }
     }
 
+    /**
+     * Second pass over the SAME file (SPEC 7.5): the same checks, handing the data to [sink]; `commit` only at the
+     * very end, `abort` (then rethrow) on any error. Throws [BackupException.ChangedBetweenPasses] if the prefix
+     * differs from the verified one, and every error of [verify]. Does not close [key].
+     */
     fun read(input: InputStream, key: BackupKey, sink: BackupSink): BackupSummary {
         try {
             val prefix = ContainerCodec.readPrefix(input, ContainerFormat.PDBAK, limits.maxHeaderBytes, BackupErrors)

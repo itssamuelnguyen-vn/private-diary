@@ -111,21 +111,33 @@ internal object BackupHeaderCodec {
     }
 }
 
-/** KEK_rec = kdf(recovery key, id 1, "pdrecov_"), the same key as the keyfile's recovery slot (SPEC 6.2, 7.3). */
+/**
+ * KEK_rec = kdf(recovery key, id 1, "pdrecov_"), the same key as the keyfile's recovery slot (SPEC 6.2, 7.3): 32
+ * bytes. Security: the caller must wipe the returned key once the backup is written.
+ */
 fun recoveryKek(key: RecoveryKey, sodium: SodiumPrimitives = Sodium.primitives): ByteArray =
     Kdf(sodium).derive(key.bytes, KdfContext.RECOVERY)
 
 /** Wraps a new random BK with KEK_pass and KEK_rec, and builds the header (SPEC 7.2). */
 internal fun buildHeader(keys: BackupWrapKeys, bk: ByteArray, createdAt: Long, sodium: SodiumPrimitives): PdbakHeader {
     val aead = Aead(sodium)
-    val (passKek, salt, params, ownsKek) = when (keys) {
+    val salt: ByteArray
+    val params: KdfParams
+    val passKek: ByteArray
+    val ownsKek: Boolean // derived here (wiped here) or the caller's (FromKeks: the caller wipes it)
+    when (keys) {
         is BackupWrapKeys.FromPassword -> {
-            val salt = sodium.randomBytes(BackupHeaderCodec.SALT_BYTES)
-            PassKek(Argon2id(sodium).deriveKey(keys.password, salt, keys.params), salt, keys.params, true)
+            salt = sodium.randomBytes(BackupHeaderCodec.SALT_BYTES)
+            params = keys.params
+            passKek = Argon2id(sodium).deriveKey(keys.password, salt, keys.params)
+            ownsKek = true
         }
         is BackupWrapKeys.FromKeks -> {
             require(keys.salt.size == BackupHeaderCodec.SALT_BYTES) { "salt is 16 bytes" }
-            PassKek(keys.passKek, keys.salt, keys.params, false)
+            salt = keys.salt
+            params = keys.params
+            passKek = keys.passKek
+            ownsKek = false
         }
     }
     val recoveryKek = when (keys) {
@@ -145,8 +157,6 @@ internal fun buildHeader(keys: BackupWrapKeys, bk: ByteArray, createdAt: Long, s
         if (ownsKek) passKek.wipe()
     }
 }
-
-private data class PassKek(val kek: ByteArray, val salt: ByteArray, val params: KdfParams, val owned: Boolean)
 
 /** Unwraps BK with the password (Argon2id with the header's checked parameters) or the recovery key. */
 internal fun unwrapBk(parsed: BackupHeaderCodec.Parsed, secret: BackupSecret, sodium: SodiumPrimitives): ByteArray {
