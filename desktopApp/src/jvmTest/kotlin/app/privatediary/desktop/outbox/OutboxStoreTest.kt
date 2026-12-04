@@ -1,0 +1,291 @@
+package app.privatediary.desktop.outbox
+
+import app.privatediary.desktop.FakeWallClock
+import app.privatediary.desktop.sodium
+import app.privatediary.desktop.tempDir
+import app.privatediary.shared.crypto.BoxKeyPair
+import app.privatediary.shared.crypto.SealedBox
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.deleteRecursively
+import kotlin.io.path.exists
+import kotlin.io.path.readBytes
+import kotlin.io.path.writeBytes
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** SPEC 5.3, 6.5: the encrypted outbox, its draft lifecycle and crypto-shredding. */
+@OptIn(kotlin.io.path.ExperimentalPathApi::class)
+class OutboxStoreTest {
+    private val root: Path = tempDir()
+    private val dir: Path = root.resolve("outbox")
+    private val dek = newDek()
+    private val clock = FakeWallClock()
+
+    @AfterTest
+    fun cleanUp() {
+        root.deleteRecursively()
+    }
+
+    private fun initialize(name: String = "Laptop của An", maxDrafts: Int = OutboxStore.MAX_DRAFTS) =
+        OutboxStore.initialize(dir, dek, name, options(clock, maxDrafts = maxDrafts))
+
+    private fun reopen() = OutboxStore.open(dir, dek, options(clock))
+
+    private fun indexOnDisk(): OutboxIndex =
+        OutboxIndexCodec.decode(dir.resolve("index.bin").readBytes(), dek, sodium)
+
+    @Test
+    fun `a new outbox has a device identity whose secret key is only in the encrypted index`() {
+        initialize().use { store ->
+            val id = store.identity
+            assertEquals("Laptop của An", id.name)
+            assertTrue(Regex("^[0-9a-f-]{36}$").matches(id.deviceId))
+            val index = indexOnDisk()
+            assertEquals(id.deviceId, index.deviceId)
+            assertContentEquals(id.publicKey, index.publicKey)
+            // The stored secret key matches the public key: a box sealed to it opens with the pair.
+            val sealed = SealedBox(sodium).seal(id.publicKey, "x".encodeToByteArray())
+            BoxKeyPair(index.publicKey, index.secretKey).use { pair ->
+                assertContentEquals("x".encodeToByteArray(), SealedBox(sodium).open(pair, sealed))
+            }
+        }
+        assertEquals(listOf("index.bin"), outboxFiles(dir))
+    }
+
+    @Test
+    fun `drafts live through create, save, ready, back to draft and reopen`() {
+        val id = initialize().use { store ->
+            val draft = store.newDraft(content(title = "Bản đầu"))
+            assertEquals(DraftState.DRAFT, draft.state)
+            assertEquals(1, draft.revision)
+            val saved = store.save(draft.itemId, content(title = "Bản sửa"))
+            assertEquals(2, saved.revision)
+            assertTrue(saved.updatedAt > draft.updatedAt)
+            assertEquals(draft.createdAt, saved.createdAt)
+            store.markReady(draft.itemId)
+            assertEquals(DraftState.READY, store.load(draft.itemId).state)
+            store.backToDraft(draft.itemId)
+            store.markReady(draft.itemId)
+            draft.itemId
+        }
+        reopen().use { store ->
+            val loaded = store.load(id)
+            assertEquals("Bản sửa", loaded.content.title)
+            assertEquals(DraftState.READY, loaded.state)
+            assertEquals(listOf(id), store.list().map { it.itemId })
+            assertEquals("Bản sửa", store.list().single().title)
+        }
+    }
+
+    @Test
+    fun `the list is newest first`() {
+        initialize().use { store ->
+            val first = store.newDraft(content()).itemId
+            Thread.sleep(2)
+            val second = store.newDraft(content()).itemId
+            assertEquals(listOf(second, first), store.list().map { it.itemId })
+        }
+    }
+
+    @Test
+    fun `tags are normalized on save as the phone keeps them`() {
+        initialize().use { store ->
+            val draft = store.newDraft(content(tags = listOf(" Đà Lạt ", "đà lạt", "Biển")))
+            assertEquals(listOf("Đà Lạt", "Biển"), draft.content.tags)
+        }
+    }
+
+    @Test
+    fun `a draft the phone would refuse is refused on save and nothing is written`() {
+        initialize().use { store ->
+            val id = store.newDraft(content()).itemId
+            val before = Files.readAllBytes(dir.resolve("$id.bin"))
+            val bad = listOf(
+                content(date = "2026-02-31"),
+                content(mood = 7),
+                content(tags = listOf("a​b")),
+                content(tags = listOf("   ")),
+                content().copy(tzOffsetMin = 2000),
+            )
+            for (c in bad) {
+                assertFailsWith<OutboxException.InvalidDraft> { store.save(id, c) }
+                assertFailsWith<OutboxException.InvalidDraft> { store.newDraft(c) }
+            }
+            assertContentEquals(before, Files.readAllBytes(dir.resolve("$id.bin")))
+            assertEquals(1, store.list().size)
+        }
+    }
+
+    @Test
+    fun `attachments are added, read back and removed`() {
+        initialize().use { store ->
+            val id = store.newDraft(content()).itemId
+            val data = imageBytes(100_000)
+            val att = store.addAttachment(id, data, "image/jpeg", 2560, 1920)
+            assertEquals(100_000L, att.size)
+            assertEquals(64, att.sha256.length)
+            assertTrue(dir.resolve("$id.${att.id}.bin").exists())
+            assertContentEquals(data, store.readAttachment(id, att.id))
+            assertEquals(listOf(att), store.load(id).attachments)
+            assertEquals(2, store.load(id).revision)
+            store.removeAttachment(id, att.id)
+            assertFalse(dir.resolve("$id.${att.id}.bin").exists())
+            assertEquals(emptyList(), store.load(id).attachments)
+            assertFailsWith<OutboxException.NotFound> { store.readAttachment(id, att.id) }
+        }
+    }
+
+    @Test
+    fun `attachment limits follow SPEC 4_4 and the package rules`() {
+        initialize().use { store ->
+            val id = store.newDraft(content()).itemId
+            assertFailsWith<OutboxException.InvalidAttachment> {
+                store.addAttachment(id, imageBytes(), "image/gif", 1, 1)
+            }
+            assertFailsWith<OutboxException.InvalidAttachment> {
+                store.addAttachment(id, imageBytes(), "image/jpeg", 0, 1)
+            }
+            assertFailsWith<OutboxException.InvalidAttachment> {
+                store.addAttachment(id, imageBytes(), "image/webp", 1, 16_385)
+            }
+            assertFailsWith<OutboxException.TooLarge> {
+                store.addAttachment(id, ByteArray(OutboxStore.MAX_ATTACHMENT_BYTES + 1), "image/jpeg", null, null)
+            }
+            repeat(OutboxStore.MAX_ATTACHMENTS_PER_DRAFT) {
+                store.addAttachment(id, imageBytes(64), "image/webp", null, null)
+            }
+            assertFailsWith<OutboxException.TooManyAttachments> {
+                store.addAttachment(id, imageBytes(64), "image/webp", null, null)
+            }
+            val positions = store.load(id).attachments.map { it.position }
+            assertEquals((0 until OutboxStore.MAX_ATTACHMENTS_PER_DRAFT).toList(), positions)
+        }
+    }
+
+    @Test
+    fun `the outbox refuses more drafts than its limit`() {
+        initialize(maxDrafts = 2).use { store ->
+            store.newDraft(content())
+            store.newDraft(content())
+            assertFailsWith<OutboxException.TooManyDrafts> { store.newDraft(content()) }
+        }
+    }
+
+    @Test
+    fun `a discarded draft cannot be decrypted even when its files come back`() {
+        val (id, attId) = initialize().use { store ->
+            val id = store.newDraft(content()).itemId
+            val att = store.addAttachment(id, imageBytes(), "image/jpeg", 10, 10)
+            store.newDraft(content(title = "Bài khác"))
+            id to att.id
+        }
+        val itemFile = dir.resolve("$id.bin")
+        val attFile = dir.resolve("$id.$attId.bin")
+        val savedItem = itemFile.readBytes()
+        val savedAtt = attFile.readBytes()
+        reopen().use { store ->
+            store.discard(id)
+            assertFalse(itemFile.exists())
+            assertFalse(attFile.exists())
+            assertFailsWith<OutboxException.NotFound> { store.load(id) }
+        }
+        // An attacker restores the files (SSD remnants, backup): no key left anywhere opens them.
+        itemFile.writeBytes(savedItem)
+        attFile.writeBytes(savedAtt)
+        val index = indexOnDisk()
+        assertFalse(index.items.any { it.itemId == id })
+        val candidates = index.items.map { it.key } + listOf(index.secretKey, dek)
+        for (key in candidates) {
+            assertFailsWith<OutboxException.Corrupted> { DraftFiles.decodeDraft(savedItem, id, key, sodium) }
+            assertFailsWith<OutboxException.Corrupted> {
+                DraftFiles.decodeAttachment(savedAtt, id, attId, key, sodium)
+            }
+        }
+        // The next open treats them as orphans and deletes them again.
+        reopen().use { store -> assertEquals(1, store.list().size) }
+        assertFalse(itemFile.exists())
+        assertFalse(attFile.exists())
+    }
+
+    @Test
+    fun `opening cleans stale tmp files, orphans and unreferenced attachments but not unknown files`() {
+        val id = initialize().use { it.newDraft(content()).itemId }
+        val orphan = Uuid7.generate()
+        dir.resolve("index.bin.tmp").writeBytes(byteArrayOf(1, 2))
+        dir.resolve("$id.bin.tmp").writeBytes(byteArrayOf(1, 2))
+        dir.resolve("$orphan.bin").writeBytes(byteArrayOf(1, 2))
+        dir.resolve("$orphan.${Uuid7.generate()}.bin").writeBytes(byteArrayOf(1, 2))
+        dir.resolve("$id.${Uuid7.generate()}.bin").writeBytes(byteArrayOf(1, 2))
+        dir.resolve("notes.txt").writeBytes(byteArrayOf(1, 2))
+        reopen().use { store -> assertEquals(listOf(id), store.list().map { it.itemId }) }
+        assertEquals(listOf("$id.bin", "index.bin", "notes.txt"), outboxFiles(dir))
+    }
+
+    @Test
+    fun `a damaged draft is listed as damaged and can still be discarded`() {
+        val (good, bad) = initialize().use { it.newDraft(content()).itemId to it.newDraft(content()).itemId }
+        dir.resolve("$bad.bin").writeBytes(byteArrayOf(9, 9, 9))
+        reopen().use { store ->
+            val list = store.list().associateBy { it.itemId }
+            assertTrue(list.getValue(bad).damaged)
+            assertFalse(list.getValue(good).damaged)
+            assertFailsWith<OutboxException.Corrupted> { store.load(bad) }
+            store.discard(bad)
+            assertEquals(listOf(good), store.list().map { it.itemId })
+        }
+    }
+
+    @Test
+    fun `opening without an index, with a damaged index or with the wrong DEK fails`() {
+        assertFailsWith<OutboxException.IndexMissing> { reopen() }
+        initialize().close()
+        assertFailsWith<OutboxException.Corrupted> { OutboxStore.open(dir, newDek(), options(clock)) }
+        dir.resolve("index.bin").writeBytes(byteArrayOf(1, 2, 3))
+        assertFailsWith<OutboxException.Corrupted> { reopen() }
+    }
+
+    @Test
+    fun `the device can be renamed within the name rules`() {
+        initialize().use { store ->
+            store.renameDevice("  Máy bàn  ")
+            assertEquals("Máy bàn", store.identity.name)
+            for (bad in listOf("", "   ", "a‮b", "x".repeat(65), "a\nb")) {
+                assertFailsWith<OutboxException.InvalidDeviceName> { store.renameDevice(bad) }
+            }
+        }
+        reopen().use { assertEquals("Máy bàn", it.identity.name) }
+        assertFailsWith<OutboxException.InvalidDeviceName> {
+            OutboxStore.initialize(root.resolve("x"), dek, " ", options())
+        }
+    }
+
+    @Test
+    fun `close wipes every key it held and refuses further use`() {
+        val store = initialize()
+        val id = store.newDraft(content()).itemId
+        val keys = store.keyMaterial()
+        assertTrue(keys.size >= 2)
+        assertTrue(keys.all { k -> k.any { it != 0.toByte() } })
+        store.close()
+        assertTrue(keys.all { k -> k.all { it == 0.toByte() } })
+        assertFailsWith<OutboxException.Closed> { store.load(id) }
+        assertFailsWith<OutboxException.Closed> { store.newDraft(content()) }
+        assertFailsWith<OutboxException.Closed> { store.list() }
+    }
+
+    @Test
+    fun `toString never prints diary content`() {
+        initialize().use { store ->
+            val draft = store.newDraft(content(title = "Bí mật"))
+            for (text in listOf(draft.toString(), draft.content.toString(), store.list().single().toString())) {
+                assertFalse("Bí mật" in text, text)
+            }
+        }
+    }
+}
