@@ -31,36 +31,40 @@ class BackupWriter(
         val manifest = source.manifest()
         checkManifest(manifest)
         writePayload(out, keys, createdAt) { payload ->
-            val zip = ZipOutputStream(payload)
-            zip.file(ArchiveNames.MANIFEST, json.encodeToString(BackupManifest.serializer(), manifest).bytes())
-            zip.file(ArchiveNames.TAGS, json.encodeToString(ListSerializer(TagSer), source.tags()).bytes())
-            val templates = json.encodeToString(ListSerializer(TemplateSer), source.templates())
-            zip.file(ArchiveNames.TEMPLATES, templates.bytes())
-            zip.file(ArchiveNames.SETTINGS, json.encodeToString(SettingsSer, source.settings()).bytes())
-            zip.putNextEntry(ZipEntry(ArchiveNames.ENTRIES))
-            var entries = 0
-            for (entry in source.entries()) {
-                zip.write(json.encodeToString(EntrySer, entry).encodeToByteArray())
-                zip.write('\n'.code)
-                entries++
-            }
-            zip.closeEntry()
-            if (entries != manifest.counts.entries) throw BackupException.ManifestMismatch("Entry count")
-            for (info in manifest.attachments) {
-                val data = source.openAttachment(info.id).use {
-                    readBounded(it, limits.maxAttachmentBytes.toLong(), "attachment", BackupErrors)
-                }
-                try {
-                    if (data.size.toLong() != info.size || hex(Sha256(sodium).hash(data)) != info.sha256) {
-                        throw BackupException.AttachmentMismatch(info.id)
-                    }
-                    zip.file(ArchiveNames.attachment(info.id), data)
-                } finally {
-                    data.wipe()
-                }
-            }
-            zip.finish()
+            // `use` ends the Deflater (native plaintext window) even on failure; closing does not end the stream.
+            ZipOutputStream(payload).use { zip -> writeArchive(zip, manifest, source) }
         }
+    }
+
+    private fun writeArchive(zip: ZipOutputStream, manifest: BackupManifest, source: BackupSource) {
+        zip.file(ArchiveNames.MANIFEST, json.encodeToString(BackupManifest.serializer(), manifest).bytes())
+        zip.file(ArchiveNames.TAGS, json.encodeToString(ListSerializer(TagSer), source.tags()).bytes())
+        val templates = json.encodeToString(ListSerializer(TemplateSer), source.templates())
+        zip.file(ArchiveNames.TEMPLATES, templates.bytes())
+        zip.file(ArchiveNames.SETTINGS, json.encodeToString(SettingsSer, source.settings()).bytes())
+        zip.putNextEntry(ZipEntry(ArchiveNames.ENTRIES))
+        var entries = 0
+        for (entry in source.entries()) {
+            zip.write(json.encodeToString(EntrySer, entry).encodeToByteArray())
+            zip.write('\n'.code)
+            entries++
+        }
+        zip.closeEntry()
+        if (entries != manifest.counts.entries) throw BackupException.ManifestMismatch("Entry count")
+        for (info in manifest.attachments) {
+            val data = source.openAttachment(info.id).use {
+                readBounded(it, limits.maxAttachmentBytes.toLong(), "attachment", BackupErrors)
+            }
+            try {
+                if (data.size.toLong() != info.size || hex(Sha256(sodium).hash(data)) != info.sha256) {
+                    throw BackupException.AttachmentMismatch(info.id)
+                }
+                zip.file(ArchiveNames.attachment(info.id), data)
+            } finally {
+                data.wipe()
+            }
+        }
+        zip.finish()
     }
 
     private fun checkManifest(manifest: BackupManifest) {
@@ -90,8 +94,12 @@ class BackupWriter(
             check(header.size <= limits.maxHeaderBytes) { "header too large" }
             val ad = ContainerCodec.writePrefix(out, ContainerFormat.PDBAK, header)
             val encrypted = EncryptingOutputStream(out, bk, ad, sodium)
-            payload(encrypted)
-            encrypted.finish()
+            try {
+                payload(encrypted)
+                encrypted.finish()
+            } finally {
+                encrypted.abandon() // after finish: no-op; on failure: wipes the stream state and buffered plaintext
+            }
             out.flush()
         } finally {
             bk.wipe()

@@ -80,9 +80,10 @@ class BackupReader(
     ): BackupSummary {
         val source = ArchiveSource(input)
         val plain = DecryptingInputStream(source, bk, ad, sodium, BackupErrors)
+        // Closing the ZIP ends its Inflater (native plaintext window) and closes `plain` (wipes the last chunk).
+        val zip = ZipInputStream(plain)
         try {
             val state = ArchiveState(sink)
-            val zip = ZipInputStream(plain)
             source.zipErrorsAsBadArchive(BackupErrors) {
                 while (true) {
                     val entry = zip.nextEntry ?: break
@@ -94,7 +95,7 @@ class BackupReader(
             drain(plain, state.budget)
             return state.summary(createdAt)
         } finally {
-            plain.close()
+            zip.close()
         }
     }
 
@@ -142,14 +143,14 @@ class BackupReader(
                     sink?.template(it)
                 }
                 name == ArchiveNames.SETTINGS ->
-                    sink?.settings(decode(small(data, "settings"), SettingsSer, "settings"))
+                    sink?.settings(decodeAndWipe(small(data, "settings"), SettingsSer, "settings"))
                 else -> onEntries(data)
             }
         }
 
         private fun onManifest(data: InputStream) {
             val bytes = readBounded(data, limits.maxManifestBytes, "manifest", BackupErrors, budget)
-            val m = decode(bytes, BackupManifest.serializer(), "manifest")
+            val m = decodeAndWipe(bytes, BackupManifest.serializer(), "manifest")
             ensure(m.format == BackupManifest.FORMAT) { BackupException.BadArchive("Unknown manifest format") }
             ensure(m.attachments.size <= limits.maxAttachments) {
                 BackupException.TooLarge("attachments")
@@ -170,12 +171,16 @@ class BackupReader(
             val lines = LineReader(
                 data, limits.maxEntryLineBytes, limits.maxEntriesBytes, budget, BackupErrors, "entries", "entry",
             )
-            for (line in generateSequence { lines.next() }.filter { it.isNotEmpty() }) {
-                val entry = decode(line, EntrySer, "entries")
-                entries++
-                if (firstDate == null || entry.entryDate < firstDate!!) firstDate = entry.entryDate
-                if (lastDate == null || entry.entryDate > lastDate!!) lastDate = entry.entryDate
-                sink?.entry(entry)
+            try {
+                for (line in generateSequence { lines.next() }.filter { it.isNotEmpty() }) {
+                    val entry = decodeAndWipe(line, EntrySer, "entries")
+                    entries++
+                    if (firstDate == null || entry.entryDate < firstDate!!) firstDate = entry.entryDate
+                    if (lastDate == null || entry.entryDate > lastDate!!) lastDate = entry.entryDate
+                    sink?.entry(entry)
+                }
+            } finally {
+                lines.wipe()
             }
         }
 
@@ -219,9 +224,10 @@ class BackupReader(
             readBounded(data, limits.maxSmallFileBytes, what, BackupErrors, budget)
 
         private fun <T> decodeList(data: InputStream, serializer: KSerializer<T>, what: String): List<T> =
-            decode(small(data, what), ListSerializer(serializer), what)
+            decodeAndWipe(small(data, what), ListSerializer(serializer), what)
 
-        private fun <T> decode(bytes: ByteArray, serializer: KSerializer<T>, what: String): T = try {
+        /** Decodes [bytes] (plaintext of the archive) and wipes them, whatever happens. */
+        private fun <T> decodeAndWipe(bytes: ByteArray, serializer: KSerializer<T>, what: String): T = try {
             json.decodeFromString(serializer, bytes.decodeToString(throwOnInvalidSequence = true))
         } catch (e: SerializationException) {
             throw BackupException.BadArchive("Malformed $what", e)
@@ -229,6 +235,8 @@ class BackupReader(
             throw BackupException.BadArchive("Malformed $what", e)
         } catch (e: CharacterCodingException) {
             throw BackupException.BadArchive("Malformed $what", e)
+        } finally {
+            bytes.wipe()
         }
     }
 

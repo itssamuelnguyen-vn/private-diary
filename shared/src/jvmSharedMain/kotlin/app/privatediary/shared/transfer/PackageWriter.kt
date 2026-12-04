@@ -40,38 +40,47 @@ class PackageWriter(
         PackageRules.checkManifest(manifest, limits)
         val check = PackageContentCheck(manifest)
         writePayload(out, wrap) { payload ->
-            val zip = ZipOutputStream(payload)
-            zip.putNextEntry(ZipEntry(PackageArchiveNames.MANIFEST))
-            zip.write(json.encodeToString(PackageManifest.serializer(), manifest).encodeToByteArray())
-            zip.closeEntry()
-            zip.putNextEntry(ZipEntry(PackageArchiveNames.ITEMS))
-            var items = 0
-            for (item in source.items()) {
-                check.item(item)
-                zip.write(json.encodeToString(OutboxItem.serializer(), item).encodeToByteArray())
-                zip.write('\n'.code)
-                items++
-            }
-            zip.closeEntry()
-            ensureThat(items == manifest.counts.items) { PackageException.ManifestMismatch("Item count") }
-            check.finish()
-            for (info in manifest.attachments) {
-                val data = source.openAttachment(info.id).use {
-                    readBounded(it, limits.maxAttachmentBytes.toLong(), "attachment", PackageErrors)
-                }
-                try {
-                    ensureThat(data.size.toLong() == info.size && hex(Sha256(sodium).hash(data)) == info.sha256) {
-                        PackageException.AttachmentMismatch(info.id)
-                    }
-                    zip.putNextEntry(ZipEntry(PackageArchiveNames.attachment(info.id)))
-                    zip.write(data)
-                    zip.closeEntry()
-                } finally {
-                    data.wipe()
-                }
-            }
-            zip.finish()
+            // `use` ends the Deflater (native plaintext window) even on failure; closing does not end the stream.
+            ZipOutputStream(payload).use { zip -> writeArchive(zip, manifest, source, check) }
         }
+    }
+
+    private fun writeArchive(
+        zip: ZipOutputStream,
+        manifest: PackageManifest,
+        source: PackageSource,
+        check: PackageContentCheck,
+    ) {
+        zip.putNextEntry(ZipEntry(PackageArchiveNames.MANIFEST))
+        zip.write(json.encodeToString(PackageManifest.serializer(), manifest).encodeToByteArray())
+        zip.closeEntry()
+        zip.putNextEntry(ZipEntry(PackageArchiveNames.ITEMS))
+        var items = 0
+        for (item in source.items()) {
+            check.item(item)
+            zip.write(json.encodeToString(OutboxItem.serializer(), item).encodeToByteArray())
+            zip.write('\n'.code)
+            items++
+        }
+        zip.closeEntry()
+        ensureThat(items == manifest.counts.items) { PackageException.ManifestMismatch("Item count") }
+        check.finish()
+        for (info in manifest.attachments) {
+            val data = source.openAttachment(info.id).use {
+                readBounded(it, limits.maxAttachmentBytes.toLong(), "attachment", PackageErrors)
+            }
+            try {
+                ensureThat(data.size.toLong() == info.size && hex(Sha256(sodium).hash(data)) == info.sha256) {
+                    PackageException.AttachmentMismatch(info.id)
+                }
+                zip.putNextEntry(ZipEntry(PackageArchiveNames.attachment(info.id)))
+                zip.write(data)
+                zip.closeEntry()
+            } finally {
+                data.wipe()
+            }
+        }
+        zip.finish()
     }
 
     /**
@@ -85,8 +94,12 @@ class PackageWriter(
             check(header.size <= limits.maxHeaderBytes) { "header too large" }
             val ad = ContainerCodec.writePrefix(out, ContainerFormat.PDPKG, header)
             val encrypted = EncryptingOutputStream(out, pk, ad, sodium)
-            payload(encrypted)
-            encrypted.finish()
+            try {
+                payload(encrypted)
+                encrypted.finish()
+            } finally {
+                encrypted.abandon() // after finish: no-op; on failure: wipes the stream state and buffered plaintext
+            }
             out.flush()
         } finally {
             pk.wipe()

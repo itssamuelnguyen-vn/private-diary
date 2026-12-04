@@ -154,7 +154,18 @@ internal class EncryptingOutputStream(
         filled = 0
     }
 
-    /** Never closes [out]; call [finish] first. */
+    /**
+     * Gives up without a final chunk (the output is not a valid file and must be discarded): wipes the buffered
+     * plaintext and the stream state. Does nothing after [finish]. Writers call it in `finally`.
+     */
+    fun abandon() {
+        if (finished) return
+        finished = true
+        buffer.wipe()
+        encryptor.close()
+    }
+
+    /** Never closes [out] and never finishes the stream (closing the ZIP on top must not end it): see [finish]. */
     override fun close() = Unit
 }
 

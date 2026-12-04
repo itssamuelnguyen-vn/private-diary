@@ -90,9 +90,10 @@ class PackageReader(
     private fun readArchive(input: InputStream, pk: ByteArray, ad: ByteArray, sink: PackageSink?): PackageSummary {
         val source = ArchiveSource(input)
         val plain = DecryptingInputStream(source, pk, ad, sodium, PackageErrors)
+        // Closing the ZIP ends its Inflater (native plaintext window) and closes `plain` (wipes the last chunk).
+        val zip = ZipInputStream(plain)
         try {
             val state = ArchiveState(sink)
-            val zip = ZipInputStream(plain)
             source.zipErrorsAsBadArchive(PackageErrors) {
                 while (true) {
                     val entry = zip.nextEntry ?: break
@@ -104,7 +105,7 @@ class PackageReader(
             drain(plain, state.budget)
             return state.summary()
         } finally {
-            plain.close()
+            zip.close()
         }
     }
 
@@ -146,7 +147,7 @@ class PackageReader(
 
         private fun onManifest(data: InputStream) {
             val bytes = readBounded(data, limits.maxManifestBytes, "manifest", PackageErrors, budget)
-            val m = decode(bytes, PackageManifest.serializer(), "manifest")
+            val m = decodeAndWipe(bytes, PackageManifest.serializer(), "manifest")
             PackageRules.checkManifest(m, limits)
             manifest = m
             check = PackageContentCheck(m)
@@ -157,12 +158,16 @@ class PackageReader(
             val lines = LineReader(
                 data, limits.maxItemLineBytes, limits.maxItemsBytes, budget, PackageErrors, "items", "item",
             )
-            for (line in generateSequence { lines.next() }.filter { it.isNotEmpty() }) {
-                val item = content.item(decode(line, OutboxItem.serializer(), "items"))
-                items++
-                if (firstDate.let { it == null || item.entryDate < it }) firstDate = item.entryDate
-                if (lastDate.let { it == null || item.entryDate > it }) lastDate = item.entryDate
-                sink?.item(item)
+            try {
+                for (line in generateSequence { lines.next() }.filter { it.isNotEmpty() }) {
+                    val item = content.item(decodeAndWipe(line, OutboxItem.serializer(), "items"))
+                    items++
+                    if (firstDate.let { it == null || item.entryDate < it }) firstDate = item.entryDate
+                    if (lastDate.let { it == null || item.entryDate > it }) lastDate = item.entryDate
+                    sink?.item(item)
+                }
+            } finally {
+                lines.wipe()
             }
         }
 
@@ -206,7 +211,8 @@ class PackageReader(
             return PackageSummary(items, attachmentsSeen.size, firstDate, lastDate, m.createdAt, m.deviceId)
         }
 
-        private fun <T> decode(bytes: ByteArray, serializer: KSerializer<T>, what: String): T = try {
+        /** Decodes [bytes] (plaintext of the archive) and wipes them, whatever happens. */
+        private fun <T> decodeAndWipe(bytes: ByteArray, serializer: KSerializer<T>, what: String): T = try {
             json.decodeFromString(serializer, bytes.decodeToString(throwOnInvalidSequence = true))
         } catch (e: SerializationException) {
             throw PackageException.BadArchive("Malformed $what", e)
@@ -214,6 +220,8 @@ class PackageReader(
             throw PackageException.BadArchive("Malformed $what", e)
         } catch (e: CharacterCodingException) {
             throw PackageException.BadArchive("Malformed $what", e)
+        } finally {
+            bytes.wipe()
         }
     }
 
