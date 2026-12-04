@@ -78,6 +78,21 @@ class BackupZipTest {
     }
 
     @Test
+    fun filesMustComeInTheOrderTheWriterUses() {
+        // SPEC 7.1: manifest, tags, templates, settings, entries, then attachments (so a Room sink meets every
+        // foreign key in order: tags before entry_tags, entries before attachments).
+        val (manifest, tags, templates, settings, entries) = base
+        rejected<BackupException.BadArchive>(listOf(manifest, templates, tags, settings, entries))
+        rejected<BackupException.BadArchive>(listOf(manifest, tags, templates, entries, settings))
+        rejected<BackupException.BadArchive>(listOf(manifest, entries, tags, templates, settings))
+        val data = Sodium.primitives.randomBytes(100)
+        val info = attachment(uuid(), data)
+        val withManifest = listOf("manifest.json" to manifest(info)) + base.drop(1)
+        val early = withManifest.take(4) + ("attachments/${info.id}" to data) + withManifest.last()
+        rejected<BackupException.BadArchive>(early)
+    }
+
+    @Test
     fun attachmentsMustMatchTheManifest() {
         val data = Sodium.primitives.randomBytes(1_000)
         val info = attachment(uuid(), data)

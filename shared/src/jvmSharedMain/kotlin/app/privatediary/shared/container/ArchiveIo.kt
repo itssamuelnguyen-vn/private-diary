@@ -22,6 +22,25 @@ internal object ArchivePaths {
     }
 }
 
+/**
+ * The order the writers use and the readers require (SPEC 7.1, 5.4): the files of [required], each exactly once and
+ * in that order, then the attachments. A sink thus meets every foreign key in order (tags before the entries that
+ * use them, entries before their attachments).
+ */
+internal class ArchiveOrder(private val required: List<String>, private val errors: ContainerErrors) {
+    private var next = 0
+
+    /** Checks [name] (an attachment when [isAttachment]) against the order. */
+    fun check(name: String, isAttachment: Boolean) {
+        if (isAttachment) {
+            ensureThat(next == required.size) { errors.badArchive("Attachment before the other files") }
+        } else {
+            ensureThat(next < required.size && required[next] == name) { errors.badArchive("Files out of order") }
+            next++
+        }
+    }
+}
+
 /** Counts every decompressed byte of the archive against [limit] (zip bomb guard on what is really read). */
 internal class TotalBudget(private val limit: Long, private val errors: ContainerErrors) {
     private var used = 0L

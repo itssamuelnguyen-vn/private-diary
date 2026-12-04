@@ -72,6 +72,20 @@ class PackageZipTest {
     }
 
     @Test
+    fun `requires attachments after items, in the order the writer uses`() {
+        val data = Sodium.primitives.randomBytes(100)
+        val owner = item()
+        val info = attachmentInfo(owner.itemId, data)
+        rejected<PackageException.BadArchive>(
+            listOf(
+                "manifest.json" to manifestBytes(info, items = 1),
+                "attachments/${info.id}" to data,
+                "items.jsonl" to itemsBytes(owner.copy(attachmentIds = listOf(info.id))),
+            ),
+        )
+    }
+
+    @Test
     fun `rejects attachments that differ from the manifest`() {
         val data = Sodium.primitives.randomBytes(1_000)
         val owner = item()

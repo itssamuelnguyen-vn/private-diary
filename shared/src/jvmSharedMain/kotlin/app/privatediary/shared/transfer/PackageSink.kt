@@ -11,6 +11,9 @@ import java.io.InputStream
  * Security: data arrives before the end of the file is authenticated. The sink keeps everything provisional until
  * [commit], called only after TAG_FINAL, no trailing bytes and every check passed; on any error [abort] is called
  * and the sink drops everything it received.
+ *
+ * Calls come in this order (the reader refuses an archive in any other order, SPEC 5.4): [begin], every [item],
+ * every [attachment], then [commit] or [abort]. So an item arrives before its attachments.
  */
 interface PackageSink {
     /** First call, with the checked manifest. */

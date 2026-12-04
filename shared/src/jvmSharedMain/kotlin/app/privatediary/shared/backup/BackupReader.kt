@@ -1,5 +1,6 @@
 package app.privatediary.shared.backup
 
+import app.privatediary.shared.container.ArchiveOrder
 import app.privatediary.shared.container.ArchiveSource
 import app.privatediary.shared.container.AttachmentInput
 import app.privatediary.shared.container.ContainerCodec
@@ -136,6 +137,7 @@ class BackupReader(
     private inner class ArchiveState(private val sink: BackupSink?) {
         val budget = TotalBudget(limits.maxTotalBytes, BackupErrors)
         private val seen = HashSet<String>()
+        private val order = ArchiveOrder(ArchiveNames.REQUIRED, BackupErrors)
         private var manifest: BackupManifest? = null
         private var expected: Map<String, BackupAttachmentInfo> = emptyMap()
         private val attachmentsSeen = HashSet<String>()
@@ -155,6 +157,7 @@ class BackupReader(
             ensure(manifest != null || name == ArchiveNames.MANIFEST) {
                 BackupException.BadArchive("Manifest not first")
             }
+            order.check(name, isAttachment = attachmentId != null)
             when {
                 attachmentId != null -> onAttachment(attachmentId, data)
                 name == ArchiveNames.MANIFEST -> onManifest(data)

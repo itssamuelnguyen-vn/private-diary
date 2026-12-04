@@ -31,6 +31,10 @@ interface BackupSource {
  * Where a restore puts the data (4b: Room, in ONE transaction). Data arrives before the end of the file is
  * authenticated: the sink must keep it provisional until [commit], which is called only after TAG_FINAL, no
  * trailing bytes and every attachment hash matched; on any error [abort] is called and the sink drops everything.
+ *
+ * Calls come in this order (the reader refuses an archive in any other order, SPEC 7.1): [begin], every [tag],
+ * every [template], [settings], every [entry], every [attachment], then [commit] or [abort]. So a tag arrives
+ * before the entries that use it and an entry before its attachments.
  */
 interface BackupSink {
     fun begin(manifest: BackupManifest)

@@ -475,6 +475,7 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
 - `device`: `ct` = `crypto_box_seal(PK, khoá công khai X25519 của điện thoại)`, 80 B; mở bằng `crypto_box_seal_open` với cặp khoá của điện thoại. Sealed box không nhận AD: magic, version và cách bọc được ràng buộc qua AD của chunk đầu (đổi `wrap` hay header thì giải mã thất bại).
 - Header chỉ có các trường của cách bọc đã chọn; trường lạ, trường của cách bọc kia hoặc thiếu trường đều bị từ chối. Header **không** chứa số bài, ngày tháng, tên thiết bị hay khoá công khai. Mở bằng loại bí mật khác cách bọc (mật khẩu cho gói `device` hoặc ngược lại) bị từ chối trước mọi phép dẫn xuất khoá.
 - ZIP bên trong luồng: `manifest.json` (đứng đầu: `format`, `app_version`, `created_at`, `device_id` của máy desktop, `counts {items, attachments}`, danh sách ảnh `{id, item_id, kind, mime, size, sha256, width, height, position, created_at}`), `items.jsonl` (mỗi dòng một bài: `item_id`, `entry_date`, `tz_offset_min`, `created_at`, `updated_at`, `title`, `body`, `mood`, `is_favorite`, `tags` là danh sách TÊN, `attachment_ids`), và `attachments/<id>`. Không gửi `is_deleted`, `deleted_at`, `word_count`, `origin`, `origin_device`, `version`: điện thoại tự đặt khi nhập.
+- Thứ tự bắt buộc: `manifest.json`, `items.jsonl`, rồi các `attachments/<id>`.
 - Quy tắc tên file, đọc hai lượt và giới hạn chống zip bomb như mục 7.1–7.2 (mỗi ảnh 32 MiB, `items.jsonl` 2 GiB, mỗi dòng 16 MiB, tổng 32 GiB). Reader và writer dùng chung một bộ kiểm tra, nên desktop không tạo được gói mà điện thoại từ chối:
   - `item_id` là UUID chữ thường, không trùng; `entry_date` là ngày có thật (`YYYY-MM-DD`, parse bằng `LocalDate`, từ chối `2026-02-31`); `mood` rỗng hoặc 1–5.
   - Tên tag: cắt khoảng trắng hai đầu; từ chối nếu rỗng, dài hơn 64 ký tự (đếm sau NFC) hoặc có ký tự điều khiển; các tag trùng nhau không phân biệt hoa thường (và dạng Unicode) được gộp, giữ cách viết đầu tiên nguyên từng ký tự.
@@ -630,6 +631,7 @@ Không đưa vào backup: khoá thiết bị X25519, danh sách máy đã ghép 
 **Quy tắc khi đọc ZIP** (file backup có thể bị sửa hoặc do người khác tạo):
 
 - `manifest.json` bắt buộc là mục đầu tiên; mỗi tên chỉ xuất hiện một lần; phải có đủ 5 file JSON.
+- Thứ tự bắt buộc (đúng thứ tự writer ghi): `manifest.json`, `tags.json`, `templates.json`, `settings.json`, `entries.jsonl`, rồi mới tới các `attachments/<id>`. Nhờ vậy khi khôi phục, tag có trước bài dùng nó và bài có trước ảnh của nó (khoá ngoại mục 3.2 luôn thoả theo thứ tự đến).
 - Chỉ chấp nhận đúng các tên ở trên; `attachments/<id>` với `id` là UUID chữ thường dạng 8-4-4-4-12 và phải có trong manifest. Từ chối `..`, `.`, đường dẫn tuyệt đối, `\`, `:`.
 - Mỗi ảnh phải đúng kích thước và SHA-256 ghi trong manifest; số bài, tag, mẫu bài phải khớp `counts`.
 

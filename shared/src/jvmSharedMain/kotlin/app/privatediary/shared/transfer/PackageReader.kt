@@ -1,5 +1,6 @@
 package app.privatediary.shared.transfer
 
+import app.privatediary.shared.container.ArchiveOrder
 import app.privatediary.shared.container.ArchiveSource
 import app.privatediary.shared.container.AttachmentInput
 import app.privatediary.shared.container.ContainerCodec
@@ -122,6 +123,7 @@ class PackageReader(
     private inner class ArchiveState(private val sink: PackageSink?) {
         val budget = TotalBudget(limits.maxTotalBytes, PackageErrors)
         private val seen = HashSet<String>()
+        private val order = ArchiveOrder(PackageArchiveNames.REQUIRED, PackageErrors)
         private var manifest: PackageManifest? = null
         private var check: PackageContentCheck? = null
         private val attachmentsSeen = HashSet<String>()
@@ -137,9 +139,12 @@ class PackageReader(
             val attachmentId = PackageArchiveNames.classify(name)
             ensureThat(seen.add(name)) { PackageException.BadArchive("Duplicate file in the archive") }
             val content = check
+            ensureThat(content != null || name == PackageArchiveNames.MANIFEST) {
+                PackageException.BadArchive("Manifest not first")
+            }
+            order.check(name, isAttachment = attachmentId != null)
             when {
-                name == PackageArchiveNames.MANIFEST -> onManifest(data)
-                content == null -> throw PackageException.BadArchive("Manifest not first")
+                content == null -> onManifest(data)
                 attachmentId != null -> onAttachment(content, attachmentId, data)
                 else -> onItems(content, data)
             }
