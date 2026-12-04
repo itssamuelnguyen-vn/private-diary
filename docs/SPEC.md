@@ -482,7 +482,9 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
   - Khoá so sánh tag là `TagNames.key` trong `shared`: cắt khoảng trắng, NFC, rồi chuyển chữ thường (`Locale.ROOT`). Khi nhập gói (giai đoạn 5b), điện thoại khớp tag của gói với tag đã có bằng đúng khoá này, **không** dùng `COLLATE NOCASE` của SQL (chỉ gộp chữ hoa/thường ASCII, nên "Đà Lạt"/"đà lạt" và bản NFC/NFD sẽ thành tag trùng). Tên lưu vào CSDL vẫn giữ nguyên cách viết.
   - Ảnh: `kind = image`, `mime` là `image/jpeg` hoặc `image/webp`; `width`, `height` rỗng hoặc 1–16384; `position` ≥ 0; `created_at` ≥ 0; mọi `attachment_id` của một bài phải có trong manifest và thuộc đúng bài đó, mỗi ảnh chỉ thuộc một bài, không có ảnh nào thừa; kích thước và SHA-256 phải khớp.
 - Golden file: `shared/src/jvmTest/resources/fixtures/pdpkg-v1-pass.pdpkg` và `pdpkg-v1-device.pdpkg` (tham số KDF tối thiểu; mật khẩu và cặp khoá X25519 là fixture công khai ghi trong test). Lệnh sinh lại không bao giờ ghi đè file đã có.
-- **Giới hạn đã biết:** `crypto_box_seal` không xác thực bên gửi; ai có khoá công khai của điện thoại đều tạo được gói hợp lệ. Giảm thiểu: bắt buộc xem trước danh sách bài khi nhập. Xem xét chuyển sang `crypto_box` (xác thực khoá desktop) ở Giai đoạn 6.
+- **Giới hạn đã biết:** `crypto_box_seal` không xác thực bên gửi; ai có khoá công khai của điện thoại đều tạo được gói hợp lệ. Giảm thiểu: bắt buộc xem trước danh sách bài khi nhập. Xem xét chuyển sang `crypto_box` (xác thực khoá desktop) ở Giai đoạn 6. Cho tới khi đó:
+  - `device_id` trong manifest chỉ là nhãn do bên gửi tự khai, chưa xác thực. Giao diện không được trình bày nó như bằng chứng về người gửi (không hiện "từ laptop của bạn" dựa trên `device_id`).
+  - Nhập gói chỉ **thêm mới**: `item_id` đã có trên máy (trong `entries`, kể cả bài trong thùng rác) thì bỏ qua item đó, không bao giờ ghi đè. Như vậy gửi lại một gói vẫn an toàn (mục 5.3), còn người biết `id` của một bài không ghi đè được bài đó.
 
 ### 5.5 Lưu trữ và bảo vệ trên Windows
 
