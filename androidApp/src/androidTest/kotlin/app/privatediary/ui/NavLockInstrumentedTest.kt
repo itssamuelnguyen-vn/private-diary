@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelStore
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
@@ -78,7 +79,21 @@ class NavLockInstrumentedTest {
     private fun protectedEntries(nav: NavHostController): List<NavBackStackEntry> =
         TestApp.onMain { nav.screenEntries().filter { it.destination.isProtected() } }
 
-    private fun assertOnlyTheLockScreenAndDestroyed(nav: NavHostController, old: List<NavBackStackEntry>) {
+    /**
+     * The ViewModel stores of [entries], taken while they are alive: Navigation 2.10 refuses `viewModelStore` on a
+     * destroyed entry, but the store objects themselves can still be checked after the lock (cleared = no ViewModel).
+     */
+    private fun storesOf(entries: List<NavBackStackEntry>): List<ViewModelStore> = TestApp.onMain {
+        entries.map { it.viewModelStore }.also { stores ->
+            assertTrue(stores.any { it.keys().isNotEmpty() }, "no ViewModel before the lock: nothing to check")
+        }
+    }
+
+    private fun assertOnlyTheLockScreenAndDestroyed(
+        nav: NavHostController,
+        old: List<NavBackStackEntry>,
+        stores: List<ViewModelStore>,
+    ) {
         assertTrue(
             TestApp.waitUntil(5_000) { protectedEntries(nav).isEmpty() },
             "a protected screen is still in the back stack after the lock",
@@ -86,9 +101,9 @@ class NavLockInstrumentedTest {
         TestApp.onMain {
             val routes = nav.screenEntries().mapNotNull { it.destination.route }
             assertEquals(1, routes.count { it.endsWith("Lock") }, "routes: $routes")
-            for (entry in old) {
+            for ((entry, store) in old.zip(stores)) {
                 assertEquals(Lifecycle.State.DESTROYED, entry.lifecycle.currentState, entry.destination.route)
-                assertTrue(entry.viewModelStore.keys().isEmpty(), "ViewModels of ${entry.destination.route} kept")
+                assertTrue(store.keys().isEmpty(), "ViewModels of ${entry.destination.route} kept")
             }
         }
     }
@@ -98,19 +113,21 @@ class NavLockInstrumentedTest {
         val nav = unlockedOnChangePassword()
         val old = protectedEntries(nav)
         assertEquals(2, old.size, "Home and ChangePassword")
+        val stores = storesOf(old)
         TestApp.onMain { session.lock() }
-        assertOnlyTheLockScreenAndDestroyed(nav, old)
+        assertOnlyTheLockScreenAndDestroyed(nav, old, stores)
     }
 
     @Test
     fun backgroundTimeoutClearsTheBackStackWhileStillInTheBackground() {
         val nav = unlockedOnChangePassword()
         val old = protectedEntries(nav)
+        val stores = storesOf(old)
         TestApp.get<AppLock>().setTimeoutMs(1_000)
         TestApp.shell("input keyevent KEYCODE_HOME")
         // ProcessLifecycleOwner reports ON_STOP ~700 ms after the last Activity stops, then 1 s timeout.
         assertTrue(TestApp.waitUntil(10_000) { session.state.value == SessionState.Locked }, "not locked in background")
         scenario?.onActivity { assertTrue(!it.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
-        assertOnlyTheLockScreenAndDestroyed(nav, old)
+        assertOnlyTheLockScreenAndDestroyed(nav, old, stores)
     }
 }
