@@ -112,3 +112,7 @@ JVM. The phone still runs the real file system through it, so run the keyfile fl
 - [ ] `ui/StartupCasesInstrumentedTest` (all 8, above), above all `onlyThePreviousKeyfileStillShowsTheLockScreen`
 - [ ] `ui/FlowsInstrumentedTest` (onboarding writes the keyfile; change password rewrites it and deletes `.prev`)
 - [ ] `crypto/SodiumAndroidInstrumentedTest`
+
+Desktop core (phase 5b): nothing pending on hardware. Its tests run on the Windows JVM through `gradlew.bat`, so
+the atomic renames, the instance lock (including a killed child process) and the data-directory paths ran on NTFS.
+The Windows hooks (Win+L, sleep, screen capture, clipboard) arrive with 5c and will add items here.
