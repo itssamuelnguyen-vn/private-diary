@@ -1,0 +1,179 @@
+package app.privatediary.shared.transfer
+
+import app.privatediary.shared.backup.uuid
+import app.privatediary.shared.backup.zipOf
+import app.privatediary.shared.crypto.Sodium
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import kotlin.test.Test
+import kotlin.test.assertFailsWith
+
+/** SPEC 5.4, 7.1: only the listed names, no unsafe path, no duplicate, zip bomb limits, attachment hashes. */
+class PackageZipTest {
+    private val pw = newPassword()
+    private val wrap = passwordWrap(pw)
+
+    private val base: List<Pair<String, ByteArray>> = listOf(
+        "manifest.json" to manifestBytes(),
+        "items.jsonl" to ByteArray(0),
+    )
+
+    private fun verify(zip: ByteArray, limits: PackageLimits = PackageLimits.DEFAULT) =
+        verifyPackage(encryptPackagePayload(zip, wrap), passwordSecret(pw), PackageReader(limits = limits))
+
+    private inline fun <reified T : Throwable> rejected(
+        files: List<Pair<String, ByteArray>>,
+        limits: PackageLimits = PackageLimits.DEFAULT,
+    ) {
+        assertFailsWith<T> { verify(zipOf(*files.toTypedArray()), limits) }
+    }
+
+    @Test
+    fun `accepts the minimal archive`() {
+        verify(zipOf(*base.toTypedArray())).key.close()
+    }
+
+    @Test
+    fun `rejects unsafe or unknown file names`() {
+        for (name in listOf(
+            "../x", "attachments/../../x", "/etc/passwd", "C:\\x", "attachments\\$NAME0", "evil.txt",
+            "attachments/not-a-uuid", "attachments/", "Manifest.json", "entries.jsonl", "tags.json", "./items.jsonl",
+        )) {
+            rejected<PackageException.BadArchive>(base + (name to ByteArray(1)))
+        }
+    }
+
+    @Test
+    fun `rejects duplicate file names`() {
+        // java.util.zip refuses to write duplicates: write "itemz.jsonl" and rename it in the bytes.
+        val zip = zipOf(*(base + ("itemz.jsonl" to ByteArray(0))).toTypedArray())
+        val latin1 = Charsets.ISO_8859_1
+        val renamed = String(zip, latin1).replace("itemz.jsonl", "items.jsonl").toByteArray(latin1)
+        assertFailsWith<PackageException.BadArchive> { verify(renamed) }
+    }
+
+    @Test
+    fun `requires the manifest first and every required file`() {
+        rejected<PackageException.BadArchive>(base.reversed())
+        rejected<PackageException.BadArchive>(base.take(1))
+        rejected<PackageException.BadArchive>(base.drop(1))
+        rejected<PackageException.BadArchive>(emptyList())
+    }
+
+    @Test
+    fun `rejects attachments that differ from the manifest`() {
+        val data = Sodium.primitives.randomBytes(1_000)
+        val owner = item()
+        val info = attachmentInfo(owner.itemId, data)
+        val listed = listOf(
+            "manifest.json" to manifestBytes(info, items = 1),
+            "items.jsonl" to itemsBytes(owner.copy(attachmentIds = listOf(info.id))),
+        )
+        // A file not in the manifest.
+        rejected<PackageException.ManifestMismatch>(base + ("attachments/${info.id}" to data))
+        // Listed but missing.
+        rejected<PackageException.ManifestMismatch>(listed)
+        // SHA-256 differs.
+        val altered = data.copyOf().also { it[0]++ }
+        rejected<PackageException.AttachmentMismatch>(listed + ("attachments/${info.id}" to altered))
+        // Size differs.
+        rejected<PackageException.AttachmentMismatch>(listed + ("attachments/${info.id}" to data + byteArrayOf(1)))
+        // And the right one passes.
+        verify(zipOf(*(listed + ("attachments/${info.id}" to data)).toTypedArray())).key.close()
+    }
+
+    @Test
+    fun `counts zip bomb limits on the bytes really read`() {
+        // 8 MiB of spaces compress to a few KiB: the limit applies to what is decompressed.
+        val bomb = manifestBytes().decodeToString().dropLast(1) + " ".repeat(8 * 1024 * 1024) + "}"
+        rejected<PackageException.TooLarge>(
+            listOf("manifest.json" to bomb.encodeToByteArray()) + base.drop(1),
+            PackageLimits(maxManifestBytes = 1024 * 1024),
+        )
+        rejected<PackageException.TooLarge>(base, PackageLimits(maxTotalBytes = 64))
+        val longLine = ("{" + "x".repeat(5_000) + "}\n").encodeToByteArray()
+        rejected<PackageException.TooLarge>(
+            listOf(base[0], "items.jsonl" to longLine),
+            PackageLimits(maxItemLineBytes = 1024),
+        )
+        rejected<PackageException.TooLarge>(
+            listOf(base[0], "items.jsonl" to itemsBytes(item(), item())),
+            PackageLimits(maxItemsBytes = 300),
+        )
+        val owner = item()
+        val a = attachmentInfo(owner.itemId, ByteArray(10))
+        val b = attachmentInfo(owner.itemId, ByteArray(10))
+        rejected<PackageException.TooLarge>(
+            listOf(
+                "manifest.json" to manifestBytes(a, b, items = 1),
+                "items.jsonl" to itemsBytes(owner.copy(attachmentIds = listOf(a.id, b.id))),
+                "attachments/${a.id}" to ByteArray(10),
+                "attachments/${b.id}" to ByteArray(10),
+            ),
+            PackageLimits(maxAttachments = 1),
+        )
+    }
+
+    @Test
+    fun `rejects a 33 MiB attachment while reading`() {
+        val big = 33 * 1024 * 1024
+        for (declared in listOf(1_000L, big.toLong())) {
+            val owner = item()
+            val info = attachmentInfo(owner.itemId, ByteArray(0)).copy(size = declared, sha256 = "00".repeat(32))
+            val file = ByteArrayOutputStream().also { out ->
+                PackageWriter().writePayload(out, wrap) { payload ->
+                    val zip = ZipOutputStream(payload)
+                    zip.putNextEntry(ZipEntry("manifest.json"))
+                    zip.write(manifestBytes(info, items = 1))
+                    zip.putNextEntry(ZipEntry("items.jsonl"))
+                    zip.write(itemsBytes(owner.copy(attachmentIds = listOf(info.id))))
+                    zip.putNextEntry(ZipEntry("attachments/${info.id}"))
+                    zeros(big).copyTo(zip)
+                    zip.closeEntry()
+                    zip.finish()
+                }
+            }.toByteArray()
+            assertFailsWith<PackageException.TooLarge> { verifyPackage(file, passwordSecret(pw)) }
+        }
+    }
+
+    @Test
+    fun `refuses to write an attachment over 32 MiB`() {
+        // Declared too large (refused at once) and declared small but really 33 MiB (refused while reading).
+        val big = 33 * 1024 * 1024
+        for (declared in listOf(big.toLong(), 1_000L)) {
+            val owner = item()
+            val info = attachmentInfo(owner.itemId, ByteArray(0)).copy(size = declared, sha256 = "00".repeat(32))
+            val source = object : PackageSource {
+                override fun manifest() = MemoryPackage(listOf(owner)).manifest()
+                    .copy(counts = app.privatediary.shared.model.PackageCounts(1, 1), attachments = listOf(info))
+
+                override fun items() = sequenceOf(owner.copy(attachmentIds = listOf(info.id)))
+
+                override fun openAttachment(id: String): InputStream = zeros(big)
+            }
+            assertFailsWith<PackageException.TooLarge> { writePackage(source, wrap) }
+        }
+    }
+
+    /** [size] zero bytes, generated as they are read (never held whole). */
+    private fun zeros(size: Int): InputStream = object : InputStream() {
+        private var left = size
+
+        override fun read(): Int = if (left-- > 0) 0 else -1
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (left <= 0) return -1
+            val n = minOf(len, left)
+            b.fill(0, off, off + n)
+            left -= n
+            return n
+        }
+    }
+
+    private companion object {
+        val NAME0 = uuid()
+    }
+}

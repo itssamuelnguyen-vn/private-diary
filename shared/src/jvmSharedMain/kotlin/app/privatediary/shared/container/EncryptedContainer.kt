@@ -32,6 +32,7 @@ internal class ContainerFormat(val magic: String, val version: Int) {
         const val PREFIX_BYTES = MAGIC_BYTES + 2 + 4
 
         val PDBAK = ContainerFormat("PDBK", 1)
+        val PDPKG = ContainerFormat("PDPK", 1)
     }
 }
 
