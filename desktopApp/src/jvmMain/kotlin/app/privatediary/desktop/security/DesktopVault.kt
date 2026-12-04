@@ -51,6 +51,10 @@ object DesktopPasswordPolicy {
  * Passwords arrive as `CharSequence` from the UI (SPEC 6.6 known limit), are NFC-normalized into a [Password]
  * byte array at once and wiped after use. Every password check runs through [FailedAttempts] first, written before
  * the KDF.
+ *
+ * One outbox at a time (SPEC 5.5, 6.6): the public operations are serialized; an unlock while unlocked is refused
+ * before anything is read or derived; and an unlock waits for the cleanup of the previous lock before it opens the
+ * outbox again, so the old outbox has finished writing and is closed.
  */
 class DesktopVault(
     private val root: Path,
@@ -99,6 +103,9 @@ class DesktopVault(
 
         /** A lock (sleep, Win+L) came while the KDF ran: stays locked (SPEC 6.6). */
         data object Cancelled : UnlockResult
+
+        /** The session is open already: nothing was read, counted or derived, and no second outbox was opened. */
+        data object AlreadyUnlocked : UnlockResult
     }
 
     sealed interface ChangeResult {
@@ -124,6 +131,7 @@ class DesktopVault(
      * AlreadySetUp, OrphanedOutbox, [OutboxException.InvalidDeviceName] (all before anything is written), or a
      * write error.
      */
+    @Synchronized
     fun setup(password: CharSequence, deviceName: String) {
         val refused: Exception? = when {
             keyfiles.exists() -> VaultException.AlreadySetUp()
@@ -138,6 +146,7 @@ class DesktopVault(
         var handedOver = false
         try {
             keyfiles.write(created.keyfile)
+            session.awaitCleanup()
             val store = OutboxStore.initialize(outboxDir, created.dek, deviceName, options)
             handedOver = true
             session.open(created.dek, store, generation)
@@ -147,6 +156,7 @@ class DesktopVault(
     }
 
     /** Unlock with the desktop password (SPEC 6.3 adapted). See [UnlockResult]. */
+    @Synchronized
     fun unlock(password: CharSequence): UnlockResult = withDek(password) { dek, generation ->
         openInto(dek, generation) { OutboxStore.open(outboxDir, dek, options) }
     }
@@ -156,6 +166,7 @@ class DesktopVault(
      * again (counted) and opens a new empty outbox with a new device identity (phones must pair again). A readable
      * outbox is never replaced: then it is just opened.
      */
+    @Synchronized
     fun createEmptyOutbox(password: CharSequence, deviceName: String): UnlockResult {
         if (DeviceNames.normalize(deviceName) == null) throw OutboxException.InvalidDeviceName()
         return withDek(password) { dek, generation ->
@@ -175,6 +186,7 @@ class DesktopVault(
      * counter; new salt; DEK and outbox unchanged; the keyfile is rewritten with the `.prev` rules. Throws
      * [VaultException.PasswordTooShort] for [newPassword].
      */
+    @Synchronized
     fun changePassword(oldPassword: CharSequence, newPassword: CharSequence): ChangeResult {
         if (!DesktopPasswordPolicy.isLongEnough(newPassword)) throw VaultException.PasswordTooShort()
         if (session.state.value != SessionState.UNLOCKED) return ChangeResult.SessionLocked
@@ -205,8 +217,10 @@ class DesktopVault(
      * Deletes an outbox that no keyfile can open (StartupState.KeyMissing), after the user confirmed in the UI.
      * Refuses with [VaultException.KeyfilePresent] while a keyfile (main or `.prev`) exists.
      */
+    @Synchronized
     fun deleteOrphanedOutbox() {
         if (keyfiles.exists()) throw VaultException.KeyfilePresent()
+        session.awaitCleanup()
         if (!Files.isDirectory(outboxDir)) return
         Files.list(outboxDir).use { files -> files.toList() }.forEach { options.files.delete(it) }
         options.files.delete(outboxDir)
@@ -217,6 +231,7 @@ class DesktopVault(
      * settles `.prev` and hands the DEK to [block] (which owns it from then on).
      */
     private inline fun withDek(password: CharSequence, block: (ByteArray, Long) -> UnlockResult): UnlockResult {
+        if (session.state.value == SessionState.UNLOCKED) return UnlockResult.AlreadyUnlocked
         val loaded = readKeyfile()
         val gate = if (loaded is KeyfileRead.Found) attempts.beforeAttempt() else null
         val generation = session.lockGeneration()
@@ -267,9 +282,13 @@ class DesktopVault(
         return dek
     }
 
-    /** Opens the outbox with [openStore] and hands DEK and outbox to the session; wipes [dek] on any failure. */
+    /**
+     * Waits until the previous lock's cleanup is done (the old outbox closed), opens the outbox with [openStore] and
+     * hands DEK and outbox to the session; wipes [dek] on any failure.
+     */
     private inline fun openInto(dek: ByteArray, generation: Long, openStore: () -> OutboxStore): UnlockResult {
         val store = try {
+            session.awaitCleanup()
             openStore()
         } catch (e: OutboxException) {
             return outboxProblem(dek, e)
