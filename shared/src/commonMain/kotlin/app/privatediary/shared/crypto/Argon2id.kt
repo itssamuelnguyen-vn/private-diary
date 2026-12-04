@@ -50,9 +50,28 @@ class KdfParams private constructor(val opsLimit: Long, val memLimitBytes: Long)
  * no way to feed non-normalized bytes into the KDF. [close] wipes the bytes from memory.
  */
 class Password internal constructor(internal val bytes: ByteArray) : AutoCloseable {
-    override fun close() = bytes.wipe()
+    private var closed = false
 
-    companion object
+    override fun close() {
+        closed = true
+        bytes.wipe()
+    }
+
+    /**
+     * The number of Unicode code points of the password after NFC, as the KDF sees it: the length that password rules
+     * count ("at least 10 characters", SPEC 4.1, 5.1, 5.4). Counted on the UTF-8 bytes (every byte that is not a
+     * continuation byte `10xxxxxx` starts a code point), so no extra `String` copy of the password is made (review
+     * 5b #7b). Throws `IllegalStateException` after [close], when the wiped bytes no longer hold the password.
+     */
+    fun codePointCount(): Int {
+        check(!closed) { "Password already closed" }
+        return bytes.count { (it.toInt() and UTF8_CONTINUATION_MASK) != UTF8_CONTINUATION_BITS }
+    }
+
+    companion object {
+        private const val UTF8_CONTINUATION_MASK = 0xC0
+        private const val UTF8_CONTINUATION_BITS = 0x80
+    }
 }
 
 /** Argon2id v1.3 through `crypto_pwhash` (SPEC 6.1). */
