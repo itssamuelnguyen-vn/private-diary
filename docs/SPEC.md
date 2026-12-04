@@ -608,6 +608,26 @@ attachments/<id>   # ảnh ở dạng rõ, nằm bên trong luồng đã mã ho�
 
 Không đưa vào backup: khoá thiết bị X25519, danh sách máy đã ghép đôi, `received_items`, keyfile. Sau khi khôi phục sang máy mới phải ghép đôi lại laptop.
 
+**Quy tắc khi đọc ZIP** (file backup có thể bị sửa hoặc do người khác tạo):
+
+- `manifest.json` bắt buộc là mục đầu tiên; mỗi tên chỉ xuất hiện một lần; phải có đủ 5 file JSON.
+- Chỉ chấp nhận đúng các tên ở trên; `attachments/<id>` với `id` là UUID chữ thường dạng 8-4-4-4-12 và phải có trong manifest. Từ chối `..`, `.`, đường dẫn tuyệt đối, `\`, `:`.
+- Mỗi ảnh phải đúng kích thước và SHA-256 ghi trong manifest; số bài, tag, mẫu bài phải khớp `counts`.
+
+**Giới hạn chống zip bomb** (đếm trên số byte thật sự đọc được trong lúc giải nén, dừng ngay khi vượt, không bao giờ tin kích thước khai báo trong ZIP hay manifest, không cấp phát trước theo kích thước đó):
+
+| Giới hạn | Giá trị |
+| --- | --- |
+| **Mỗi ảnh** (`attachments/<id>`) | **32 MiB** (ảnh đã nén lại ở cạnh dài 2560 px thường dưới 10 MB). Writer cũng từ chối ảnh lớn hơn, nên không tạo ra backup không đọc lại được |
+| Số ảnh | 100 000 (số mục trong ZIP ≤ 100 005) |
+| `manifest.json` | 64 MiB |
+| `tags.json`, `templates.json`, `settings.json` | 16 MiB mỗi file |
+| `entries.jsonl` | 2 GiB; mỗi dòng (một bài) 16 MiB |
+| Tổng giải nén | 32 GiB |
+| Header (mục 7.2) | 64 KiB, kiểm trước khi đọc |
+
+SHA-256 của ảnh được tính một lần trên cả ảnh (`crypto_hash_sha256`), nên mỗi ảnh nằm trọn trong RAM khi kiểm tra; giới hạn 32 MiB làm cận bộ nhớ đó. Còn lại mọi thứ chạy theo luồng (test: 300 MB ảnh với heap 128 MiB).
+
 ### 7.2 Định dạng file .pdbak
 
 ```text
@@ -628,7 +648,8 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
 }
 ```
 
-- Mỗi backup có một khoá ngẫu nhiên riêng BK (32 B), bọc hai lần: bằng khoá sinh từ mật khẩu (salt mới) và bằng khoá sinh từ recovery key.
+- Mỗi backup có một khoá ngẫu nhiên riêng BK (32 B), bọc hai lần: bằng khoá sinh từ mật khẩu (salt mới) và bằng khoá sinh từ recovery key. AD khi bọc: `"pd-backup-v1|pass"` và `"pd-backup-v1|recovery"`; `ct` 48 B, `nonce` 24 B, `salt` 16 B. Header JSON có đúng 4 trường trên; trường lạ, `alg` khác `argon2id13` hoặc tham số ngoài giới hạn mục 6.1 bị từ chối trước khi chạy Argon2id. `version` khác 1: báo "file từ phiên bản app mới hơn".
+- Đọc hai lượt, không cần file tạm: lượt 1 (kiểm tra) giải mã toàn bộ và đối chiếu mọi thứ; lượt 2 (khôi phục) dùng lại BK, so khớp lại header với lượt 1, đẩy dữ liệu vào đích và chỉ `commit` sau `TAG_FINAL`, không có byte thừa, mọi SHA-256 khớp; lỗi bất kỳ thì `abort` (CSDL rollback).
 - Header **không** chứa số lượng bài, khoảng ngày hay tên thiết bị (tránh lộ siêu dữ liệu). Những thông tin này nằm trong `manifest.json` đã mã hoá.
 - Tên file: `PrivateDiary-YYYYMMDD-HHmm.pdbak`. Ngày giờ trong tên file là siêu dữ liệu duy nhất bị lộ; có tuỳ chọn đặt tên ngẫu nhiên.
 - Phải có **test file mẫu cố định** (golden file) trong repo: mỗi phiên bản app sau này vẫn phải đọc được backup của phiên bản trước.
@@ -896,6 +917,7 @@ Dự án chia thành 8 giai đoạn (0–7). Mỗi giai đoạn có sản phẩm
 
 - Tạo, kiểm tra, khôi phục (Gộp / Thay thế) theo mục 7; backup tự động trước khi khoá; xoay vòng N bản.
 - Golden file `backup-v1.pdbak` nằm trong repo và test đọc nó xanh. Mọi test nhóm Backup ở 10.1 xanh.
+- **Đã làm sớm (4a, 2026-12-03):** định dạng `.pdbak` trong module `shared` (JVM thuần, test được trên máy tính): mô hình dữ liệu `shared/model`, writer/reader theo luồng, header và bọc khoá, kiểm tra ZIP và giới hạn zip bomb (mục 7.1), golden file `shared/src/jvmTest/resources/fixtures/backup-v1.pdbak`. Lớp vỏ mã hoá (magic, version, header, secretstream) tách riêng để `.pdpkg` (mục 5.4) dùng lại. **Còn lại cho 4b:** đọc/ghi CSDL Room (nguồn và đích), Storage Access Framework, WorkManager, giao diện, backup tự động và xoay vòng.
 
 **Giai đoạn 5**
 
