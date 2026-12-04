@@ -64,6 +64,11 @@ tasks.named<Test>("jvmTest") {
     if (project.hasProperty("regenerateGolden")) {
         systemProperty("backup.golden.out", file("src/jvmTest/resources/fixtures/backup-v1.pdbak").absolutePath)
     }
+    // Transfer package golden files (phase 5a), only on purpose:
+    // gradlew :shared:jvmTest -PregeneratePackageGolden --tests *PackageGoldenTest*
+    if (project.hasProperty("regeneratePackageGolden")) {
+        systemProperty("pdpkg.golden.dir", file("src/jvmTest/resources/fixtures").absolutePath)
+    }
 }
 
 val jvmBackupMemoryTest by tasks.registering(Test::class) {

@@ -1,5 +1,6 @@
 package app.privatediary.shared.backup
 
+import app.privatediary.shared.container.hex
 import app.privatediary.shared.crypto.KdfParams
 import app.privatediary.shared.crypto.Password
 import app.privatediary.shared.crypto.RecoveryKey
@@ -192,3 +193,20 @@ internal fun chunksOf(file: ByteArray): List<ByteArray> {
 
 internal fun withChunks(file: ByteArray, chunks: List<ByteArray>): ByteArray =
     file.copyOfRange(0, streamStart(file) + SecretStream.HEADER_BYTES) + chunks.fold(ByteArray(0)) { a, b -> a + b }
+
+/**
+ * Golden files are a compatibility promise (SPEC 7.2): regenerating never overwrites one. Fails before anything is
+ * written if any of [files] exists.
+ */
+internal fun refuseExisting(vararg files: java.io.File) {
+    val existing = files.filter { it.exists() }
+    check(existing.isEmpty()) {
+        "Golden file already exists, nothing written: ${existing.joinToString { it.name }}. " +
+            "Delete it by hand first if a new format version really needs a new fixture."
+    }
+}
+
+/** Creates [file] and writes it; fails (FileAlreadyExistsException) instead of replacing an existing file. */
+internal fun writeNew(file: java.io.File, write: (java.io.OutputStream) -> Unit) {
+    java.nio.file.Files.newOutputStream(file.toPath(), java.nio.file.StandardOpenOption.CREATE_NEW).use(write)
+}

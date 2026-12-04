@@ -1,5 +1,12 @@
 package app.privatediary.shared.backup
 
+import app.privatediary.shared.container.ContainerCodec
+import app.privatediary.shared.container.ContainerFormat
+import app.privatediary.shared.container.DecryptingInputStream
+import app.privatediary.shared.container.LineReader
+import app.privatediary.shared.container.TotalBudget
+import app.privatediary.shared.container.hex
+import app.privatediary.shared.container.readBounded
 import app.privatediary.shared.crypto.Sha256
 import app.privatediary.shared.crypto.Sodium
 import app.privatediary.shared.crypto.SodiumPrimitives
@@ -38,7 +45,7 @@ class BackupReader(
     private val json = Json { ignoreUnknownKeys = true }
 
     fun verify(input: InputStream, secret: BackupSecret): Verified {
-        val prefix = ContainerCodec.readPrefix(input, ContainerFormat.PDBAK, limits.maxHeaderBytes)
+        val prefix = ContainerCodec.readPrefix(input, ContainerFormat.PDBAK, limits.maxHeaderBytes, BackupErrors)
         val parsed = BackupHeaderCodec.decode(prefix.headerJson)
         val bk = unwrapBk(parsed, secret, sodium)
         try {
@@ -52,7 +59,7 @@ class BackupReader(
 
     fun read(input: InputStream, key: BackupKey, sink: BackupSink): BackupSummary {
         try {
-            val prefix = ContainerCodec.readPrefix(input, ContainerFormat.PDBAK, limits.maxHeaderBytes)
+            val prefix = ContainerCodec.readPrefix(input, ContainerFormat.PDBAK, limits.maxHeaderBytes, BackupErrors)
             ensure(prefix.ad.contentEquals(key.prefix)) { BackupException.ChangedBetweenPasses() }
             val parsed = BackupHeaderCodec.decode(prefix.headerJson)
             val summary = readArchive(input, key.bk, prefix.ad, parsed.header.createdAt, sink)
@@ -71,7 +78,7 @@ class BackupReader(
         createdAt: Long,
         sink: BackupSink?,
     ): BackupSummary {
-        val plain = DecryptingInputStream(input, bk, ad, sodium)
+        val plain = DecryptingInputStream(input, bk, ad, sodium, BackupErrors)
         try {
             val state = ArchiveState(sink)
             val zip = ZipInputStream(plain)
@@ -103,7 +110,7 @@ class BackupReader(
 
     /** What has been read so far; checks order, names, duplicates and counts. */
     private inner class ArchiveState(private val sink: BackupSink?) {
-        val budget = TotalBudget(limits.maxTotalBytes)
+        val budget = TotalBudget(limits.maxTotalBytes, BackupErrors)
         private val seen = HashSet<String>()
         private var manifest: BackupManifest? = null
         private var expected: Map<String, BackupAttachmentInfo> = emptyMap()
@@ -140,7 +147,7 @@ class BackupReader(
         }
 
         private fun onManifest(data: InputStream) {
-            val bytes = readBounded(data, limits.maxManifestBytes, "manifest", budget)
+            val bytes = readBounded(data, limits.maxManifestBytes, "manifest", BackupErrors, budget)
             val m = decode(bytes, BackupManifest.serializer(), "manifest")
             ensure(m.format == BackupManifest.FORMAT) { BackupException.BadArchive("Unknown manifest format") }
             ensure(m.attachments.size <= limits.maxAttachments) {
@@ -159,7 +166,9 @@ class BackupReader(
         }
 
         private fun onEntries(data: InputStream) {
-            val lines = LineReader(data, limits.maxEntryLineBytes, limits.maxEntriesBytes, budget)
+            val lines = LineReader(
+                data, limits.maxEntryLineBytes, limits.maxEntriesBytes, budget, BackupErrors, "entries", "entry",
+            )
             for (line in generateSequence { lines.next() }.filter { it.isNotEmpty() }) {
                 val entry = decode(line, EntrySer, "entries")
                 entries++
@@ -172,7 +181,7 @@ class BackupReader(
         /** Held whole (one-shot SHA-256), but only up to 32 MiB, counted while reading. */
         private fun onAttachment(id: String, data: InputStream) {
             val info = expected[id] ?: throw BackupException.ManifestMismatch("Attachment not in the manifest")
-            val bytes = readBounded(data, limits.maxAttachmentBytes.toLong(), "attachment", budget)
+            val bytes = readBounded(data, limits.maxAttachmentBytes.toLong(), "attachment", BackupErrors, budget)
             try {
                 ensure(bytes.size.toLong() == info.size && hex(Sha256(sodium).hash(bytes)) == info.sha256) {
                     BackupException.AttachmentMismatch(id)
@@ -198,7 +207,8 @@ class BackupReader(
         fun summary(createdAt: Long) =
             BackupSummary(entries, attachmentsSeen.size, tags, templates, firstDate, lastDate, createdAt)
 
-        private fun small(data: InputStream, what: String) = readBounded(data, limits.maxSmallFileBytes, what, budget)
+        private fun small(data: InputStream, what: String) =
+            readBounded(data, limits.maxSmallFileBytes, what, BackupErrors, budget)
 
         private fun <T> decodeList(data: InputStream, serializer: KSerializer<T>, what: String): List<T> =
             decode(small(data, what), ListSerializer(serializer), what)

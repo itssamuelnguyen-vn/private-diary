@@ -1,5 +1,10 @@
 package app.privatediary.shared.backup
 
+import app.privatediary.shared.container.ContainerCodec
+import app.privatediary.shared.container.ContainerFormat
+import app.privatediary.shared.container.EncryptingOutputStream
+import app.privatediary.shared.container.hex
+import app.privatediary.shared.container.readBounded
 import app.privatediary.shared.crypto.Sha256
 import app.privatediary.shared.crypto.Sodium
 import app.privatediary.shared.crypto.SodiumPrimitives
@@ -43,7 +48,7 @@ class BackupWriter(
             if (entries != manifest.counts.entries) throw BackupException.ManifestMismatch("Entry count")
             for (info in manifest.attachments) {
                 val data = source.openAttachment(info.id).use {
-                    readBounded(it, limits.maxAttachmentBytes.toLong(), "attachment")
+                    readBounded(it, limits.maxAttachmentBytes.toLong(), "attachment", BackupErrors)
                 }
                 try {
                     if (data.size.toLong() != info.size || hex(Sha256(sodium).hash(data)) != info.sha256) {
@@ -71,8 +76,7 @@ class BackupWriter(
 
     /**
      * The envelope of SPEC 7.2 around whatever [payload] writes: a new random BK, wrapped by KEK_pass and KEK_rec,
-     * the prefix as AD of the first chunk, then the encrypted chunks. Reused by tests (hostile archives) and, later,
-     * by `.pdpkg`.
+     * the prefix as AD of the first chunk, then the encrypted chunks. Reused by tests (hostile archives).
      */
     internal fun writePayload(
         out: OutputStream,
@@ -98,18 +102,6 @@ class BackupWriter(
         putNextEntry(ZipEntry(name))
         write(data)
         closeEntry()
-    }
-}
-
-private const val HEX = "0123456789abcdef"
-private const val NIBBLE = 4
-private const val LOW_NIBBLE = 0x0F
-
-/** Lower-case hex, as in the manifest's sha256. */
-internal fun hex(bytes: ByteArray): String = buildString(bytes.size * 2) {
-    for (b in bytes) {
-        append(HEX[(b.toInt() shr NIBBLE) and LOW_NIBBLE])
-        append(HEX[b.toInt() and LOW_NIBBLE])
     }
 }
 
