@@ -46,13 +46,18 @@ class BackupGoldenTest {
         }
     }
 
-    /** Writes the fixture; runs only with `-PregenerateGolden` (Gradle passes the output path). */
+    /**
+     * Writes the fixture; runs only with `-PregenerateGolden` (Gradle passes the output path). NEVER overwrites: if
+     * the file exists, it fails and writes nothing (delete the old file by hand, on purpose).
+     */
     @Test
     fun regenerate() {
         val out = System.getProperty("backup.golden.out") ?: return
+        val file = File(out)
+        refuseExisting(file)
         val keys = BackupWrapKeys.FromPassword(Password.fromChars(PASSWORD), TEST_KDF, recoveryKek(recoveryKey()))
-        val file = File(out).also { it.parentFile.mkdirs() }
-        file.outputStream().use { BackupWriter().write(it, goldenSource(), keys, CREATED_AT) }
+        file.parentFile.mkdirs()
+        writeNew(file) { BackupWriter().write(it, goldenSource(), keys, CREATED_AT) }
     }
 
     private companion object {
