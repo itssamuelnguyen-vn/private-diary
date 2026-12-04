@@ -68,7 +68,8 @@ class DesktopVault(
     private val root: Path = instanceLock.root
     private val keys = DesktopKeys(options.sodium, kdfParams)
     private val keyfiles = DesktopKeyfileStore(root.toFile())
-    private val attempts = FailedAttempts(root.resolve(FailedAttempts.FILE_NAME), clock, options.files)
+    private val attempts =
+        FailedAttempts(root.resolve(FailedAttempts.FILE_NAME), clock, options.files) { keyfiles.exists() }
     private val outboxDir = root.resolve(OutboxStore.DIR_NAME)
 
     /** What to show on start (keyfile × outbox, SPEC 4.1 table for the desktop). Never deletes anything. */
@@ -152,6 +153,8 @@ class DesktopVault(
         val created = Password.fromChars(password).use { keys.create(it) }
         var handedOver = false
         try {
+            // The counter exists before the keyfile: from then on a missing counter means it was deleted (locked).
+            attempts.onSuccess()
             keyfiles.write(created.keyfile)
             session.awaitCleanup()
             val store = OutboxStore.initialize(outboxDir, created.dek, deviceName, options)

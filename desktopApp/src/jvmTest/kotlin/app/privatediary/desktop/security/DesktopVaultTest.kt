@@ -171,6 +171,34 @@ class DesktopVaultTest {
     }
 
     @Test
+    fun `setup writes a zero attempt counter before the keyfile`() {
+        var keyfileExistedAtCounterWrite: Boolean? = null
+        val watching = object : FileOps by FileOps.SYSTEM {
+            override fun writeSynced(file: Path, bytes: ByteArray) {
+                if (file.fileName.toString() == "attempts.json.tmp") keyfileExistedAtCounterWrite = keyfile.exists()
+                FileOps.SYSTEM.writeSynced(file, bytes)
+            }
+        }
+        DesktopVault(instanceLock, session, clock, TEST_KDF, OutboxOptions(sodium = hooked, files = watching))
+            .setup(pw, "Laptop")
+        assertEquals(false, keyfileExistedAtCounterWrite)
+        assertEquals("""{"failures":0}""", attempts.readText())
+    }
+
+    @Test
+    fun `a deleted attempt counter is a lockout once a keyfile exists, not zero failures`() {
+        setUpAndLock()
+        Files.deleteIfExists(attempts)
+        val calls = hooked.argonCalls
+        // A new vault, as after a restart: nothing of the count is left in RAM.
+        val restarted = vault()
+        assertEquals(DesktopVault.UnlockResult.LockedOut(30_000), restarted.unlock(pw))
+        assertEquals(calls, hooked.argonCalls)
+        clock.advance(30_000)
+        assertEquals(DesktopVault.UnlockResult.Unlocked, restarted.unlock(pw))
+    }
+
+    @Test
     fun `a damaged main keyfile falls back to prev and promotes it`() {
         setUpAndLock()
         prev.writeBytes(keyfile.readBytes())

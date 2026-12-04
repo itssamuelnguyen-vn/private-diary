@@ -115,6 +115,13 @@ class FailedAttemptsTest {
     }
 
     @Test
+    fun `a missing file is a lockout once a keyfile exists`() {
+        val a = FailedAttempts(file, clock, keyfileExists = { true })
+        assertEquals(LockoutPolicy.FAILURES_BEFORE_LOCKOUT, a.failures())
+        assertEquals(30_000, a.remainingLockoutMs())
+    }
+
+    @Test
     fun `the count never overflows`() {
         file.writeText("""{"failures":${Int.MAX_VALUE}}""")
         val a = attempts()
