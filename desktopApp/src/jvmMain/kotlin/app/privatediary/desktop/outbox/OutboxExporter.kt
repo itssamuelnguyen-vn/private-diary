@@ -45,9 +45,10 @@ class OutboxExporter(
 
     /**
      * Writes the Ready drafts of [store] to [target], wrapped with [transferPassword] (NFC, Argon2id with [params]
-     * and a new salt; SPEC 5.4, 6.1); it follows the main password rule ([DesktopPasswordPolicy], at least 10
-     * characters after NFC; zxcvbn joins in 5c). Throws [OutboxException.NothingReady], TransferPasswordTooShort,
-     * TargetExists, Corrupted (a damaged draft), Closed, a `PackageException` from the writer, or `IOException`.
+     * and a new salt; SPEC 5.4, 6.1); it follows the main password rule ([DesktopPasswordPolicy]: at least 10
+     * characters after NFC and a zxcvbn score of at least 3, the device name counting as a weak word). Throws
+     * [OutboxException.TransferPasswordTooShort], TransferPasswordTooWeak, NothingReady, TargetExists, Corrupted (a
+     * damaged draft), Closed, a `PackageException` from the writer, or `IOException`.
      */
     fun exportWithPassword(
         store: OutboxStore,
@@ -56,19 +57,23 @@ class OutboxExporter(
         params: KdfParams = DEFAULT_PARAMS,
     ): ExportReceipt {
         val drafts = store.readyDrafts()
-        val refused = when {
-            !DesktopPasswordPolicy.isLongEnough(transferPassword) -> OutboxException.TransferPasswordTooShort()
-            drafts.isEmpty() -> OutboxException.NothingReady()
-            Files.exists(target) -> OutboxException.TargetExists()
-            else -> null
-        }
-        if (refused != null) throw refused
-        val deviceId = store.identity.deviceId
-        val source = DraftSource(store, drafts, manifest(drafts, deviceId))
+        val identity = store.identity
+        val source = DraftSource(store, drafts, manifest(drafts, identity.deviceId))
         Password.fromChars(transferPassword).use { password ->
+            val refused = when (DesktopPasswordPolicy.verdict(password, transferPassword, listOf(identity.name))) {
+                DesktopPasswordPolicy.Verdict.TOO_SHORT -> OutboxException.TransferPasswordTooShort()
+                DesktopPasswordPolicy.Verdict.TOO_WEAK -> OutboxException.TransferPasswordTooWeak()
+                DesktopPasswordPolicy.Verdict.OK -> when {
+                    drafts.isEmpty() -> OutboxException.NothingReady()
+                    Files.exists(target) -> OutboxException.TargetExists()
+                    else -> null
+                }
+            }
+            if (refused != null) throw refused
             writeAtomically(target) { out -> writer.write(out, source, PackageWrap.TransferPassword(password, params)) }
         }
-        return ExportReceipt(target, drafts.map { it.itemId to it.revision }, deviceId, PackageStamp.of(target))
+        val items = drafts.map { it.itemId to it.revision }
+        return ExportReceipt(target, items, identity.deviceId, PackageStamp.of(target))
     }
 
     /** Sorts the drafts of [receipt] by what "mark as sent" would do now. Changes nothing. */

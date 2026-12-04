@@ -190,9 +190,21 @@ class OutboxExportTest {
             }
         }
         assertFalse(target.exists())
-        // TEST FIXTURE ONLY — not a real secret
-        exporter.exportWithPassword(store, target, "0123456789", TEST_KDF)
+        // TEST FIXTURE ONLY — not a real secret: exactly 10 characters and strong enough for zxcvbn
+        exporter.exportWithPassword(store, target, "Qv7#mZ!p2x", TEST_KDF)
         assertTrue(target.exists())
+    }
+
+    @Test
+    fun `a long but guessable transfer password is refused by zxcvbn`() {
+        ready("x")
+        // TEST FIXTURE ONLY — not a real secret: well-known weak passwords of 10+ characters
+        for (weak in listOf("0123456789", "password123", "aaaaaaaaaaaa", "nhatkynhatky")) {
+            assertFailsWith<OutboxException.TransferPasswordTooWeak> {
+                exporter.exportWithPassword(store, target, weak, TEST_KDF)
+            }
+        }
+        assertFalse(target.exists())
     }
 
     @Test

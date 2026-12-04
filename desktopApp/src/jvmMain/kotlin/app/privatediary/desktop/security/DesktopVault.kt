@@ -18,6 +18,9 @@ sealed class VaultException(message: String) : Exception(message) {
     /** SPEC 5.1 step 1 / 4.1: at least [DesktopPasswordPolicy.MIN_CHARS] characters. */
     class PasswordTooShort : VaultException("Password too short")
 
+    /** SPEC 5.1 step 1 / 4.1: zxcvbn score below [DesktopPasswordPolicy.MIN_SCORE]. */
+    class PasswordTooWeak : VaultException("Password too weak")
+
     class AlreadySetUp : VaultException("The desktop app is already set up")
 
     /** An outbox without keyfile exists: it must be deleted (user confirms) before a new setup. */
@@ -120,9 +123,9 @@ class DesktopVault(
 
     /**
      * First-time setup (SPEC 5.1): new DEK_desktop wrapped with [password] → keyfile, then a new outbox with a new
-     * device identity named [deviceName]; the session is left open. Throws [VaultException.PasswordTooShort],
-     * AlreadySetUp, OrphanedOutbox, [OutboxException.InvalidDeviceName] (all before anything is written), or a
-     * write error.
+     * device identity named [deviceName]; the session is left open. Throws AlreadySetUp, OrphanedOutbox,
+     * [OutboxException.InvalidDeviceName], [VaultException.PasswordTooShort], PasswordTooWeak (all before anything is
+     * written), or a write error.
      */
     @Synchronized
     fun setup(password: CharSequence, deviceName: String) {
@@ -130,13 +133,15 @@ class DesktopVault(
         val refused: Exception? = when {
             keyfiles.exists() -> VaultException.AlreadySetUp()
             OutboxStore.hasData(outboxDir) -> VaultException.OrphanedOutbox()
-            !DesktopPasswordPolicy.isLongEnough(password) -> VaultException.PasswordTooShort()
             DeviceNames.normalize(deviceName) == null -> OutboxException.InvalidDeviceName()
             else -> null
         }
         if (refused != null) throw refused
         val generation = session.lockGeneration()
-        val created = Password.fromChars(password).use { keys.create(it) }
+        val created = Password.fromChars(password).use {
+            requireAcceptable(it, password, listOf(deviceName))
+            keys.create(it)
+        }
         var handedOver = false
         try {
             // The counter exists before the keyfile: from then on a missing counter means it was deleted (locked).
@@ -181,27 +186,27 @@ class DesktopVault(
     /**
      * Changes the desktop password while unlocked (SPEC 6.3 adapted): the old one is checked through the attempt
      * counter; new salt; DEK and outbox unchanged; the keyfile is rewritten with the `.prev` rules. Throws
-     * [VaultException.PasswordTooShort] for [newPassword].
+     * [VaultException.PasswordTooShort] or PasswordTooWeak for [newPassword] before anything is counted.
      */
     @Synchronized
     fun changePassword(oldPassword: CharSequence, newPassword: CharSequence): ChangeResult {
         instanceLock.ensureHeld()
-        if (!DesktopPasswordPolicy.isLongEnough(newPassword)) throw VaultException.PasswordTooShort()
-        if (session.state.value != SessionState.UNLOCKED) return ChangeResult.SessionLocked
-        val loaded = keyfiles.read()
-        val gate = attempts.beforeAttempt()
-        return if (gate is FailedAttempts.Gate.LockedOut) {
-            ChangeResult.LockedOut(gate.remainingMs)
-        } else {
-            rewrap(loaded.value, oldPassword, newPassword)
+        return Password.fromChars(newPassword).use { new ->
+            requireAcceptable(new, newPassword, deviceWords(session))
+            if (session.state.value != SessionState.UNLOCKED) return ChangeResult.SessionLocked
+            val loaded = keyfiles.read()
+            val gate = attempts.beforeAttempt()
+            if (gate is FailedAttempts.Gate.LockedOut) {
+                ChangeResult.LockedOut(gate.remainingMs)
+            } else {
+                rewrap(loaded.value, oldPassword, new)
+            }
         }
     }
 
-    private fun rewrap(keyfile: DesktopKeyfile, oldPassword: CharSequence, newPassword: CharSequence): ChangeResult {
+    private fun rewrap(keyfile: DesktopKeyfile, oldPassword: CharSequence, newPassword: Password): ChangeResult {
         val changed = try {
-            Password.fromChars(oldPassword).use { old ->
-                Password.fromChars(newPassword).use { new -> keys.changePassword(keyfile, old, new) }
-            }
+            Password.fromChars(oldPassword).use { old -> keys.changePassword(keyfile, old, newPassword) }
         } catch (expected: CryptoException.WrongPassword) {
             null
         }
@@ -298,6 +303,22 @@ class DesktopVault(
         }
         return if (session.open(dek, store, generation)) UnlockResult.Unlocked else UnlockResult.Cancelled
     }
+}
+
+/** Throws [VaultException.PasswordTooShort] or PasswordTooWeak for a new password (SPEC 4.1, 5.1). */
+private fun requireAcceptable(password: Password, typed: CharSequence, extraWords: List<String>) {
+    when (DesktopPasswordPolicy.verdict(password, typed, extraWords)) {
+        DesktopPasswordPolicy.Verdict.TOO_SHORT -> throw VaultException.PasswordTooShort()
+        DesktopPasswordPolicy.Verdict.TOO_WEAK -> throw VaultException.PasswordTooWeak()
+        DesktopPasswordPolicy.Verdict.OK -> Unit
+    }
+}
+
+/** The device name, as a word a new password must not lean on; none while locked. */
+private fun deviceWords(session: DesktopSession): List<String> = try {
+    listOf(session.withOutbox { it.identity.name })
+} catch (expected: SessionLockedException) {
+    emptyList()
 }
 
 /** Wipes [dek] and turns an outbox error after a correct password into the result the UI shows. */
