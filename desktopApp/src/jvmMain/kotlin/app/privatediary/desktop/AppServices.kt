@@ -1,0 +1,98 @@
+package app.privatediary.desktop
+
+import app.privatediary.desktop.outbox.DeviceNames
+import app.privatediary.desktop.outbox.OutboxOptions
+import app.privatediary.desktop.security.AutoLock
+import app.privatediary.desktop.security.AwtSensitiveClipboard
+import app.privatediary.desktop.security.DataDirectory
+import app.privatediary.desktop.security.DataDirectoryException
+import app.privatediary.desktop.security.DesktopSession
+import app.privatediary.desktop.security.DesktopVault
+import app.privatediary.desktop.security.FileOps
+import app.privatediary.desktop.security.MonotonicClock
+import app.privatediary.desktop.security.SensitiveClipboard
+import app.privatediary.desktop.security.WindowsAccountKey
+import app.privatediary.desktop.security.windows.DesktopPlatform
+import app.privatediary.desktop.security.windows.WindowsClipboard
+import app.privatediary.desktop.security.windows.WindowsDisplayAffinity
+import app.privatediary.desktop.security.windows.WindowsDpapi
+import app.privatediary.desktop.security.windows.WindowsFileOps
+import app.privatediary.desktop.security.windows.WindowsMessageWindow
+import app.privatediary.desktop.security.windows.WindowsSystemEventSource
+import app.privatediary.desktop.ui.AppEnvironment
+import app.privatediary.shared.crypto.keyfile.FileRename
+import java.awt.AWTEvent
+import java.awt.Toolkit
+import java.awt.event.AWTEventListener
+import java.util.concurrent.Executors
+
+/**
+ * The platform services of the running app, started before any window (SPEC 5.5, 9.2): capture exclusion for every
+ * window, the hidden message window (Win+L, sleep, display off, clipboard owner), the sensitive clipboard, DPAPI,
+ * durable renames, the session and auto-lock (idle time from every key and mouse event). [close] stops them.
+ */
+class AppServices private constructor() : AutoCloseable {
+    private val capture = WindowsDisplayAffinity.installForAllWindows()
+    private val scheduler = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "app-timers").apply { isDaemon = true }
+    }
+    private val messages = WindowsMessageWindow.start()
+    private val windows = DesktopPlatform.isWindows
+    private val clock = MonotonicClock.SYSTEM
+
+    val clipboard: SensitiveClipboard =
+        messages?.let { WindowsClipboard(it, scheduler) } ?: AwtSensitiveClipboard(scheduler)
+    val session = DesktopSession()
+    private val autoLock = AutoLock(session, clock)
+    private val events = messages?.let { autoLock.attach(WindowsSystemEventSource(it)) }
+    private val ticking = autoLock.startTicking(scheduler)
+    private val activity = AWTEventListener { autoLock.onUserActivity() }
+
+    init {
+        Toolkit.getDefaultToolkit().addAWTEventListener(
+            activity,
+            AWTEvent.KEY_EVENT_MASK or AWTEvent.MOUSE_EVENT_MASK or AWTEvent.MOUSE_WHEEL_EVENT_MASK,
+        )
+    }
+
+    /** What the screens need; Windows parts where available, plain JVM parts elsewhere. */
+    fun environment(): AppEnvironment {
+        val fileOps = if (windows) WindowsFileOps else FileOps.SYSTEM
+        val rename = if (windows) WindowsFileOps.rename else FileRename.ATOMIC
+        val accountKey = if (windows) WindowsDpapi() else WindowsAccountKey.NONE
+        return AppEnvironment(
+            dataDirectory = locateDataDirectory(),
+            session = session,
+            vaultFactory = { lock ->
+                DesktopVault(
+                    lock, session, clock, options = OutboxOptions(files = fileOps), accountKey = accountKey,
+                    keyfileRename = rename,
+                )
+            },
+            clipboard = clipboard,
+            clock = clock,
+            defaultDeviceName = defaultDeviceName(),
+        )
+    }
+
+    override fun close() {
+        Toolkit.getDefaultToolkit().removeAWTEventListener(activity)
+        listOfNotNull(events, ticking, capture, messages).forEach { it.close() }
+        clipboard.clearIfOurs()
+        scheduler.shutdownNow()
+    }
+
+    companion object {
+        fun start(): AppServices = AppServices()
+
+        private fun locateDataDirectory(): DataDirectory? = try {
+            DataDirectory.locate()
+        } catch (expected: DataDirectoryException.NoLocalAppData) {
+            null
+        }
+
+        /** SPEC 6.5: the computer name by default, or "PC" when it is not a valid device name. */
+        private fun defaultDeviceName(): String =
+            System.getenv("COMPUTERNAME")?.takeIf { DeviceNames.normalize(it) != null } ?: DeviceNames.FALLBACK
+    }
+}

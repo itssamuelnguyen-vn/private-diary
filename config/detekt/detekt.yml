@@ -26,6 +26,13 @@ style:
         reason: 'Bottom sheets are windows too; add a secure wrapper in security/SecureUi.kt (SPEC 9.1).'
       - value: 'androidx.compose.ui.window.Popup'
         reason: 'Popups are windows too; add a secure wrapper in security/SecureUi.kt (SPEC 9.1).'
+      # SPEC 5.5, 9.2 (T7, desktop): every window is excluded from screen capture. Use SecureWindow (desktop ui/SecureUi.kt).
+      - value: 'androidx.compose.ui.window.Window'
+        reason: 'Use SecureWindow (desktop ui/SecureUi.kt): capture exclusion for every window (SPEC 5.5, 9.2).'
+      - value: 'androidx.compose.ui.window.DialogWindow'
+        reason: 'Add a secure wrapper in desktop ui/SecureUi.kt: capture exclusion for every window (SPEC 9.2).'
+      - value: 'androidx.compose.ui.window.singleWindowApplication'
+        reason: 'Use application + SecureWindow (desktop ui/SecureUi.kt) (SPEC 5.5, 9.2).'
 
 naming:
   FunctionNaming:

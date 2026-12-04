@@ -1,0 +1,86 @@
+package app.privatediary.desktop.ui.main
+
+import app.privatediary.desktop.outbox.ImageNormalizer
+import app.privatediary.desktop.randomPasswordText
+import app.privatediary.desktop.ui.TestDesktop
+import java.nio.file.Files
+import kotlin.io.path.readBytes
+import kotlin.io.path.writeBytes
+import kotlin.io.path.writeText
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Surface
+
+/** SPEC 4.4, 5.2: an image file is normalized and stored encrypted; nothing readable lands in the data folder. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class AttachmentsViewModelTest {
+    private val desktop = TestDesktop()
+    private val vault = desktop.unlockedVault(randomPasswordText())
+    private val dispatcher = StandardTestDispatcher()
+    private val scope = TestScope(dispatcher)
+    private val editor = EditorViewModel(desktop.session, scope, dispatcher, desktop.env.zone, desktop.env.today) {}
+    private val attachments = AttachmentsViewModel(desktop.session, ImageNormalizer(), editor, scope, dispatcher)
+
+    @AfterTest
+    fun cleanUp() = desktop.close()
+
+    private fun png(w: Int, h: Int): ByteArray {
+        val surface = Surface.makeRasterN32Premul(w, h)
+        surface.canvas.clear(0xFF3366CC.toInt())
+        return checkNotNull(surface.makeImageSnapshot().encodeToData(EncodedImageFormat.PNG)).bytes
+    }
+
+    @Test
+    fun `a picked image is shrunk, re-encoded and stored encrypted with a thumbnail`() = runTest(dispatcher) {
+        val source = png(4000, 1000)
+        val file = desktop.base.resolve("anh.png").apply { writeBytes(source) }
+        editor.startNew()
+        editor.edit(EditorChange.Title("có ảnh"))
+        attachments.add(listOf(file))
+        advanceUntilIdle()
+        val att = editor.state.value?.attachments?.single()
+        assertEquals("image/jpeg", att?.mime)
+        assertEquals(2560 to 640, att?.width to att?.height)
+        assertEquals(setOf(att?.id), attachments.thumbnails.value.keys)
+        val outbox = desktop.dataDirectory.root.resolve("outbox")
+        val stored = Files.list(outbox).use { files ->
+            files.filter { it.toString().endsWith("${att?.id}.bin") }.toList()
+        }
+        val bytes = stored.single().readBytes()
+        assertTrue(bytes.copyOf(4).contentEquals("PDOA".encodeToByteArray()))
+        assertFalse(bytes.copyOf(3).contentEquals(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())))
+    }
+
+    @Test
+    fun `a file that is not an image is reported and nothing is stored`() = runTest(dispatcher) {
+        val file = desktop.base.resolve("ghi-chu.png").apply { writeText("không phải ảnh") }
+        editor.startNew()
+        attachments.add(listOf(file))
+        advanceUntilIdle()
+        assertEquals(AttachmentProblem.NOT_AN_IMAGE, attachments.problem.value)
+        assertEquals(emptyList(), editor.state.value?.attachments)
+    }
+
+    @Test
+    fun `removing an image deletes it from the draft and the thumbnails`() = runTest(dispatcher) {
+        val file = desktop.base.resolve("anh.png").apply { writeBytes(png(100, 100)) }
+        editor.startNew()
+        attachments.add(listOf(file))
+        advanceUntilIdle()
+        val id = checkNotNull(editor.state.value?.attachments?.single()).id
+        attachments.remove(id)
+        advanceUntilIdle()
+        assertEquals(emptyList(), editor.state.value?.attachments)
+        assertTrue(attachments.thumbnails.value.isEmpty())
+        assertTrue(vault.windowsAccount.isAvailable)
+    }
+}

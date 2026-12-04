@@ -1,0 +1,181 @@
+package app.privatediary.desktop.ui.settings
+
+import app.privatediary.desktop.outbox.DeviceNames
+import app.privatediary.desktop.outbox.OutboxException
+import app.privatediary.desktop.security.DesktopSession
+import app.privatediary.desktop.security.DesktopVault
+import app.privatediary.desktop.security.DesktopVault.ChangeResult
+import app.privatediary.desktop.security.SessionLockedException
+import app.privatediary.desktop.security.VaultException
+import app.privatediary.desktop.security.WindowsAccountKeyException
+import app.privatediary.desktop.ui.ScreenModel
+import app.privatediary.shared.crypto.CryptoException
+import java.io.IOException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+/** Result line of the settings dialog. */
+sealed interface SettingsMessage {
+    data object Saved : SettingsMessage
+
+    data object WrongPassword : SettingsMessage
+
+    data object LockedOut : SettingsMessage
+
+    data object WeakPassword : SettingsMessage
+
+    data object BadDeviceName : SettingsMessage
+
+    data class WindowsAccountFailed(val errorCode: Int) : SettingsMessage
+
+    data object Failed : SettingsMessage
+}
+
+/** Callbacks of the settings dialog. */
+class SettingsActions(
+    val onDeviceName: (String) -> Unit,
+    val onSaveDeviceName: () -> Unit,
+    val onPage: (SettingsPage) -> Unit,
+    val onChangePassword: (CharSequence, CharSequence) -> Unit,
+    val onEnableWindowsAccount: (CharSequence) -> Unit,
+    val onDisableWindowsAccount: () -> Unit,
+    val onClose: () -> Unit,
+)
+
+/** Which form of the settings dialog is shown. */
+enum class SettingsPage { MAIN, CHANGE_PASSWORD, ENABLE_WINDOWS_ACCOUNT }
+
+data class SettingsUiState(
+    val open: Boolean = false,
+    val page: SettingsPage = SettingsPage.MAIN,
+    val deviceName: String = "",
+    val windowsAccountAvailable: Boolean = false,
+    val windowsAccountEnabled: Boolean = false,
+    val busy: Boolean = false,
+    val message: SettingsMessage? = null,
+)
+
+/**
+ * Settings of the unlocked app: device name, change password (old one counted, SPEC 6.5), and "remember on this
+ * Windows account" (SPEC 5.1 step 4): turning it on asks for the password (counted), turning it off does not.
+ * Passwords stay in the dialog's fields (SPEC 6.6).
+ */
+class SettingsViewModel(
+    private val vault: DesktopVault,
+    private val session: DesktopSession,
+    scope: CoroutineScope,
+    io: CoroutineDispatcher,
+) : ScreenModel(scope, io) {
+    private val mutableState = MutableStateFlow(SettingsUiState())
+    val state: StateFlow<SettingsUiState> = mutableState.asStateFlow()
+
+    fun open() {
+        background({
+            val name = try {
+                session.withOutbox { it.identity.name }
+            } catch (expected: SessionLockedException) {
+                ""
+            }
+            name to vault.windowsAccount.isEnabled()
+        }) { (name, enabled) ->
+            mutableState.value = SettingsUiState(
+                open = true,
+                deviceName = name,
+                windowsAccountAvailable = vault.windowsAccount.isAvailable,
+                windowsAccountEnabled = enabled,
+            )
+        }
+    }
+
+    fun close() {
+        mutableState.value = SettingsUiState()
+    }
+
+    fun showPage(page: SettingsPage) = mutableState.update { it.copy(page = page, message = null) }
+
+    fun setDeviceName(name: String) = mutableState.update { it.copy(deviceName = name, message = null) }
+
+    fun saveDeviceName() {
+        val name = state.value.deviceName
+        if (DeviceNames.normalize(name) == null) {
+            mutableState.update { it.copy(message = SettingsMessage.BadDeviceName) }
+            return
+        }
+        run {
+            try {
+                session.withOutbox { it.renameDevice(name) }
+                SettingsMessage.Saved
+            } catch (expected: OutboxException) {
+                SettingsMessage.Failed
+            }
+        }
+    }
+
+    /** The dialog calls this and then wipes its fields at once. */
+    fun changePassword(old: CharSequence, new: CharSequence) {
+        val o = old.toString()
+        val n = new.toString()
+        run {
+            try {
+                toMessage(vault.changePassword(o, n))
+            } catch (expected: VaultException.PasswordTooShort) {
+                SettingsMessage.WeakPassword
+            } catch (expected: VaultException.PasswordTooWeak) {
+                SettingsMessage.WeakPassword
+            }
+        }
+    }
+
+    /** The dialog calls this and then wipes its field at once. */
+    fun enableWindowsAccount(password: CharSequence) {
+        val p = password.toString()
+        run {
+            try {
+                toMessage(vault.windowsAccount.enable(p))
+            } catch (e: WindowsAccountKeyException) {
+                SettingsMessage.WindowsAccountFailed(e.errorCode)
+            }
+        }
+    }
+
+    fun disableWindowsAccount() = run {
+        vault.windowsAccount.disable()
+        SettingsMessage.Saved
+    }
+
+    private fun toMessage(result: ChangeResult): SettingsMessage = when (result) {
+        ChangeResult.Changed -> SettingsMessage.Saved
+        ChangeResult.WrongPassword -> SettingsMessage.WrongPassword
+        is ChangeResult.LockedOut -> SettingsMessage.LockedOut
+        ChangeResult.SessionLocked -> SettingsMessage.Failed
+    }
+
+    /** Runs [work] in the background; on success the dialog goes back to its main page with fresh values. */
+    private fun run(work: () -> SettingsMessage) {
+        if (state.value.busy) return
+        mutableState.update { it.copy(busy = true, message = null) }
+        background({
+            val message = try {
+                work()
+            } catch (expected: CryptoException) {
+                SettingsMessage.Failed
+            } catch (expected: IOException) {
+                SettingsMessage.Failed
+            }
+            message to vault.windowsAccount.isEnabled()
+        }) { (message, enabled) ->
+            mutableState.update {
+                it.copy(
+                    busy = false,
+                    message = message,
+                    windowsAccountEnabled = enabled,
+                    page = if (message == SettingsMessage.Saved) SettingsPage.MAIN else it.page,
+                )
+            }
+        }
+    }
+}
