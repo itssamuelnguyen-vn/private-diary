@@ -45,6 +45,15 @@ class PackageWriter(
         }
     }
 
+    /**
+     * Checks one item with the reader's own rules (SPEC 5.4: lower-case UUID id, real date, mood, time zone offset,
+     * timestamps, tag names) and returns it with its tags normalized as the phone keeps them. The desktop outbox runs
+     * this when a draft is saved, so a draft that could never be packaged is refused at once rather than at export.
+     * Checks that span items or attachments (duplicate ids, manifest) still run in [write]. Throws
+     * [PackageException.InvalidItem].
+     */
+    fun checkItem(item: OutboxItem): OutboxItem = PackageRules.normalizeItem(item)
+
     private fun writeArchive(
         zip: ZipOutputStream,
         manifest: PackageManifest,
