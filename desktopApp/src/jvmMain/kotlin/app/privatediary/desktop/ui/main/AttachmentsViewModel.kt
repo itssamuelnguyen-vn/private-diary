@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Why some images were not added. */
-enum class AttachmentProblem { NOT_AN_IMAGE, TOO_LARGE, TOO_MANY, READ_FAILED, SAVE_FAILED }
+enum class AttachmentProblem { NOT_AN_IMAGE, TOO_LARGE, TOO_MANY, READ_FAILED, SAVE_FAILED, PICKER_FAILED }
 
 /**
  * Images of the draft in the editor (SPEC 4.4, 5.2): dropped or picked files are read into RAM, normalized
@@ -53,6 +53,22 @@ class AttachmentsViewModel(
                 outbox { it.readAttachment(itemId, att.id) }?.let(Thumbnails::make)?.let { att.id to it }
             }.toMap()
         }) { mutableThumbnails.value = it }
+    }
+
+    /**
+     * Opens the image picker ([pick], the native file dialog) and adds what was picked. The picker is the edge to the
+     * platform: whatever it throws becomes [AttachmentProblem.PICKER_FAILED] in the editor, never a crash (it once
+     * threw java.lang.Error and closed the app, 2026-12-05). Dropping files still works.
+     */
+    fun pickAndAdd(pick: () -> List<Path>) {
+        val paths = try {
+            pick()
+        } catch (@Suppress("TooGenericExceptionCaught") expected: Throwable) { // boundary: any failure of the dialog
+            if (expected is VirtualMachineError) throw expected
+            mutableProblem.value = AttachmentProblem.PICKER_FAILED
+            return
+        }
+        add(paths)
     }
 
     /** Adds the image files at [paths] to the draft in the editor (saved first if it is new). */

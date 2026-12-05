@@ -1,6 +1,7 @@
 package app.privatediary.desktop.security.windows
 
 import androidx.compose.ui.awt.ComposeWindow
+import java.awt.FileDialog
 import java.awt.Window
 import javax.swing.JDialog
 import javax.swing.JFrame
@@ -73,6 +74,23 @@ class WindowsDisplayAffinityTest {
             assertEquals(Win32.WDA_EXCLUDEFROMCAPTURE, onEdt { WindowsDisplayAffinity.current(window) })
         } finally {
             window.close()
+            installed.close()
+        }
+    }
+
+    @Test
+    fun `a native file dialog opens while the global listener is installed`() {
+        // The "Thêm ảnh" crash (2026-12-05): JAWT cannot lock the drawing surface of a FileDialog, JNA threw
+        // java.lang.Error from the listener inside FileDialog.addNotify, and the app closed.
+        val installed = onEdt { WindowsDisplayAffinity.installForAllWindows() }
+        val frame = onEdt { JFrame("pd-affinity-owner").apply { setSize(200, 100) ; addNotify() } }
+        val dialog = onEdt { FileDialog(frame, "pd-affinity-file-dialog", FileDialog.LOAD) }
+        try {
+            onEdt { dialog.addNotify() }
+            assertEquals(Win32.WDA_NONE, onEdt { WindowsDisplayAffinity.protect(dialog) })
+        } finally {
+            dialog.close()
+            frame.close()
             installed.close()
         }
     }

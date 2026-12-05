@@ -5,6 +5,7 @@ import com.sun.jna.Native
 import com.sun.jna.platform.win32.WinDef.HWND
 import com.sun.jna.ptr.IntByReference
 import java.awt.AWTEvent
+import java.awt.FileDialog
 import java.awt.Toolkit
 import java.awt.Window
 import java.awt.event.AWTEventListener
@@ -67,8 +68,20 @@ object WindowsDisplayAffinity {
     private fun HierarchyEvent.isDisplayabilityChange(): Boolean =
         id == HierarchyEvent.HIERARCHY_CHANGED && (changeFlags and HierarchyEvent.DISPLAYABILITY_CHANGED.toLong()) != 0L
 
+    /**
+     * The native handle of [window], through JAWT; null when it cannot be had that way. A [FileDialog] is the native
+     * Windows dialog, with no drawing surface: JAWT throws java.lang.Error ("Can't get drawing surface lock") for it.
+     * That error came out of the global listener inside FileDialog.addNotify and closed the app (2026-12-05); it must
+     * never reach AWT's event dispatch. The file dialog is therefore not excluded from capture (it shows file names
+     * only, SPEC 9.2).
+     */
     private fun hwndOf(window: Window): HWND? {
-        if (!DesktopPlatform.isWindows || !window.isDisplayable) return null
-        return Native.getWindowPointer(window)?.let(::HWND)
+        if (!DesktopPlatform.isWindows || !window.isDisplayable || window is FileDialog) return null
+        return try {
+            Native.getWindowPointer(window)?.let(::HWND)
+        } catch (@Suppress("TooGenericExceptionCaught") expected: Error) { // JNA reports JAWT failures as Error
+            if (expected is VirtualMachineError) throw expected
+            null
+        }
     }
 }

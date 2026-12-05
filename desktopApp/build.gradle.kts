@@ -310,6 +310,7 @@ tasks.register<JavaExec>("smokeTestInstalledApp") {
         "app.privatediary.desktop.ui.ExportFlowTest",
         "app.privatediary.desktop.ui.StartupFlowTest",
         "app.privatediary.desktop.ui.SecureClipboardTest",
+        "app.privatediary.desktop.ui.UnexpectedErrorsTest",
         "app.privatediary.desktop.ui.main.AttachmentsViewModelTest",
         "app.privatediary.desktop.outbox.ImageNormalizerTest",
         "app.privatediary.desktop.security.windows.WindowsDpapiTest",

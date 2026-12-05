@@ -40,7 +40,7 @@ keyfile, so do not run them on a phone that holds a real diary.
 - [x] `ftsFollowsInsertUpdateDeleteAndIgnoresDiacritics` ("nhat ky" finds "nhật ký"; the 3 triggers) — fail 2026-12-05 ở "di bien" → "Đi biển" (chữ đ); sau khi sửa (nhánh `fix/fts-diacritics`) đạt 2026-12-05, Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `searchWithoutTheStrokeFindsTheLetterD` ("duong" và "DUONG" ra "đường"/"ĐƯỜNG", SPEC 3.3, 10.2) — fail trước khi sửa, đạt 2026-12-05, Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `searchInputIsNotFtsSyntax` — đạt 2026-12-05, Xiaomi 23078PND5G, Android 16 (API 36).
-- [ ] `searchInputIsNotFtsSyntax` again: it now also searches the largest query the app builds (10 words of 50 characters, 8 strings each, SPEC 3.3) and FTS5 must accept it. Written 2026-12-05, not yet run on the phone (unplugged).
+- [x] `searchInputIsNotFtsSyntax` again: it now also searches the largest query the app builds (10 words of 50 characters, 8 strings each, SPEC 3.3) and FTS5 must accept it. Written 2026-12-05, not yet run on the phone (unplugged). — đạt 2026-12-05 (main `f93fcc5`), Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `afterLockEveryQueryIsRefused` (SPEC 10.2: DAO fails after the lock) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `textTypedJustBeforeTheLockIsSaved` (autosave flushed by the lock before the database closes) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `lockWhileWritingLeavesConsistentData` — đạt 2026-12-04; fail 2/2 lần sáng 2026-12-05 (`database is locked`); sau khi sửa (nhánh `fix/db-locked-on-reopen`) đạt 10/10 lần liên tiếp 2026-12-05, Xiaomi 23078PND5G, Android 16 (API 36).
@@ -49,7 +49,7 @@ keyfile, so do not run them on a phone that holds a real diary.
 - [x] `aWriteThatOutlivesTheLockDoesNotHoldTheLockBack` (chờ có giới hạn: khoá vẫn đóng CSDL và xoá DEK) — đạt 2026-12-05, Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `aTrashPurgeThatCannotRunDoesNotFailTheUnlock` (dọn thùng rác lỗi không làm hỏng mở khoá) — fail trước khi sửa, đạt 2026-12-05, Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `everyConnectionWaitsForABusyDatabase` (`PRAGMA busy_timeout` = 5000) — fail trước khi sửa (2500), đạt 2026-12-05, Xiaomi 23078PND5G, Android 16 (API 36).
-- [ ] `fiveThousandEntriesListQuickly`: median of a 50-entry page among 5,000 entries < 100 ms (SPEC 10.4). Record the `PERF` line here: `PERF list page of 50 among 5000: median 287 ms, all [257, 269, 287, 289, 291]` (bản debug, 2026-12-04); `median 189 ms, all [186, 187, 189, 195, 198]` và `median 261 ms, all [253, 256, 261, 263, 287]` (bản debug, 2026-12-05) — **FAIL** trên debug; đo lại trên bản không debuggable ở nhánh `chore/benchmark-build-type`: `PERF list page of 50 among 5000: median 110 ms, all [108, 108, 110, 119, 134]` (bản `benchmark`, 2026-12-05, Xiaomi 23078PND5G, Android 16) — **vẫn FAIL** (> 100 ms). EXPLAIN QUERY PLAN của `page` và `pageAfter`: `SEARCH entries USING INDEX idx_entries_deleted (is_deleted=?)` rồi `USE TEMP B-TREE FOR ORDER BY`, tức là đọc và sắp xếp cả 5.000 bài cho mỗi trang. Chờ chủ dự án quyết cách sửa.
+- [x] `fiveThousandEntriesListQuickly`: median of a 50-entry page among 5,000 entries < 100 ms (SPEC 10.4). Record the `PERF` line here: `PERF list page of 50 among 5000: median 287 ms, all [257, 269, 287, 289, 291]` (bản debug, 2026-12-04); `median 189 ms, all [186, 187, 189, 195, 198]` và `median 261 ms, all [253, 256, 261, 263, 287]` (bản debug, 2026-12-05) — **FAIL** trên debug; đo lại trên bản không debuggable ở nhánh `chore/benchmark-build-type`: `PERF list page of 50 among 5000: median 110 ms, all [108, 108, 110, 119, 134]` (bản `benchmark`, 2026-12-05, Xiaomi 23078PND5G, Android 16) — **vẫn FAIL** (> 100 ms). EXPLAIN QUERY PLAN của `page` và `pageAfter`: `SEARCH entries USING INDEX idx_entries_deleted (is_deleted=?)` rồi `USE TEMP B-TREE FOR ORDER BY`, tức là đọc và sắp xếp cả 5.000 bài cho mỗi trang. Chờ chủ dự án quyết cách sửa. Sau index `idx_entries_timeline` (schema 2): `PERF list page of 50 among 5000: median 4 ms, all [2, 3, 4, 4, 5]` (bản `benchmark`), và đạt trên bản debug — **đạt** 2026-12-05, Xiaomi 23078PND5G, Android 16 (API 36).
 
 Also changed in 2a: `security/ScreenOffInstrumentedTest.screenOffLocksAtOnceAndWipesTheDek` now waits for the lock
 cleanup before checking the DEK wipe (it is wiped after save → close).
@@ -172,9 +172,9 @@ Kết quả theo class: `FlowsInstrumentedTest` 6/6, `OnboardingKeyInstrumentedT
   dung. Cần quyết định `word_count` gồm tiêu đề hay không (SPEC 3.2/4.4 chưa nói rõ), rồi sửa bên sai. Desktop
   (`EditorState.wordCount`, 5c) đang đếm tiêu đề + nội dung.
   **Đã sửa** (`f347f6f`): chủ dự án chọn tiêu đề + nội dung (SPEC 3.2, 4.4); đạt 2026-12-05.
-- [ ] `DatabaseInstrumentedTest.fiveThousandEntriesListQuickly`: median 287 ms (257–291), ngưỡng SPEC 10.4 là 100 ms.
+- [x] `DatabaseInstrumentedTest.fiveThousandEntriesListQuickly`: median 287 ms (257–291), ngưỡng SPEC 10.4 là 100 ms.
   Đo trên bản **debug** (chưa R8, có debug của SQLCipher/Room). Cần đo lại trên bản release trước khi kết luận; nếu vẫn
-  vượt thì xem truy vấn trang (index, `LIMIT/OFFSET` so với keyset).
+  vượt thì xem truy vấn trang (index, `LIMIT/OFFSET` so với keyset). **Đã sửa** bằng schema 2 (`idx_entries_timeline`): 4 ms trên bản `benchmark`, 2026-12-05.
 
 ## Lần chạy 2026-12-05 trên điện thoại: lỗi đã biết
 
@@ -194,8 +194,8 @@ Thiết bị: Xiaomi 23078PND5G, Android 16 (API 36), bản `fullDebug`, nhánh 
   transaction ghi còn chạy, kết nối của nó giữ khoá ghi mãi (logcat: "connection pool ... has been closed but there are
   still 1 connections in use", rồi Room mở lại bằng khoá đã xoá: "hmac check failed"). Bước đóng nay chờ truy vấn
   đang chạy (tối đa 2 giây), `busy_timeout` 5 giây, dọn thùng rác lỗi không làm hỏng mở khoá (SPEC 6.6).
-- [ ] `fiveThousandEntriesListQuickly`: median 189 ms và 261 ms trên bản debug (ngưỡng 100 ms). Đo lại trên bản không
-  debuggable ở nhánh `chore/benchmark-build-type`.
+- [x] `fiveThousandEntriesListQuickly`: median 189 ms và 261 ms trên bản debug (ngưỡng 100 ms). Đo lại trên bản không
+  debuggable ở nhánh `chore/benchmark-build-type`. **Đã sửa** bằng schema 2: 4 ms trên bản `benchmark`, 2026-12-05.
 
 ## Schema 2: timeline index (`fix/timeline-index`, 2026-12-05)
 
@@ -203,17 +203,33 @@ Written and compiled (`quickCheck` compiles the instrumented tests); not yet run
 (Robolectric's SQLite) `DiaryMigrationsTest` passes: Room migrates a version 1 file and validates it, and the plans of
 the timeline queries use `idx_entries_timeline` with no temp B-tree. The phone must confirm it on SQLCipher with FTS5.
 
-- [ ] `data/DiaryMigrationInstrumentedTest` (2 tests): `MigrationTestHelper` builds version 1 (with the FTS5 table and
+- [x] `data/DiaryMigrationInstrumentedTest` (2 tests): `MigrationTestHelper` builds version 1 (with the FTS5 table and
   triggers), migrates to 2 and validates; entries and FTS index kept; the app's `DatabaseHolder` then opens the file and
   "nhat ky", "duong" and the first page still work; the app migrates a version 1 file by itself.
-  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.DiaryMigrationInstrumentedTest"`
-- [ ] `DatabaseInstrumentedTest.timelineQueriesReadTheIndexInOrderAndSortNothing`: EXPLAIN QUERY PLAN of `TIMELINE`,
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.DiaryMigrationInstrumentedTest"` — 2026-12-05 (main `f93fcc5`): `theAppOpensAVersion1FileAndMigratesItItself` đạt; `version1To2KeepsEntriesAndTheFullTextIndexAndSearchStillWorks` fail 2/2 lần (`Unexpected table entries_fts`: lỗi của test, `validateDroppedTables = true` coi bảng FTS5 ngoài Room là thừa), sửa ở nhánh `fix/migration-test-fts` (`validateDroppedTables = false`) → 2/2 đạt, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `DatabaseInstrumentedTest.timelineQueriesReadTheIndexInOrderAndSortNothing`: EXPLAIN QUERY PLAN of `TIMELINE`,
   `PAGE`, `PAGE_AFTER` on SQLCipher has no `USE TEMP B-TREE FOR ORDER BY` and uses `idx_entries_timeline` (the plans
-  are printed to logcat: `adb logcat -d -s System.out | findstr PLAN`).
-- [ ] `DatabaseInstrumentedTest.fiveThousandEntriesListQuickly` on the `benchmark` build (command under "How to run"),
-  after the index: must be < 100 ms (was 110 ms before it). Record the `PERF` line here: ______
+  are printed to logcat: `adb logcat -d -s System.out | findstr PLAN`). — đạt 2026-12-05 (main `f93fcc5`), Xiaomi 23078PND5G, Android 16 (API 36) (dòng `PLAN` không còn trong logcat vì bộ đệm tràn; assertion đạt).
+- [x] `DatabaseInstrumentedTest.fiveThousandEntriesListQuickly` on the `benchmark` build (command under "How to run"),
+  after the index: must be < 100 ms (was 110 ms before it). Record the `PERF` line here: ______ `PERF list page of 50 among 5000: median 4 ms, all [2, 3, 4, 4, 5]` — đạt 2026-12-05, Xiaomi 23078PND5G, Android 16 (API 36).
 - [ ] Once more on a phone that holds a version 1 diary (a debug install from before this change, test data only):
   install the new APK over it, unlock, the timeline and search work (Room runs the migration on the first unlock).
+
+## Lần chạy toàn bộ 2026-12-05 trên điện thoại
+
+Thiết bị: Xiaomi 23078PND5G, Android 16 (API 36). Code: `main` `f93fcc5` (sau #19–#24). Lệnh: như mục "How to run" (mọi class trừ ScreenOff; rồi
+ScreenOff riêng; rồi `fiveThousandEntriesListQuickly` trên bản `benchmark`).
+
+- Mọi class trừ ScreenOff: 78 test, 77 đạt. `SodiumAndroidInstrumentedTest` 7/7, `DatabaseInstrumentedTest` 19/19,
+  `BiometricFailureInstrumentedTest` 2/2, `KeystoreKeysInstrumentedTest` 8/8, `LockInstrumentedTest` 4/4,
+  `RecoveryInputInstrumentedTest` 4/4, `SecureWindowInstrumentedTest` 3/3, `DiaryFlowInstrumentedTest` 2/2,
+  `FlowsInstrumentedTest` 6/6, `ImeFlagsInstrumentedTest` 2/2, `NavLockInstrumentedTest` 2/2,
+  `OnboardingKeyInstrumentedTest` 1/1, `SecretInputsInstrumentedTest` 8/8, `StartupCasesInstrumentedTest` 8/8,
+  `DiaryMigrationInstrumentedTest` 1/2 (lỗi của test, xem mục "Schema 2"; sau khi sửa 2/2).
+- `ScreenOffInstrumentedTest`: 2/2.
+- `fiveThousandEntriesListQuickly` (bản `benchmark`): median 4 ms.
+- Lần chạy đầu cùng ngày báo 0 test ở cả ba bước: lúc cài APK có hộp thoại bảo mật của MIUI (`com.miui.securitycenter`),
+  nhiều khả năng chưa được bấm cho phép. Gặp lại "0 test" thì nhìn điện thoại khi Gradle cài APK.
 
 ## Desktop — cần ngồi trước laptop
 
@@ -248,6 +264,12 @@ rồi xoá thư mục đó (chỉ khi không có bản nháp thật).
 - [ ] Cảnh báo OneDrive: trong `cmd`, `set OneDrive=%LOCALAPPDATA%` rồi chạy app từ chính cửa sổ đó: màn hình cảnh báo
   hiện tên thư mục, "Thoát" đóng app, "Tôi hiểu, tiếp tục" đi tiếp; mở lại app thì cảnh báo hiện lại.
 - [ ] Mở app lần thứ hai khi app đang chạy: cửa sổ thứ hai báo "đang chạy ở một cửa sổ khác".
+
+- [ ] Thêm ảnh bằng nút và bằng kéo thả, trên cả bản phát triển (`gradlew run`, JBR) và bản portable (JRE Temurin): nút
+  "Thêm ảnh" mở hộp chọn file của Windows, chọn 2–3 ảnh thì ảnh thu nhỏ hiện ra; kéo thả từ Explorer cũng vậy. Trước
+  bản sửa (2026-12-05) nút này hiện hộp thoại lỗi Java "Can't get drawing surface lock" rồi tắt app. Thử thêm nút
+  "Xuất gói" (cũng mở hộp chọn file). Không còn hộp thoại lỗi Java nào; nếu có lỗi bất ngờ thì app hiện một dòng báo
+  lỗi ở trên cùng và vẫn chạy.
 
 ### Chặn chụp màn hình (SPEC 5.5, 9.2)
 

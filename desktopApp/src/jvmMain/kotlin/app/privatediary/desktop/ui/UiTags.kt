@@ -73,6 +73,8 @@ object UiTags {
     const val STRENGTH_BAR: String = "strength_bar"
     const val TAG_INPUT: String = "tag_input"
     const val TITLE: String = "title"
+    const val UNEXPECTED_ERROR: String = "unexpected_error"
+    const val UNEXPECTED_ERROR_DISMISS: String = "unexpected_error_dismiss"
     const val UNLOCK: String = "unlock"
     const val UNLOCK_WINDOWS_ACCOUNT: String = "unlock_windows_account"
     const val WORD_COUNT: String = "word_count"

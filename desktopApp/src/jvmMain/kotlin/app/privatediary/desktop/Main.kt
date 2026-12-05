@@ -1,14 +1,17 @@
 package app.privatediary.desktop
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.LocalWindowExceptionHandlerFactory
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
@@ -21,6 +24,7 @@ import app.privatediary.desktop.ui.S
 import app.privatediary.desktop.ui.Screen
 import app.privatediary.desktop.ui.SecureClipboard
 import app.privatediary.desktop.ui.SecureWindow
+import app.privatediary.desktop.ui.UnexpectedErrors
 import app.privatediary.desktop.ui.handleShortcut
 import app.privatediary.desktop.ui.main.MainPlatform
 import app.privatediary.desktop.ui.main.MainViewModel
@@ -32,7 +36,11 @@ import org.jetbrains.skia.Image
 private const val ICON_RESOURCE = "icon.png"
 
 /** Starts the desktop app (SPEC 5): platform services first ([AppServices]), then the screens of [AppController]. */
+@OptIn(ExperimentalComposeUiApi::class) // LocalWindowExceptionHandlerFactory
 fun main() {
+    // No unexpected error may show Java's error dialog and quit (SPEC 5): every thread and every window report here.
+    val errors = UnexpectedErrors()
+    errors.installAsDefault()
     val services = AppServices.start()
     val scope = MainScope()
     val controller = AppController(services.environment(), scope, Dispatchers.IO)
@@ -48,22 +56,31 @@ fun main() {
             scope.cancel()
             exitApplication()
         }
-        SecureWindow(
-            title = S.APP_TITLE.text,
-            state = windowState,
-            icon = icon,
-            onCloseRequest = quit,
-            onPreviewKeyEvent = { handleShortcut(controller, it) },
-        ) {
-            (screen as? Screen.Main)?.let { FocusModeFullscreen(it.model, windowState) }
-            val clipboard = remember { SecureClipboard(services.clipboard, Dispatchers.IO) }
-            val platform = remember {
-                MainPlatform(
-                    pickImages = { FileDialogs.pickImages(window) },
-                    choosePackageTarget = { FileDialogs.choosePackageTarget(window) },
+        CompositionLocalProvider(LocalWindowExceptionHandlerFactory provides errors.windowExceptionHandlerFactory()) {
+            SecureWindow(
+                title = S.APP_TITLE.text,
+                state = windowState,
+                icon = icon,
+                onCloseRequest = quit,
+                onPreviewKeyEvent = { handleShortcut(controller, it) },
+            ) {
+                (screen as? Screen.Main)?.let { FocusModeFullscreen(it.model, windowState) }
+                val clipboard = remember { SecureClipboard(services.clipboard, Dispatchers.IO) }
+                val platform = remember {
+                    MainPlatform(
+                        pickImages = { FileDialogs.pickImages(window) },
+                        choosePackageTarget = { FileDialogs.choosePackageTarget(window) },
+                    )
+                }
+                AppRoot(
+                    controller,
+                    clipboard,
+                    platform,
+                    onQuit = quit,
+                    errors = errors,
+                    devCaptureWarning = DevCapture.allowed,
                 )
             }
-            AppRoot(controller, clipboard, platform, onQuit = quit, devCaptureWarning = DevCapture.allowed)
         }
     }
 }
