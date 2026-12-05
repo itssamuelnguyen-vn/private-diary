@@ -174,6 +174,16 @@ class DesktopVaultWindowsAccountTest {
     }
 
     @Test
+    fun `the fifth wrong password when turning it on reports the lockout at once`() {
+        vault.setup(pw, "Laptop")
+        repeat(LockoutPolicy.FAILURES_BEFORE_LOCKOUT - 1) {
+            assertEquals(DesktopVault.ChangeResult.WrongPassword, vault.windowsAccount.enable(randomPasswordText()))
+        }
+        assertTrue(vault.windowsAccount.enable(randomPasswordText()) is DesktopVault.ChangeResult.LockedOut)
+        assertNull(slotOnDisk())
+    }
+
+    @Test
     fun `turning it on is refused while locked out`() {
         vault.setup(pw, "Laptop")
         repeat(LockoutPolicy.FAILURES_BEFORE_LOCKOUT) { vault.windowsAccount.enable(randomPasswordText()) }

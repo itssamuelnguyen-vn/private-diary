@@ -170,7 +170,9 @@ class DesktopVaultTest {
     @Test
     fun `five wrong passwords lock out, and then even the right one runs no KDF`() {
         setUpAndLock()
-        repeat(5) { assertEquals(DesktopVault.UnlockResult.WrongPassword, vault.unlock(randomPasswordText())) }
+        repeat(4) { assertEquals(DesktopVault.UnlockResult.WrongPassword, vault.unlock(randomPasswordText())) }
+        // The 5th wrong password starts the lockout: it says so at once, not at the 6th try (2026-12-05).
+        assertEquals(DesktopVault.UnlockResult.LockedOut(30_000), vault.unlock(randomPasswordText()))
         val calls = hooked.argonCalls
         assertEquals(DesktopVault.UnlockResult.LockedOut(30_000), vault.unlock(pw))
         assertEquals(calls, hooked.argonCalls)
@@ -289,6 +291,18 @@ class DesktopVaultTest {
         assertEquals(DesktopVault.UnlockResult.WrongPassword, vault.unlock(pw))
         assertEquals(DesktopVault.UnlockResult.Unlocked, vault.unlock(newPw))
         assertEquals("giữ lại", session.withOutbox { it.list().single().title })
+    }
+
+    @Test
+    fun `the fifth wrong old password of a change reports the lockout at once`() {
+        setUpAndLock()
+        vault.unlock(pw)
+        val newPw = randomPasswordText()
+        repeat(4) {
+            assertEquals(DesktopVault.ChangeResult.WrongPassword, vault.changePassword(randomPasswordText(), newPw))
+        }
+        assertEquals(DesktopVault.ChangeResult.LockedOut(30_000), vault.changePassword(randomPasswordText(), newPw))
+        assertEquals(DesktopVault.ChangeResult.LockedOut(30_000), vault.changePassword(pw, newPw))
     }
 
     @Test

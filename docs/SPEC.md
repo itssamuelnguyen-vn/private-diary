@@ -697,6 +697,7 @@ DEK_desktop mã hoá outbox/index.bin, chứa:
   - Việc xoá back stack chạy từ listener khoá của `SessionManager`, không qua recomposition, vì Compose dừng recompose khi Activity đã `onStop`. Mọi màn hình đều cần mở khoá, trừ onboarding, màn hình khoá và màn hình recovery key. Các entry bị pop bị huỷ (DESTROYED) và ViewModel của chúng bị xoá ngay cả khi app đang ở nền; phần composable còn lại được giải phóng ngay khi app quay lại, trước khung hình đầu tiên.
   - Khoá trong lúc đang mở khoá (ví dụ tắt màn hình khi Argon2id đang chạy): mỗi lần khoá tăng một bộ đếm "lần khoá"; lần mở khoá nào bắt đầu trước lần khoá đó thì khi KDF xong sẽ xoá DEK và giữ app ở trạng thái khoá.
 - Ô nhập mật khẩu và recovery key: sau khi dùng, xoá cả nội dung lẫn lịch sử hoàn tác (Ctrl+Z không khôi phục được). Ô recovery key không cho cắt/sao chép (dán vẫn được).
+  - Lần sai mật khẩu nào vừa bắt đầu thời gian khoá (lần thứ 5, SPEC 4.2) thì báo "bị khoá" ngay, kèm đếm ngược và vô hiệu ô/nút, không đợi tới lần thử sau; áp dụng cho mở khoá, đổi mật khẩu và bật DPAPI.
 
 ### 6.7 Danh sách cấm (review phải tìm và loại bỏ)
 
