@@ -71,7 +71,10 @@ class DiaryMigrationInstrumentedTest {
             db.insertEntry("01a3185c-5000-7000-8000-000000000002", "2026-02-01", "Con đường")
             db.insertEntry("01a3185c-5000-7000-8000-000000000003", "2026-03-01", "Đã xoá", deleted = true)
         }
-        helper.runMigrationsAndValidate(fileName, 2, true, DiaryMigrations.MIGRATION_1_2).use { db ->
+        // validateDroppedTables = false: entries_fts and its shadow tables live outside Room's schema on purpose (SPEC
+        // 3.3), and the helper would report them as "unexpected". Every Room table and index is still validated; the
+        // FTS table is checked by the assertions below.
+        helper.runMigrationsAndValidate(fileName, 2, false, DiaryMigrations.MIGRATION_1_2).use { db ->
             assertEquals(3, db.count("SELECT count(*) FROM entries"))
             assertEquals(3, db.count("SELECT count(*) FROM entries_fts_docsize"), "the FTS index is untouched")
             assertEquals(1, db.count("SELECT count(*) FROM entries_fts WHERE entries_fts MATCH '\"nhat\"'"))
