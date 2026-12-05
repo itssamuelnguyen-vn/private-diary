@@ -3,8 +3,10 @@ package app.privatediary.data
 import android.database.sqlite.SQLiteDatabase as PlainSQLiteDatabase
 import android.database.sqlite.SQLiteException
 import androidx.room.withTransaction
+import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.TestApp
+import app.privatediary.data.db.EntryQueries
 import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.domain.Autosaver
 import app.privatediary.security.SessionLockedException
@@ -377,6 +379,29 @@ class DatabaseInstrumentedTest {
     }
 
     // --- Performance (owner's threshold for phase 2a) ---
+
+    @Test
+    fun timelineQueriesReadTheIndexInOrderAndSortNothing() = runBlocking<Unit> {
+        // SPEC 10.4, schema 2: before idx_entries_timeline every page sorted all entries in a temp B-tree.
+        val queries = listOf(
+            "timeline" to SimpleSQLiteQuery("EXPLAIN QUERY PLAN ${EntryQueries.TIMELINE}", arrayOf<Any?>(0, null)),
+            "page" to SimpleSQLiteQuery("EXPLAIN QUERY PLAN ${EntryQueries.PAGE}", arrayOf<Any?>(50)),
+            "pageAfter" to SimpleSQLiteQuery(
+                "EXPLAIN QUERY PLAN ${EntryQueries.PAGE_AFTER}",
+                arrayOf<Any?>("2026-01-01", 1L, "a", 50),
+            ),
+        )
+        holder.withDb { db ->
+            for ((name, query) in queries) {
+                val plan = db.query(query).use { c ->
+                    buildList { while (c.moveToNext()) add(c.getString(c.getColumnIndexOrThrow("detail"))) }
+                }
+                println("PLAN $name: $plan")
+                assertTrue(plan.none { "TEMP B-TREE" in it }, "$name sorts: $plan")
+                assertTrue(plan.any { "idx_entries_timeline" in it }, "$name does not use the index: $plan")
+            }
+        }
+    }
 
     @Test
     fun fiveThousandEntriesListQuickly() = runBlocking<Unit> {

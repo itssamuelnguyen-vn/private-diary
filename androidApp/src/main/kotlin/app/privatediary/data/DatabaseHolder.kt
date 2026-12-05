@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.paging.PagingSource
 import androidx.room.Room
 import app.privatediary.data.db.DiaryDatabase
+import app.privatediary.data.db.DiaryMigrations
 import app.privatediary.domain.DiaryDatabaseFile
 import app.privatediary.security.SessionLockedException
 import app.privatediary.security.SessionManager
@@ -132,6 +133,7 @@ class DatabaseHolder(
         val database = Room.databaseBuilder(context, DiaryDatabase::class.java, fileName)
             .openHelperFactory(SupportOpenHelperFactory(pass, ConnectionHook, false))
             .addCallback(DiaryDatabase.Fts)
+            .addMigrations(*DiaryMigrations.ALL)
             .build()
         val purged = try {
             // SPEC 6.3: a wrong key fails here, not at the first real query.

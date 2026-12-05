@@ -5,8 +5,9 @@ import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
- * The diary database (SPEC 3). Schema version 1 already holds every table of SPEC 3.2, so later phases need no
- * migration for them. Migrations are hand-written and tested (SPEC 3.1); no destructive fallback.
+ * The diary database (SPEC 3). Schema version 1 already held every table of SPEC 3.2, so later phases need no
+ * migration for them; version 2 adds the timeline index. Migrations are hand-written and tested ([DiaryMigrations],
+ * SPEC 3.1); no destructive fallback.
  */
 @Database(
     entities = [
@@ -19,7 +20,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SyncPeerEntity::class,
         ReceivedItemEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class DiaryDatabase : RoomDatabase() {
