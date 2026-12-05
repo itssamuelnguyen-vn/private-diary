@@ -133,6 +133,8 @@ dependencies {
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(kotlin("test"))
     androidTestImplementation(libs.kotlinx.coroutines.test)
+    // MigrationTestHelper (SPEC 3.1: every schema version has a migration test), same version as Room.
+    androidTestImplementation(libs.androidx.room.testing)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
 

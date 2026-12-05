@@ -160,7 +160,7 @@ Claude Code phải kiểm tra phiên bản mới nhất của từng thư viện
 | Độ mạnh mật khẩu | `zxcvbn4j` | `zxcvbn4j` |  |
 | Nền | WorkManager, Paging 3, DataStore (chỉ cài đặt không nhạy cảm) | Không có |  |
 | DI | Koin | Koin |  |
-| Kiểm tra | kotlin.test, Turbine, Robolectric, Compose UI test | kotlin.test, kotlinx-coroutines-test, Compose UI test trên JVM (`org.jetbrains.compose.ui:ui-test-junit4`, cùng phiên bản Compose Multiplatform; kéo theo Truth/Guava, chỉ trong test) | detekt + Android Lint chạy trong `./gradlew check` |
+| Kiểm tra | kotlin.test, Turbine, Robolectric, Compose UI test, `androidx.room:room-testing` (cùng phiên bản Room 2.8.5, chỉ trong test: `MigrationTestHelper` cho test migration) | kotlin.test, kotlinx-coroutines-test, Compose UI test trên JVM (`org.jetbrains.compose.ui:ui-test-junit4`, cùng phiên bản Compose Multiplatform; kéo theo Truth/Guava, chỉ trong test) | detekt + Android Lint chạy trong `./gradlew check` |
 
 Nếu Lazysodium không còn được duy trì hoặc không build được với SDK 37, dùng Google Tink cho AEAD và Argon2id từ Bouncy Castle. Phải hỏi tôi trước khi đổi.
 
