@@ -40,6 +40,11 @@ function Get-LauncherArguments([string]$versionDir) {
 Assert-NotDataDirectory $InstallRoot
 $target = Join-Path $InstallRoot $version
 $arguments = Get-LauncherArguments $target
+# Cờ privatediary.dev.* chỉ dành cho bản phát triển (gradlew run), ví dụ cờ tắt chặn chụp màn hình: bản cài không
+# bao giờ được mang chúng (SPEC 9.2).
+if ($arguments.Contains('privatediary.dev.')) {
+    throw 'jvm-options.txt có cờ chỉ dành cho bản phát triển (privatediary.dev.*): không cài.'
+}
 if ($PrintArguments) {
     Write-Output $arguments
     return
