@@ -4,3 +4,6 @@
 # Windows batch files need CRLF; the Unix wrapper needs LF.
 *.bat text eol=crlf
 gradlew text eol=lf
+
+# Font files are binary: never touched by end-of-line conversion (SHA-256 pinned in SPEC 9.3).
+*.ttf binary

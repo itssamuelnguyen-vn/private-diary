@@ -50,7 +50,12 @@ class OutboxStore private constructor(
             try {
                 val d = disk.readDraft(item)
                 val c = d.content
-                DraftSummary(item.itemId, item.state, false, c.entryDate, c.title, d.updatedAt, d.attachments.size)
+                DraftSummary(
+                    item.itemId, item.state, false, c.entryDate, c.title, d.updatedAt, d.attachments.size,
+                    excerpt = DraftExcerpt.of(c.body),
+                    tags = c.tags,
+                    wordCount = wordCount(c.title) + wordCount(c.body),
+                )
             } catch (ignored: OutboxException.Corrupted) {
                 DraftSummary(item.itemId, item.state, true, "", "", 0, 0)
             }

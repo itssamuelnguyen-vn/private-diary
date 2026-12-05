@@ -19,7 +19,11 @@ import app.privatediary.desktop.security.windows.WindowsDpapi
 import app.privatediary.desktop.security.windows.WindowsFileOps
 import app.privatediary.desktop.security.windows.WindowsMessageWindow
 import app.privatediary.desktop.security.windows.WindowsSystemEventSource
+import app.privatediary.desktop.security.windows.WindowsSystemTheme
 import app.privatediary.desktop.ui.AppEnvironment
+import app.privatediary.desktop.ui.theme.SystemTheme
+import app.privatediary.desktop.ui.theme.ThemeController
+import app.privatediary.desktop.ui.theme.ThemePreferenceStore
 import app.privatediary.shared.crypto.keyfile.FileRename
 import java.awt.AWTEvent
 import java.awt.Toolkit
@@ -29,7 +33,8 @@ import java.util.concurrent.Executors
 /**
  * The platform services of the running app, started before any window (SPEC 5.5, 9.2): capture exclusion for every
  * window, the hidden message window (Win+L, sleep, display off, clipboard owner), the sensitive clipboard, DPAPI,
- * durable renames, the session and auto-lock (idle time from every key and mouse event). [close] stops them.
+ * durable renames, the session and auto-lock (idle time from every key and mouse event), Windows' light/dark mode.
+ * [close] stops them.
  */
 class AppServices private constructor() : AutoCloseable {
     private val capture = WindowsDisplayAffinity.installForAllWindows()
@@ -46,6 +51,8 @@ class AppServices private constructor() : AutoCloseable {
     private val autoLock = AutoLock(session, clock)
     private val events = messages?.let { autoLock.attach(WindowsSystemEventSource(it)) }
     private val ticking = autoLock.startTicking(scheduler)
+    private val windowsTheme = messages?.let { WindowsSystemTheme(it) }
+    private val systemTheme: SystemTheme = windowsTheme ?: SystemTheme.Fixed()
     private val activity = AWTEventListener { autoLock.onUserActivity() }
 
     init {
@@ -60,8 +67,10 @@ class AppServices private constructor() : AutoCloseable {
         val fileOps = if (windows) WindowsFileOps else FileOps.SYSTEM
         val rename = if (windows) WindowsFileOps.rename else FileRename.ATOMIC
         val accountKey = if (windows) WindowsDpapi() else WindowsAccountKey.NONE
+        val dataDirectory = locateDataDirectory()
+        val themeFile = dataDirectory?.root?.resolve(ThemePreferenceStore.FILE_NAME)
         return AppEnvironment(
-            dataDirectory = locateDataDirectory(),
+            dataDirectory = dataDirectory,
             session = session,
             vaultFactory = { lock ->
                 DesktopVault(
@@ -72,12 +81,13 @@ class AppServices private constructor() : AutoCloseable {
             clipboard = clipboard,
             clock = clock,
             defaultDeviceName = defaultDeviceName(),
+            theme = ThemeController(ThemePreferenceStore(themeFile, fileOps), systemTheme),
         )
     }
 
     override fun close() {
         Toolkit.getDefaultToolkit().removeAWTEventListener(activity)
-        listOfNotNull(events, ticking, capture, messages).forEach { it.close() }
+        listOfNotNull(events, ticking, windowsTheme, capture, messages).forEach { it.close() }
         clipboard.clearIfOurs()
         scheduler.shutdownNow()
     }

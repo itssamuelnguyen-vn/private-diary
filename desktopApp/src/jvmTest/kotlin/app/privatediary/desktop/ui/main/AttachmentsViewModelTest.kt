@@ -4,6 +4,7 @@ import app.privatediary.desktop.outbox.ImageNormalizer
 import app.privatediary.desktop.randomPasswordText
 import app.privatediary.desktop.ui.TestDesktop
 import java.nio.file.Files
+import java.nio.file.Path
 import kotlin.io.path.readBytes
 import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
@@ -13,6 +14,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import app.privatediary.desktop.security.windows.FileDialogException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -68,6 +71,36 @@ class AttachmentsViewModelTest {
         advanceUntilIdle()
         assertEquals(AttachmentProblem.NOT_AN_IMAGE, attachments.problem.value)
         assertEquals(emptyList(), editor.state.value?.attachments)
+    }
+
+    @Test
+    fun `images picked after the app locked are dropped`() = runTest(dispatcher) {
+        val file = desktop.base.resolve("anh.png").apply { writeBytes(png(100, 100)) }
+        editor.startNew()
+        editor.edit(EditorChange.Title("đã lưu"))
+        val id = checkNotNull(editor.save())
+        val dialog = CompletableDeferred<List<Path>>()
+        attachments.pickAndAdd { dialog.await() }
+        advanceUntilIdle()
+        editor.onLocked() // the app locks while the native dialog is still open
+        dialog.complete(listOf(file))
+        advanceUntilIdle()
+        assertEquals(emptyList(), editor.state.value?.attachments)
+        val stored = desktop.session.withOutbox { it.load(id).attachments }
+        assertEquals(emptyList(), stored, "nothing may be written after the lock")
+        assertEquals(null, attachments.problem.value)
+    }
+
+    private companion object {
+        const val E_FAIL = 0x80004005.toInt()
+    }
+
+    @Test
+    fun `a dialog that fails becomes a picker problem, not a crash`() = runTest(dispatcher) {
+        editor.startNew()
+        attachments.pickAndAdd { throw FileDialogException(E_FAIL) }
+        advanceUntilIdle()
+        assertEquals(AttachmentProblem.PICKER_FAILED, attachments.problem.value)
     }
 
     @Test

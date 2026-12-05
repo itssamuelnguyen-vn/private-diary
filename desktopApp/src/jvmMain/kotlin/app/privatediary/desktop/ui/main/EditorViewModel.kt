@@ -43,6 +43,9 @@ class EditorViewModel(
 
     val state: StateFlow<EditorState?> = mutableState.asStateFlow()
 
+    /** The app locked since this editor opened: nothing it gets any more (a file dialog's result) may be used. */
+    val isLocked: Boolean get() = closed
+
     /** Shows [draft] (already loaded by the caller). */
     fun open(draft: Draft) {
         val c = draft.content
@@ -119,12 +122,17 @@ class EditorViewModel(
         return mutableState.value?.itemId
     }
 
-    /** Ctrl+Enter: saves, then Draft ↔ Ready (SPEC 5.3). */
-    fun toggleReady() {
+    /**
+     * Ctrl+Enter: saves, then Draft ↔ Ready (SPEC 5.3). With [from] (the Draft | Ready buttons of
+     * docs/design/desktop-ui.md section 5) only if the draft is still in that state after the save, so two quick
+     * clicks never flip it back.
+     */
+    fun toggleReady(from: DraftState? = null) {
         scope.launch {
             val id = save() ?: return@launch
             val s = mutableState.value ?: return@launch
             if (s.saveStatus == SaveStatus.FAILED) return@launch
+            if (from != null && s.draftState != from) return@launch
             val ready = s.draftState == DraftState.DRAFT
             val ok = withContext(io) {
                 try {

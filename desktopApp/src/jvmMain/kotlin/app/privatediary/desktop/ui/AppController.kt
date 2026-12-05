@@ -16,6 +16,9 @@ import app.privatediary.desktop.ui.lock.LockViewModel
 import app.privatediary.desktop.ui.lock.OutboxProblemViewModel
 import app.privatediary.desktop.ui.main.MainViewModel
 import app.privatediary.desktop.ui.onboarding.SetupViewModel
+import app.privatediary.desktop.ui.theme.SystemTheme
+import app.privatediary.desktop.ui.theme.ThemeController
+import app.privatediary.desktop.ui.theme.ThemePreferenceStore
 import java.io.IOException
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineDispatcher
@@ -46,6 +49,11 @@ class AppEnvironment(
     val images: ImageNormalizer = ImageNormalizer(),
     val zone: () -> ZoneId = ZoneId::systemDefault,
     val today: () -> java.time.LocalDate = java.time.LocalDate::now,
+    /** Theme choice (ui_settings.json in the data directory) and Windows' mode. */
+    val theme: ThemeController = ThemeController(
+        ThemePreferenceStore(dataDirectory?.root?.resolve(ThemePreferenceStore.FILE_NAME)),
+        SystemTheme.Fixed(),
+    ),
 )
 
 /** The screen shown (startup table of SPEC 6.5, the lock screen, the main screen). */
@@ -92,6 +100,9 @@ class AppController(
     private var main: MainViewModel? = null
 
     val screen: StateFlow<Screen> = mutableScreen.asStateFlow()
+
+    /** The theme of every screen, the lock screen included. */
+    val theme: ThemeController get() = env.theme
 
     init {
         env.session.addLockListener(::onLocked)

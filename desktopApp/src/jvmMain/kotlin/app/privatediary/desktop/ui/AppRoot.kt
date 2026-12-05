@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,12 +30,13 @@ import app.privatediary.desktop.ui.main.MainPlatform
 import app.privatediary.desktop.ui.main.MainScreen
 import app.privatediary.desktop.ui.main.shortcutOf
 import app.privatediary.desktop.ui.onboarding.SetupScreen
+import app.privatediary.desktop.ui.theme.AppTheme
 
 /**
  * The whole UI inside the window: the theme, the app clipboard ([clipboard]: every copy is sensitive, SPEC 9.2) and
- * the current [Screen] of [controller]. An error reported to [errors] shows as one line above the screen until it is
- * dismissed; the app runs on. [devCaptureWarning]: a development run lets screenshots see the window (DevCapture); a
- * warning line stays above every screen.
+ * the current [Screen] of [controller]. An error reported to [errors] shows as a notice strip (at the bottom)
+ * until it is dismissed; the app runs on. [devCaptureWarning]: a development run lets screenshots see the window
+ * (DevCapture); a warning line stays above every screen.
  */
 @Composable
 fun AppRoot(
@@ -48,32 +48,35 @@ fun AppRoot(
     devCaptureWarning: Boolean = false,
 ) {
     val screen by controller.screen.collectAsState()
-    DesktopTheme {
+    AppTheme(controller.theme) {
         CompositionLocalProvider(LocalClipboard provides clipboard) {
             Column(Modifier.fillMaxSize()) {
-                errors?.let { UnexpectedErrorLine(it) }
                 if (devCaptureWarning) DevCaptureWarning()
-                Box(Modifier.weight(1f)) { ScreenContent(screen, controller, platform, onQuit) }
+                Box(Modifier.weight(1f)) {
+                    ScreenContent(screen, controller, platform, onQuit, errors)
+                    // The main screen shows notices in its writing area; every other screen at the bottom.
+                    if (screen !is Screen.Main && errors != null) {
+                        UnexpectedErrorNotice(errors, Modifier.align(Alignment.BottomCenter).padding(24.dp))
+                    }
+                }
             }
         }
     }
 }
 
+/** The last unexpected error (SPEC 5.5): the error's type only, until the user closes it. */
 @Composable
-private fun UnexpectedErrorLine(errors: UnexpectedErrors) {
+fun UnexpectedErrorNotice(errors: UnexpectedErrors, modifier: Modifier = Modifier) {
     val last by errors.last.collectAsState()
     val type = last ?: return
-    Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 12.dp)
-            .testTag(UiTags.UNEXPECTED_ERROR),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(S.UNEXPECTED_ERROR.format(type), color = MaterialTheme.colorScheme.onErrorContainer)
-        TextButton(onClick = errors::dismiss, modifier = Modifier.testTag(UiTags.UNEXPECTED_ERROR_DISMISS)) {
-            Text(S.CLOSE.text)
-        }
-    }
+    NoticeBar(
+        text = S.UNEXPECTED_ERROR.format(type),
+        textTag = UiTags.UNEXPECTED_ERROR,
+        closeTag = UiTags.UNEXPECTED_ERROR_DISMISS,
+        onClose = errors::dismiss,
+        autoHide = false,
+        modifier = modifier,
+    )
 }
 
 /** SPEC 9.2: development run with capture exclusion off. */
@@ -81,11 +84,11 @@ private fun UnexpectedErrorLine(errors: UnexpectedErrors) {
 private fun DevCaptureWarning() {
     Text(
         S.DEV_CAPTURE_WARNING.text,
-        color = MaterialTheme.colorScheme.onError,
+        color = AppTheme.colors.onDevBanner,
         fontWeight = FontWeight.Bold,
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.error)
+            .background(AppTheme.colors.devBanner)
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .testTag(UiTags.DEV_CAPTURE_WARNING),
     )
@@ -99,7 +102,13 @@ fun handleShortcut(controller: AppController, event: KeyEvent): Boolean {
 }
 
 @Composable
-private fun ScreenContent(screen: Screen, controller: AppController, platform: MainPlatform, onQuit: () -> Unit) {
+private fun ScreenContent(
+    screen: Screen,
+    controller: AppController,
+    platform: MainPlatform,
+    onQuit: () -> Unit,
+    errors: UnexpectedErrors?,
+) {
     when (screen) {
         is Screen.OneDriveWarning -> OneDriveWarningScreen(screen.folder, controller::confirmOneDrive, onQuit)
         Screen.NoDataDirectory -> StartupMessageScreen(S.CANNOT_START_TITLE.text, S.NO_DATA_DIRECTORY.text, onQuit)
@@ -137,6 +146,6 @@ private fun ScreenContent(screen: Screen, controller: AppController, platform: M
                 screen.model::lockAgain,
             )
         }
-        is Screen.Main -> MainScreen(screen.model, platform)
+        is Screen.Main -> MainScreen(screen.model, platform, errors)
     }
 }

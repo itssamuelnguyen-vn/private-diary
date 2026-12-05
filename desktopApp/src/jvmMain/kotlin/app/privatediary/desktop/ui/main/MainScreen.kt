@@ -1,17 +1,20 @@
 package app.privatediary.desktop.ui.main
 
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Button
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -19,9 +22,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draganddrop.DragAndDropEvent
 import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.privatediary.desktop.outbox.DraftState
 import app.privatediary.desktop.ui.FileDialogs
+import app.privatediary.desktop.ui.NoticeBar
+import app.privatediary.desktop.ui.UnexpectedErrorNotice
+import app.privatediary.desktop.ui.UnexpectedErrors
 import app.privatediary.desktop.ui.S
-import app.privatediary.desktop.ui.SecureAlertDialog
+import app.privatediary.desktop.ui.PrimaryButton
+import app.privatediary.desktop.ui.SecureDialog
+import app.privatediary.desktop.ui.icons.AppIcons
+import app.privatediary.desktop.ui.SecondaryButton
+import app.privatediary.desktop.ui.theme.AppTheme
 import app.privatediary.desktop.ui.UiTags
 import app.privatediary.desktop.ui.export.ExportDialog
 import app.privatediary.desktop.ui.export.MarkSentDialog
@@ -34,40 +47,53 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Path
 
-/** The main screen (SPEC 5.2): outbox column + editor, dialogs on top. Images can be dropped on the editor. */
+/**
+ * The main screen (SPEC 5.2; docs/design/desktop-ui.md section 5): navigation column, list column, writing area,
+ * dialogs on top. Below [RAIL_BELOW] wide the navigation becomes a 64 dp icon rail. Focus mode (F11) shows the
+ * writing area alone. Images can be dropped on the writing area. Notices (an image problem, an unexpected error)
+ * show at the bottom of the writing area.
+ */
 @Composable
-fun MainScreen(model: MainViewModel, platform: MainPlatform) {
+fun MainScreen(model: MainViewModel, platform: MainPlatform, errors: UnexpectedErrors? = null) {
     val state by model.state.collectAsState()
+    val canMarkSent by model.export.hasReceipt.collectAsState()
     val drop = remember(model) { FileDrop { model.attachments.add(it) } }
+    // Which list the navigation shows: presentation only, dropped with the screen on lock.
+    var filter by remember { mutableStateOf(OutboxFilter.ALL) }
 
-    Surface(Modifier.fillMaxSize().testTag(UiTags.MAIN_SCREEN)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(AppTheme.colors.bg).testTag(UiTags.MAIN_SCREEN)) {
+        val rail = maxWidth < RAIL_BELOW
         Row(Modifier.fillMaxSize()) {
             if (!state.focusMode) {
-                OutboxList(
-                    drafts = state.drafts,
-                    selectedId = state.selectedId,
+                NavigationPane(
+                    rail = rail,
+                    filter = filter,
+                    allCount = state.drafts.size,
                     readyCount = state.readyCount,
-                    canMarkSent = model.export.hasReceipt,
-                    actions = OutboxListActions(
+                    canMarkSent = canMarkSent,
+                    actions = NavigationActions(
                         onNew = model::newDraft,
-                        onSelect = model::select,
-                        onExport = { model.export.open(state.readyCount) },
+                        onFilter = { filter = it },
+                        onExport = { model.export.open(state.drafts.filter { it.isReady() }) },
                         onMarkSent = model.export::prepareMarkSent,
                         onSettings = model.settings::open,
                         onLock = { model.onShortcut(Shortcut.LOCK) },
                     ),
                 )
-                VerticalDivider()
+                OutboxList(state.drafts.shownFor(filter), state.selectedId, filter, model::select)
             }
             Box(
                 Modifier.weight(1f).fillMaxSize().dragAndDropTarget(shouldStartDragAndDrop = { true }, target = drop),
             ) {
-                EditorColumn(model, platform, state)
+                EditorColumn(model, platform, state, errors)
             }
         }
     }
     MainDialogs(model, platform)
 }
+
+/** Narrower than this, the navigation column becomes an icon rail (docs/design/desktop-ui.md section 5). */
+val RAIL_BELOW: Dp = 1100.dp
 
 /** The dialogs of the main screen: discard, export, mark as sent, settings. */
 @Composable
@@ -77,17 +103,18 @@ private fun MainDialogs(model: MainViewModel, platform: MainPlatform) {
     val markSent by model.export.markSent.collectAsState()
     val settings by model.settings.state.collectAsState()
     if (state.confirmDiscard) {
-        SecureAlertDialog(
-            onDismissRequest = model::cancelDiscard,
-            modifier = Modifier.testTag(UiTags.DISCARD_DIALOG),
-            title = { Text(S.DISCARD_TITLE.text) },
-            text = { Text(S.DISCARD_BODY.text) },
-            confirmButton = {
-                Button(onClick = model::confirmDiscard, modifier = Modifier.testTag(UiTags.DISCARD_CONFIRM)) {
-                    Text(S.DISCARD.text)
-                }
+        SecureDialog(
+            tag = UiTags.DISCARD_DIALOG,
+            icon = AppIcons.Alert,
+            title = S.DISCARD_TITLE.text,
+            description = S.DISCARD_BODY.text,
+            onCancel = model::cancelDiscard,
+            onConfirm = model::confirmDiscard,
+            confirmEnabled = true,
+            footer = {
+                SecondaryButton(S.CANCEL.text, model::cancelDiscard, UiTags.CANCEL)
+                PrimaryButton(S.DISCARD.text, model::confirmDiscard, UiTags.DISCARD_CONFIRM)
             },
-            dismissButton = { TextButton(onClick = model::cancelDiscard) { Text(S.CANCEL.text) } },
         )
     }
     if (export.open) {
@@ -96,6 +123,7 @@ private fun MainDialogs(model: MainViewModel, platform: MainPlatform) {
             deviceName = settings.deviceName,
             chooseTarget = platform.choosePackageTarget,
             onExport = model.export::export,
+            onPickerFailed = model.export::pickerFailed,
             onMarkSent = model.export::prepareMarkSent,
             onClose = model.export::close,
         )
@@ -113,6 +141,7 @@ private fun MainDialogs(model: MainViewModel, platform: MainPlatform) {
                 onChangePassword = model.settings::changePassword,
                 onEnableWindowsAccount = model.settings::enableWindowsAccount,
                 onDisableWindowsAccount = model.settings::disableWindowsAccount,
+                onTheme = model.settings::selectTheme,
                 onClose = model.settings::close,
             ),
         )
@@ -120,28 +149,51 @@ private fun MainDialogs(model: MainViewModel, platform: MainPlatform) {
 }
 
 @Composable
-private fun EditorColumn(model: MainViewModel, platform: MainPlatform, state: MainUiState) {
+private fun EditorColumn(model: MainViewModel, platform: MainPlatform, state: MainUiState, errors: UnexpectedErrors?) {
     val editor by model.editor.state.collectAsState()
     val thumbnails by model.attachments.thumbnails.collectAsState()
     val problem by model.attachments.problem.collectAsState()
     val current = editor
-    when {
-        current != null -> EditorPane(
-            state = current,
-            thumbnails = thumbnails,
-            attachmentProblem = problem,
-            focusMode = state.focusMode,
-            actions = EditorActions(
-                onChange = model.editor::edit,
-                onToggleReady = model.editor::toggleReady,
-                onDiscard = model::requestDiscard,
-                onAddImages = { model.attachments.pickAndAdd(platform.pickImages) },
-                onRemoveImage = model.attachments::remove,
-            ),
-        )
-        state.selectedDamaged -> DamagedDraft(model::requestDiscard)
-        else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Button(onClick = model::newDraft) { Text(S.NEW_DRAFT.text) }
+    Box(Modifier.fillMaxSize()) {
+        when {
+            current != null -> EditorPane(
+                state = current,
+                thumbnails = thumbnails,
+                focusMode = state.focusMode,
+                actions = EditorActions(
+                    onChange = model.editor::edit,
+                    onSetReady = { ready ->
+                        model.editor.toggleReady(from = if (ready) DraftState.DRAFT else DraftState.READY)
+                    },
+                    onDiscard = model::requestDiscard,
+                    onAddImages = { model.attachments.pickAndAdd(platform.pickImages) },
+                    onRemoveImage = model.attachments::remove,
+                ),
+            )
+            state.selectedDamaged -> DamagedDraft(model::requestDiscard)
+            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(S.NOTHING_OPEN.text, style = AppTheme.type.body, color = AppTheme.colors.muted)
+            }
+        }
+        val toolbarShown = current != null && !state.focusMode && !current.preview
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 24.dp)
+                .padding(bottom = if (toolbarShown) NOTICE_ABOVE_TOOLBAR else NOTICE_BOTTOM),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            errors?.let { UnexpectedErrorNotice(it) }
+            problem?.let {
+                NoticeBar(
+                    text = problemText(it),
+                    textTag = UiTags.IMAGE_PROBLEM,
+                    closeTag = UiTags.IMAGE_PROBLEM_DISMISS,
+                    onClose = model.attachments::dismissProblem,
+                    autoHide = true,
+                )
+            }
         }
     }
 }
@@ -149,9 +201,9 @@ private fun EditorColumn(model: MainViewModel, platform: MainPlatform, state: Ma
 @Composable
 private fun DamagedDraft(onDiscard: () -> Unit) {
     Box(Modifier.fillMaxSize().testTag(UiTags.DAMAGED_DRAFT), contentAlignment = Alignment.Center) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(S.DAMAGED_DRAFT.text)
-            TextButton(onClick = onDiscard, modifier = Modifier.testTag(UiTags.DISCARD)) { Text(S.DISCARD.text) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(S.DAMAGED_DRAFT.text, style = AppTheme.type.body, color = AppTheme.colors.danger)
+            SecondaryButton(S.DISCARD.text, onDiscard, UiTags.DISCARD)
         }
     }
 }

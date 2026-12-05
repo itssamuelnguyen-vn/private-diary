@@ -319,6 +319,8 @@ tasks.register<JavaExec>("smokeTestInstalledApp") {
         "app.privatediary.desktop.security.windows.WindowsSystemEventSourceTest",
         "app.privatediary.desktop.security.windows.WindowsFileOpsTest",
         "app.privatediary.desktop.security.windows.InstalledAppWindowTest",
+        "app.privatediary.desktop.security.windows.WindowsFileDialogTest",
+        "app.privatediary.desktop.security.windows.WindowsThemeTest",
     )
 }
 

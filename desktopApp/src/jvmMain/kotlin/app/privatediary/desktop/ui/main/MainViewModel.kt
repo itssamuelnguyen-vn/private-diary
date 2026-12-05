@@ -20,6 +20,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** The two lists of the navigation column (docs/design/desktop-ui.md section 5). */
+enum class OutboxFilter { ALL, READY }
+
 /** The outbox column and what is selected (SPEC 5.2, 5.3). */
 data class MainUiState(
     val drafts: List<DraftSummary> = emptyList(),
@@ -29,8 +32,15 @@ data class MainUiState(
     val focusMode: Boolean = false,
     val confirmDiscard: Boolean = false,
 ) {
-    val readyCount: Int get() = drafts.count { it.state == DraftState.READY && !it.damaged }
+    val readyCount: Int get() = drafts.count { it.isReady() }
 }
+
+/** A Ready draft that can be exported (not damaged). */
+fun DraftSummary.isReady(): Boolean = state == DraftState.READY && !damaged
+
+/** The drafts the list shows for [filter]. */
+fun List<DraftSummary>.shownFor(filter: OutboxFilter): List<DraftSummary> =
+    if (filter == OutboxFilter.ALL) this else filter { it.isReady() }
 
 /**
  * The main screen (SPEC 5.2): outbox list on the left, editor on the right, export and settings dialogs. Lives from
@@ -48,7 +58,7 @@ class MainViewModel(
     val editor = EditorViewModel(env.session, scope, io, env.zone, env.today, ::refresh)
     val attachments = AttachmentsViewModel(env.session, env.images, editor, scope, io)
     val export = ExportViewModel(env.session, env.exporter, scope, io, { editor.save() }, ::titleOf, ::refresh)
-    val settings = SettingsViewModel(vault, env.session, scope, io)
+    val settings = SettingsViewModel(vault, env.session, env.theme, scope, io)
 
     init {
         refresh()

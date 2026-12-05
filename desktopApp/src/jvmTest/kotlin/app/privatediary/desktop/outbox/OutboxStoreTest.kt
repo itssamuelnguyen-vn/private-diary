@@ -228,6 +228,29 @@ class OutboxStoreTest {
     }
 
     @Test
+    fun `the list gives an excerpt without Markdown, the tags, the word count and the image count`() {
+        initialize().use { store ->
+            val body = "## Sáng\nTrời **se lạnh**."
+            val id = store.newDraft(content(title = "Đà Lạt", body = body, tags = listOf("biển", "Đà Lạt"))).itemId
+            store.addAttachment(id, imageBytes(), "image/jpeg", 2, 2)
+            val summary = store.list().single()
+            assertEquals("Sáng Trời se lạnh.", summary.excerpt)
+            assertEquals(listOf("biển", "Đà Lạt"), summary.tags)
+            assertEquals(6, summary.wordCount) // title 2 + body 4, as the editor counts
+            assertEquals(1, summary.attachmentCount)
+        }
+    }
+
+    @Test
+    fun `a summary never prints its title, excerpt or tags`() {
+        initialize().use { store ->
+            store.newDraft(content(title = "Bí mật", body = "nội dung riêng", tags = listOf("riêng tư")))
+            val text = store.list().single().toString()
+            assertFalse(text.contains("Bí mật") || text.contains("nội dung") || text.contains("riêng tư"), text)
+        }
+    }
+
+    @Test
     fun `a damaged draft is listed as damaged and can still be discarded`() {
         val (good, bad) = initialize().use { it.newDraft(content()).itemId to it.newDraft(content()).itemId }
         dir.resolve("$bad.bin").writeBytes(byteArrayOf(9, 9, 9))

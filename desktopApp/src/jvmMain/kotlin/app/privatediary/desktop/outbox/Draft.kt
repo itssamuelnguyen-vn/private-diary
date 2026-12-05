@@ -50,7 +50,11 @@ class Draft(
     override fun toString(): String = "Draft(itemId=$itemId, state=$state)"
 }
 
-/** One line of the outbox list. [damaged]: the draft's file cannot be read; it can only be discarded. */
+/**
+ * One line of the outbox list (docs/design/desktop-ui.md section 5). [damaged]: the draft's file cannot be read; it
+ * can only be discarded. [excerpt] is the start of the body without Markdown ([DraftExcerpt]); [wordCount] counts
+ * the title and the body as the editor does. Held in RAM only; toString never prints the title, excerpt or tags.
+ */
 class DraftSummary(
     val itemId: String,
     val state: DraftState,
@@ -59,6 +63,9 @@ class DraftSummary(
     val title: String,
     val updatedAt: Long,
     val attachmentCount: Int,
+    val excerpt: String = "",
+    val tags: List<String> = emptyList(),
+    val wordCount: Int = 0,
 ) {
     override fun toString(): String = "DraftSummary(itemId=$itemId, state=$state, damaged=$damaged)"
 }
