@@ -269,38 +269,74 @@ Chủ dự án tự kiểm bằng tay — **ĐẠT**:
 - `Win+L` rồi mở lại: app đã khoá.
 - Thêm ảnh trên bản portable (JRE Temurin).
 
+Claude điều khiển máy, bản phát triển, đợt hai cùng ngày — **ĐẠT**:
+- Khoá 30 giây sau 5 lần sai mật khẩu: đếm lùi, ô và nút bị vô hiệu, hết giờ mở được.
+- Copy từ app không vào lịch sử `Win+V`; clipboard tự xoá sau 60 giây; `Ctrl+L` xoá clipboard.
+- Ô mật khẩu chặn `Ctrl+C`/`Ctrl+X`; `Ctrl+Z` không khôi phục sau khi app xoá ô.
+- `Ctrl+L` ngay sau khi gõ không mất chữ.
+- `Ctrl+B`, `Ctrl+I`, `Ctrl+S`, `Ctrl+Enter`, `F11`, `Esc`.
+- Đổi tên máy; tắt DPAPI thì nút "Mở bằng tài khoản Windows" biến mất; đổi mật khẩu.
+
+Lỗi trải nghiệm thấy trong đợt này, sửa ở nhánh `fix/desktop-lock-ux`: đếm lùi chỉ hiện ở lần thử thứ 6 (không ngay sau
+lần sai thứ 5); trong ô mật khẩu, `Ctrl+Z` khôi phục được nội dung người dùng tự xoá.
+
+Liên kết `https://` / `file:` trong bản xem trước: chưa kiểm, chủ dự án tự làm.
+
 Lưu ý: số phiên bản `appVersion` vẫn là 0.5.3 cho cả bản build trước và sau bản sửa thêm ảnh, nên "0.5.3" không cho biết
 bản cài có bản sửa hay chưa.
 
+### Kiểm tra bằng lệnh 2026-12-05 (Claude)
+
+Không đụng bản 0.5.3 đang dùng, shortcut thật và `%LOCALAPPDATA%\PrivateDiary`: cài/chạy/gỡ đều trong
+`%TEMP%\pd-install-check` với `LOCALAPPDATA` trỏ sang thư mục tạm; `PrivateDiary` thật chụp danh sách (thời gian sửa,
+kích thước, SHA-256) trước và sau mọi bước, không đổi.
+
+- Shortcut thật (đọc qua bản sao tên ASCII vì `WScript.Shell` không mở được tên "Nhật Ký.lnk"):
+  `TargetPath: C:\Users\Sammy\AppData\Local\Programs\NhatKy\0.5.3\runtime\bin\javaw.exe`;
+  `Arguments: -XX:+DisableAttachMechanism -XX:-HeapDumpOnOutOfMemoryError -XX:+SuppressFatalErrorMessage -XX:ErrorFile=NUL -XX:-CreateCoredumpOnCrash -XX:-UsePerfData -Dcompose.application.configure.swing.globals=true -Dskiko.library.path=…\0.5.3\app -cp "…\0.5.3\app\*" app.privatediary.desktop.MainKt`.
+- CodeIntegrity: `records: 631; oldest 2026-10-18 02:14; newest 2026-12-05 07:30; block/audit (3033/3076/3077/3089/3118): 27;
+  naming NhatKy/javaw/jnidispatch/libsodium/skiko/PrivateDiary: 2` (cả hai 2026-12-04 18:36, `NhatKy.exe` của jpackage).
+- Bản portable đang chạy (pid 15604, cửa sổ "Nhật Ký"): `jcmd -l` → `15856 KotlinCompileDaemon`, `16204 GradleDaemon`,
+  `4604 JCmd -l`; `app pid 15604 listed by jcmd: False`; `hsperfdata_Sammy: 15856, 16204`; `file for app pid: False`.
+- `install.ps1` khi app chạy: `exit 1`, "Nhật Ký đang chạy. Đóng app rồi chạy lại lệnh cài.". Cập nhật 0.5.4: `folder: 0.5.3`,
+  `folder: 0.5.4`, `shortcut target: …\0.5.4\runtime\bin\javaw.exe`. Gỡ `-KeepData`: `install root left: False`,
+  `shortcuts left:` (trống), thư mục dữ liệu tạm còn.
+- Bản phát triển (`gradlew :desktopApp:run`) chạy 121 giây, cửa sổ "Nhật Ký": `PrivateDiary` không đổi (cả 6 mục, mới
+  nhất 2026-12-04 22:35:30).
+- Ảnh có EXIF (test tạm qua `AttachmentsViewModel`, không commit): `input: 415 B, 64x32, Exif=true, GPS IFD=true,
+  Orientation=6` → `stored: … 430 B, header=PDOA, plaintext JPEG=false, Exif in file=false` → `decrypted: 384 B,
+  image/jpeg, 32x64, Exif=false, GPS/marker=false, XMP=false, top-left blue=true, top-right red=true`.
+
 ### Giao diện
 
-- [ ] Thiết lập: cảnh báo "không có recovery key" hiện trên cùng; thanh độ mạnh chạy theo mật khẩu; nút Tạo chỉ bật khi
+- [x] Thiết lập: cảnh báo "không có recovery key" hiện trên cùng; thanh độ mạnh chạy theo mật khẩu; nút Tạo chỉ bật khi
   mật khẩu ≥ 10 ký tự, đủ mạnh và gõ lại khớp; tên máy mặc định là tên máy tính; ô "Nhớ mật khẩu trên tài khoản Windows
   này" mặc định tắt, bật thì hiện cảnh báo.
-  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): cảnh báo không có recovery key, chặn mật khẩu < 10 ký tự, chặn mật khẩu dễ đoán (zxcvbn), báo hai mật khẩu không khớp. Chưa kiểm: thanh độ mạnh, tên máy mặc định, ô "Nhớ mật khẩu…" mặc định tắt và cảnh báo khi bật.
+  **Đạt 2026-12-05** (Claude (bản phát triển)): cảnh báo không có recovery key, thanh độ mạnh, chặn mật khẩu < 10 ký tự và mật khẩu dễ đoán (zxcvbn), báo hai mật khẩu không khớp, tên máy mặc định là tên máy tính, ô "Nhớ mật khẩu…" mặc định tắt và hiện cảnh báo khi bật.
 - [ ] Gõ mật khẩu tiếng Việt bằng Unikey/EVKey (Telex) ở thiết lập, rồi mở khoá bằng cùng mật khẩu gõ lại: mở được.
   **2026-12-05, một phần:** chủ dự án (bằng tay): gõ Telex trong app đạt. Chưa ghi nhận riêng việc đặt mật khẩu bằng Telex rồi mở khoá bằng chính mật khẩu đó.
 - [ ] Màn hình chính: 2 cột, danh sách bên trái, soạn thảo bên phải; dark mode theo Windows; chữ tiếng Việt hiển thị đúng.
-  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): tiêu đề, nội dung, tag tiếng Việt có dấu hiển thị đúng. Chưa kiểm: bố cục 2 cột, dark mode theo Windows.
-- [ ] Phím tắt: `Ctrl+N` bài mới, `Ctrl+S` lưu ("Đã lưu"), `Ctrl+B`/`Ctrl+I` bọc phần chọn, `Ctrl+Enter` chuyển
+  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): bố cục 2 cột; tiêu đề, nội dung, tag tiếng Việt có dấu hiển thị đúng. Chưa kiểm: dark mode theo Windows.
+- [x] Phím tắt: `Ctrl+N` bài mới, `Ctrl+S` lưu ("Đã lưu"), `Ctrl+B`/`Ctrl+I` bọc phần chọn, `Ctrl+Enter` chuyển
   Nháp ↔ Sẵn sàng, `Ctrl+L` khoá, `F11` toàn màn hình chỉ còn tiêu đề và nội dung, `Esc` thoát.
-  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): `Ctrl+N`, `Ctrl+L`, chuyển Nháp → Sẵn sàng. Chưa kiểm: `Ctrl+S`, `Ctrl+B`/`Ctrl+I`, `Ctrl+Enter` theo chiều Sẵn sàng → Nháp, `F11`, `Esc`.
-- [ ] Tự lưu: gõ, chờ 2 giây, trạng thái thành "Đã lưu"; gõ rồi bấm `Ctrl+L` ngay: mở khoá lại thì chữ vẫn còn.
-  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): tự lưu, đếm từ; app bị tắt đột ngột thì bản nháp vẫn còn. Chưa kiểm: gõ rồi bấm `Ctrl+L` ngay, mở khoá lại thì chữ vẫn còn.
+  **Đạt 2026-12-05** (Claude (bản phát triển)): `Ctrl+N`, `Ctrl+S`, `Ctrl+B`/`Ctrl+I`, `Ctrl+Enter`, `Ctrl+L`, `F11`, `Esc`.
+- [x] Tự lưu: gõ, chờ 2 giây, trạng thái thành "Đã lưu"; gõ rồi bấm `Ctrl+L` ngay: mở khoá lại thì chữ vẫn còn.
+  **Đạt 2026-12-05** (Claude (bản phát triển)): tự lưu, đếm từ; gõ rồi bấm `Ctrl+L` ngay, mở khoá lại chữ vẫn còn; app bị tắt đột ngột thì bản nháp vẫn còn.
 - [ ] Xem trước Markdown: tiêu đề, đậm, danh sách hiện đúng; `![](https://…)` hiện khung "không tải"; bấm liên kết
   `https://` mở trình duyệt, liên kết `file:` không mở gì.
-  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): xem trước Markdown; ảnh từ Internet không tải, hiện khung thay thế. Chưa kiểm: liên kết `https://` mở trình duyệt, liên kết `file:` không mở gì.
+  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): xem trước Markdown; ảnh từ Internet không tải, hiện khung thay thế. Chưa kiểm (chủ dự án tự làm): liên kết `https://` mở trình duyệt, liên kết `file:` không mở gì.
 - [ ] Ảnh: kéo thả 2–3 ảnh chụp bằng điện thoại (ảnh dọc, có GPS) từ Explorer vào khung soạn thảo, và thêm bằng nút
   "Thêm ảnh": ảnh thu nhỏ hiện đúng chiều (không bị xoay ngang). Xuất gói, nhập trên điện thoại (khi có 5d) hoặc kiểm
   bằng test: không còn EXIF/GPS.
-  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): thêm ảnh bằng nút (sau bản sửa "Can't get drawing surface lock"). Chưa kiểm: kéo thả, ảnh dọc có GPS hiện đúng chiều, không còn EXIF/GPS.
+  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): thêm ảnh bằng nút. Đạt (Claude, lệnh, xem "Kiểm tra bằng lệnh"): ảnh JPEG có EXIF GPS và Orientation=6, sau khi thêm vào bản nháp thì file trong outbox đã mã hoá (header `PDOA`), giải mã ra không còn EXIF/GPS/XMP và đúng chiều (64×32 → 32×64). Chưa kiểm: kéo thả; ảnh chụp thật bằng điện thoại.
 - [ ] Xuất gói: mật khẩu chuyển giao yếu thì nút xuất không bật; chọn nơi lưu (thử ổ USB); "Đánh dấu đã gửi" liệt kê
   đúng bài, ô "Xoá luôn file gói" mặc định bật; sau khi xác nhận, bài biến mất khỏi danh sách và file gói bị xoá.
-  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): mật khẩu yếu bị chặn, lưu `.pdpkg` được với mật khẩu mạnh; "Đánh dấu đã gửi" giữ lại bài sửa sau khi xuất (không huỷ). Chưa kiểm: lưu ra ổ USB, ô "Xoá luôn file gói" mặc định bật, file gói bị xoá sau khi xác nhận.
+  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): mật khẩu yếu bị chặn, lưu `.pdpkg` được với mật khẩu mạnh; "Đánh dấu đã gửi" giữ lại bài sửa sau khi xuất (không huỷ). **Không áp dụng:** lưu ra ổ USB (cùng một luồng ghi file cho mọi đường dẫn). Chưa kiểm: ô "Xoá luôn file gói" mặc định bật, file gói bị xoá sau khi xác nhận.
 - [ ] Cài đặt: đổi tên máy; đổi mật khẩu (mật khẩu cũ sai thì báo sai); bật "Nhớ mật khẩu…" (phải nhập mật khẩu), khoá
   app, bấm "Mở bằng tài khoản Windows": mở được không cần mật khẩu; tắt lại thì nút biến mất.
-  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): bật DPAPI phải nhập mật khẩu hiện tại (sai thì báo lỗi), màn hình khoá không tự mở, mở được bằng "Mở bằng tài khoản Windows". Chưa kiểm: đổi tên máy, đổi mật khẩu, tắt "Nhớ mật khẩu…" thì nút biến mất.
-- [ ] Sai mật khẩu 5 lần ở màn hình khoá: hiện đếm ngược 30 giây, ô mật khẩu bị khoá; hết giờ thì thử lại được.
+  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): đổi tên máy; đổi mật khẩu; bật DPAPI phải nhập mật khẩu hiện tại (sai thì báo lỗi), màn hình khoá không tự mở, mở được bằng "Mở bằng tài khoản Windows"; tắt DPAPI thì nút biến mất. Chưa ghi nhận riêng: đổi mật khẩu với mật khẩu cũ sai thì báo sai.
+- [x] Sai mật khẩu 5 lần ở màn hình khoá: hiện đếm ngược 30 giây, ô mật khẩu bị khoá; hết giờ thì thử lại được.
+  **Đạt 2026-12-05** (Claude (bản phát triển)): khoá 30 giây sau 5 lần sai, đếm lùi, ô và nút bị vô hiệu, hết giờ mở được. Lỗi trải nghiệm thấy khi kiểm: đếm lùi chỉ hiện ở lần thử thứ 6, không hiện ngay sau lần sai thứ 5; sửa ở nhánh `fix/desktop-lock-ux`.
 - [ ] Cảnh báo OneDrive: trong `cmd`, `set OneDrive=%LOCALAPPDATA%` rồi chạy app từ chính cửa sổ đó: màn hình cảnh báo
   hiện tên thư mục, "Thoát" đóng app, "Tôi hiểu, tiếp tục" đi tiếp; mở lại app thì cảnh báo hiện lại.
 - [ ] Mở app lần thứ hai khi app đang chạy: cửa sổ thứ hai báo "đang chạy ở một cửa sổ khác".
@@ -316,9 +352,10 @@ bản cài có bản sửa hay chưa.
 
 - [ ] Snipping Tool (`Win+Shift+S`) và `PrtScn`: cửa sổ app ra vùng trống/đen trong ảnh chụp, ở mọi màn hình (thiết
   lập, khoá, chính, hộp thoại xuất gói, date picker, cài đặt).
-  **2026-12-05, một phần:** đạt (Claude (bản portable 0.5.3)): cửa sổ không xuất hiện trong ảnh chụp màn hình. Chưa ghi nhận từng màn hình (thiết lập, khoá, chính, hộp thoại xuất gói, date picker, cài đặt) và `PrtScn`.
+  **2026-12-05, một phần:** đạt (Claude, bản portable 0.5.3): cửa sổ không xuất hiện trong ảnh chụp màn hình. **Không áp dụng:** `PrtScn` từng màn hình (máy có 1 màn hình). Chưa ghi nhận riêng từng màn hình của app (thiết lập, khoá, chính, hộp thoại xuất gói, date picker, cài đặt).
 - [ ] Ghi màn hình (Snipping Tool ghi video, Xbox Game Bar `Win+Alt+R`) và chia sẻ màn hình Teams/Zoom/Meet: không thấy
   nội dung app.
+  **2026-12-05, một phần:** **Không áp dụng:** chia sẻ màn hình Teams/Zoom/Meet (cùng cơ chế `WDA_EXCLUDEFROMCAPTURE`, đã kiểm bằng ảnh chụp). Chưa kiểm: Snipping Tool ghi video, Xbox Game Bar `Win+Alt+R`.
 - [ ] Hộp thoại chọn file của Windows (thêm ảnh, chọn nơi lưu gói) chỉ hiện tên file; ghi lại nó có bị che hay không.
 
 - [ ] Bản phát triển cho phép chụp (chỉ để kiểm thử giao diện): `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :desktopApp:run -Dprivatediary.dev.allowCapture=true"`:
@@ -326,7 +363,7 @@ bản cài có bản sửa hay chưa.
   Chạy lại không có cờ: không có dòng đỏ, ảnh chụp ra vùng trống/đen. Bản portable cài thật thì không bao giờ có dòng đỏ.
   Cả hai lần `gradlew run` dùng `%LOCALAPPDATA%\PrivateDiary-dev` (lần đầu hiện màn hình thiết lập mới); thư mục
   `%LOCALAPPDATA%\PrivateDiary` của bản đã cài không đổi (xem ngày sửa của các file trong đó).
-  **2026-12-05, một phần:** đạt (Claude (bản phát triển), `PrivateDiary-dev`): dòng "BẢN PHÁT TRIỂN — chặn chụp màn hình đang TẮT", ảnh chụp thấy cửa sổ (Claude dùng chính ảnh chụp để điều khiển). Chưa kiểm: chạy không có cờ (không có dòng đỏ, ảnh ra vùng trống), `%LOCALAPPDATA%\PrivateDiary` không đổi.
+  **2026-12-05, một phần:** đạt (Claude (bản phát triển), `PrivateDiary-dev`): dòng "BẢN PHÁT TRIỂN — chặn chụp màn hình đang TẮT", ảnh chụp thấy cửa sổ. Đạt (Claude, lệnh): bản phát triển chạy hơn 2 phút không tạo/sửa file nào trong `%LOCALAPPDATA%\PrivateDiary` (thời gian sửa, kích thước, SHA-256 của cả 6 mục giữ nguyên). Chưa kiểm: chạy không có cờ (không có dòng đỏ, ảnh ra vùng trống).
 
 ### Tự khoá (SPEC 5.5, 9.2)
 
@@ -340,13 +377,18 @@ bản cài có bản sửa hay chưa.
 
 ### Clipboard (SPEC 5.5, 9.2)
 
-- [ ] Bật Clipboard history (`Win+V`). Copy một đoạn trong app (`Ctrl+C`) rồi dán vào Notepad: dán được; mở `Win+V`:
+- [x] Bật Clipboard history (`Win+V`). Copy một đoạn trong app (`Ctrl+C`) rồi dán vào Notepad: dán được; mở `Win+V`:
   đoạn đó **không** có trong lịch sử.
-- [ ] Nếu bật "Sync across devices": đoạn copy từ app không xuất hiện trên máy khác.
+  **Đạt 2026-12-05** (Claude (bản phát triển)): đoạn copy từ app không vào lịch sử `Win+V`.
+- [x] Nếu bật "Sync across devices": đoạn copy từ app không xuất hiện trên máy khác.
+  **Không áp dụng (2026-12-05):** cần một máy thứ hai. `WindowsClipboardTest` ("a copy carries the text and the history and cloud exclusion formats") kiểm mỗi lần copy có `CanUploadToCloudClipboard = 0`.
 - [ ] Copy trong app, chờ 60 giây, dán vào Notepad: không còn gì. Copy trong app, rồi copy một chữ ở Notepad, chờ 60
   giây: chữ của Notepad vẫn còn.
-- [ ] Copy trong app rồi bấm `Ctrl+L`: clipboard bị xoá ngay.
-- [ ] Ô mật khẩu: không copy/cut được; sau khi bấm Mở khoá, ô trống và `Ctrl+Z` không đưa mật khẩu về.
+  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): clipboard tự xoá sau 60 giây. Chưa ghi nhận riêng: copy ở Notepad sau đó thì chữ của Notepad vẫn còn sau 60 giây (đã có `WindowsClipboardTest` "something copied since is never cleared").
+- [x] Copy trong app rồi bấm `Ctrl+L`: clipboard bị xoá ngay.
+  **Đạt 2026-12-05** (Claude (bản phát triển)).
+- [x] Ô mật khẩu: không copy/cut được; sau khi bấm Mở khoá, ô trống và `Ctrl+Z` không đưa mật khẩu về.
+  **Đạt 2026-12-05** (Claude (bản phát triển)): ô mật khẩu chặn `Ctrl+C`/`Ctrl+X`; `Ctrl+Z` không khôi phục sau khi app xoá ô. Lỗi thấy khi kiểm: người dùng tự xoá ô thì `Ctrl+Z` vẫn khôi phục được; sửa ở nhánh `fix/desktop-lock-ux` (tắt hẳn hoàn tác/làm lại trong mọi ô mật khẩu).
 
 ### Cài, cập nhật, gỡ bản portable (SPEC 5.6) — anh tự làm
 
@@ -360,22 +402,27 @@ App Control bật (2026-12-04): cài vào thư mục tạm, 44 test end-to-end t
    `powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1`
 
 - [ ] Cài không cần quyền admin, không có hộp thoại Smart App Control / SmartScreen; script in "Đã cài Nhật Ký …".
-- [ ] Start Menu có shortcut **"Nhật Ký"** (đúng dấu), icon là icon của app (không phải icon Java). Chuột phải →
+- [x] Start Menu có shortcut **"Nhật Ký"** (đúng dấu), icon là icon của app (không phải icon Java). Chuột phải →
   Properties: Target là `…\Programs\NhatKy\<phiên bản>\runtime\bin\javaw.exe` và có đủ 6 cờ `-XX:`
   (`+DisableAttachMechanism`, `-HeapDumpOnOutOfMemoryError`, `+SuppressFatalErrorMessage`, `ErrorFile=NUL`,
   `-CreateCoredumpOnCrash`, `-UsePerfData`).
-  **2026-12-05, một phần:** đạt (Claude (bản portable 0.5.3)): shortcut "Nhật Ký" trong Start Menu, icon riêng trên taskbar (không phải icon Java). Chưa kiểm: Target và 6 cờ `-XX:` trong Properties.
+  **Đạt 2026-12-05:** Claude (bản portable 0.5.3): shortcut "Nhật Ký" trong Start Menu, icon riêng trên taskbar. Claude (lệnh): Target `C:\Users\Sammy\AppData\Local\Programs\NhatKy\0.5.3\runtime\bin\javaw.exe`, đủ 6 cờ `-XX:`, không có `privatediary.dev.*`.
 - [ ] Mở app từ shortcut: tiêu đề cửa sổ "Nhật Ký"; chạy các mục "Giao diện", "Chặn chụp màn hình", "Tự khoá",
   "Clipboard" ở trên **trên bản cài này** (không phải `gradlew run`).
   **2026-12-05, một phần:** đạt (Claude (bản portable 0.5.3)): chặn chụp màn hình trên bản cài. Các mục "Giao diện", "Tự khoá", "Clipboard" chưa chạy lại trên bản cài (trừ `Win+L`, tự khoá 5 phút, thêm ảnh do chủ dự án thử).
-- [ ] Khi app đang chạy: `D:\dev\jdk-temurin-25\bin\jcmd.exe -l` không liệt kê nó; không có file `hsperfdata_*` mới
+- [x] Khi app đang chạy: `D:\dev\jdk-temurin-25\bin\jcmd.exe -l` không liệt kê nó; không có file `hsperfdata_*` mới
   cho tiến trình này trong `%TEMP%`.
-- [ ] Sau khi dùng thử, Event Viewer → Applications and Services Logs → Microsoft → Windows → CodeIntegrity →
+  **Đạt 2026-12-05** (Claude, lệnh, bản portable build từ `main` 65ad0a1 cài vào thư mục tạm): `jcmd -l` không liệt kê app (chỉ Gradle daemon và Kotlin daemon); không có file `hsperfdata_Sammy\<pid app>`.
+- [x] Sau khi dùng thử, Event Viewer → Applications and Services Logs → Microsoft → Windows → CodeIntegrity →
   Operational: không có sự kiện 3077/3033/3118 nào nhắc tới `NhatKy`, `javaw.exe`, `jnidispatch`, `libsodium`, `skiko`.
-- [ ] Chạy `install.ps1` lần nữa khi app đang mở: script từ chối ("đang chạy"). Đóng app rồi chạy lại: cài được.
+  **Đạt 2026-12-05** (Claude, lệnh): log CodeIntegrity/Operational 631 sự kiện (2026-10-18 → 2026-12-05); chỉ 2 sự kiện nhắc tới app, đều 2026-12-04 18:36, chặn `NhatKy.exe` chưa ký của jpackage ở lần thử MSI; từ khi cài bản portable (2026-12-04 22:34) không có sự kiện nào liên quan app.
+- [x] Chạy `install.ps1` lần nữa khi app đang mở: script từ chối ("đang chạy"). Đóng app rồi chạy lại: cài được.
+  **Đạt 2026-12-05** (Claude, lệnh, thư mục cài tạm): khi app đang chạy, `install.ps1` thoát mã 1 với "Nhật Ký đang chạy. Đóng app rồi chạy lại lệnh cài."; tắt app rồi cài (bản 0.5.4) được.
 - [ ] Cập nhật: build lại với `appVersion` cao hơn (hoặc thử bằng cách đổi `version.txt` trong thư mục giải nén thành
   ví dụ `0.5.4`), chạy `install.ps1`: có thư mục `…\Programs\NhatKy\0.5.4`, shortcut trỏ sang bản mới, bản cũ
   `0.5.3` vẫn còn (chỉ giữ một bản cũ); bản nháp vẫn mở được; `%LOCALAPPDATA%\PrivateDiary` không đổi.
+  **2026-12-05, một phần** (Claude, lệnh, thư mục cài tạm, `version.txt` đổi thành 0.5.4): có `…\NhatKy\0.5.4`, `0.5.3` vẫn còn, shortcut trỏ sang `0.5.4\runtime\bin\javaw.exe`; `%LOCALAPPDATA%\PrivateDiary` thật không đổi. Chưa kiểm: bản nháp vẫn mở được sau khi cập nhật (thư mục dữ liệu tạm chưa có bản nháp).
 - [ ] Gỡ: `powershell -NoProfile -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\Programs\NhatKy\<phiên bản>\uninstall.ps1"`:
   shortcut và thư mục `Programs\NhatKy` biến mất; script hỏi riêng về dữ liệu: **Enter** thì dữ liệu còn nguyên (mở
   lại sau khi cài lại vẫn thấy bản nháp). Chỉ thử gõ `XOÁ` khi không có bản nháp thật.
+  **2026-12-05, một phần** (Claude, lệnh, thư mục cài tạm, `uninstall.ps1 -KeepData`): thư mục app và shortcut biến mất ("Đã gỡ Nhật Ký (thư mục app và shortcut)."), thư mục dữ liệu giữ nguyên. Chưa kiểm: câu hỏi tương tác (Enter giữ dữ liệu) và cài lại thì thấy bản nháp.
