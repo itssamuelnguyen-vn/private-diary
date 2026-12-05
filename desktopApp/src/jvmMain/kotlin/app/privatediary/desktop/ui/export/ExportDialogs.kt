@@ -1,32 +1,48 @@
 package app.privatediary.desktop.ui.export
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.privatediary.desktop.outbox.DraftSummary
 import app.privatediary.desktop.ui.ErrorLine
 import app.privatediary.desktop.ui.NewPasswordForm
+import app.privatediary.desktop.ui.NoteBox
+import app.privatediary.desktop.ui.Paragraph
+import app.privatediary.desktop.ui.PrimaryButton
 import app.privatediary.desktop.ui.S
-import app.privatediary.desktop.ui.SecureAlertDialog
+import app.privatediary.desktop.ui.SecondaryButton
+import app.privatediary.desktop.ui.SecureDialog
 import app.privatediary.desktop.ui.UiTags
-import app.privatediary.desktop.ui.Warning
 import app.privatediary.desktop.ui.checkNewPassword
+import app.privatediary.desktop.ui.icons.AppIcons
+import app.privatediary.desktop.ui.main.DateLabels
+import app.privatediary.desktop.ui.main.StateChip
+import app.privatediary.desktop.ui.theme.AppTheme
 import app.privatediary.desktop.ui.wipe
 import java.nio.file.Path
 
 /**
- * Export of the Ready drafts (SPEC 5.4): a transfer password typed twice (same rule as the main password), then the
+ * Export of the Ready drafts (SPEC 5.4; docs/design/desktop-ui.md section 7): the drafts that will go, a transfer
+ * password typed twice with its strength meter (same rule as the main password), a note, then "Chọn nơi lưu…" for the
  * target file. Both fields are wiped as soon as they are handed over. After success it offers "mark as sent".
  */
 @Composable
@@ -42,8 +58,9 @@ fun ExportDialog(
     val confirm = rememberTextFieldState()
     val words = listOf(deviceName)
     val acceptable = checkNewPassword(password.text, confirm.text, words).acceptable
+    val canExport = acceptable && !state.busy && state.readyCount > 0
     val submit = {
-        val target = if (acceptable && !state.busy) chooseTarget() else null
+        val target = if (canExport) chooseTarget() else null
         if (target != null) {
             onExport(target, password.text)
             password.wipe()
@@ -51,32 +68,88 @@ fun ExportDialog(
         }
     }
     val done = state.exportedName != null
-    SecureAlertDialog(
-        onDismissRequest = { if (!state.busy) onClose() },
-        modifier = Modifier.testTag(UiTags.EXPORT_DIALOG),
-        title = { Text(S.EXPORT_TITLE.text) },
-        text = {
-            Column {
-                if (done) {
-                    Text(S.EXPORT_DONE.format(state.exportedName.orEmpty()), Modifier.testTag(UiTags.EXPORT_DONE))
-                    Warning(S.EXPORT_DONE_HINT.text, UiTags.EXPORT_DONE_HINT)
-                } else {
-                    Text(S.EXPORT_BODY.format(state.readyCount))
-                    Text(S.EXPORT_USB_HINT.text)
-                    NewPasswordForm(password, confirm, words, submit, !state.busy, S.TRANSFER_PASSWORD.text)
+    SecureDialog(
+        tag = UiTags.EXPORT_DIALOG,
+        icon = AppIcons.Phone,
+        title = S.EXPORT_TITLE.text,
+        description = if (done) null else S.EXPORT_BODY.format(state.readyCount),
+        onCancel = onClose,
+        cancelEnabled = !state.busy,
+        onConfirm = if (done) onMarkSent else submit,
+        confirmEnabled = done || canExport,
+        footer = {
+            SecondaryButton(if (done) S.CLOSE.text else S.CANCEL.text, onClose, UiTags.CLOSE, enabled = !state.busy)
+            if (done) {
+                PrimaryButton(S.MARK_SENT.text, onMarkSent, UiTags.MARK_SENT_NOW, icon = AppIcons.Check)
+            } else {
+                PrimaryButton(
+                    text = if (state.busy) S.EXPORTING.text else S.EXPORT_CHOOSE_FILE.text,
+                    onClick = submit,
+                    tag = UiTags.EXPORT_CONFIRM,
+                    enabled = canExport,
+                    icon = AppIcons.Download,
+                )
+            }
+        },
+    ) {
+        if (done) {
+            Paragraph(S.EXPORT_DONE.format(state.exportedName.orEmpty()), Modifier.testTag(UiTags.EXPORT_DONE))
+            NoteBox(S.EXPORT_DONE_HINT.text, UiTags.EXPORT_DONE_HINT)
+        } else {
+            ReadyList(state.ready)
+            NewPasswordForm(password, confirm, words, submit, !state.busy, S.TRANSFER_PASSWORD.text)
+            NoteBox(S.EXPORT_USB_HINT.text, UiTags.EXPORT_NOTE)
+        }
+        state.error?.let { ExportErrorLine(it) }
+    }
+}
+
+/** The drafts that will go: day (Lora 20), title, "248 từ · 2 ảnh", the Ready pill. */
+@Composable
+private fun ReadyList(drafts: List<DraftSummary>) {
+    if (drafts.isEmpty()) return
+    FramedList(drafts, Modifier.testTag(UiTags.EXPORT_LIST)) { draft ->
+        val c = AppTheme.colors
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                DateLabels.parse(draft.entryDate)?.dayOfMonth?.toString() ?: "—",
+                style = AppTheme.type.dialogDay,
+                color = c.text,
+                modifier = Modifier.width(30.dp),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    draft.title.ifBlank { S.UNTITLED.text },
+                    style = AppTheme.type.cardTitle,
+                    color = c.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val details = buildList {
+                    add(S.WORD_COUNT.format(draft.wordCount))
+                    if (draft.attachmentCount > 0) add(S.IMAGE_COUNT.format(draft.attachmentCount))
                 }
-                state.error?.let { ExportErrorLine(it) }
+                Text(details.joinToString(" · "), style = AppTheme.type.caption, color = c.muted)
             }
-        },
-        confirmButton = {
-            ExportConfirmButton(done, state, acceptable, submit, onMarkSent)
-        },
-        dismissButton = {
-            TextButton(onClick = onClose, enabled = !state.busy, modifier = Modifier.testTag(UiTags.CLOSE)) {
-                Text(if (done) S.CLOSE.text else S.CANCEL.text)
+            StateChip(draft)
+        }
+    }
+}
+
+/** A bordered list in a dialog (radius 12, `row` lines between items), scrolling past about four rows. */
+@Composable
+internal fun <T> FramedList(items: List<T>, modifier: Modifier = Modifier, row: @Composable (T) -> Unit) {
+    val c = AppTheme.colors
+    val shape = RoundedCornerShape(12.dp)
+    LazyColumn(
+        modifier.fillMaxWidth().heightIn(max = 236.dp).clip(shape).border(1.dp, c.border, shape),
+    ) {
+        items(items) { item ->
+            Column(Modifier.fillMaxWidth().background(c.row).padding(horizontal = 14.dp, vertical = 10.dp)) {
+                row(item)
             }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -90,25 +163,6 @@ private fun ExportErrorLine(error: ExportError) {
     ErrorLine(text.text)
 }
 
-@Composable
-private fun ExportConfirmButton(
-    done: Boolean,
-    state: ExportUiState,
-    acceptable: Boolean,
-    submit: () -> Unit,
-    onMarkSent: () -> Unit,
-) {
-    if (done) {
-        Button(onClick = onMarkSent, modifier = Modifier.testTag(UiTags.MARK_SENT_NOW)) { Text(S.MARK_SENT.text) }
-    } else {
-        Button(
-            onClick = submit,
-            enabled = acceptable && !state.busy && state.readyCount > 0,
-            modifier = Modifier.testTag(UiTags.EXPORT_CONFIRM),
-        ) { Text(if (state.busy) S.EXPORTING.text else S.EXPORT_CHOOSE_FILE.text) }
-    }
-}
-
 /**
  * Step 1 of "mark as sent" (SPEC 5.4): which drafts will be destroyed, which are kept (changed since the export) or
  * already gone, and whether to delete the package file too (only offered while it is unchanged where it was saved).
@@ -120,42 +174,40 @@ fun MarkSentDialog(
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    SecureAlertDialog(
-        onDismissRequest = { if (!state.busy) onCancel() },
-        modifier = Modifier.testTag(UiTags.MARK_SENT_DIALOG),
-        title = { Text(S.MARK_SENT_TITLE.text) },
-        text = {
-            Column {
-                Text(S.MARK_SENT_BODY.format(state.toDestroyTitles.size))
-                LazyColumn(Modifier.heightIn(max = 160.dp)) {
-                    items(state.toDestroyTitles) { Text("• " + it.ifBlank { S.UNTITLED.text }) }
-                }
-                if (state.changedCount > 0) Text(S.MARK_SENT_CHANGED.format(state.changedCount))
-                if (state.goneCount > 0) Text(S.MARK_SENT_GONE.format(state.goneCount))
-                if (state.packageName != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(
-                            checked = state.deletePackage,
-                            onCheckedChange = onDeletePackage,
-                            modifier = Modifier.testTag(UiTags.DELETE_PACKAGE),
-                        )
-                        Text(S.DELETE_PACKAGE.format(state.packageName))
-                    }
-                }
-                Warning(S.MARK_SENT_COPIES.text, UiTags.MARK_SENT_COPIES)
+    val canConfirm = !state.busy && state.toDestroyTitles.isNotEmpty()
+    SecureDialog(
+        tag = UiTags.MARK_SENT_DIALOG,
+        icon = AppIcons.Check,
+        title = S.MARK_SENT_TITLE.text,
+        description = S.MARK_SENT_BODY.format(state.toDestroyTitles.size),
+        onCancel = onCancel,
+        cancelEnabled = !state.busy,
+        onConfirm = onConfirm,
+        confirmEnabled = canConfirm,
+        footer = {
+            SecondaryButton(S.CANCEL.text, onCancel, UiTags.CANCEL, enabled = !state.busy)
+            PrimaryButton(S.MARK_SENT_CONFIRM.text, onConfirm, UiTags.MARK_SENT_CONFIRM, enabled = canConfirm)
+        },
+    ) {
+        FramedList(state.toDestroyTitles) { title ->
+            Text("• " + title.ifBlank { S.UNTITLED.text }, style = AppTheme.type.body, color = AppTheme.colors.text)
+        }
+        if (state.changedCount > 0) Paragraph(S.MARK_SENT_CHANGED.format(state.changedCount))
+        if (state.goneCount > 0) Paragraph(S.MARK_SENT_GONE.format(state.goneCount))
+        if (state.packageName != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = state.deletePackage,
+                    onCheckedChange = onDeletePackage,
+                    modifier = Modifier.testTag(UiTags.DELETE_PACKAGE),
+                )
+                Text(
+                    S.DELETE_PACKAGE.format(state.packageName),
+                    style = AppTheme.type.body,
+                    color = AppTheme.colors.text,
+                )
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                enabled = !state.busy && state.toDestroyTitles.isNotEmpty(),
-                modifier = Modifier.testTag(UiTags.MARK_SENT_CONFIRM),
-            ) { Text(S.MARK_SENT_CONFIRM.text) }
-        },
-        dismissButton = {
-            TextButton(onClick = onCancel, enabled = !state.busy, modifier = Modifier.testTag(UiTags.CANCEL)) {
-                Text(S.CANCEL.text)
-            }
-        },
-    )
+        }
+        NoteBox(S.MARK_SENT_COPIES.text, UiTags.MARK_SENT_COPIES)
+    }
 }

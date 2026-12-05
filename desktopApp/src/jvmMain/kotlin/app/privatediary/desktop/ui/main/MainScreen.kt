@@ -7,9 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,7 +25,9 @@ import androidx.compose.ui.unit.dp
 import app.privatediary.desktop.outbox.DraftState
 import app.privatediary.desktop.ui.FileDialogs
 import app.privatediary.desktop.ui.S
-import app.privatediary.desktop.ui.SecureAlertDialog
+import app.privatediary.desktop.ui.PrimaryButton
+import app.privatediary.desktop.ui.SecureDialog
+import app.privatediary.desktop.ui.icons.AppIcons
 import app.privatediary.desktop.ui.SecondaryButton
 import app.privatediary.desktop.ui.theme.AppTheme
 import app.privatediary.desktop.ui.UiTags
@@ -68,7 +68,7 @@ fun MainScreen(model: MainViewModel, platform: MainPlatform) {
                     actions = NavigationActions(
                         onNew = model::newDraft,
                         onFilter = { filter = it },
-                        onExport = { model.export.open(state.readyCount) },
+                        onExport = { model.export.open(state.drafts.filter { it.isReady() }) },
                         onMarkSent = model.export::prepareMarkSent,
                         onSettings = model.settings::open,
                         onLock = { model.onShortcut(Shortcut.LOCK) },
@@ -97,17 +97,18 @@ private fun MainDialogs(model: MainViewModel, platform: MainPlatform) {
     val markSent by model.export.markSent.collectAsState()
     val settings by model.settings.state.collectAsState()
     if (state.confirmDiscard) {
-        SecureAlertDialog(
-            onDismissRequest = model::cancelDiscard,
-            modifier = Modifier.testTag(UiTags.DISCARD_DIALOG),
-            title = { Text(S.DISCARD_TITLE.text) },
-            text = { Text(S.DISCARD_BODY.text) },
-            confirmButton = {
-                Button(onClick = model::confirmDiscard, modifier = Modifier.testTag(UiTags.DISCARD_CONFIRM)) {
-                    Text(S.DISCARD.text)
-                }
+        SecureDialog(
+            tag = UiTags.DISCARD_DIALOG,
+            icon = AppIcons.Alert,
+            title = S.DISCARD_TITLE.text,
+            description = S.DISCARD_BODY.text,
+            onCancel = model::cancelDiscard,
+            onConfirm = model::confirmDiscard,
+            confirmEnabled = true,
+            footer = {
+                SecondaryButton(S.CANCEL.text, model::cancelDiscard, UiTags.CANCEL)
+                PrimaryButton(S.DISCARD.text, model::confirmDiscard, UiTags.DISCARD_CONFIRM)
             },
-            dismissButton = { TextButton(onClick = model::cancelDiscard) { Text(S.CANCEL.text) } },
         )
     }
     if (export.open) {

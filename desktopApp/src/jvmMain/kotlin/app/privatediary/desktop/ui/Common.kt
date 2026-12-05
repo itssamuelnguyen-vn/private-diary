@@ -29,7 +29,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import app.privatediary.desktop.ui.icons.AppIcons
 import app.privatediary.desktop.ui.theme.AppTheme
 
 /** Width of the column of the lock, setup and startup screens (docs/design/desktop-ui.md section 6). */
@@ -93,23 +92,6 @@ fun Heading(text: String, modifier: Modifier = Modifier) =
 @Composable
 fun Paragraph(text: String, modifier: Modifier = Modifier) =
     Text(text, style = AppTheme.type.body, color = AppTheme.colors.text, modifier = modifier)
-
-/** A warning box: `dangerSoft` background, alert icon and `danger` text (no recovery key, OneDrive…). */
-@Composable
-fun Warning(text: String, tag: String, modifier: Modifier = Modifier) {
-    val c = AppTheme.colors
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(CONTROL_RADIUS))
-            .background(c.dangerSoft)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(AppIcons.Alert, contentDescription = null, tint = c.danger, modifier = Modifier.size(18.dp))
-        Text(text, style = AppTheme.type.small, color = c.danger, modifier = Modifier.testTag(tag))
-    }
-}
 
 /** An error under a field, in `danger` (wrong password, lockout countdown). */
 @Composable

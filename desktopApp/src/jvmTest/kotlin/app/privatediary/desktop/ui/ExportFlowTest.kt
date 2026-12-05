@@ -57,6 +57,18 @@ class ExportFlowTest {
     }
 
     @Test
+    fun `the export dialog lists the Ready drafts with their word count and closes on Esc`() {
+        readyDraft("Gửi đi")
+        rule.onNodeWithTag(UiTags.EXPORT).performClick()
+        app.waitFor(UiTags.EXPORT_DIALOG)
+        rule.onNode(hasText("Gửi đi") and hasAnyAncestor(hasTestTag(UiTags.EXPORT_LIST))).assertExists()
+        rule.onNode(hasText(S.WORD_COUNT.format(2)) and hasAnyAncestor(hasTestTag(UiTags.EXPORT_LIST))).assertExists()
+        rule.onNodeWithTag(UiTags.EXPORT_NOTE).assertExists()
+        rule.onNodeWithTag(UiTags.EXPORT_DIALOG).performKeyInput { pressKey(Key.Escape) }
+        app.waitUntil { rule.onAllNodes(hasTestTag(UiTags.EXPORT_DIALOG)).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
     fun `a weak transfer password cannot be submitted`() {
         readyDraft("Gửi đi")
         rule.onNodeWithTag(UiTags.EXPORT).performClick()

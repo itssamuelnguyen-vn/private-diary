@@ -1,5 +1,6 @@
 package app.privatediary.desktop.ui.export
 
+import app.privatediary.desktop.outbox.DraftSummary
 import app.privatediary.desktop.outbox.ExportReceipt
 import app.privatediary.desktop.outbox.MarkSentConfirmation
 import app.privatediary.desktop.outbox.OutboxException
@@ -24,12 +25,15 @@ enum class ExportError { PASSWORD_TOO_SHORT, PASSWORD_TOO_WEAK, NOTHING_READY, T
 /** The export dialog. The transfer password stays in the dialog's fields (SPEC 6.6). */
 data class ExportUiState(
     val open: Boolean = false,
-    val readyCount: Int = 0,
+    /** The Ready drafts when the dialog opened (titles stay in RAM, as in the list). */
+    val ready: List<DraftSummary> = emptyList(),
     val busy: Boolean = false,
     val error: ExportError? = null,
     /** File name of the package just written (the dialog then offers "mark as sent"). */
     val exportedName: String? = null,
-)
+) {
+    val readyCount: Int get() = ready.size
+}
 
 /** The "mark as sent" question (SPEC 5.4): what would be destroyed, kept or is gone, and the package file. */
 class MarkSentUiState(
@@ -80,8 +84,8 @@ class ExportViewModel(
     /** Whether there is an export this session that "mark as sent" can use. */
     val hasReceipt: StateFlow<Boolean> = mutableHasReceipt.asStateFlow()
 
-    fun open(readyCount: Int) {
-        mutableState.value = ExportUiState(open = true, readyCount = readyCount)
+    fun open(ready: List<DraftSummary>) {
+        mutableState.value = ExportUiState(open = true, ready = ready)
     }
 
     fun close() {
