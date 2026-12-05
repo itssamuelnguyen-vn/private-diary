@@ -279,6 +279,7 @@ CREATE VIRTUAL TABLE entries_fts USING fts5(
 
 - Bảng `entries` giữ `rowid` ngầm (không khai báo `WITHOUT ROWID`) để FTS dùng làm `content_rowid`.
 - Bảng FTS nằm trong cùng file SQLCipher nên cũng được mã hoá.
+- `remove_diacritics 2` bỏ dấu thanh và dấu mũ (`nhật` → `nhat`) nhưng **không** đổi `đ`/`Đ` thành `d`: `đ` là một chữ cái riêng, không phải `d` cộng dấu, nên index lưu `đường` thành `đuong` (đo trên điện thoại ngày 2026-12-05, SQLite 3.54.1 của SQLCipher 4.21.0). Xử lý ở phía truy vấn, không đổi schema: mỗi từ gõ vào thành một chuỗi FTS5 trong ngoặc kép, các từ nối bằng `AND` tường minh, và mỗi chữ `d`/`đ` trong từ (tối đa 3 chữ đầu) được thử cả hai cách: `duong` → `("duong" OR "đuong")`. Gõ `duong`, `DUONG` hay `đường` đều ra bài có `đường`. Giới hạn để câu `MATCH` không phình to: tối đa 8 biến thể mỗi từ, chỉ 10 từ đầu được tìm, mỗi từ cắt còn 50 ký tự (theo code point).
 - Room không hỗ trợ FTS5 bằng annotation: tạo bằng SQL thuần trong `RoomDatabase.Callback.onCreate` và trong migration.
 - **Kiểm tra bắt buộc:** chạy `PRAGMA compile_options` với SQLCipher đã đóng gói và xác nhận có `ENABLE_FTS5`. Nếu không có, dùng FTS4 (Room hỗ trợ `@Fts4`) và báo lại cho tôi.
 
@@ -972,7 +973,8 @@ Hai bên của giao thức sync được test bằng cặp socket trong bộ nh�
 - File CSDL trên đĩa không bắt đầu bằng chuỗi `SQLite format 3` và không mở được bằng SQLite thường.
 - Sau khi khoá: DAO ném lỗi nếu bị gọi; `SessionManager` không còn giữ DEK.
 - Migration Room: mỗi phiên bản schema có test chuyển đổi.
-- Tìm "nhat ky" ra bài chứa "nhật ký".
+- Tìm "nhat ky" ra bài chứa "nhật ký"; tìm "duong" và "DUONG" ra bài chứa "đường" hoặc "ĐƯỜNG".
+- Test tìm kiếm (FTS) chỉ tính là đạt khi đã chạy trên điện thoại thật, với SQLCipher đóng gói trong app: SQLite trên JVM có thể khác phiên bản, khác cách tách từ và khác cú pháp FTS5 chấp nhận. Unit test JVM chỉ kiểm phần dựng chuỗi truy vấn.
 - Khôi phục chế độ Gộp và Thay thế cho đúng số bài; lỗi giữa chừng thì CSDL giữ nguyên.
 - Compose UI test: các luồng onboarding, mở khoá, viết bài, tự lưu khi app vào nền.
 

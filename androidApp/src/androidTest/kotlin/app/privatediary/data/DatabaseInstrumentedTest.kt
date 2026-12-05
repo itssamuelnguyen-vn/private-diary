@@ -213,10 +213,24 @@ class DatabaseInstrumentedTest {
     }
 
     @Test
+    fun searchWithoutTheStrokeFindsTheLetterD() = runBlocking<Unit> {
+        // unicode61 removes diacritics but đ/Đ is a letter of its own: the index stores "đuong" (phone, 2026-12-05).
+        val lower = entries.create(title = "", body = "con đường")
+        val upper = entries.create(title = "ĐƯỜNG LỚN", body = "")
+        val both = setOf(lower.id, upper.id)
+        assertEquals(both, entries.search("duong").map { it.id }.toSet(), "'duong' finds 'đường' and 'ĐƯỜNG'")
+        assertEquals(both, entries.search("DUONG").map { it.id }.toSet())
+        assertEquals(both, entries.search("đường").map { it.id }.toSet())
+        assertEquals(listOf(upper.id), entries.search("duong lon").map { it.id })
+    }
+
+    @Test
     fun searchInputIsNotFtsSyntax() = runBlocking<Unit> {
         entries.create(title = "a", body = "c++ \"quoted\" OR NOT")
         // Characters that are FTS5 operators must not throw.
         for (q in listOf("\"", "c++", "OR", "NOT", "*", "a AND", "(", "title:x", "")) entries.search(q)
+        // The largest MATCH the app builds (10 words of 50 characters, 8 strings each) is valid FTS5.
+        assertTrue(entries.search(List(20) { "d".repeat(60) }.joinToString(" ")).isEmpty())
     }
 
     // --- Lock (SPEC 6.6, 10.2) ---
