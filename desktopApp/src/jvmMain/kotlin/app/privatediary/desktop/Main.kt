@@ -1,22 +1,78 @@
 package app.privatediary.desktop
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.window.Window
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import app.privatediary.desktop.ui.AppController
+import app.privatediary.desktop.ui.AppRoot
+import app.privatediary.desktop.ui.FileDialogs
+import app.privatediary.desktop.ui.S
+import app.privatediary.desktop.ui.Screen
+import app.privatediary.desktop.ui.SecureClipboard
+import app.privatediary.desktop.ui.SecureWindow
+import app.privatediary.desktop.ui.handleShortcut
+import app.privatediary.desktop.ui.main.MainPlatform
+import app.privatediary.desktop.ui.main.MainViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
 import org.jetbrains.skia.Image
 
-private const val APP_TITLE = "Nhật Ký"
 private const val ICON_RESOURCE = "icon.png"
 
-/** Phase 0: only opens an empty window. The real UI comes in Phase 5. */
+/** Starts the desktop app (SPEC 5): platform services first ([AppServices]), then the screens of [AppController]. */
 fun main() {
+    val services = AppServices.start()
+    val scope = MainScope()
+    val controller = AppController(services.environment(), scope, Dispatchers.IO)
+    controller.start()
     val icon = loadIcon()
+
     application {
-        Window(onCloseRequest = ::exitApplication, title = APP_TITLE, icon = icon) {
-            // Empty.
+        val windowState = rememberWindowState(width = 1200.dp, height = 800.dp)
+        val screen by controller.screen.collectAsState()
+        val quit = {
+            controller.shutDown()
+            services.close()
+            scope.cancel()
+            exitApplication()
         }
+        SecureWindow(
+            title = S.APP_TITLE.text,
+            state = windowState,
+            icon = icon,
+            onCloseRequest = quit,
+            onPreviewKeyEvent = { handleShortcut(controller, it) },
+        ) {
+            (screen as? Screen.Main)?.let { FocusModeFullscreen(it.model, windowState) }
+            val clipboard = remember { SecureClipboard(services.clipboard, Dispatchers.IO) }
+            val platform = remember {
+                MainPlatform(
+                    pickImages = { FileDialogs.pickImages(window) },
+                    choosePackageTarget = { FileDialogs.choosePackageTarget(window) },
+                )
+            }
+            AppRoot(controller, clipboard, platform, onQuit = quit)
+        }
+    }
+}
+
+/** F11 (SPEC 5.2): focus mode is full screen; leaving it restores the window. */
+@Composable
+private fun FocusModeFullscreen(model: MainViewModel, windowState: WindowState) {
+    val state by model.state.collectAsState()
+    LaunchedEffect(state.focusMode) {
+        windowState.placement = if (state.focusMode) WindowPlacement.Fullscreen else WindowPlacement.Floating
     }
 }
 

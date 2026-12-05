@@ -109,8 +109,16 @@ class DesktopVaultTest {
             assertFailsWith<VaultException.PasswordTooShort> { vault.setup(short, "Laptop") }
         }
         assertFalse(keyfile.exists())
-        // TEST FIXTURE ONLY — not a real secret
-        assertTrue(DesktopPasswordPolicy.isLongEnough("0123456789"))
+    }
+
+    @Test
+    fun `setup refuses a long password with a zxcvbn score below 3`() {
+        // TEST FIXTURE ONLY — not a real secret: well-known weak passwords of 10+ characters
+        for (weak in listOf("0123456789", "password123", "qwertyuiop")) {
+            assertFailsWith<VaultException.PasswordTooWeak> { vault.setup(weak, "Laptop") }
+        }
+        assertFalse(keyfile.exists())
+        assertFalse(attempts.exists())
     }
 
     @Test
@@ -251,6 +259,19 @@ class DesktopVaultTest {
     }
 
     @Test
+    fun `a keyfile from a newer app version is reported and left alone`() {
+        setUpAndLock()
+        val newer = keyfile.readText().replace("\"v\":1", "\"v\":2")
+        keyfile.writeText(newer)
+        val argonBefore = hooked.argonCalls
+        assertEquals(DesktopVault.UnlockResult.KeyfileFromNewerVersion, vault.unlock(pw))
+        assertEquals(argonBefore, hooked.argonCalls)
+        assertEquals(0, FailedAttempts(attempts, clock).failures())
+        assertEquals(newer, keyfile.readText())
+        assertFalse(prev.exists())
+    }
+
+    @Test
     fun `change password needs the old one, counts it and keeps the drafts`() {
         setUpAndLock()
         vault.unlock(pw)
@@ -259,6 +280,9 @@ class DesktopVaultTest {
         assertEquals(DesktopVault.ChangeResult.WrongPassword, vault.changePassword(randomPasswordText(), newPw))
         assertEquals(1, FailedAttempts(attempts, clock).failures())
         assertFailsWith<VaultException.PasswordTooShort> { vault.changePassword(pw, "short") }
+        // TEST FIXTURE ONLY — not a real secret
+        assertFailsWith<VaultException.PasswordTooWeak> { vault.changePassword(pw, "password123") }
+        assertEquals(1, FailedAttempts(attempts, clock).failures())
         assertEquals(DesktopVault.ChangeResult.Changed, vault.changePassword(pw, newPw))
         assertFalse(prev.exists())
         session.lock(LockReason.USER)

@@ -35,3 +35,34 @@ internal class FakeClock(var now: Long = 1_000_000L) : MonotonicClock {
 internal class FakeWallClock(var now: Long = 1_800_000_000_000L) : () -> Long {
     override fun invoke(): Long = now++
 }
+
+/**
+ * Stand-in for Windows DPAPI in tests. Its "protection" is only a marker in front of the secret: TEST FIXTURE ONLY —
+ * it hides nothing. [failWith] makes the next calls fail with that Win32 error code.
+ */
+internal class FakeWindowsAccountKey(override val isAvailable: Boolean = true) :
+    app.privatediary.desktop.security.WindowsAccountKey {
+    var failWith: Int? = null
+    var protectCalls = 0
+    var unprotectCalls = 0
+
+    override fun protect(secret: ByteArray): ByteArray {
+        protectCalls++
+        failWith?.let { throw app.privatediary.desktop.security.WindowsAccountKeyException(it) }
+        return MARKER + secret
+    }
+
+    override fun unprotect(blob: ByteArray): ByteArray {
+        unprotectCalls++
+        failWith?.let { throw app.privatediary.desktop.security.WindowsAccountKeyException(it) }
+        if (blob.size < MARKER.size || !blob.copyOf(MARKER.size).contentEquals(MARKER)) {
+            throw app.privatediary.desktop.security.WindowsAccountKeyException(ERROR_INVALID_DATA)
+        }
+        return blob.copyOfRange(MARKER.size, blob.size)
+    }
+
+    companion object {
+        val MARKER: ByteArray = "FAKEDPAPI".encodeToByteArray()
+        const val ERROR_INVALID_DATA = 13
+    }
+}

@@ -40,6 +40,9 @@ sealed class OutboxException(message: String, cause: Throwable? = null) : Except
      */
     class TransferPasswordTooShort : OutboxException("Transfer password too short")
 
+    /** Export: the transfer password has a zxcvbn score below 3 (SPEC 5.4, same rule as the main password). */
+    class TransferPasswordTooWeak : OutboxException("Transfer password too weak")
+
     /** "Mark as sent": the confirmation was already used, or belongs to another outbox. */
     class ConfirmationMismatch : OutboxException("This confirmation cannot be used here")
 }

@@ -96,7 +96,6 @@ class DesktopKeyfileStoreTest {
             ByteArray(0),
             good.copyOf(good.size / 2),
             text.replace("\"ops\":${TEST_KDF.opsLimit}", "\"ops\":1").encodeToByteArray(),
-            text.replace("\"v\":1", "\"v\":9").encodeToByteArray(),
             text.replace("\"dpapi\":null", "\"dpapi\":{}").encodeToByteArray(),
             ByteArray(DesktopKeyfileCodec.MAX_BYTES + 1) { ' '.code.toByte() },
         )
@@ -105,6 +104,24 @@ class DesktopKeyfileStoreTest {
             prev.writeBytes(good)
             assertEquals(KeyfileSource.PREVIOUS, store.read().source)
         }
+    }
+
+    @Test
+    fun `a keyfile from a newer app version never falls back to prev`() {
+        val good = DesktopKeyfileCodec.encode(create(randomPasswordText()).keyfile)
+        val newer = good.decodeToString().replace("\"v\":1", "\"v\":2").encodeToByteArray()
+        main.writeBytes(newer)
+        prev.writeBytes(good)
+        assertFailsWith<KeyfileFromNewerAppException> { store.read() }
+        assertContentEquals(newer, main.readBytes())
+        assertContentEquals(good, prev.readBytes())
+    }
+
+    @Test
+    fun `a newer main file without prev is reported as newer, not as missing`() {
+        val good = DesktopKeyfileCodec.encode(create(randomPasswordText()).keyfile)
+        main.writeBytes(good.decodeToString().replace("\"v\":1", "\"v\":7").encodeToByteArray())
+        assertFailsWith<KeyfileFromNewerAppException> { store.read() }
     }
 
     @Test

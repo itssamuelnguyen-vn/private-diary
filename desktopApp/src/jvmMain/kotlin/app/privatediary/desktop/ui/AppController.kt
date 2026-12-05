@@ -1,0 +1,198 @@
+package app.privatediary.desktop.ui
+
+import app.privatediary.desktop.outbox.ImageNormalizer
+import app.privatediary.desktop.outbox.OutboxExporter
+import app.privatediary.desktop.security.DataDirectory
+import app.privatediary.desktop.security.DataDirectoryException
+import app.privatediary.desktop.security.DesktopSession
+import app.privatediary.desktop.security.DesktopVault
+import app.privatediary.desktop.security.InstanceLock
+import app.privatediary.desktop.security.LockReason
+import app.privatediary.desktop.security.MonotonicClock
+import app.privatediary.desktop.security.SensitiveClipboard
+import app.privatediary.desktop.security.SessionState
+import app.privatediary.desktop.ui.lock.KeyMissingViewModel
+import app.privatediary.desktop.ui.lock.LockViewModel
+import app.privatediary.desktop.ui.lock.OutboxProblemViewModel
+import app.privatediary.desktop.ui.main.MainViewModel
+import app.privatediary.desktop.ui.onboarding.SetupViewModel
+import java.io.IOException
+import java.time.ZoneId
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** The instance lock, or the screen saying why it could not be taken (SPEC 5.5: one process per directory). */
+private fun acquire(directory: DataDirectory): Pair<InstanceLock?, Screen?> = try {
+    directory.acquireInstanceLock() to null
+} catch (expected: DataDirectoryException.AlreadyRunning) {
+    null to Screen.AlreadyRunning
+} catch (expected: IOException) {
+    null to Screen.CannotStart
+}
+
+/** What the app needs from the outside world; `Main` builds the real one, tests a fake one. */
+class AppEnvironment(
+    /** Null when `%LOCALAPPDATA%` is unusable. */
+    val dataDirectory: DataDirectory?,
+    val session: DesktopSession,
+    val vaultFactory: (InstanceLock) -> DesktopVault,
+    val clipboard: SensitiveClipboard,
+    val clock: MonotonicClock,
+    val defaultDeviceName: String,
+    val exporter: OutboxExporter = OutboxExporter(),
+    val images: ImageNormalizer = ImageNormalizer(),
+    val zone: () -> ZoneId = ZoneId::systemDefault,
+    val today: () -> java.time.LocalDate = java.time.LocalDate::now,
+)
+
+/** The screen shown (startup table of SPEC 6.5, the lock screen, the main screen). */
+sealed interface Screen {
+    /** SPEC 5.5: the data directory is inside OneDrive; nothing goes on until the user confirms (every start). */
+    class OneDriveWarning(val folder: String) : Screen
+
+    data object NoDataDirectory : Screen
+
+    data object AlreadyRunning : Screen
+
+    data object CannotStart : Screen
+
+    class Setup(val model: SetupViewModel) : Screen
+
+    class Lock(val model: LockViewModel) : Screen
+
+    class KeyMissing(val model: KeyMissingViewModel) : Screen
+
+    class OutboxProblem(val model: OutboxProblemViewModel) : Screen
+
+    /** The keyfile cannot be used: damaged both copies, or written by a newer app. Nothing to do but report. */
+    class KeyfileProblem(val newerVersion: Boolean) : Screen
+
+    class Main(val model: MainViewModel) : Screen
+}
+
+/**
+ * The app's screen flow (SPEC 4.1 table adapted in 6.5, 5.1, 5.5). It owns the instance lock and the vault once
+ * taken, and goes back to the lock screen whenever the session locks (any reason, any thread): the main screen and
+ * everything it held are dropped at once (SPEC 5.5 "xoá nội dung trên màn hình"), and the clipboard is cleared if it
+ * still holds a copy from the app.
+ */
+class AppController(
+    private val env: AppEnvironment,
+    private val scope: CoroutineScope,
+    private val io: CoroutineDispatcher,
+) {
+    private val mutableScreen = MutableStateFlow<Screen>(Screen.CannotStart)
+    private var instanceLock: InstanceLock? = null
+    private var vault: DesktopVault? = null
+
+    @Volatile
+    private var main: MainViewModel? = null
+
+    val screen: StateFlow<Screen> = mutableScreen.asStateFlow()
+
+    init {
+        env.session.addLockListener(::onLocked)
+        // SPEC 5.2, 5.5: the editor's unsaved text is written when the app locks, before the outbox closes.
+        env.session.addSaveStep { store -> main?.saveForLock(store) }
+    }
+
+    /** First screen: the OneDrive warning if needed, otherwise straight on. */
+    fun start() {
+        val directory = env.dataDirectory
+        mutableScreen.value = when {
+            directory == null -> Screen.NoDataDirectory
+            directory.needsConfirmation -> Screen.OneDriveWarning(checkNotNull(directory.oneDriveRoot))
+            else -> open(directory)
+        }
+    }
+
+    /** The user accepted the OneDrive warning (asked again on every start). */
+    fun confirmOneDrive() {
+        env.dataDirectory?.let { mutableScreen.value = open(it) }
+    }
+
+    /** Closing the window: lock (saves the draft, wipes the keys), wait a little for that, release the lock. */
+    fun shutDown() {
+        env.session.lock(LockReason.USER)
+        env.session.awaitCleanup(SHUTDOWN_WAIT_MS)
+        instanceLock?.close()
+        instanceLock = null
+    }
+
+    private fun open(directory: DataDirectory): Screen {
+        val (lock, failure) = acquire(directory)
+        return if (lock == null) failure ?: Screen.CannotStart else route(lock)
+    }
+
+    private fun route(lock: InstanceLock): Screen {
+        instanceLock = lock
+        val v = env.vaultFactory(lock)
+        vault = v
+        return when (v.startupState()) {
+            DesktopVault.StartupState.NeedsSetup -> setupScreen(v)
+            DesktopVault.StartupState.Locked -> lockScreen(v, null)
+            DesktopVault.StartupState.KeyMissing -> Screen.KeyMissing(
+                KeyMissingViewModel(v, scope, io) { mutableScreen.value = setupScreen(v) },
+            )
+        }
+    }
+
+    private fun setupScreen(v: DesktopVault) = Screen.Setup(
+        SetupViewModel(v, scope, io, env.defaultDeviceName, v.windowsAccount.isAvailable, ::showMain),
+    )
+
+    private fun lockScreen(v: DesktopVault, reason: LockReason?) =
+        Screen.Lock(LockViewModel(v, scope, io, env.clock, reason, ::afterUnlock))
+
+    /** Routes a final unlock result (the lock screen keeps the ones it shows itself). */
+    private fun afterUnlock(result: DesktopVault.UnlockResult) {
+        val v = vault ?: return
+        mutableScreen.value = when (result) {
+            DesktopVault.UnlockResult.Unlocked -> mainScreen()
+            DesktopVault.UnlockResult.OutboxMissing,
+            DesktopVault.UnlockResult.OutboxDamaged,
+            DesktopVault.UnlockResult.OutboxFromNewerVersion,
+            -> Screen.OutboxProblem(
+                OutboxProblemViewModel(v, scope, io, result, env.defaultDeviceName, ::afterUnlock) {
+                    mutableScreen.value = lockScreen(v, null)
+                },
+            )
+            DesktopVault.UnlockResult.KeyfileDamaged,
+            DesktopVault.UnlockResult.KeyfileMissing,
+            -> Screen.KeyfileProblem(newerVersion = false)
+            DesktopVault.UnlockResult.KeyfileFromNewerVersion -> Screen.KeyfileProblem(newerVersion = true)
+            else -> mutableScreen.value
+        }
+    }
+
+    /** After setup: the main screen, or the lock screen if a lock came while the KDF ran (SPEC 6.6). */
+    private fun showMain() {
+        val v = vault ?: return
+        val unlocked = env.session.state.value == SessionState.UNLOCKED
+        mutableScreen.value = if (unlocked) mainScreen() else lockScreen(v, null)
+    }
+
+    private fun mainScreen(): Screen {
+        val m = MainViewModel(env, vault = checkNotNull(vault), scope = scope, io = io)
+        main = m
+        return Screen.Main(m)
+    }
+
+    /** Session lock listener: runs on the thread that locked; the screen state is thread-safe. */
+    private fun onLocked(reason: LockReason) {
+        env.clipboard.clearIfOurs()
+        val v = vault ?: return
+        val current = mutableScreen.value
+        if (current is Screen.Main || current is Screen.Lock || current is Screen.OutboxProblem) {
+            (current as? Screen.Main)?.model?.onLocked()
+            mutableScreen.value = lockScreen(v, reason)
+        }
+    }
+
+    private companion object {
+        const val SHUTDOWN_WAIT_MS = 3_000L
+    }
+}

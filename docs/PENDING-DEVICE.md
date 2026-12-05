@@ -163,3 +163,92 @@ Kết quả theo class: `FlowsInstrumentedTest` 6/6, `OnboardingKeyInstrumentedT
   Đo trên bản **debug** (chưa R8, có debug của SQLCipher/Room). Cần đo lại trên bản release trước khi kết luận; nếu vẫn
   vượt thì xem truy vấn trang (index, `LIMIT/OFFSET` so với keyset).
 
+## Desktop — cần ngồi trước laptop
+
+Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,
+DPAPI, `MoveFileEx`, message `WTS`/`POWERBROADCAST` gửi bằng `SendMessage`) đã chạy trong `gradlew.bat check`; các
+mục dưới đây cần mắt người hoặc thao tác thật của Windows. Đánh dấu kèm ngày và phiên bản Windows khi đã chạy.
+
+Chuẩn bị: chạy app bằng `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :desktopApp:run"` (bản phát
+triển), hoặc cài bản portable (mục cuối, cách dùng thật). Dữ liệu nằm ở `%LOCALAPPDATA%\PrivateDiary\`; muốn thử lại từ đầu thì thoát app
+rồi xoá thư mục đó (chỉ khi không có bản nháp thật).
+
+### Giao diện
+
+- [ ] Thiết lập: cảnh báo "không có recovery key" hiện trên cùng; thanh độ mạnh chạy theo mật khẩu; nút Tạo chỉ bật khi
+  mật khẩu ≥ 10 ký tự, đủ mạnh và gõ lại khớp; tên máy mặc định là tên máy tính; ô "Nhớ mật khẩu trên tài khoản Windows
+  này" mặc định tắt, bật thì hiện cảnh báo.
+- [ ] Gõ mật khẩu tiếng Việt bằng Unikey/EVKey (Telex) ở thiết lập, rồi mở khoá bằng cùng mật khẩu gõ lại: mở được.
+- [ ] Màn hình chính: 2 cột, danh sách bên trái, soạn thảo bên phải; dark mode theo Windows; chữ tiếng Việt hiển thị đúng.
+- [ ] Phím tắt: `Ctrl+N` bài mới, `Ctrl+S` lưu ("Đã lưu"), `Ctrl+B`/`Ctrl+I` bọc phần chọn, `Ctrl+Enter` chuyển
+  Nháp ↔ Sẵn sàng, `Ctrl+L` khoá, `F11` toàn màn hình chỉ còn tiêu đề và nội dung, `Esc` thoát.
+- [ ] Tự lưu: gõ, chờ 2 giây, trạng thái thành "Đã lưu"; gõ rồi bấm `Ctrl+L` ngay: mở khoá lại thì chữ vẫn còn.
+- [ ] Xem trước Markdown: tiêu đề, đậm, danh sách hiện đúng; `![](https://…)` hiện khung "không tải"; bấm liên kết
+  `https://` mở trình duyệt, liên kết `file:` không mở gì.
+- [ ] Ảnh: kéo thả 2–3 ảnh chụp bằng điện thoại (ảnh dọc, có GPS) từ Explorer vào khung soạn thảo, và thêm bằng nút
+  "Thêm ảnh": ảnh thu nhỏ hiện đúng chiều (không bị xoay ngang). Xuất gói, nhập trên điện thoại (khi có 5d) hoặc kiểm
+  bằng test: không còn EXIF/GPS.
+- [ ] Xuất gói: mật khẩu chuyển giao yếu thì nút xuất không bật; chọn nơi lưu (thử ổ USB); "Đánh dấu đã gửi" liệt kê
+  đúng bài, ô "Xoá luôn file gói" mặc định bật; sau khi xác nhận, bài biến mất khỏi danh sách và file gói bị xoá.
+- [ ] Cài đặt: đổi tên máy; đổi mật khẩu (mật khẩu cũ sai thì báo sai); bật "Nhớ mật khẩu…" (phải nhập mật khẩu), khoá
+  app, bấm "Mở bằng tài khoản Windows": mở được không cần mật khẩu; tắt lại thì nút biến mất.
+- [ ] Sai mật khẩu 5 lần ở màn hình khoá: hiện đếm ngược 30 giây, ô mật khẩu bị khoá; hết giờ thì thử lại được.
+- [ ] Cảnh báo OneDrive: trong `cmd`, `set OneDrive=%LOCALAPPDATA%` rồi chạy app từ chính cửa sổ đó: màn hình cảnh báo
+  hiện tên thư mục, "Thoát" đóng app, "Tôi hiểu, tiếp tục" đi tiếp; mở lại app thì cảnh báo hiện lại.
+- [ ] Mở app lần thứ hai khi app đang chạy: cửa sổ thứ hai báo "đang chạy ở một cửa sổ khác".
+
+### Chặn chụp màn hình (SPEC 5.5, 9.2)
+
+- [ ] Snipping Tool (`Win+Shift+S`) và `PrtScn`: cửa sổ app ra vùng trống/đen trong ảnh chụp, ở mọi màn hình (thiết
+  lập, khoá, chính, hộp thoại xuất gói, date picker, cài đặt).
+- [ ] Ghi màn hình (Snipping Tool ghi video, Xbox Game Bar `Win+Alt+R`) và chia sẻ màn hình Teams/Zoom/Meet: không thấy
+  nội dung app.
+- [ ] Hộp thoại chọn file của Windows (thêm ảnh, chọn nơi lưu gói) chỉ hiện tên file; ghi lại nó có bị che hay không.
+
+### Tự khoá (SPEC 5.5, 9.2)
+
+- [ ] `Win+L` khi đang soạn: mở khoá Windows thì app đang ở màn hình khoá, không còn nội dung; mở khoá app thì chữ vừa
+  gõ vẫn còn.
+- [ ] Start → Sleep (và gập máy nếu laptop dùng Modern Standby): mở lại thì app đã khoá.
+- [ ] Để màn hình tự tắt (Settings → Power → Screen) khi app mở: bật lại thì app đã khoá.
+- [ ] Rảnh 5 phút không chạm phím/chuột: app tự khoá.
+
+### Clipboard (SPEC 5.5, 9.2)
+
+- [ ] Bật Clipboard history (`Win+V`). Copy một đoạn trong app (`Ctrl+C`) rồi dán vào Notepad: dán được; mở `Win+V`:
+  đoạn đó **không** có trong lịch sử.
+- [ ] Nếu bật "Sync across devices": đoạn copy từ app không xuất hiện trên máy khác.
+- [ ] Copy trong app, chờ 60 giây, dán vào Notepad: không còn gì. Copy trong app, rồi copy một chữ ở Notepad, chờ 60
+  giây: chữ của Notepad vẫn còn.
+- [ ] Copy trong app rồi bấm `Ctrl+L`: clipboard bị xoá ngay.
+- [ ] Ô mật khẩu: không copy/cut được; sau khi bấm Mở khoá, ô trống và `Ctrl+Z` không đưa mật khẩu về.
+
+### Cài, cập nhật, gỡ bản portable (SPEC 5.6) — anh tự làm
+
+MSI đã bỏ: Smart App Control chặn DLL custom action chưa ký của jpackage (lỗi 1723). Đã kiểm chứng tự động khi Smart
+App Control bật (2026-12-04): cài vào thư mục tạm, 44 test end-to-end trên JRE của bản cài, cửa sổ có
+`WDA_EXCLUDEFROMCAPTURE`, log CodeIntegrity không có sự kiện chặn nào. Các bước dưới đây là cài thật, bằng tay.
+
+1. Build: `powershell -NoProfile -ExecutionPolicy Bypass -File tool\build_portable.ps1`. Ghi lại đường dẫn zip và
+   SHA-256 in ra.
+2. Giải nén zip vào một thư mục bất kỳ (ví dụ `Downloads`), mở PowerShell trong thư mục `NhatKy-<phiên bản>` vừa giải nén:
+   `powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1`
+
+- [ ] Cài không cần quyền admin, không có hộp thoại Smart App Control / SmartScreen; script in "Đã cài Nhật Ký …".
+- [ ] Start Menu có shortcut **"Nhật Ký"** (đúng dấu), icon là icon của app (không phải icon Java). Chuột phải →
+  Properties: Target là `…\Programs\NhatKy\<phiên bản>\runtime\bin\javaw.exe` và có đủ 6 cờ `-XX:`
+  (`+DisableAttachMechanism`, `-HeapDumpOnOutOfMemoryError`, `+SuppressFatalErrorMessage`, `ErrorFile=NUL`,
+  `-CreateCoredumpOnCrash`, `-UsePerfData`).
+- [ ] Mở app từ shortcut: tiêu đề cửa sổ "Nhật Ký"; chạy các mục "Giao diện", "Chặn chụp màn hình", "Tự khoá",
+  "Clipboard" ở trên **trên bản cài này** (không phải `gradlew run`).
+- [ ] Khi app đang chạy: `D:\dev\jdk-temurin-25\bin\jcmd.exe -l` không liệt kê nó; không có file `hsperfdata_*` mới
+  cho tiến trình này trong `%TEMP%`.
+- [ ] Sau khi dùng thử, Event Viewer → Applications and Services Logs → Microsoft → Windows → CodeIntegrity →
+  Operational: không có sự kiện 3077/3033/3118 nào nhắc tới `NhatKy`, `javaw.exe`, `jnidispatch`, `libsodium`, `skiko`.
+- [ ] Chạy `install.ps1` lần nữa khi app đang mở: script từ chối ("đang chạy"). Đóng app rồi chạy lại: cài được.
+- [ ] Cập nhật: build lại với `appVersion` cao hơn (hoặc thử bằng cách đổi `version.txt` trong thư mục giải nén thành
+  ví dụ `0.5.4`), chạy `install.ps1`: có thư mục `…\Programs\NhatKy\0.5.4`, shortcut trỏ sang bản mới, bản cũ
+  `0.5.3` vẫn còn (chỉ giữ một bản cũ); bản nháp vẫn mở được; `%LOCALAPPDATA%\PrivateDiary` không đổi.
+- [ ] Gỡ: `powershell -NoProfile -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\Programs\NhatKy\<phiên bản>\uninstall.ps1"`:
+  shortcut và thư mục `Programs\NhatKy` biến mất; script hỏi riêng về dữ liệu: **Enter** thì dữ liệu còn nguyên (mở
+  lại sau khi cài lại vẫn thấy bản nháp). Chỉ thử gõ `XOÁ` khi không có bản nháp thật.
