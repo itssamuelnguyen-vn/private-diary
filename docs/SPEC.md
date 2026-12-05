@@ -279,6 +279,7 @@ CREATE VIRTUAL TABLE entries_fts USING fts5(
 
 - Bảng `entries` giữ `rowid` ngầm (không khai báo `WITHOUT ROWID`) để FTS dùng làm `content_rowid`.
 - Bảng FTS nằm trong cùng file SQLCipher nên cũng được mã hoá.
+- `remove_diacritics 2` bỏ dấu thanh và dấu mũ (`nhật` → `nhat`) nhưng **không** đổi `đ`/`Đ` thành `d`: `đ` là một chữ cái riêng, không phải `d` cộng dấu, nên index lưu `đường` thành `đuong` (đo trên điện thoại ngày 2026-12-05, SQLite 3.54.1 của SQLCipher 4.21.0). Xử lý ở phía truy vấn, không đổi schema: mỗi từ gõ vào thành một chuỗi FTS5 trong ngoặc kép, các từ nối bằng `AND` tường minh, và mỗi chữ `d`/`đ` trong từ (tối đa 3 chữ đầu) được thử cả hai cách: `duong` → `("duong" OR "đuong")`. Gõ `duong`, `DUONG` hay `đường` đều ra bài có `đường`. Giới hạn để câu `MATCH` không phình to: tối đa 8 biến thể mỗi từ, chỉ 10 từ đầu được tìm, mỗi từ cắt còn 50 ký tự (theo code point).
 - Room không hỗ trợ FTS5 bằng annotation: tạo bằng SQL thuần trong `RoomDatabase.Callback.onCreate` và trong migration.
 - **Kiểm tra bắt buộc:** chạy `PRAGMA compile_options` với SQLCipher đã đóng gói và xác nhận có `ENABLE_FTS5`. Nếu không có, dùng FTS4 (Room hỗ trợ `@Fts4`) và báo lại cho tôi.
 
@@ -686,7 +687,8 @@ DEK_desktop mã hoá outbox/index.bin, chứa:
 - **Khoá app khi:** app vào nền quá thời gian cài đặt (`ProcessLifecycleOwner` `ON_STOP` + hẹn giờ), tắt màn hình (`ACTION_SCREEN_OFF`, khoá ngay), bấm nút khoá.
 - **Khi khoá:** lưu bản đang soạn → đóng Room → xoá DEK → xoá cache ảnh trong RAM của Coil → xoá back stack, về màn hình khoá → huỷ phiên đồng bộ đang chạy.
   - Thứ tự thực hiện (giai đoạn 2a): `lock()` chuyển sang Locked **ngay** trên luồng gọi (main), chạy các listener khoá (màn hình khoá hiện ra, back stack bị xoá); từ lúc đó mọi truy vấn CSDL mới bị từ chối (`SessionLockedException`). Sau đó, trên **một luồng riêng**, tuần tự: lưu (flush tự lưu) → đóng CSDL → xoá DEK. Bước lưu bị giới hạn 2 giây; quá hạn thì vẫn đóng CSDL và xoá DEK (chấp nhận mất vài chữ cuối). Chỉ chính các bước dọn dẹp này được dùng CSDL sau khi đã Locked. Mở khoá lại ngay: truy vấn đầu tiên chờ việc dọn dẹp lần trước xong rồi mới mở lại CSDL.
-  - CSDL mở lười ở truy vấn đầu tiên sau khi mở khoá, trên luồng IO: khoá SQLCipher = `kdf(DEK, id 1, "pdsqlcph")`, truyền dạng `x'<hex>'`, `PRAGMA cipher_memory_security = ON`; ngay khi mở thì xoá thật bài quá 30 ngày trong thùng rác, sau đó mỗi giờ khi CSDL còn mở.
+  - Bước đóng CSDL chờ các truy vấn đang chạy dở (ghi, nạp một trang của timeline, dọn thùng rác) xong rồi mới đóng thật, tối đa 2 giây; quá hạn thì vẫn đóng để luôn xoá được DEK. Lý do: đóng khi một transaction ghi còn đang chạy thì kết nối của nó không bao giờ được trả lại (Room thử mở lại CSDL bằng khoá đã xoá) và giữ khoá ghi, lần mở khoá sau gặp `database is locked` (thấy trên điện thoại ngày 2026-12-05). Mọi kết nối đặt `PRAGMA busy_timeout = 5000` (chờ tối đa 5 giây khi kết nối khác đang giữ khoá ghi) làm lưới an toàn.
+  - CSDL mở lười ở truy vấn đầu tiên sau khi mở khoá, trên luồng IO: khoá SQLCipher = `kdf(DEK, id 1, "pdsqlcph")`, truyền dạng `x'<hex>'`, `PRAGMA cipher_memory_security = ON`; ngay khi mở thì xoá thật bài quá 30 ngày trong thùng rác, sau đó mỗi giờ khi CSDL còn mở. Việc dọn thùng rác lỗi (ví dụ CSDL vẫn bận sau `busy_timeout`) không bao giờ làm thất bại việc mở khoá: bỏ qua và thử lại sau 1 phút.
   - Việc xoá back stack chạy từ listener khoá của `SessionManager`, không qua recomposition, vì Compose dừng recompose khi Activity đã `onStop`. Mọi màn hình đều cần mở khoá, trừ onboarding, màn hình khoá và màn hình recovery key. Các entry bị pop bị huỷ (DESTROYED) và ViewModel của chúng bị xoá ngay cả khi app đang ở nền; phần composable còn lại được giải phóng ngay khi app quay lại, trước khung hình đầu tiên.
   - Khoá trong lúc đang mở khoá (ví dụ tắt màn hình khi Argon2id đang chạy): mỗi lần khoá tăng một bộ đếm "lần khoá"; lần mở khoá nào bắt đầu trước lần khoá đó thì khi KDF xong sẽ xoá DEK và giữ app ở trạng thái khoá.
 - Ô nhập mật khẩu và recovery key: sau khi dùng, xoá cả nội dung lẫn lịch sử hoàn tác (Ctrl+Z không khôi phục được). Ô recovery key không cho cắt/sao chép (dán vẫn được).
@@ -971,7 +973,8 @@ Hai bên của giao thức sync được test bằng cặp socket trong bộ nh�
 - File CSDL trên đĩa không bắt đầu bằng chuỗi `SQLite format 3` và không mở được bằng SQLite thường.
 - Sau khi khoá: DAO ném lỗi nếu bị gọi; `SessionManager` không còn giữ DEK.
 - Migration Room: mỗi phiên bản schema có test chuyển đổi.
-- Tìm "nhat ky" ra bài chứa "nhật ký".
+- Tìm "nhat ky" ra bài chứa "nhật ký"; tìm "duong" và "DUONG" ra bài chứa "đường" hoặc "ĐƯỜNG".
+- Test tìm kiếm (FTS) chỉ tính là đạt khi đã chạy trên điện thoại thật, với SQLCipher đóng gói trong app: SQLite trên JVM có thể khác phiên bản, khác cách tách từ và khác cú pháp FTS5 chấp nhận. Unit test JVM chỉ kiểm phần dựng chuỗi truy vấn.
 - Khôi phục chế độ Gộp và Thay thế cho đúng số bài; lỗi giữa chừng thì CSDL giữ nguyên.
 - Compose UI test: các luồng onboarding, mở khoá, viết bài, tự lưu khi app vào nền.
 

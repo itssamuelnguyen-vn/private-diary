@@ -1,6 +1,7 @@
 package app.privatediary.data
 
 import android.content.Context
+import androidx.paging.PagingSource
 import androidx.room.Room
 import app.privatediary.data.db.DiaryDatabase
 import app.privatediary.domain.DiaryDatabaseFile
@@ -12,7 +13,6 @@ import app.privatediary.shared.crypto.KdfContext
 import app.privatediary.shared.crypto.wipe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.currentCoroutineContext
@@ -35,9 +35,10 @@ class DatabaseMissingException : IllegalStateException("The diary database is mi
  *   `x'<64 hex>'` (no PBKDF2), with `PRAGMA cipher_memory_security = ON`. The DEK is only read inside
  *   [SessionManager.withDek]; the key bytes are wiped when the database closes.
  * - While Locked every query is refused with [SessionLockedException], except from the lock cleanup itself
- *   ([SessionManager.cleanupAccess]: the autosave flush). [close] is a close step of the lock: the database is
- *   closed before the DEK is wiped.
- * - The trash is purged on every open and then hourly while open; never while closed (SPEC 3.1).
+ *   ([SessionManager.cleanupAccess]: the autosave flush). [close] is a close step of the lock: it waits (bounded) for
+ *   the queries still running, then closes the database before the DEK is wiped.
+ * - The trash is purged on every open and then hourly while open; never while closed (SPEC 3.1). A purge that
+ *   cannot run (database busy) never fails the unlock; it is tried again a minute later.
  * - A missing database file is never created implicitly (SPEC 4.1, 6.2): queries throw [DatabaseMissingException].
  *   Only [createEmpty] creates it, called by onboarding and by the user's choice on the "diary data not found"
  *   screen.
@@ -49,117 +50,145 @@ class DatabaseHolder(
     private val clock: () -> Long = System::currentTimeMillis,
     private val deriveKey: (ByteArray) -> ByteArray = { Kdf().derive(it, KdfContext.SQLCIPHER) },
     private val purgeIntervalMs: Long = PURGE_INTERVAL_MS,
+    private val purgeRetryMs: Long = PURGE_RETRY_MS,
+    private val closeWaitMs: Long = CLOSE_WAIT_MS,
 ) : DiaryDatabaseFile {
     private val guard = Any()
-    private var db: DiaryDatabase? = null
-    private var passphrase: ByteArray? = null
-    private var purgeJob: Job? = null
+    private var current: OpenDatabase? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Runs [block] on an IO thread with the open database. Throws [SessionLockedException] while locked. */
     suspend fun <T> withDb(block: suspend (DiaryDatabase) -> T): T =
-        withContext(Dispatchers.IO) { block(acquire()) }
+        withContext(Dispatchers.IO) {
+            val open = acquire()
+            try {
+                block(open.database)
+            } finally {
+                open.release()
+            }
+        }
 
     /**
-     * The open database, opening it if needed. Blocking: call only off the main thread (Paging calls its
-     * PagingSource factory on IO). Throws [SessionLockedException] while locked.
+     * A [PagingSource] from [create] on the open database. Blocking: call only off the main thread (Paging calls
+     * its PagingSource factory on IO). Throws [SessionLockedException] while locked. Each load counts as a running
+     * query, so the lock waits for it before closing; a load after the lock returns [PagingSource.LoadResult.Invalid].
      */
-    fun openBlocking(): DiaryDatabase = acquire()
+    fun <V : Any> pagingSource(create: (DiaryDatabase) -> PagingSource<Int, V>): PagingSource<Int, V> {
+        val open = acquire()
+        try {
+            return LeasedPagingSource(create(open.database)) { load -> withSameDatabase(open, load) }
+        } finally {
+            open.release()
+        }
+    }
 
-    fun isOpen(): Boolean = synchronized(guard) { db != null }
+    fun isOpen(): Boolean = synchronized(guard) { current != null }
 
     override fun exists(): Boolean = context.getDatabasePath(fileName).exists()
 
     override fun createEmpty() {
-        acquire(create = true)
+        acquire(create = true).release()
     }
 
     override fun delete() {
-        synchronized(guard) { check(db == null) { "The database is open" } }
+        synchronized(guard) { check(current == null) { "The database is open" } }
         if (exists() && !context.deleteDatabase(fileName)) throw IOException("Database not deleted")
     }
 
-    private fun acquire(create: Boolean = false): DiaryDatabase {
+    /** The open database, opened if needed, with one more running query: the caller must [OpenDatabase.release]. */
+    private fun acquire(create: Boolean = false): OpenDatabase {
         if (session.cleanupAccess()) {
             // The lock cleanup saves into the database that is still open; it never opens one.
-            return synchronized(guard) { db } ?: throw SessionLockedException()
+            return synchronized(guard) { current?.also { it.enter() } } ?: throw SessionLockedException()
         }
         val generation = session.lockGeneration()
-        requireUnlocked(generation)
+        session.requireUnlockedSince(generation)
         // Lock then unlock at once: the previous cleanup must have closed the database before it reopens.
-        while (!session.awaitCleanup(CLEANUP_WAIT_SLICE_MS)) requireUnlocked(generation)
+        while (!session.awaitCleanup(CLEANUP_WAIT_SLICE_MS)) session.requireUnlockedSince(generation)
         return synchronized(guard) {
-            requireUnlocked(generation)
-            db ?: open(create)
+            session.requireUnlockedSince(generation)
+            (current ?: open(create)).also { it.enter() }
         }
     }
 
-    /** No lock since [generation] was read (a database opened after a lock would stay open while locked). */
-    private fun requireUnlocked(generation: Long) {
-        if (session.state.value != SessionState.Unlocked || session.lockGeneration() != generation) {
-            throw SessionLockedException()
+    /** Runs [block] as a running query of [open], or returns null if [open] is no longer the database in use. */
+    private suspend fun <T> withSameDatabase(open: OpenDatabase, block: suspend () -> T): T? {
+        val entered = synchronized(guard) {
+            (current === open && session.state.value == SessionState.Unlocked).also { if (it) open.enter() }
+        }
+        if (!entered) return null
+        return try {
+            block()
+        } finally {
+            open.release()
         }
     }
 
     /** Called under [guard]. */
-    private fun open(create: Boolean): DiaryDatabase {
+    private fun open(create: Boolean): OpenDatabase {
         if (!create && !exists()) throw DatabaseMissingException()
         System.loadLibrary("sqlcipher")
         val pass = session.withDek { dek -> rawKeyLiteral(dek, deriveKey) }
         val database = Room.databaseBuilder(context, DiaryDatabase::class.java, fileName)
-            .openHelperFactory(SupportOpenHelperFactory(pass, MemorySecurityHook, false))
+            .openHelperFactory(SupportOpenHelperFactory(pass, ConnectionHook, false))
             .addCallback(DiaryDatabase.Fts)
             .build()
-        try {
+        val purged = try {
             // SPEC 6.3: a wrong key fails here, not at the first real query.
             database.query("SELECT count(*) FROM sqlite_master", emptyArray()).use { it.moveToFirst() }
             // The trash purge runs before the first query of the session sees the data.
-            database.openHelper.writableDatabase.execSQL(
-                "DELETE FROM entries WHERE is_deleted = 1 AND deleted_at < ?",
-                arrayOf(TrashPolicy.purgeCutoff(clock())),
-            )
+            OpenDatabase.purge(database, TrashPolicy.purgeCutoff(clock()))
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) { // rethrown: cleanup only
             database.close()
             pass.wipe()
             throw e
         }
-        db = database
-        passphrase = pass
-        purgeJob = scope.launch { purgeLoop(database) }
-        return database
+        val open = OpenDatabase(database, pass)
+        current = open
+        open.purgeJob = scope.launch { purgeLoop(open, if (purged) purgeIntervalMs else purgeRetryMs) }
+        return open
     }
 
-    private suspend fun purgeLoop(database: DiaryDatabase) {
+    private suspend fun purgeLoop(open: OpenDatabase, firstDelayMs: Long) {
+        var next = firstDelayMs
         while (currentCoroutineContext().isActive) {
-            delay(purgeIntervalMs)
-            database.trashDao().purgeTrashedBefore(TrashPolicy.purgeCutoff(clock()))
+            delay(next)
+            val cutoff = TrashPolicy.purgeCutoff(clock())
+            val purged = withSameDatabase(open) { OpenDatabase.purge(open.database, cutoff) } ?: return
+            next = if (purged) purgeIntervalMs else purgeRetryMs
         }
     }
 
-    /** Close step of the lock (SPEC 6.6): close the database and wipe the SQLCipher key bytes. */
+    /**
+     * Close step of the lock (SPEC 6.6): new queries are already refused; wait for the running ones (at most
+     * [closeWaitMs], see [OpenDatabase.close]), close the database, wipe the SQLCipher key bytes.
+     */
     fun close() {
-        synchronized(guard) {
-            purgeJob?.cancel()
-            purgeJob = null
-            db?.close()
-            db = null
-            passphrase?.wipe()
-            passphrase = null
-        }
+        val closing = synchronized(guard) { current.also { current = null } } ?: return
+        closing.close(closeWaitMs)
     }
 
-    /** Sets `cipher_memory_security` on every connection right after the key (SPEC 6.2). */
-    private object MemorySecurityHook : SQLiteDatabaseHook {
+    /**
+     * On every connection right after the key: `cipher_memory_security` (SPEC 6.2), and a busy timeout so a
+     * connection waits for another one's write lock instead of failing at once (SPEC 6.6).
+     */
+    private object ConnectionHook : SQLiteDatabaseHook {
         override fun preKey(connection: SQLiteConnection) = Unit
 
         override fun postKey(connection: SQLiteConnection) {
             connection.executeRaw("PRAGMA cipher_memory_security = ON", null, null)
+            connection.executeForLong("PRAGMA busy_timeout = $BUSY_TIMEOUT_MS", null, null)
         }
     }
 
     companion object {
         const val FILE_NAME = "diary.db"
+
+        /** How long a connection waits for another one's write lock (`PRAGMA busy_timeout`). */
+        const val BUSY_TIMEOUT_MS = 5_000L
         private const val PURGE_INTERVAL_MS = 60L * 60 * 1000
+        private const val PURGE_RETRY_MS = 60L * 1000
+        private const val CLOSE_WAIT_MS = 2_000L
         private const val CLEANUP_WAIT_SLICE_MS = 100L
         private const val HEX = "0123456789abcdef"
 
@@ -191,4 +220,9 @@ class DatabaseHolder(
             }
         }
     }
+}
+
+/** No lock since [generation] was read (a database opened after a lock would stay open while locked). */
+private fun SessionManager.requireUnlockedSince(generation: Long) {
+    if (state.value != SessionState.Unlocked || lockGeneration() != generation) throw SessionLockedException()
 }
