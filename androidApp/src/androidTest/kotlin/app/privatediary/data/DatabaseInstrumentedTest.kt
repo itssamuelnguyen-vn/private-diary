@@ -123,14 +123,15 @@ class DatabaseInstrumentedTest {
     fun createReadUpdateKeepsVersionWordCountAndTimes() = runBlocking<Unit> {
         val created = entries.create(title = "Ngày đầu", body = "Hôm nay trời đẹp")
         assertEquals(1, created.version)
-        assertEquals(4, created.wordCount)
+        // SPEC 3.2: word_count counts the title and the body (2 + 4), as the editor and the desktop show it.
+        assertEquals(6, created.wordCount)
         assertEquals("android", created.origin)
         now += 5_000
         entries.save(created.toDraft().copy(body = "Hôm nay trời đẹp quá", mood = 4, isFavorite = true))
         val read = assertNotNull(entries.get(created.id))
         assertEquals("Hôm nay trời đẹp quá", read.body)
         assertEquals(2, read.version)
-        assertEquals(5, read.wordCount)
+        assertEquals(7, read.wordCount)
         assertEquals(4, read.mood)
         assertTrue(read.isFavorite)
         assertEquals(created.createdAt, read.createdAt)

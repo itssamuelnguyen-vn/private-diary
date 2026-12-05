@@ -207,7 +207,7 @@ CREATE TABLE entries (
   is_favorite     INTEGER NOT NULL DEFAULT 0,
   is_deleted      INTEGER NOT NULL DEFAULT 0,
   deleted_at      INTEGER,
-  word_count      INTEGER NOT NULL DEFAULT 0,
+  word_count      INTEGER NOT NULL DEFAULT 0,   -- số từ của tiêu đề + nội dung (chuỗi chữ cái/chữ số liền nhau)
   origin          TEXT NOT NULL,               -- 'android' | 'desktop' | 'import'
   origin_device   TEXT,                        -- device_id của máy desktop nếu có
   version         INTEGER NOT NULL DEFAULT 1   -- tăng mỗi lần sửa
@@ -353,7 +353,7 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
 - **Tự lưu**: debounce 2 giây sau lần gõ cuối, và luôn lưu khi app vào nền (trước khi khoá). Không bao giờ mất chữ đã gõ.
   - Giới hạn đã biết: nếu app bị giết đột ngột (force-stop, hết pin, crash) trong vòng 2 giây sau lần gõ cuối mà chưa kịp vào nền, phần chữ gõ trong khoảng đó có thể mất. App bị hệ thống giết khi đang ở nền thì không mất, vì đã lưu lúc `ON_STOP`. Khi khoá, việc lưu bị giới hạn 2 giây (mục 6.6); quá hạn thì vài chữ cuối có thể mất.
   - Nội dung bài không bao giờ nằm trong `rememberSaveable`/SavedState: trình soạn thảo chỉ giữ id bài, Activity tạo lại thì nạp lại từ CSDL (bản tự lưu là nguồn sự thật).
-- Hoàn tác / làm lại trong phiên sửa; đếm số từ; chế độ tập trung (ẩn mọi thứ trừ văn bản).
+- Hoàn tác / làm lại trong phiên sửa; đếm số từ (tiêu đề + nội dung, như cột `word_count`); chế độ tập trung (ẩn mọi thứ trừ văn bản).
 - Chèn mẫu (template) khi tạo bài mới.
 - Thêm ảnh bằng **Photo Picker** của hệ thống (không xin quyền đọc thư viện ảnh). Quy trình: đọc vào RAM → xoay theo EXIF → thu nhỏ cạnh dài tối đa 2560 px → nén lại JPEG/WebP (việc này tự loại bỏ toàn bộ EXIF, kể cả GPS) → mã hoá → ghi file. Tối đa 20 ảnh mỗi bài.
 - Mọi ô nhập đặt cờ không cho bàn phím học nội dung (mục 9.1).

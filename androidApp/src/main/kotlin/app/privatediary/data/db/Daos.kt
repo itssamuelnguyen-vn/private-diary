@@ -27,9 +27,6 @@ data class EntrySummary(
     override fun toString() = "EntrySummary(id=$id)"
 }
 
-private const val SUMMARY_COLUMNS =
-    "id, entry_date, created_at, title, substr(body, 1, 200) AS preview, mood, is_favorite, word_count, origin, " +
-        "deleted_at"
 
 @Dao
 interface EntryDao {
@@ -50,7 +47,8 @@ interface EntryDao {
 
     /** Timeline (SPEC 4.3), newest first; optional filters: favourites only, one tag. Room invalidates it on writes. */
     @Query(
-        "SELECT $SUMMARY_COLUMNS FROM entries WHERE is_deleted = 0 AND (:favoritesOnly = 0 OR is_favorite = 1) " +
+        "SELECT ${EntryQueries.SUMMARY_COLUMNS} FROM entries " +
+            "WHERE is_deleted = 0 AND (:favoritesOnly = 0 OR is_favorite = 1) " +
             "AND (:tagId IS NULL OR id IN (SELECT entry_id FROM entry_tags WHERE tag_id = :tagId)) " +
             "ORDER BY entry_date DESC, created_at DESC, id DESC",
     )
@@ -64,13 +62,13 @@ interface EntryDao {
 
     /** Newest first; keyset paging ([pageAfter]) keeps every page as fast as the first. */
     @Query(
-        "SELECT $SUMMARY_COLUMNS FROM entries WHERE is_deleted = 0 " +
+        "SELECT ${EntryQueries.SUMMARY_COLUMNS} FROM entries WHERE is_deleted = 0 " +
             "ORDER BY entry_date DESC, created_at DESC, id DESC LIMIT :limit",
     )
     suspend fun page(limit: Int): List<EntrySummary>
 
     @Query(
-        "SELECT $SUMMARY_COLUMNS FROM entries WHERE is_deleted = 0 AND (entry_date < :date OR " +
+        "SELECT ${EntryQueries.SUMMARY_COLUMNS} FROM entries WHERE is_deleted = 0 AND (entry_date < :date OR " +
             "(entry_date = :date AND (created_at < :createdAt OR (created_at = :createdAt AND id < :id)))) " +
             "ORDER BY entry_date DESC, created_at DESC, id DESC LIMIT :limit",
     )
@@ -81,7 +79,7 @@ interface EntryDao {
 /** The trash (SPEC 3.1, 4.11). */
 @Dao
 interface TrashDao {
-    @Query("SELECT $SUMMARY_COLUMNS FROM entries WHERE is_deleted = 1 ORDER BY deleted_at DESC")
+    @Query("SELECT ${EntryQueries.SUMMARY_COLUMNS} FROM entries WHERE is_deleted = 1 ORDER BY deleted_at DESC")
     suspend fun trash(): List<EntrySummary>
 
     @Query("UPDATE entries SET is_deleted = 1, deleted_at = :at WHERE id = :id AND is_deleted = 0")
@@ -116,9 +114,16 @@ interface SearchDao {
 }
 
 object EntryQueries {
+    /** The columns of [EntrySummary], for every query Room maps to it. */
+    const val SUMMARY_COLUMNS: String =
+        "id, entry_date, created_at, title, substr(body, 1, 200) AS preview, mood, is_favorite, word_count, origin, " +
+            "deleted_at"
+
+    /** Full-text search: the same columns as [SUMMARY_COLUMNS] (checked by EntryQueriesTest; Room cannot check it). */
     const val SEARCH =
         "SELECT e.id, e.entry_date, e.created_at, e.title, substr(e.body, 1, 200) AS preview, e.mood, " +
-            "e.is_favorite, e.word_count FROM entries_fts JOIN entries e ON e.rowid = entries_fts.rowid " +
+            "e.is_favorite, e.word_count, e.origin, e.deleted_at " +
+            "FROM entries_fts JOIN entries e ON e.rowid = entries_fts.rowid " +
             "WHERE entries_fts MATCH ? AND e.is_deleted = 0 ORDER BY bm25(entries_fts) LIMIT ?"
 }
 

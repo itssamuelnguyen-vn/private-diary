@@ -29,17 +29,17 @@ keyfile, so do not run them on a phone that holds a real diary.
 
 - [x] `fileOnDiskIsNotPlainSqliteAndOpensWithNoOtherKey`: header is not `SQLite format 3`; plain SQLite and another DEK cannot open it; the right DEK can (SPEC 10.2). — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `sqlcipherSettingsAndFts5`: `PRAGMA cipher_memory_security` = 1; `compile_options` has `ENABLE_FTS5` (SPEC 3.3, 6.2). If FTS5 is missing: stop and report (SPEC 3.3 says FTS4 + tell the owner). — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
-- [ ] `createReadUpdateKeepsVersionWordCountAndTimes` — **FAIL** (xem "Lần chạy 2026-12-04").
+- [x] `createReadUpdateKeepsVersionWordCountAndTimes` — đạt 2026-12-05, Xiaomi 23078PND5G, Android 16 (API 36) (sau khi `word_count` = tiêu đề + nội dung).
 - [x] `tagsAreCaseInsensitiveAndFollowTheirEntry` (Vietnamese case folding, `entry_tags` cascade) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `softDeleteRestoreAndDeleteForever` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `trashIsPurgedAfterThirtyDaysWhenTheDatabaseOpens` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
-- [ ] `ftsFollowsInsertUpdateDeleteAndIgnoresDiacritics` ("nhat ky" finds "nhật ký"; the 3 triggers) — **FAIL** (xem "Lần chạy 2026-12-04").
-- [ ] `searchInputIsNotFtsSyntax` — **FAIL** (xem "Lần chạy 2026-12-04").
+- [ ] `ftsFollowsInsertUpdateDeleteAndIgnoresDiacritics` ("nhat ky" finds "nhật ký"; the 3 triggers) — **lỗi đã biết**, sửa ở nhánh `fix/fts-diacritics` (xem "Lần chạy 2026-12-05").
+- [x] `searchInputIsNotFtsSyntax` — đạt 2026-12-05, Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `afterLockEveryQueryIsRefused` (SPEC 10.2: DAO fails after the lock) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `textTypedJustBeforeTheLockIsSaved` (autosave flushed by the lock before the database closes) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
-- [x] `lockWhileWritingLeavesConsistentData` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [ ] `lockWhileWritingLeavesConsistentData` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36); **fail 2/2 lần ngày 2026-12-05**: lỗi đã biết, sửa ở nhánh `fix/db-locked-on-reopen` (xem "Lần chạy 2026-12-05").
 - [x] `lockThenUnlockAtOnceWaitsForTheCleanupAndWorks` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
-- [ ] `fiveThousandEntriesListQuickly`: median of a 50-entry page among 5,000 entries < 100 ms (SPEC 10.4). Record the `PERF` line here: `PERF list page of 50 among 5000: median 287 ms, all [257, 269, 287, 289, 291]` (bản debug, 2026-12-04) — **FAIL**: median 287 ms (xem "Lần chạy 2026-12-04").
+- [ ] `fiveThousandEntriesListQuickly`: median of a 50-entry page among 5,000 entries < 100 ms (SPEC 10.4). Record the `PERF` line here: `PERF list page of 50 among 5000: median 287 ms, all [257, 269, 287, 289, 291]` (bản debug, 2026-12-04); `median 189 ms, all [186, 187, 189, 195, 198]` và `median 261 ms, all [253, 256, 261, 263, 287]` (bản debug, 2026-12-05) — **FAIL** trên debug; đo lại trên bản không debuggable ở nhánh `chore/benchmark-build-type`.
 
 Also changed in 2a: `security/ScreenOffInstrumentedTest.screenOffLocksAtOnceAndWipesTheDek` now waits for the lock
 cleanup before checking the DEK wipe (it is wiped after save → close).
@@ -47,11 +47,11 @@ cleanup before checking the DEK wipe (it is wiped after save → close).
 ## Phase 1b: carried over (written, compiled, never run on a phone)
 
 - [x] `ui/FlowsInstrumentedTest` (onboarding, unlock, lockout, recovery key, change password, fingerprint re-auth) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
-- [ ] `ui/NavLockInstrumentedTest` (back stack cleared by the lock button and the background timeout) — **FAIL** 0/2 (xem "Lần chạy 2026-12-04").
-- [ ] `ui/SecretInputsInstrumentedTest` (no undo after submit, no cut/copy on recovery fields, no secret in saved state) — **FAIL** 3/5 (xem "Lần chạy 2026-12-04").
+- [x] `ui/NavLockInstrumentedTest` (back stack cleared by the lock button and the background timeout) — đạt 2/2 2026-12-04 sau khi sửa test (`61f1a8a`), Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `ui/SecretInputsInstrumentedTest` (no undo after submit, no cut/copy on recovery fields, no secret in saved state) — đạt 8/8 2026-12-04 sau khi sửa test (`070bb2d`), Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `ui/OnboardingKeyInstrumentedTest` (recovery key hidden in the background, shown again with the password) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `ui/ImeFlagsInstrumentedTest` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
-- [ ] `security/BiometricFailureInstrumentedTest` — **FAIL** 1/2 (xem "Lần chạy 2026-12-04").
+- [x] `security/BiometricFailureInstrumentedTest` — đạt 2/2 2026-12-04 sau khi sửa test (`745a52a`), Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `security/RecoveryInputInstrumentedTest` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `security/LockInstrumentedTest` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `security/KeystoreKeysInstrumentedTest` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
@@ -74,8 +74,8 @@ What still needs the phone:
   SQLCipher database, lock, unlock, the entry is in the timeline and opens (SPEC 11.1 phase 2). — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `ui/DiaryFlowInstrumentedTest.goingToTheBackgroundSavesTheTextWithoutLeavingTheEditor`: HOME key while typing
   flushes the autosave (SPEC 4.4). — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
-- [ ] The 1b UI tests were updated for the new main screen (Settings tab): run `ui/FlowsInstrumentedTest`,
-  `ui/NavLockInstrumentedTest`, `security/BiometricFailureInstrumentedTest` again. — Flows đạt; NavLock và BiometricFailure **FAIL** (xem "Lần chạy 2026-12-04").
+- [x] The 1b UI tests were updated for the new main screen (Settings tab): run `ui/FlowsInstrumentedTest`,
+  `ui/NavLockInstrumentedTest`, `security/BiometricFailureInstrumentedTest` again. — cả ba đạt 2026-12-04 (NavLock và BiometricFailure sau khi sửa test), Xiaomi 23078PND5G, Android 16 (API 36).
 - [ ] Timeline with Paging on the phone: scroll a long list (e.g. after `fiveThousandEntriesListQuickly`, or 100+
   entries written by hand), month headers in place, filters Favourites / tag update the list. paging-compose's
   presenter is not reliable under Robolectric, so the JVM test renders a plain list.
@@ -133,35 +133,54 @@ Kết quả theo class: `FlowsInstrumentedTest` 6/6, `OnboardingKeyInstrumentedT
 
 ### Lỗi phía test (app làm đúng SPEC)
 
-- [ ] `NavLockInstrumentedTest` (cả 2 test): `IllegalStateException: You cannot access the NavBackStackEntry's
+- [x] `NavLockInstrumentedTest` (cả 2 test): `IllegalStateException: You cannot access the NavBackStackEntry's
   ViewModels after the NavBackStackEntry is destroyed` ở `NavLockInstrumentedTest.kt:91` (`entry.viewModelStore`).
   Navigation Compose 2.10.2 cấm đọc `viewModelStore` của entry đã huỷ. Các kiểm tra trước đó đạt (chỉ còn màn hình
   khoá, entry cũ `DESTROYED`). Sửa: coi lỗi này là bằng chứng ViewModel đã bị xoá, hoặc kiểm `onCleared()`.
-- [ ] `SecretInputsInstrumentedTest.typedPasswordAndRecoveryKeyAreNotInTheSavedState` (dòng 175) và
+- [x] `SecretInputsInstrumentedTest.typedPasswordAndRecoveryKeyAreNotInTheSavedState` (dòng 175) và
   `displayedRecoveryKeyIsNotInTheSavedState` (dòng 197): `No compose hierarchies found in the app`, ngay sau lần gọi
   đầu của `savedStateBytes()` (`callActivityOnSaveInstanceState` trên Activity đang chạy). Khả năng cao:
   `ComponentActivity.onSaveInstanceState` hạ lifecycle xuống `CREATED`, Compose test không còn thấy cây UI. Kiểm tra đầu
   tiên của mỗi test đạt (mật khẩu không có trong saved state); phần recovery key và cut/copy ở ô xác nhận **chưa được
   kiểm**. Sửa: lấy saved state ở cuối test, hoặc `scenario.moveToState(RESUMED)` sau khi lấy.
-- [ ] `BiometricFailureInstrumentedTest.brokenFingerprintSlotNeverCrashesAndCanBeTurnedOffFromTheLockScreen`:
+- [x] `BiometricFailureInstrumentedTest.brokenFingerprintSlotNeverCrashesAndCanBeTurnedOffFromTheLockScreen`:
   `ComposeTimeoutException` chờ `LOCK_ERROR` (dòng 68). Test tự gọi `bio.prepareUnlock()` ở dòng 62, việc này bật
   `failedThisProcess` (`BiometricInteractor.kt:156`), nên màn hình khoá đúng SPEC 4.2 không tự mở vân tay và không có lỗi
   để hiện. Phần "bấm Tắt thì xoá mục `bio`" **chưa được kiểm**. Sửa: đặt lại cờ sau lời gọi kiểm tra, hoặc dùng một
   `BiometricInteractor` riêng.
+  **Đã sửa** (cả ba mục trên): `61f1a8a`, `745a52a`, `070bb2d`; đạt trên điện thoại 2026-12-04.
 
 ### Lỗi phía app hoặc test/app lệch nhau (cần xem)
 
-- [ ] `DatabaseInstrumentedTest.ftsFollowsInsertUpdateDeleteAndIgnoresDiacritics` và `searchInputIsNotFtsSyntax`:
+- [x] `DatabaseInstrumentedTest.ftsFollowsInsertUpdateDeleteAndIgnoresDiacritics` và `searchInputIsNotFtsSyntax`:
   `IllegalStateException: Missing column 'origin' for a NON-NULL value, column not found in result` ở
   `SearchDao_Impl.summaries`. **Lỗi app:** câu `EntryQueries.SEARCH` (`data/db/Daos.kt`) không chọn cột `origin`, trong
   khi `EntrySummary` có trường `origin` (thêm ở 2b). Tìm kiếm FTS hiện hỏng trên máy thật; Robolectric không bắt được.
-- [ ] `DatabaseInstrumentedTest.createReadUpdateKeepsVersionWordCountAndTimes`: `Expected <4>, actual <6>` (dòng 126)
+  **Đã sửa** (`3909be0`): hết crash, `searchInputIsNotFtsSyntax` đạt 2026-12-05. Phần bỏ dấu vẫn fail: xem "Lần chạy 2026-12-05".
+- [x] `DatabaseInstrumentedTest.createReadUpdateKeepsVersionWordCountAndTimes`: `Expected <4>, actual <6>` (dòng 126)
   với tiêu đề "Ngày đầu" và nội dung "Hôm nay trời đẹp". Code đếm cả tiêu đề (2 + 4 = 6), test (viết ở 2a) chỉ đếm nội
   dung. Cần quyết định `word_count` gồm tiêu đề hay không (SPEC 3.2/4.4 chưa nói rõ), rồi sửa bên sai. Desktop
   (`EditorState.wordCount`, 5c) đang đếm tiêu đề + nội dung.
+  **Đã sửa** (`f347f6f`): chủ dự án chọn tiêu đề + nội dung (SPEC 3.2, 4.4); đạt 2026-12-05.
 - [ ] `DatabaseInstrumentedTest.fiveThousandEntriesListQuickly`: median 287 ms (257–291), ngưỡng SPEC 10.4 là 100 ms.
   Đo trên bản **debug** (chưa R8, có debug của SQLCipher/Room). Cần đo lại trên bản release trước khi kết luận; nếu vẫn
   vượt thì xem truy vấn trang (index, `LIMIT/OFFSET` so với keyset).
+
+## Lần chạy 2026-12-05 trên điện thoại: lỗi đã biết
+
+Thiết bị: Xiaomi 23078PND5G, Android 16 (API 36), bản `fullDebug`, nhánh `fix/device-test-failures` (HEAD `1b08007`). Lệnh:
+`connectedFullDebugAndroidTest` với `class=app.privatediary.data.DatabaseInstrumentedTest`, chạy 2 lần: cả hai lần
+10/13 đạt, 3 fail giống nhau.
+
+- [ ] `ftsFollowsInsertUpdateDeleteAndIgnoresDiacritics`: hết crash cột `origin`, nhưng tìm "nhat ky" không ra bài
+  "Nhật ký" (`Expected <[<id>]>, actual <[]>` ở `DatabaseInstrumentedTest.kt:202`, assertion đầu tiên). Đây là lần đầu
+  phần bỏ dấu được kiểm trên SQLCipher thật (lần trước crash trước khi tới đây); Robolectric vẫn đạt. **Lỗi đã biết,
+  sửa ở nhánh `fix/fts-diacritics`.**
+- [ ] `lockWhileWritingLeavesConsistentData`: `SQLiteDatabaseLockedException: database is locked (code 5)` ở
+  `DatabaseHolder.open` (`DatabaseHolder.kt:117`, câu dọn thùng rác lúc mở) khi mở lại sau khi khoá. Đạt ngày 2026-12-04,
+  fail cả 2 lần ngày 2026-12-05. **Lỗi đã biết, sửa ở nhánh `fix/db-locked-on-reopen`.**
+- [ ] `fiveThousandEntriesListQuickly`: median 189 ms và 261 ms trên bản debug (ngưỡng 100 ms). Đo lại trên bản không
+  debuggable ở nhánh `chore/benchmark-build-type`.
 
 ## Desktop — cần ngồi trước laptop
 

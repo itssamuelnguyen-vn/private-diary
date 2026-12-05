@@ -57,9 +57,12 @@ class BiometricFailureInstrumentedTest {
     @Test
     fun brokenFingerprintSlotNeverCrashesAndCanBeTurnedOffFromTheLockScreen() {
         installWithBrokenBioSlot()
-        val bio = TestApp.get<BiometricInteractor>()
-        // What the lock screen does by itself on a phone with a strong biometric; never throws.
-        assertEquals(BiometricInteractor.Prepared.Failed::class, bio.prepareUnlock()::class)
+        // What the lock screen does by itself on a phone with a strong biometric; never throws. A separate instance:
+        // a failure marks its interactor "failed in this process" (SPEC 4.2), and the app's own one must still try
+        // once so the lock screen shows the error (device run 2026-12-04).
+        val probe = BiometricInteractor(TestApp.get(), TestApp.get(), TestApp.get(), TestApp.get(), TestApp.get())
+        assertEquals(BiometricInteractor.Prepared.Failed::class, probe.prepareUnlock()::class)
+        assertEquals(false, TestApp.get<BiometricInteractor>().failedThisProcess)
 
         scenario = ActivityScenario.launch(MainActivity::class.java)
         compose.waitForTag(UiTags.LOCK_DISABLE_BIO)
