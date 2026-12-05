@@ -7,9 +7,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.LocalWindowExceptionHandlerFactory
 import androidx.compose.ui.window.WindowPlacement
@@ -18,6 +15,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import app.privatediary.desktop.security.DevCapture
 import app.privatediary.desktop.ui.AppController
+import app.privatediary.desktop.ui.AppIconImage
 import app.privatediary.desktop.ui.AppRoot
 import app.privatediary.desktop.ui.FileDialogs
 import app.privatediary.desktop.ui.S
@@ -31,9 +29,6 @@ import app.privatediary.desktop.ui.main.MainViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
-import org.jetbrains.skia.Image
-
-private const val ICON_RESOURCE = "icon.png"
 
 /** Starts the desktop app (SPEC 5): platform services first ([AppServices]), then the screens of [AppController]. */
 @OptIn(ExperimentalComposeUiApi::class) // LocalWindowExceptionHandlerFactory
@@ -46,7 +41,7 @@ fun main() {
     val env = services.environment()
     val controller = AppController(env, scope, Dispatchers.IO)
     controller.start()
-    val icon = loadIcon()
+    val icon = AppIconImage.painter
 
     application {
         val windowState = rememberWindowState(width = 1200.dp, height = 800.dp)
@@ -96,13 +91,4 @@ private fun FocusModeFullscreen(model: MainViewModel, windowState: WindowState) 
     LaunchedEffect(state.focusMode) {
         windowState.placement = if (state.focusMode) WindowPlacement.Fullscreen else WindowPlacement.Floating
     }
-}
-
-/** Reads icon.png from the classpath and decodes it with Skia (no Compose resources library needed). */
-private fun loadIcon(): Painter? {
-    val bytes = Thread.currentThread().contextClassLoader
-        ?.getResourceAsStream(ICON_RESOURCE)
-        ?.use { it.readBytes() }
-        ?: return null
-    return BitmapPainter(Image.makeFromEncoded(bytes).toComposeImageBitmap())
 }

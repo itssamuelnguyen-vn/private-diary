@@ -71,6 +71,7 @@ object UiTags {
     const val SETUP_SCREEN: String = "setup_screen"
     const val STARTUP_MESSAGE: String = "startup_message"
     const val STRENGTH_BAR: String = "strength_bar"
+    const val STRENGTH_LABEL: String = "strength_label"
     const val TAG_INPUT: String = "tag_input"
     const val TITLE: String = "title"
     const val UNEXPECTED_ERROR: String = "unexpected_error"
@@ -86,6 +87,9 @@ object UiTags {
     fun tag(name: String): String = "tag_$name"
 
     fun theme(key: String): String = "theme_$key"
+
+    /** The eye button of the password field tagged [fieldTag]. */
+    fun reveal(fieldTag: String): String = "${fieldTag}_reveal"
 
     fun removeImage(attachmentId: String): String = "remove_image_$attachmentId"
 }
