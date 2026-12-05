@@ -374,6 +374,11 @@ kích thước, SHA-256) trước và sau mọi bước, không đổi.
 - [ ] Để màn hình tự tắt (Settings → Power → Screen) khi app mở: bật lại thì app đã khoá.
 - [x] Rảnh 5 phút không chạm phím/chuột: app tự khoá.
   — đạt 2026-12-05 (chủ dự án (bằng tay)).
+- [ ] Sau bản sửa `fix/desktop-lock-ux` (2026-12-05), trên bản phát triển và bản portable: sai mật khẩu lần thứ 5 ở
+  màn hình khoá thì đếm lùi 30 giây hiện **ngay**, ô và nút bị vô hiệu (trước đó chỉ hiện ở lần thử thứ 6); cũng vậy ở
+  "Đổi mật khẩu" và "Nhớ mật khẩu…". Trong mọi ô mật khẩu: gõ, tự xoá hết, `Ctrl+Z` / `Ctrl+Y` / `Ctrl+Shift+Z`:
+  ô vẫn trống (trước đó `Ctrl+Z` khôi phục được). JVM: `LockUxTest`, `DesktopVaultTest`,
+  `DesktopVaultWindowsAccountTest`.
 
 ### Clipboard (SPEC 5.5, 9.2)
 

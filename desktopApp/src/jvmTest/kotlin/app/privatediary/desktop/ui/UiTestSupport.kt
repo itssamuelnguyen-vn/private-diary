@@ -7,6 +7,7 @@ import app.privatediary.desktop.outbox.OutboxOptions
 import app.privatediary.desktop.security.DataDirectory
 import app.privatediary.desktop.security.DesktopSession
 import app.privatediary.desktop.security.DesktopVault
+import app.privatediary.desktop.security.FailedAttempts
 import app.privatediary.desktop.security.InstanceLock
 import app.privatediary.desktop.security.SensitiveClipboard
 import app.privatediary.desktop.sodium
@@ -71,6 +72,9 @@ internal class TestDesktop(oneDrive: Boolean = false) : AutoCloseable {
         vault.setup(password, "Laptop thử")
         return vault
     }
+
+    /** Failed password attempts counted on disk (attempts.json), read fresh each time. */
+    fun vaultFailures(): Int = FailedAttempts(dataDirectory.root.resolve(FailedAttempts.FILE_NAME), clock).failures()
 
     override fun close() {
         locks.forEach { it.close() }

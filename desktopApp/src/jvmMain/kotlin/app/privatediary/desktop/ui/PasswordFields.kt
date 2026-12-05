@@ -10,10 +10,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -32,7 +36,11 @@ fun TextFieldState.wipe() {
     undoState.clearHistory()
 }
 
-/** A password field: obscured, no copy or cut (secure text field); Enter runs [onSubmit]. */
+/**
+ * A password field: obscured, no copy or cut (secure text field); Enter runs [onSubmit]. No undo and no redo at all
+ * (SPEC 6.6): Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z are swallowed, and any undo history is dropped as soon as it appears, so
+ * nothing deleted, by the user or by the app, ever comes back.
+ */
 @Composable
 fun PasswordInput(
     state: TextFieldState,
@@ -42,6 +50,11 @@ fun PasswordInput(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    LaunchedEffect(state) {
+        // Watches only whether there is history, never the text (no extra String copy of the password).
+        snapshotFlow { state.undoState.canUndo || state.undoState.canRedo }
+            .collect { hasHistory -> if (hasHistory) state.undoState.clearHistory() }
+    }
     OutlinedSecureTextField(
         state = state,
         label = { Text(label) },
@@ -50,12 +63,17 @@ fun PasswordInput(
             .fillMaxWidth()
             .testTag(tag)
             .onPreviewKeyEvent {
-                val enter = it.type == KeyEventType.KeyDown && (it.key == Key.Enter || it.key == Key.NumPadEnter)
+                val down = it.type == KeyEventType.KeyDown
+                val enter = down && (it.key == Key.Enter || it.key == Key.NumPadEnter)
                 if (enter) onSubmit()
-                enter
+                enter || isUndoOrRedo(it)
             },
     )
 }
+
+/** Ctrl+Z, Ctrl+Y or Ctrl+Shift+Z, pressed or released. */
+private fun isUndoOrRedo(event: KeyEvent): Boolean =
+    event.isCtrlPressed && (event.key == Key.Z || event.key == Key.Y)
 
 /** The result of the new-password rule (SPEC 4.1, 5.1, 5.4) for what is typed now. */
 class NewPasswordCheck(val verdict: DesktopPasswordPolicy.Verdict, val score: Int, val matches: Boolean) {

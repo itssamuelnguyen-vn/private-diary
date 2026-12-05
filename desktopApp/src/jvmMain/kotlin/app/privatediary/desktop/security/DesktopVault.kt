@@ -239,7 +239,7 @@ class DesktopVault(
         } catch (expected: CryptoException.WrongPassword) {
             null
         }
-        if (changed == null) return ChangeResult.WrongPassword
+        if (changed == null) return attempts.wrongPasswordChange()
         attempts.onSuccess()
         keyfiles.write(changed)
         return ChangeResult.Changed
@@ -309,7 +309,7 @@ class DesktopVault(
             val loaded = keyfiles.read()
             val gate = attempts.beforeAttempt()
             if (gate is FailedAttempts.Gate.LockedOut) return ChangeResult.LockedOut(gate.remainingMs)
-            val dek = deriveDek(loaded, password) ?: return ChangeResult.WrongPassword
+            val dek = deriveDek(loaded, password) ?: return attempts.wrongPasswordChange()
             try {
                 keyfiles.write(loaded.value.withDpapi(keys.wrapForWindowsAccount(dek, accountKey)))
             } finally {
@@ -347,7 +347,8 @@ class DesktopVault(
         return when {
             loaded is KeyfileRead.Failed -> loaded.result
             gate is FailedAttempts.Gate.LockedOut -> UnlockResult.LockedOut(gate.remainingMs)
-            dek == null -> UnlockResult.WrongPassword
+            dek == null -> attempts.lockoutAfterWrongPassword()?.let(UnlockResult::LockedOut)
+                ?: UnlockResult.WrongPassword
             else -> block(dek, generation)
         }
     }
@@ -437,3 +438,13 @@ private fun outboxProblem(dek: ByteArray, problem: OutboxException): DesktopVaul
         else -> DesktopVault.UnlockResult.OutboxDamaged
     }
 }
+
+/**
+ * After a wrong password: the lockout it has just started, if any. The 5th wrong password says "locked out" at once
+ * instead of at the 6th try (owner's check, 2026-12-05).
+ */
+private fun FailedAttempts.lockoutAfterWrongPassword(): Long? = remainingLockoutMs().takeIf { it > 0 }
+
+/** [DesktopVault.ChangeResult] for a wrong current password: LockedOut when it has just started the lockout. */
+private fun FailedAttempts.wrongPasswordChange(): DesktopVault.ChangeResult =
+    lockoutAfterWrongPassword()?.let(DesktopVault.ChangeResult::LockedOut) ?: DesktopVault.ChangeResult.WrongPassword
