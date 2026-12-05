@@ -2,6 +2,7 @@ package app.privatediary.data
 
 import android.database.sqlite.SQLiteDatabase as PlainSQLiteDatabase
 import android.database.sqlite.SQLiteException
+import androidx.room.withTransaction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.TestApp
 import app.privatediary.domain.AutosaveRegistry
@@ -17,10 +18,13 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -282,6 +286,94 @@ class DatabaseInstrumentedTest {
             unlock() // no wait: the next query waits for the previous cleanup
             assertEquals("before", entries.get(e.id)?.body)
         }
+    }
+
+    /** Starts a write transaction through [db] that stays open until [release] completes. */
+    private fun CoroutineScope.writeHeldOpen(
+        db: DatabaseHolder,
+        id: String,
+        body: String,
+        inside: CompletableDeferred<Unit>,
+        release: CompletableDeferred<Unit>,
+    ) = async {
+        db.withDb { d ->
+            d.withTransaction {
+                val current = assertNotNull(d.entryDao().get(id))
+                d.entryDao().update(current.copy(body = body))
+                inside.complete(Unit)
+                release.await()
+            }
+        }
+    }
+
+    @Test
+    fun lockDuringAWriteWaitsForItAndTheNextUnlockWorks() = runBlocking<Unit> {
+        // SPEC 6.6: closing under a running transaction left its connection holding the write lock, and the next
+        // unlock failed with "database is locked" (phone, 2026-12-05).
+        val e = entries.create(title = "t", body = "before")
+        val inside = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val write = scope.writeHeldOpen(holder, e.id, "during", inside, release)
+        inside.await()
+        session.lock()
+        delay(300) // the cleanup has reached the close step
+        assertFalse(session.awaitCleanup(0), "the close waits for the running write")
+        release.complete(Unit)
+        write.await()
+        assertTrue(session.awaitCleanup(5_000), "cleanup did not finish")
+        unlock()
+        assertEquals("during", entries.get(e.id)?.body)
+        entries.save(assertNotNull(entries.get(e.id)).toDraft().copy(body = "after"))
+        assertEquals("after", entries.get(e.id)?.body)
+    }
+
+    @Test
+    fun aWriteThatOutlivesTheLockDoesNotHoldTheLockBack() = runBlocking<Unit> {
+        // The wait is bounded: the lock always closes the database and wipes the DEK (SPEC 6.6).
+        val e = entries.create(title = "t", body = "before")
+        val inside = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val write = scope.writeHeldOpen(holder, e.id, "during", inside, release)
+        inside.await()
+        val start = System.nanoTime()
+        session.lock()
+        assertTrue(session.awaitCleanup(5_000), "cleanup did not finish")
+        assertTrue((System.nanoTime() - start) / 1_000_000 < 4_000, "the close waited too long")
+        assertFalse(holder.isOpen())
+        assertFailsWith<SessionLockedException> { session.withDek { } }
+        release.complete(Unit)
+        runCatching { write.await() }
+    }
+
+    @Test
+    fun aTrashPurgeThatCannotRunDoesNotFailTheUnlock() = runBlocking<Unit> {
+        val e = entries.create(title = "t", body = "kept")
+        lockAndWait()
+        // Another connection to the same file holds the write lock while this session opens the database.
+        val otherSession = SessionManager()
+        otherSession.open(dek.copyOf(), otherSession.lockGeneration())
+        val other = DatabaseHolder(TestApp.context, otherSession, fileName = fileName, clock = { now })
+        val inside = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val write = scope.writeHeldOpen(other, e.id, "kept", inside, release)
+        try {
+            inside.await()
+            unlock()
+            assertEquals("kept", entries.get(e.id)?.body, "the unlock opens the database, the purge waits for later")
+        } finally {
+            release.complete(Unit)
+            write.await()
+            other.close()
+            otherSession.lock()
+        }
+    }
+
+    @Test
+    fun everyConnectionWaitsForABusyDatabase() = runBlocking<Unit> {
+        val timeout = holder.withDb { db ->
+            db.query("PRAGMA busy_timeout", emptyArray()).use { assertTrue(it.moveToFirst()); it.getLong(0) }
+        }
+        assertEquals(DatabaseHolder.BUSY_TIMEOUT_MS, timeout)
     }
 
     // --- Performance (owner's threshold for phase 2a) ---

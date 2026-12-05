@@ -25,7 +25,7 @@ Reports: `androidApp\build\reports\androidTests\connected\`. The performance lin
 The tests use their own test database (`test-<uuid>.db`) and delete it; `TestApp.reset()` deletes the app's
 keyfile, so do not run them on a phone that holds a real diary.
 
-## Phase 2a: data layer (`data/DatabaseInstrumentedTest`, 14 tests)
+## Phase 2a: data layer (`data/DatabaseInstrumentedTest`, 18 tests)
 
 - [x] `fileOnDiskIsNotPlainSqliteAndOpensWithNoOtherKey`: header is not `SQLite format 3`; plain SQLite and another DEK cannot open it; the right DEK can (SPEC 10.2). — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `sqlcipherSettingsAndFts5`: `PRAGMA cipher_memory_security` = 1; `compile_options` has `ENABLE_FTS5` (SPEC 3.3, 6.2). If FTS5 is missing: stop and report (SPEC 3.3 says FTS4 + tell the owner). — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
@@ -36,10 +36,15 @@ keyfile, so do not run them on a phone that holds a real diary.
 - [x] `ftsFollowsInsertUpdateDeleteAndIgnoresDiacritics` ("nhat ky" finds "nhật ký"; the 3 triggers) — fail 2026-12-05 ở "di bien" → "Đi biển" (chữ đ); sau khi sửa (nhánh `fix/fts-diacritics`) đạt 2026-12-05, Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `searchWithoutTheStrokeFindsTheLetterD` ("duong" và "DUONG" ra "đường"/"ĐƯỜNG", SPEC 3.3, 10.2) — fail trước khi sửa, đạt 2026-12-05, Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `searchInputIsNotFtsSyntax` — đạt 2026-12-05, Xiaomi 23078PND5G, Android 16 (API 36).
+- [ ] `searchInputIsNotFtsSyntax` again: it now also searches the largest query the app builds (10 words of 50 characters, 8 strings each, SPEC 3.3) and FTS5 must accept it. Written 2026-12-05, not yet run on the phone (unplugged).
 - [x] `afterLockEveryQueryIsRefused` (SPEC 10.2: DAO fails after the lock) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
 - [x] `textTypedJustBeforeTheLockIsSaved` (autosave flushed by the lock before the database closes) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
-- [ ] `lockWhileWritingLeavesConsistentData` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36); **fail 2/2 lần ngày 2026-12-05**: lỗi đã biết, sửa ở nhánh `fix/db-locked-on-reopen` (xem "Lần chạy 2026-12-05").
-- [x] `lockThenUnlockAtOnceWaitsForTheCleanupAndWorks` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `lockWhileWritingLeavesConsistentData` — đạt 2026-12-04; fail 2/2 lần sáng 2026-12-05 (`database is locked`); sau khi sửa (nhánh `fix/db-locked-on-reopen`) đạt 10/10 lần liên tiếp 2026-12-05, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `lockThenUnlockAtOnceWaitsForTheCleanupAndWorks` — đạt 2026-12-04; sau khi sửa `fix/db-locked-on-reopen` đạt 10/10 lần liên tiếp 2026-12-05, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `lockDuringAWriteWaitsForItAndTheNextUnlockWorks` (SPEC 6.6: bước đóng chờ transaction ghi đang chạy; tái hiện chắc chắn lỗi `database is locked`): fail trước khi sửa, đạt 10/10 lần liên tiếp sau khi sửa, 2026-12-05, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `aWriteThatOutlivesTheLockDoesNotHoldTheLockBack` (chờ có giới hạn: khoá vẫn đóng CSDL và xoá DEK) — đạt 2026-12-05, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `aTrashPurgeThatCannotRunDoesNotFailTheUnlock` (dọn thùng rác lỗi không làm hỏng mở khoá) — fail trước khi sửa, đạt 2026-12-05, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `everyConnectionWaitsForABusyDatabase` (`PRAGMA busy_timeout` = 5000) — fail trước khi sửa (2500), đạt 2026-12-05, Xiaomi 23078PND5G, Android 16 (API 36).
 - [ ] `fiveThousandEntriesListQuickly`: median of a 50-entry page among 5,000 entries < 100 ms (SPEC 10.4). Record the `PERF` line here: `PERF list page of 50 among 5000: median 287 ms, all [257, 269, 287, 289, 291]` (bản debug, 2026-12-04); `median 189 ms, all [186, 187, 189, 195, 198]` và `median 261 ms, all [253, 256, 261, 263, 287]` (bản debug, 2026-12-05) — **FAIL** trên debug; đo lại trên bản không debuggable ở nhánh `chore/benchmark-build-type`.
 
 Also changed in 2a: `security/ScreenOffInstrumentedTest.screenOffLocksAtOnceAndWipesTheDek` now waits for the lock
@@ -179,9 +184,12 @@ Thiết bị: Xiaomi 23078PND5G, Android 16 (API 36), bản `fullDebug`, nhánh 
   Chẩn đoán trên điện thoại (SQLite 3.54.1, SQLCipher 4.21.0, có `ENABLE_FTS5`; `fts5vocab`): index lưu `nhat`, `ky`,
   `binh`, `thuong` (bỏ dấu đúng) nhưng `đuong` cho "đường": `unicode61 remove_diacritics 2` không đổi `đ` thành `d`.
   **Đã sửa** ở nhánh `fix/fts-diacritics`, phía truy vấn, không đổi schema (SPEC 3.3).
-- [ ] `lockWhileWritingLeavesConsistentData`: `SQLiteDatabaseLockedException: database is locked (code 5)` ở
+- [x] `lockWhileWritingLeavesConsistentData`: `SQLiteDatabaseLockedException: database is locked (code 5)` ở
   `DatabaseHolder.open` (`DatabaseHolder.kt:117`, câu dọn thùng rác lúc mở) khi mở lại sau khi khoá. Đạt ngày 2026-12-04,
-  fail cả 2 lần ngày 2026-12-05. **Lỗi đã biết, sửa ở nhánh `fix/db-locked-on-reopen`.**
+  fail cả 2 lần ngày 2026-12-05. **Đã sửa** ở nhánh `fix/db-locked-on-reopen`: nguyên nhân là CSDL bị đóng khi một
+  transaction ghi còn chạy, kết nối của nó giữ khoá ghi mãi (logcat: "connection pool ... has been closed but there are
+  still 1 connections in use", rồi Room mở lại bằng khoá đã xoá: "hmac check failed"). Bước đóng nay chờ truy vấn
+  đang chạy (tối đa 2 giây), `busy_timeout` 5 giây, dọn thùng rác lỗi không làm hỏng mở khoá (SPEC 6.6).
 - [ ] `fiveThousandEntriesListQuickly`: median 189 ms và 261 ms trên bản debug (ngưỡng 100 ms). Đo lại trên bản không
   debuggable ở nhánh `chore/benchmark-build-type`.
 
