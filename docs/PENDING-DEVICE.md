@@ -241,25 +241,65 @@ Chuẩn bị: chạy app bằng `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jb
 triển), hoặc cài bản portable (mục cuối, cách dùng thật). Dữ liệu nằm ở `%LOCALAPPDATA%\PrivateDiary\`; muốn thử lại từ đầu thì thoát app
 rồi xoá thư mục đó (chỉ khi không có bản nháp thật).
 
+### Lần kiểm thử desktop 2026-12-05
+
+Windows 11, máy SAMUELCRUZ. Ghi nguyên kết quả theo người kiểm và bản đã kiểm; các mục ở trên đã đánh dấu theo đây.
+
+Claude điều khiển máy, bản phát triển (`gradlew run` với `-Dprivatediary.dev.allowCapture=true`, JBR, dữ liệu
+`%LOCALAPPDATA%\PrivateDiary-dev`) — **ĐẠT**:
+- Dòng cảnh báo "BẢN PHÁT TRIỂN — chặn chụp màn hình đang TẮT".
+- Màn hình thiết lập: cảnh báo không có recovery key; chặn mật khẩu < 10 ký tự; chặn mật khẩu dễ đoán (zxcvbn); báo hai
+  mật khẩu không khớp.
+- `Ctrl+N` tạo bài; tiêu đề, nội dung, tag tiếng Việt có dấu; tự lưu; đếm từ; tâm trạng; xem trước Markdown.
+- Ảnh từ Internet trong Markdown không tải, hiện khung thay thế.
+- Thêm ảnh bằng nút (sau bản sửa lỗi "Can't get drawing surface lock", #27); app bị tắt đột ngột thì bản nháp vẫn còn.
+- Nháp → Sẵn sàng; xuất `.pdpkg`: chặn mật khẩu yếu, lưu được với mật khẩu mạnh.
+- Đánh dấu đã gửi: bài sửa sau khi xuất được giữ lại, không bị huỷ.
+- Bật DPAPI phải nhập mật khẩu hiện tại (sai thì báo lỗi); màn hình khoá không tự mở; mở được bằng nút "Mở bằng tài
+  khoản Windows".
+- `Ctrl+L` khoá, không lộ nội dung; sai mật khẩu báo lỗi, đúng thì mở được.
+
+Claude điều khiển máy, bản portable đã cài (0.5.3, JRE Temurin) — **ĐẠT**:
+- Shortcut "Nhật Ký" trong Start Menu, icon riêng trên taskbar (không phải icon Java).
+- Chặn chụp màn hình: cửa sổ không xuất hiện trong ảnh chụp màn hình.
+
+Chủ dự án tự kiểm bằng tay — **ĐẠT**:
+- Tự khoá sau 5 phút không thao tác.
+- Gõ Telex trong app.
+- `Win+L` rồi mở lại: app đã khoá.
+- Thêm ảnh trên bản portable (JRE Temurin).
+
+Lưu ý: số phiên bản `appVersion` vẫn là 0.5.3 cho cả bản build trước và sau bản sửa thêm ảnh, nên "0.5.3" không cho biết
+bản cài có bản sửa hay chưa.
+
 ### Giao diện
 
 - [ ] Thiết lập: cảnh báo "không có recovery key" hiện trên cùng; thanh độ mạnh chạy theo mật khẩu; nút Tạo chỉ bật khi
   mật khẩu ≥ 10 ký tự, đủ mạnh và gõ lại khớp; tên máy mặc định là tên máy tính; ô "Nhớ mật khẩu trên tài khoản Windows
   này" mặc định tắt, bật thì hiện cảnh báo.
+  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): cảnh báo không có recovery key, chặn mật khẩu < 10 ký tự, chặn mật khẩu dễ đoán (zxcvbn), báo hai mật khẩu không khớp. Chưa kiểm: thanh độ mạnh, tên máy mặc định, ô "Nhớ mật khẩu…" mặc định tắt và cảnh báo khi bật.
 - [ ] Gõ mật khẩu tiếng Việt bằng Unikey/EVKey (Telex) ở thiết lập, rồi mở khoá bằng cùng mật khẩu gõ lại: mở được.
+  **2026-12-05, một phần:** chủ dự án (bằng tay): gõ Telex trong app đạt. Chưa ghi nhận riêng việc đặt mật khẩu bằng Telex rồi mở khoá bằng chính mật khẩu đó.
 - [ ] Màn hình chính: 2 cột, danh sách bên trái, soạn thảo bên phải; dark mode theo Windows; chữ tiếng Việt hiển thị đúng.
+  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): tiêu đề, nội dung, tag tiếng Việt có dấu hiển thị đúng. Chưa kiểm: bố cục 2 cột, dark mode theo Windows.
 - [ ] Phím tắt: `Ctrl+N` bài mới, `Ctrl+S` lưu ("Đã lưu"), `Ctrl+B`/`Ctrl+I` bọc phần chọn, `Ctrl+Enter` chuyển
   Nháp ↔ Sẵn sàng, `Ctrl+L` khoá, `F11` toàn màn hình chỉ còn tiêu đề và nội dung, `Esc` thoát.
+  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): `Ctrl+N`, `Ctrl+L`, chuyển Nháp → Sẵn sàng. Chưa kiểm: `Ctrl+S`, `Ctrl+B`/`Ctrl+I`, `Ctrl+Enter` theo chiều Sẵn sàng → Nháp, `F11`, `Esc`.
 - [ ] Tự lưu: gõ, chờ 2 giây, trạng thái thành "Đã lưu"; gõ rồi bấm `Ctrl+L` ngay: mở khoá lại thì chữ vẫn còn.
+  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): tự lưu, đếm từ; app bị tắt đột ngột thì bản nháp vẫn còn. Chưa kiểm: gõ rồi bấm `Ctrl+L` ngay, mở khoá lại thì chữ vẫn còn.
 - [ ] Xem trước Markdown: tiêu đề, đậm, danh sách hiện đúng; `![](https://…)` hiện khung "không tải"; bấm liên kết
   `https://` mở trình duyệt, liên kết `file:` không mở gì.
+  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): xem trước Markdown; ảnh từ Internet không tải, hiện khung thay thế. Chưa kiểm: liên kết `https://` mở trình duyệt, liên kết `file:` không mở gì.
 - [ ] Ảnh: kéo thả 2–3 ảnh chụp bằng điện thoại (ảnh dọc, có GPS) từ Explorer vào khung soạn thảo, và thêm bằng nút
   "Thêm ảnh": ảnh thu nhỏ hiện đúng chiều (không bị xoay ngang). Xuất gói, nhập trên điện thoại (khi có 5d) hoặc kiểm
   bằng test: không còn EXIF/GPS.
+  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): thêm ảnh bằng nút (sau bản sửa "Can't get drawing surface lock"). Chưa kiểm: kéo thả, ảnh dọc có GPS hiện đúng chiều, không còn EXIF/GPS.
 - [ ] Xuất gói: mật khẩu chuyển giao yếu thì nút xuất không bật; chọn nơi lưu (thử ổ USB); "Đánh dấu đã gửi" liệt kê
   đúng bài, ô "Xoá luôn file gói" mặc định bật; sau khi xác nhận, bài biến mất khỏi danh sách và file gói bị xoá.
+  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): mật khẩu yếu bị chặn, lưu `.pdpkg` được với mật khẩu mạnh; "Đánh dấu đã gửi" giữ lại bài sửa sau khi xuất (không huỷ). Chưa kiểm: lưu ra ổ USB, ô "Xoá luôn file gói" mặc định bật, file gói bị xoá sau khi xác nhận.
 - [ ] Cài đặt: đổi tên máy; đổi mật khẩu (mật khẩu cũ sai thì báo sai); bật "Nhớ mật khẩu…" (phải nhập mật khẩu), khoá
   app, bấm "Mở bằng tài khoản Windows": mở được không cần mật khẩu; tắt lại thì nút biến mất.
+  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): bật DPAPI phải nhập mật khẩu hiện tại (sai thì báo lỗi), màn hình khoá không tự mở, mở được bằng "Mở bằng tài khoản Windows". Chưa kiểm: đổi tên máy, đổi mật khẩu, tắt "Nhớ mật khẩu…" thì nút biến mất.
 - [ ] Sai mật khẩu 5 lần ở màn hình khoá: hiện đếm ngược 30 giây, ô mật khẩu bị khoá; hết giờ thì thử lại được.
 - [ ] Cảnh báo OneDrive: trong `cmd`, `set OneDrive=%LOCALAPPDATA%` rồi chạy app từ chính cửa sổ đó: màn hình cảnh báo
   hiện tên thư mục, "Thoát" đóng app, "Tôi hiểu, tiếp tục" đi tiếp; mở lại app thì cảnh báo hiện lại.
@@ -270,11 +310,13 @@ rồi xoá thư mục đó (chỉ khi không có bản nháp thật).
   bản sửa (2026-12-05) nút này hiện hộp thoại lỗi Java "Can't get drawing surface lock" rồi tắt app. Thử thêm nút
   "Xuất gói" (cũng mở hộp chọn file). Không còn hộp thoại lỗi Java nào; nếu có lỗi bất ngờ thì app hiện một dòng báo
   lỗi ở trên cùng và vẫn chạy.
+  **2026-12-05, một phần:** đạt: nút "Thêm ảnh" trên bản phát triển (Claude (bản phát triển)) và trên bản portable JRE Temurin (chủ dự án (bằng tay)); hộp lưu `.pdpkg` mở được trên bản phát triển (Claude (bản phát triển)); không có hộp thoại lỗi Java. Chưa kiểm: kéo thả trên cả hai bản.
 
 ### Chặn chụp màn hình (SPEC 5.5, 9.2)
 
 - [ ] Snipping Tool (`Win+Shift+S`) và `PrtScn`: cửa sổ app ra vùng trống/đen trong ảnh chụp, ở mọi màn hình (thiết
   lập, khoá, chính, hộp thoại xuất gói, date picker, cài đặt).
+  **2026-12-05, một phần:** đạt (Claude (bản portable 0.5.3)): cửa sổ không xuất hiện trong ảnh chụp màn hình. Chưa ghi nhận từng màn hình (thiết lập, khoá, chính, hộp thoại xuất gói, date picker, cài đặt) và `PrtScn`.
 - [ ] Ghi màn hình (Snipping Tool ghi video, Xbox Game Bar `Win+Alt+R`) và chia sẻ màn hình Teams/Zoom/Meet: không thấy
   nội dung app.
 - [ ] Hộp thoại chọn file của Windows (thêm ảnh, chọn nơi lưu gói) chỉ hiện tên file; ghi lại nó có bị che hay không.
@@ -284,14 +326,17 @@ rồi xoá thư mục đó (chỉ khi không có bản nháp thật).
   Chạy lại không có cờ: không có dòng đỏ, ảnh chụp ra vùng trống/đen. Bản portable cài thật thì không bao giờ có dòng đỏ.
   Cả hai lần `gradlew run` dùng `%LOCALAPPDATA%\PrivateDiary-dev` (lần đầu hiện màn hình thiết lập mới); thư mục
   `%LOCALAPPDATA%\PrivateDiary` của bản đã cài không đổi (xem ngày sửa của các file trong đó).
+  **2026-12-05, một phần:** đạt (Claude (bản phát triển), `PrivateDiary-dev`): dòng "BẢN PHÁT TRIỂN — chặn chụp màn hình đang TẮT", ảnh chụp thấy cửa sổ (Claude dùng chính ảnh chụp để điều khiển). Chưa kiểm: chạy không có cờ (không có dòng đỏ, ảnh ra vùng trống), `%LOCALAPPDATA%\PrivateDiary` không đổi.
 
 ### Tự khoá (SPEC 5.5, 9.2)
 
 - [ ] `Win+L` khi đang soạn: mở khoá Windows thì app đang ở màn hình khoá, không còn nội dung; mở khoá app thì chữ vừa
   gõ vẫn còn.
+  **2026-12-05, một phần:** đạt (chủ dự án (bằng tay)): `Win+L` rồi mở lại, app đã khoá. Chưa ghi nhận: chữ vừa gõ còn sau khi mở khoá app.
 - [ ] Start → Sleep (và gập máy nếu laptop dùng Modern Standby): mở lại thì app đã khoá.
 - [ ] Để màn hình tự tắt (Settings → Power → Screen) khi app mở: bật lại thì app đã khoá.
-- [ ] Rảnh 5 phút không chạm phím/chuột: app tự khoá.
+- [x] Rảnh 5 phút không chạm phím/chuột: app tự khoá.
+  — đạt 2026-12-05 (chủ dự án (bằng tay)).
 
 ### Clipboard (SPEC 5.5, 9.2)
 
@@ -319,8 +364,10 @@ App Control bật (2026-12-04): cài vào thư mục tạm, 44 test end-to-end t
   Properties: Target là `…\Programs\NhatKy\<phiên bản>\runtime\bin\javaw.exe` và có đủ 6 cờ `-XX:`
   (`+DisableAttachMechanism`, `-HeapDumpOnOutOfMemoryError`, `+SuppressFatalErrorMessage`, `ErrorFile=NUL`,
   `-CreateCoredumpOnCrash`, `-UsePerfData`).
+  **2026-12-05, một phần:** đạt (Claude (bản portable 0.5.3)): shortcut "Nhật Ký" trong Start Menu, icon riêng trên taskbar (không phải icon Java). Chưa kiểm: Target và 6 cờ `-XX:` trong Properties.
 - [ ] Mở app từ shortcut: tiêu đề cửa sổ "Nhật Ký"; chạy các mục "Giao diện", "Chặn chụp màn hình", "Tự khoá",
   "Clipboard" ở trên **trên bản cài này** (không phải `gradlew run`).
+  **2026-12-05, một phần:** đạt (Claude (bản portable 0.5.3)): chặn chụp màn hình trên bản cài. Các mục "Giao diện", "Tự khoá", "Clipboard" chưa chạy lại trên bản cài (trừ `Win+L`, tự khoá 5 phút, thêm ảnh do chủ dự án thử).
 - [ ] Khi app đang chạy: `D:\dev\jdk-temurin-25\bin\jcmd.exe -l` không liệt kê nó; không có file `hsperfdata_*` mới
   cho tiến trình này trong `%TEMP%`.
 - [ ] Sau khi dùng thử, Event Viewer → Applications and Services Logs → Microsoft → Windows → CodeIntegrity →
