@@ -50,7 +50,19 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // For timing on the phone only (SPEC 10.4): like release (not debuggable, so ART runs it as it runs the app),
+        // but without R8, so the instrumented tests can still reach the app classes they call. Never shipped.
+        // Instrumented tests use it only when asked: -PtestBuildType=benchmark.
+        create("benchmark") {
+            initWith(getByName("release"))
+            isDebuggable = false
+            isMinifyEnabled = false
+            isShrinkResources = false
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
+    testBuildType = providers.gradleProperty("testBuildType").getOrElse("debug")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

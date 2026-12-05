@@ -19,6 +19,10 @@ cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:conne
 cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.security.ScreenOffInstrumentedTest"
 ```
 
+Timing (SPEC 10.4) on a non-debuggable build: add `-PtestBuildType=benchmark` and use the `Benchmark` task, e.g.
+`cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullBenchmarkAndroidTest -PtestBuildType=benchmark -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.DatabaseInstrumentedTest#fiveThousandEntriesListQuickly"`.
+The `benchmark` build type is release without R8, signed with the debug key; it is never shipped.
+
 Reports: `androidApp\build\reports\androidTests\connected\`. The performance line is printed to logcat:
 `adb logcat -d -s System.out | findstr PERF`.
 
@@ -39,7 +43,7 @@ keyfile, so do not run them on a phone that holds a real diary.
 - [x] `textTypedJustBeforeTheLockIsSaved` (autosave flushed by the lock before the database closes) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
 - [ ] `lockWhileWritingLeavesConsistentData` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36); **fail 2/2 lần ngày 2026-12-05**: lỗi đã biết, sửa ở nhánh `fix/db-locked-on-reopen` (xem "Lần chạy 2026-12-05").
 - [x] `lockThenUnlockAtOnceWaitsForTheCleanupAndWorks` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
-- [ ] `fiveThousandEntriesListQuickly`: median of a 50-entry page among 5,000 entries < 100 ms (SPEC 10.4). Record the `PERF` line here: `PERF list page of 50 among 5000: median 287 ms, all [257, 269, 287, 289, 291]` (bản debug, 2026-12-04); `median 189 ms, all [186, 187, 189, 195, 198]` và `median 261 ms, all [253, 256, 261, 263, 287]` (bản debug, 2026-12-05) — **FAIL** trên debug; đo lại trên bản không debuggable ở nhánh `chore/benchmark-build-type`.
+- [ ] `fiveThousandEntriesListQuickly`: median of a 50-entry page among 5,000 entries < 100 ms (SPEC 10.4). Record the `PERF` line here: `PERF list page of 50 among 5000: median 287 ms, all [257, 269, 287, 289, 291]` (bản debug, 2026-12-04); `median 189 ms, all [186, 187, 189, 195, 198]` và `median 261 ms, all [253, 256, 261, 263, 287]` (bản debug, 2026-12-05) — **FAIL** trên debug; đo lại trên bản không debuggable ở nhánh `chore/benchmark-build-type`: `PERF list page of 50 among 5000: median 110 ms, all [108, 108, 110, 119, 134]` (bản `benchmark`, 2026-12-05, Xiaomi 23078PND5G, Android 16) — **vẫn FAIL** (> 100 ms). EXPLAIN QUERY PLAN của `page` và `pageAfter`: `SEARCH entries USING INDEX idx_entries_deleted (is_deleted=?)` rồi `USE TEMP B-TREE FOR ORDER BY`, tức là đọc và sắp xếp cả 5.000 bài cho mỗi trang. Chờ chủ dự án quyết cách sửa.
 
 Also changed in 2a: `security/ScreenOffInstrumentedTest.screenOffLocksAtOnceAndWipesTheDek` now waits for the lock
 cleanup before checking the DEK wipe (it is wiped after save → close).
