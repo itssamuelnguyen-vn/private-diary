@@ -14,5 +14,5 @@
 - KHÔNG ghi bản rõ (plaintext) của nhật ký hoặc ảnh ra đĩa, kể cả file tạm, cache.
 - Mọi hàm mã hoá/giải mã phải có unit test: round-trip, sai khoá, dữ liệu bị sửa, dữ liệu bị cắt cụt.
 - Máy chính là Android 16 (API 36); app phải chạy đầy đủ trên cả Android 16 và 17 (SPEC mục 1.5). Mọi API của Android 17 phải nằm sau if (Build.VERSION.SDK_INT >= 37). Mọi thư viện native phải căn trang 16 KB.
-- Sau mỗi thay đổi: chạy ./gradlew check và sửa đến khi xanh.
+- Trong lúc làm: mỗi commit phải qua `quickCheck` (`cmd.exe /c gradlew.bat quickCheck`: biên dịch, detekt, unit test mọi module, androidApp chỉ fullDebug, không Android Lint). Trước khi push hoặc mở PR: chạy `check` đầy đủ và sửa đến khi xanh. CI (`check`) là kiểm tra bắt buộc cuối cùng.
 - Kết thúc giai đoạn: báo cáo theo mục "Hoàn thành khi" của giai đoạn đó trong SPEC, liệt kê những gì CHƯA làm.
