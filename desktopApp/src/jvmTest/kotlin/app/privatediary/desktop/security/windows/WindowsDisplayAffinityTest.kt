@@ -39,6 +39,17 @@ class WindowsDisplayAffinityTest {
     }
 
     @Test
+    fun `a development run that allows capture leaves the window capturable`() {
+        val frame = onEdt { JFrame("pd-affinity-dev-test").apply { setSize(200, 100) ; addNotify() } }
+        try {
+            assertEquals(Win32.WDA_NONE, onEdt { WindowsDisplayAffinity.protect(frame, allowCapture = true) })
+            assertEquals(Win32.WDA_NONE, onEdt { WindowsDisplayAffinity.current(frame) })
+        } finally {
+            frame.close()
+        }
+    }
+
+    @Test
     fun `the global listener protects windows nobody protected by hand`() {
         val seen = mutableListOf<Int>()
         val installed = onEdt { WindowsDisplayAffinity.installForAllWindows { _, affinity -> seen += affinity } }

@@ -1,0 +1,21 @@
+package app.privatediary.desktop.security
+
+/**
+ * Development only (SPEC 9.2): lets screenshots see the app windows, so the desktop UI can be checked from screenshots
+ * on the test machine. Capture exclusion is lifted only when BOTH system properties are "true":
+ * - [ALLOW_CAPTURE], the developer's opt-in: `gradlew.bat :desktopApp:run -Dprivatediary.dev.allowCapture=true`;
+ * - [DEV_RUN], set by the `:desktopApp:run` task only (desktopApp/build.gradle.kts).
+ * A packaged app has neither: verifyPortableLauncher, verifyMsiJvmOptions and install.ps1 refuse any
+ * `privatediary.dev.*` property in its launcher. While capture is allowed the window shows a warning line.
+ */
+object DevCapture {
+    const val ALLOW_CAPTURE: String = "privatediary.dev.allowCapture"
+    const val DEV_RUN: String = "privatediary.dev.run"
+
+    /** Decided once per process, from the system properties. */
+    val allowed: Boolean by lazy { isAllowed(System::getProperty) }
+
+    /** True only for a development run ([DEV_RUN]) with the opt-in ([ALLOW_CAPTURE]), both exactly "true". */
+    fun isAllowed(property: (String) -> String?): Boolean =
+        property(DEV_RUN) == "true" && property(ALLOW_CAPTURE) == "true"
+}

@@ -106,6 +106,17 @@ afterEvaluate {
     tasks.withType<AbstractJPackageTask>().configureEach { launcherJvmArgs.addAll(packagedJvmArgs) }
 }
 
+// Development run only (SPEC 9.2, DevCapture in the app): `gradlew :desktopApp:run` marks the process as a development
+// run and passes the developer's opt-in that lets screenshots see the windows:
+//   gradlew.bat :desktopApp:run -Dprivatediary.dev.allowCapture=true
+// No other task sets them, and the packaged launchers refuse them ([devPropertyPrefix]).
+tasks.withType<JavaExec>().matching { it.name == "run" }.configureEach {
+    systemProperty("${devPropertyPrefix}run", "true")
+    val allowCapture = providers.systemProperty("${devPropertyPrefix}allowCapture")
+        .orElse(providers.gradleProperty("${devPropertyPrefix}allowCapture"))
+    allowCapture.orNull?.let { systemProperty("${devPropertyPrefix}allowCapture", it) }
+}
+
 /**
  * MSI only (not part of the default build, SPEC 5.6): fails packageMsi if the jpackage launcher config misses any of
  * [packagedJvmArgs]. The default distribution is the portable folder, checked by verifyPortableLauncher.

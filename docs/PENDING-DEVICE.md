@@ -257,6 +257,10 @@ rồi xoá thư mục đó (chỉ khi không có bản nháp thật).
   nội dung app.
 - [ ] Hộp thoại chọn file của Windows (thêm ảnh, chọn nơi lưu gói) chỉ hiện tên file; ghi lại nó có bị che hay không.
 
+- [ ] Bản phát triển cho phép chụp (chỉ để kiểm thử giao diện): `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :desktopApp:run -Dprivatediary.dev.allowCapture=true"`:
+  dòng đỏ "BẢN PHÁT TRIỂN — chặn chụp màn hình đang TẮT" ở trên cùng mọi màn hình, và Snipping Tool chụp thấy cửa sổ.
+  Chạy lại không có cờ: không có dòng đỏ, ảnh chụp ra vùng trống/đen. Bản portable cài thật thì không bao giờ có dòng đỏ.
+
 ### Tự khoá (SPEC 5.5, 9.2)
 
 - [ ] `Win+L` khi đang soạn: mở khoá Windows thì app đang ở màn hình khoá, không còn nội dung; mở khoá app thì chữ vừa

@@ -1,10 +1,22 @@
 package app.privatediary.desktop.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalClipboard
 import app.privatediary.desktop.ui.lock.KeyMissingScreen
 import app.privatediary.desktop.ui.lock.LockScreen
@@ -18,16 +30,41 @@ import app.privatediary.desktop.ui.onboarding.SetupScreen
 
 /**
  * The whole UI inside the window: the theme, the app clipboard ([clipboard]: every copy is sensitive, SPEC 9.2) and
- * the current [Screen] of [controller].
+ * the current [Screen] of [controller]. [devCaptureWarning]: a development run lets screenshots see the window
+ * (DevCapture); a warning line stays above every screen.
  */
 @Composable
-fun AppRoot(controller: AppController, clipboard: SecureClipboard, platform: MainPlatform, onQuit: () -> Unit) {
+fun AppRoot(
+    controller: AppController,
+    clipboard: SecureClipboard,
+    platform: MainPlatform,
+    onQuit: () -> Unit,
+    devCaptureWarning: Boolean = false,
+) {
     val screen by controller.screen.collectAsState()
     DesktopTheme {
         CompositionLocalProvider(LocalClipboard provides clipboard) {
-            ScreenContent(screen, controller, platform, onQuit)
+            Column(Modifier.fillMaxSize()) {
+                if (devCaptureWarning) DevCaptureWarning()
+                Box(Modifier.weight(1f)) { ScreenContent(screen, controller, platform, onQuit) }
+            }
         }
     }
+}
+
+/** SPEC 9.2: development run with capture exclusion off. */
+@Composable
+private fun DevCaptureWarning() {
+    Text(
+        S.DEV_CAPTURE_WARNING.text,
+        color = MaterialTheme.colorScheme.onError,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.error)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .testTag(UiTags.DEV_CAPTURE_WARNING),
+    )
 }
 
 /** Window-level key handler (SPEC 5.2): runs a shortcut of the main screen, whatever has the focus. */

@@ -22,6 +22,7 @@ internal class ComposeApp(
     val desktop: TestDesktop = TestDesktop(),
     var packageTarget: Path? = null,
     var pickedImages: List<Path> = emptyList(),
+    private val devCaptureWarning: Boolean = false,
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
     val controller = AppController(desktop.env, scope, Dispatchers.IO)
@@ -33,7 +34,13 @@ internal class ComposeApp(
         val platform = MainPlatform(pickImages = { pickedImages }, choosePackageTarget = { packageTarget })
         rule.setContent {
             Box(Modifier.fillMaxSize().onPreviewKeyEvent { handleShortcut(controller, it) }) {
-                AppRoot(controller, clipboard, platform, onQuit = { quitCalls++ })
+                AppRoot(
+                    controller,
+                    clipboard,
+                    platform,
+                    onQuit = { quitCalls++ },
+                    devCaptureWarning = devCaptureWarning,
+                )
             }
         }
     }
