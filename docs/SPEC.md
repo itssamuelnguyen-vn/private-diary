@@ -460,6 +460,7 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
 - Xem trước Markdown giống Android (4.5): không tải gì từ mạng (ảnh từ Internet hiện khung "không tải"), liên kết chỉ mở khi bấm và chỉ với http(s).
 - Ảnh: kéo thả từ Explorer hoặc chọn file → đọc vào RAM (tối đa 64 MiB) → Skia (có sẵn trong Compose Desktop, không thêm thư viện) giải mã và đọc hướng EXIF (`Codec.encodedOrigin`) → xoay thẳng → thu nhỏ cạnh dài còn 2560 px → nén lại JPEG chất lượng 85, hoặc WebP nếu ảnh có vùng trong suốt. Bộ mã hoá của Skia không ghi EXIF, XMP, GPS hay colour profile. Giới hạn nguồn: mỗi cạnh ≤ 16384 px, ≤ 100 megapixel. Bản rõ được xoá khỏi mảng ngay khi outbox đã mã hoá xong; ảnh thu nhỏ chỉ nằm trong RAM.
 - Tag gõ tự do (Enter hoặc dấu phẩy để thêm), không trùng (không phân biệt hoa thường); tâm trạng 1–5; yêu thích; ngày chọn bằng date picker.
+- Danh sách outbox (5c, `docs/design/desktop-ui.md` mục 5): mỗi dòng có ngày, tiêu đề, trích đoạn (đầu nội dung đã bỏ ký hiệu Markdown, tối đa 160 ký tự, `DraftExcerpt`), trạng thái, số ảnh, tag và số từ (tiêu đề + nội dung, cách đếm như trình soạn thảo). Các giá trị này tính từ nội dung vốn đã giải mã khi liệt kê, chỉ nằm trong RAM và bị bỏ khi khoá; `toString` của `DraftSummary` không in tiêu đề, trích đoạn hay tag. Định dạng outbox không đổi.
 - Chuỗi giao diện ở `desktopApp/src/jvmMain/resources/i18n/strings_vi.properties` (mặc định) và `strings_en.properties` (`ResourceBundle` của JDK).
 
 ### 5.3 Outbox và vòng đời bản nháp
