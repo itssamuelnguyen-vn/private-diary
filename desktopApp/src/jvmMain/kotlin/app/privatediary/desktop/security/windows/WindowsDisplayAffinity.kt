@@ -1,5 +1,6 @@
 package app.privatediary.desktop.security.windows
 
+import app.privatediary.desktop.security.DevCapture
 import com.sun.jna.Native
 import com.sun.jna.platform.win32.WinDef.HWND
 import com.sun.jna.ptr.IntByReference
@@ -21,12 +22,16 @@ object WindowsDisplayAffinity {
     /**
      * Protects [window] (it must have a native peer: displayable). Returns the affinity now in effect:
      * [Win32.WDA_EXCLUDEFROMCAPTURE], [Win32.WDA_MONITOR], or [Win32.WDA_NONE] when Windows refused both (or not on
-     * Windows).
+     * Windows). [allowCapture] (a development run only, [DevCapture]) leaves the window capturable: [Win32.WDA_NONE].
      */
-    fun protect(window: Window): Int {
+    fun protect(window: Window, allowCapture: Boolean = DevCapture.allowed): Int {
         val hwnd = hwndOf(window) ?: return Win32.WDA_NONE
         val user32 = User32Ext.INSTANCE
         return when {
+            allowCapture -> {
+                user32.SetWindowDisplayAffinity(hwnd, Win32.WDA_NONE)
+                Win32.WDA_NONE
+            }
             user32.SetWindowDisplayAffinity(hwnd, Win32.WDA_EXCLUDEFROMCAPTURE) -> Win32.WDA_EXCLUDEFROMCAPTURE
             user32.SetWindowDisplayAffinity(hwnd, Win32.WDA_MONITOR) -> Win32.WDA_MONITOR
             else -> Win32.WDA_NONE

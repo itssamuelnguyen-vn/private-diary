@@ -18,6 +18,7 @@ object UiTags {
     const val DELETE_CONFIRMATION: String = "delete_confirmation"
     const val DELETE_PACKAGE: String = "delete_package"
     const val DEVICE_NAME: String = "device_name"
+    const val DEV_CAPTURE_WARNING: String = "dev_capture_warning"
     const val DISABLE_WINDOWS_ACCOUNT: String = "disable_windows_account"
     const val DISCARD: String = "discard"
     const val DISCARD_CONFIRM: String = "discard_confirm"

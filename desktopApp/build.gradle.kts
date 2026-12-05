@@ -55,6 +55,13 @@ tasks.named<Test>("jvmTest") {
  * JVM flags of the packaged app only (SPEC 9.2: no crash or memory dump that could hold diary text; no other process
  * attaching to read the heap). `gradlew run` keeps the normal JVM diagnostics for development.
  */
+/**
+ * Prefix of the development-only system properties (e.g. `privatediary.dev.allowCapture`, which lets screenshots see
+ * the windows). Only the `run` task may set them; the launcher of a packaged app never carries one (SPEC 9.2), checked
+ * by [verifyPortableLauncher], [verifyMsiJvmOptions] and install.ps1.
+ */
+val devPropertyPrefix = "privatediary.dev."
+
 val packagedJvmArgs = listOf(
     "-XX:+DisableAttachMechanism", // no jcmd/jstack/agents attaching to read RAM
     "-XX:-HeapDumpOnOutOfMemoryError", // no heap dump file
@@ -99,6 +106,17 @@ afterEvaluate {
     tasks.withType<AbstractJPackageTask>().configureEach { launcherJvmArgs.addAll(packagedJvmArgs) }
 }
 
+// Development run only (SPEC 9.2, DevCapture in the app): `gradlew :desktopApp:run` marks the process as a development
+// run and passes the developer's opt-in that lets screenshots see the windows:
+//   gradlew.bat :desktopApp:run -Dprivatediary.dev.allowCapture=true
+// No other task sets them, and the packaged launchers refuse them ([devPropertyPrefix]).
+tasks.withType<JavaExec>().matching { it.name == "run" }.configureEach {
+    systemProperty("${devPropertyPrefix}run", "true")
+    val allowCapture = providers.systemProperty("${devPropertyPrefix}allowCapture")
+        .orElse(providers.gradleProperty("${devPropertyPrefix}allowCapture"))
+    allowCapture.orNull?.let { systemProperty("${devPropertyPrefix}allowCapture", it) }
+}
+
 /**
  * MSI only (not part of the default build, SPEC 5.6): fails packageMsi if the jpackage launcher config misses any of
  * [packagedJvmArgs]. The default distribution is the portable folder, checked by verifyPortableLauncher.
@@ -118,6 +136,8 @@ val verifyMsiJvmOptions = tasks.register("verifyMsiJvmOptions") {
                 .map { it.removePrefix("java-options=") }
             val missing = packagedJvmArgs.filterNot { it in options }
             if (missing.isNotEmpty()) throw GradleException("${cfg.name} lacks JVM options: $missing")
+            val dev = options.filter { devPropertyPrefix in it }
+            if (dev.isNotEmpty()) throw GradleException("${cfg.name} carries development flags: $dev")
         }
     }
 }
@@ -218,8 +238,9 @@ val assemblePortable = tasks.register<Sync>("assemblePortable") {
 
 /**
  * SPEC 9.2: the launcher of the portable app is the Start Menu shortcut, so this checks what the shortcut will run:
- * the arguments install.ps1 builds (its -PrintArguments mode) hold every flag of [packagedJvmArgs]; the target is the
- * JRE's javaw.exe with a valid Authenticode signature; and no other .exe ships (no unsigned launcher).
+ * the arguments install.ps1 builds (its -PrintArguments mode) hold every flag of [packagedJvmArgs] and no development
+ * flag ([devPropertyPrefix]); the target is the JRE's javaw.exe with a valid Authenticode signature; and no other .exe
+ * ships (no unsigned launcher).
  */
 val verifyPortableLauncher = tasks.register("verifyPortableLauncher") {
     group = "verification"
@@ -234,9 +255,13 @@ val verifyPortableLauncher = tasks.register("verifyPortableLauncher") {
             if (process.waitFor() != 0) throw GradleException("PowerShell failed: $output")
             return output
         }
+        val options = dir.resolve("jvm-options.txt").readText(Charsets.UTF_8)
+        if (devPropertyPrefix in options) throw GradleException("jvm-options.txt carries a development flag: $options")
+        // install.ps1 also refuses them, so a development flag fails here even if the check above missed it.
         val arguments = powershell(
             "& '${dir.resolve("install.ps1")}' -PrintArguments -InstallRoot 'C:\\NhatKyVerify'",
         )
+        if (devPropertyPrefix in arguments) throw GradleException("Shortcut arguments carry a development flag: $arguments")
         val missing = packagedJvmArgs.filterNot { it in arguments }
         if (missing.isNotEmpty()) throw GradleException("Shortcut arguments lack JVM options: $missing")
         if ("app.privatediary.desktop.MainKt" !in arguments) throw GradleException("No main class in: $arguments")

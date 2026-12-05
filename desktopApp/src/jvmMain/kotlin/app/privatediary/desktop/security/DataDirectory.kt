@@ -23,7 +23,9 @@ sealed class DataDirectoryException(message: String, cause: Throwable? = null) :
 }
 
 /**
- * The desktop data directory `%LOCALAPPDATA%\PrivateDiary\` (SPEC 5.5, 9.2), never Roaming, Documents or Desktop.
+ * The desktop data directory `%LOCALAPPDATA%\PrivateDiary\` (SPEC 5.5, 9.2), never Roaming, Documents or Desktop. A
+ * development run ([DevCapture.isDevelopmentRun]) uses `%LOCALAPPDATA%\PrivateDiary-dev\` instead, so it never opens or
+ * changes the installed app's diary.
  *
  * When it lies inside a OneDrive folder (Known Folder Move or a redirected profile), [oneDriveRoot] names that folder
  * and [needsConfirmation] is true: the app must show the warning and go no further until the user confirms. The
@@ -57,16 +59,25 @@ class DataDirectory private constructor(val root: Path, val oneDriveRoot: String
 
     companion object {
         const val APP_DIR_NAME: String = "PrivateDiary"
+
+        /** The data directory of a development run (`gradlew run`), beside the real one. */
+        const val DEV_APP_DIR_NAME: String = "PrivateDiary-dev"
         const val INSTANCE_LOCK_FILE: String = "instance.lock"
 
         /** Environment variables Windows sets to the OneDrive folders of the user. */
         val ONE_DRIVE_VARIABLES: List<String> = listOf("OneDrive", "OneDriveConsumer", "OneDriveCommercial")
 
-        /** Finds the data directory from [env]. Throws [DataDirectoryException.NoLocalAppData]. */
-        fun locate(env: Map<String, String> = System.getenv()): DataDirectory {
+        /**
+         * Finds the data directory from [env]: [APP_DIR_NAME], or [DEV_APP_DIR_NAME] for a [development] run. Throws
+         * [DataDirectoryException.NoLocalAppData].
+         */
+        fun locate(
+            env: Map<String, String> = System.getenv(),
+            development: Boolean = DevCapture.developmentRun,
+        ): DataDirectory {
             val base = env["LOCALAPPDATA"]?.takeIf { it.isNotBlank() }?.let(::pathOrNull)
                 ?.takeIf { it.isAbsolute } ?: throw DataDirectoryException.NoLocalAppData()
-            val root = base.resolve(APP_DIR_NAME).normalize()
+            val root = base.resolve(if (development) DEV_APP_DIR_NAME else APP_DIR_NAME).normalize()
             val oneDrive = ONE_DRIVE_VARIABLES.asSequence()
                 .mapNotNull { env[it]?.takeIf(String::isNotBlank)?.let(::pathOrNull) }
                 .filter { it.isAbsolute }

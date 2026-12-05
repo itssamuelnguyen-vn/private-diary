@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalClipboard
 import app.privatediary.desktop.ui.lock.KeyMissingScreen
@@ -34,7 +35,8 @@ import app.privatediary.desktop.ui.onboarding.SetupScreen
 /**
  * The whole UI inside the window: the theme, the app clipboard ([clipboard]: every copy is sensitive, SPEC 9.2) and
  * the current [Screen] of [controller]. An error reported to [errors] shows as one line above the screen until it is
- * dismissed; the app runs on.
+ * dismissed; the app runs on. [devCaptureWarning]: a development run lets screenshots see the window (DevCapture); a
+ * warning line stays above every screen.
  */
 @Composable
 fun AppRoot(
@@ -43,12 +45,14 @@ fun AppRoot(
     platform: MainPlatform,
     onQuit: () -> Unit,
     errors: UnexpectedErrors? = null,
+    devCaptureWarning: Boolean = false,
 ) {
     val screen by controller.screen.collectAsState()
     DesktopTheme {
         CompositionLocalProvider(LocalClipboard provides clipboard) {
             Column(Modifier.fillMaxSize()) {
                 errors?.let { UnexpectedErrorLine(it) }
+                if (devCaptureWarning) DevCaptureWarning()
                 Box(Modifier.weight(1f)) { ScreenContent(screen, controller, platform, onQuit) }
             }
         }
@@ -70,6 +74,21 @@ private fun UnexpectedErrorLine(errors: UnexpectedErrors) {
             Text(S.CLOSE.text)
         }
     }
+}
+
+/** SPEC 9.2: development run with capture exclusion off. */
+@Composable
+private fun DevCaptureWarning() {
+    Text(
+        S.DEV_CAPTURE_WARNING.text,
+        color = MaterialTheme.colorScheme.onError,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.error)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .testTag(UiTags.DEV_CAPTURE_WARNING),
+    )
 }
 
 /** Window-level key handler (SPEC 5.2): runs a shortcut of the main screen, whatever has the focus. */

@@ -16,6 +16,7 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import app.privatediary.desktop.security.DevCapture
 import app.privatediary.desktop.ui.AppController
 import app.privatediary.desktop.ui.AppRoot
 import app.privatediary.desktop.ui.FileDialogs
@@ -71,7 +72,14 @@ fun main() {
                         choosePackageTarget = { FileDialogs.choosePackageTarget(window) },
                     )
                 }
-                AppRoot(controller, clipboard, platform, onQuit = quit, errors = errors)
+                AppRoot(
+                    controller,
+                    clipboard,
+                    platform,
+                    onQuit = quit,
+                    errors = errors,
+                    devCaptureWarning = DevCapture.allowed,
+                )
             }
         }
     }
