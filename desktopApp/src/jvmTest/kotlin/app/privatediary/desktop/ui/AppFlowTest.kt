@@ -25,6 +25,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.cancel
 import org.junit.Rule
 
 /**
@@ -40,7 +41,11 @@ class AppFlowTest {
     private val pw = randomPasswordText()
 
     @AfterTest
-    fun cleanUp() = app.desktop.close()
+    fun cleanUp() {
+        // A pending autosave must not outlive the test: it would write into the deleted folder during the next one.
+        app.scope.cancel()
+        app.desktop.close()
+    }
 
     private fun setUp() {
         app.start()
@@ -96,6 +101,21 @@ class AppFlowTest {
         assertEquals("Đà Lạt", app.desktop.session.withOutbox { it.list().single().title })
         app.waitFor(UiTags.READY_TOGGLE)
         rule.onNodeWithTag(UiTags.EXPORT).assertIsEnabled()
+    }
+
+    @Test
+    fun `an image picker that fails shows a message in the editor and the app keeps running`() {
+        setUp()
+        rule.onNodeWithTag(UiTags.NEW_DRAFT).performClick()
+        app.waitFor(UiTags.EDITOR)
+        app.pickImagesError = Error("Can't get drawing surface lock")
+        rule.onNodeWithTag(UiTags.ADD_IMAGES).performClick()
+        app.waitFor(UiTags.IMAGE_PROBLEM)
+        rule.onNodeWithTag(UiTags.IMAGE_PROBLEM).assert(hasText(S.IMAGE_PICKER_FAILED.text))
+        assertEquals(0, app.quitCalls)
+        rule.onNodeWithTag(UiTags.BODY).performTextInput("vẫn gõ được")
+        rule.onNodeWithTag(UiTags.BODY).assert(hasText("vẫn gõ được"))
+        app.waitUntil { rule.onAllNodes(hasText(S.SAVED.text)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test

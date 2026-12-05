@@ -241,6 +241,7 @@ private fun AttachmentRow(
             AttachmentProblem.TOO_MANY -> S.IMAGE_TOO_MANY
             AttachmentProblem.READ_FAILED -> S.IMAGE_READ_FAILED
             AttachmentProblem.SAVE_FAILED -> S.SAVE_FAILED
+            AttachmentProblem.PICKER_FAILED -> S.IMAGE_PICKER_FAILED
         }
         ErrorLine(text.text, UiTags.IMAGE_PROBLEM)
     }
