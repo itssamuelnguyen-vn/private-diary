@@ -6,16 +6,23 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-// SPEC 3.2, schema version 1. Column names, types, defaults and index names follow the SPEC exactly. Every table
-// keeps its implicit rowid (no WITHOUT ROWID): entries_fts uses entries.rowid (SPEC 3.3). Two indexes are added on
-// foreign key columns (entry_tags.tag_id, attachments.entry_id) so that ON DELETE CASCADE does not scan the table.
+// SPEC 3.2, schema version 2 (version 1 plus the timeline index). Column names, types, defaults and index names follow
+// the SPEC exactly. Every table keeps its implicit rowid (no WITHOUT ROWID): entries_fts uses entries.rowid (SPEC
+// 3.3). Two indexes are added on foreign key columns (entry_tags.tag_id, attachments.entry_id) so that ON DELETE
+// CASCADE does not scan the table.
 
 @Entity(
     tableName = "entries",
     indices = [
         Index(value = ["entry_date"], name = "idx_entries_date"),
         Index(value = ["updated_at"], name = "idx_entries_updated"),
-        Index(value = ["is_deleted"], name = "idx_entries_deleted"),
+        // Schema 2: the timeline order (SPEC 4.3, 10.4), so a page is read in index order instead of sorting every
+        // entry. It replaces idx_entries_deleted (is_deleted is its first column).
+        Index(
+            value = ["is_deleted", "entry_date", "created_at", "id"],
+            orders = [Index.Order.ASC, Index.Order.DESC, Index.Order.DESC, Index.Order.DESC],
+            name = "idx_entries_timeline",
+        ),
     ],
 )
 data class EntryEntity(

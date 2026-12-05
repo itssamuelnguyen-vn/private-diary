@@ -46,12 +46,7 @@ interface EntryDao {
     suspend fun count(): Int
 
     /** Timeline (SPEC 4.3), newest first; optional filters: favourites only, one tag. Room invalidates it on writes. */
-    @Query(
-        "SELECT ${EntryQueries.SUMMARY_COLUMNS} FROM entries " +
-            "WHERE is_deleted = 0 AND (:favoritesOnly = 0 OR is_favorite = 1) " +
-            "AND (:tagId IS NULL OR id IN (SELECT entry_id FROM entry_tags WHERE tag_id = :tagId)) " +
-            "ORDER BY entry_date DESC, created_at DESC, id DESC",
-    )
+    @Query(EntryQueries.TIMELINE)
     fun timeline(favoritesOnly: Boolean, tagId: String?): PagingSource<Int, EntrySummary>
 
     @Query(
@@ -61,17 +56,10 @@ interface EntryDao {
     suspend fun setFavorite(id: String, favorite: Boolean, now: Long): Int
 
     /** Newest first; keyset paging ([pageAfter]) keeps every page as fast as the first. */
-    @Query(
-        "SELECT ${EntryQueries.SUMMARY_COLUMNS} FROM entries WHERE is_deleted = 0 " +
-            "ORDER BY entry_date DESC, created_at DESC, id DESC LIMIT :limit",
-    )
+    @Query(EntryQueries.PAGE)
     suspend fun page(limit: Int): List<EntrySummary>
 
-    @Query(
-        "SELECT ${EntryQueries.SUMMARY_COLUMNS} FROM entries WHERE is_deleted = 0 AND (entry_date < :date OR " +
-            "(entry_date = :date AND (created_at < :createdAt OR (created_at = :createdAt AND id < :id)))) " +
-            "ORDER BY entry_date DESC, created_at DESC, id DESC LIMIT :limit",
-    )
+    @Query(EntryQueries.PAGE_AFTER)
     suspend fun pageAfter(date: String, createdAt: Long, id: String, limit: Int): List<EntrySummary>
 
 }
@@ -118,6 +106,25 @@ object EntryQueries {
     const val SUMMARY_COLUMNS: String =
         "id, entry_date, created_at, title, substr(body, 1, 200) AS preview, mood, is_favorite, word_count, origin, " +
             "deleted_at"
+
+    /** Newest first: the order of every timeline query, and of the index that serves it. */
+    private const val NEWEST_FIRST = "ORDER BY entry_date DESC, created_at DESC, id DESC"
+
+    /** Timeline (SPEC 4.3) with its optional filters: favourites only, one tag. */
+    const val TIMELINE: String =
+        "SELECT $SUMMARY_COLUMNS FROM entries " +
+            "WHERE is_deleted = 0 AND (:favoritesOnly = 0 OR is_favorite = 1) " +
+            "AND (:tagId IS NULL OR id IN (SELECT entry_id FROM entry_tags WHERE tag_id = :tagId)) " +
+            NEWEST_FIRST
+
+    /** First page, newest first. */
+    const val PAGE: String = "SELECT $SUMMARY_COLUMNS FROM entries WHERE is_deleted = 0 $NEWEST_FIRST LIMIT :limit"
+
+    /** The page after an entry (keyset paging): as fast as the first page. */
+    const val PAGE_AFTER: String =
+        "SELECT $SUMMARY_COLUMNS FROM entries WHERE is_deleted = 0 AND (entry_date < :date OR " +
+            "(entry_date = :date AND (created_at < :createdAt OR (created_at = :createdAt AND id < :id)))) " +
+            "$NEWEST_FIRST LIMIT :limit"
 
     /** Full-text search: the same columns as [SUMMARY_COLUMNS] (checked by EntryQueriesTest; Room cannot check it). */
     const val SEARCH =

@@ -197,6 +197,24 @@ Thiết bị: Xiaomi 23078PND5G, Android 16 (API 36), bản `fullDebug`, nhánh 
 - [ ] `fiveThousandEntriesListQuickly`: median 189 ms và 261 ms trên bản debug (ngưỡng 100 ms). Đo lại trên bản không
   debuggable ở nhánh `chore/benchmark-build-type`.
 
+## Schema 2: timeline index (`fix/timeline-index`, 2026-12-05)
+
+Written and compiled (`quickCheck` compiles the instrumented tests); not yet run: the phone was unplugged. On the JVM
+(Robolectric's SQLite) `DiaryMigrationsTest` passes: Room migrates a version 1 file and validates it, and the plans of
+the timeline queries use `idx_entries_timeline` with no temp B-tree. The phone must confirm it on SQLCipher with FTS5.
+
+- [ ] `data/DiaryMigrationInstrumentedTest` (2 tests): `MigrationTestHelper` builds version 1 (with the FTS5 table and
+  triggers), migrates to 2 and validates; entries and FTS index kept; the app's `DatabaseHolder` then opens the file and
+  "nhat ky", "duong" and the first page still work; the app migrates a version 1 file by itself.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.DiaryMigrationInstrumentedTest"`
+- [ ] `DatabaseInstrumentedTest.timelineQueriesReadTheIndexInOrderAndSortNothing`: EXPLAIN QUERY PLAN of `TIMELINE`,
+  `PAGE`, `PAGE_AFTER` on SQLCipher has no `USE TEMP B-TREE FOR ORDER BY` and uses `idx_entries_timeline` (the plans
+  are printed to logcat: `adb logcat -d -s System.out | findstr PLAN`).
+- [ ] `DatabaseInstrumentedTest.fiveThousandEntriesListQuickly` on the `benchmark` build (command under "How to run"),
+  after the index: must be < 100 ms (was 110 ms before it). Record the `PERF` line here: ______
+- [ ] Once more on a phone that holds a version 1 diary (a debug install from before this change, test data only):
+  install the new APK over it, unlock, the timeline and search work (Room runs the migration on the first unlock).
+
 ## Desktop — cần ngồi trước laptop
 
 Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,

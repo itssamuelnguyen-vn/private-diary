@@ -160,7 +160,7 @@ Claude Code phải kiểm tra phiên bản mới nhất của từng thư viện
 | Độ mạnh mật khẩu | `zxcvbn4j` | `zxcvbn4j` |  |
 | Nền | WorkManager, Paging 3, DataStore (chỉ cài đặt không nhạy cảm) | Không có |  |
 | DI | Koin | Koin |  |
-| Kiểm tra | kotlin.test, Turbine, Robolectric, Compose UI test | kotlin.test, kotlinx-coroutines-test, Compose UI test trên JVM (`org.jetbrains.compose.ui:ui-test-junit4`, cùng phiên bản Compose Multiplatform; kéo theo Truth/Guava, chỉ trong test) | detekt + Android Lint chạy trong `./gradlew check` |
+| Kiểm tra | kotlin.test, Turbine, Robolectric, Compose UI test, `androidx.room:room-testing` (cùng phiên bản Room 2.8.5, chỉ trong test: `MigrationTestHelper` cho test migration) | kotlin.test, kotlinx-coroutines-test, Compose UI test trên JVM (`org.jetbrains.compose.ui:ui-test-junit4`, cùng phiên bản Compose Multiplatform; kéo theo Truth/Guava, chỉ trong test) | detekt + Android Lint chạy trong `./gradlew check` |
 
 Nếu Lazysodium không còn được duy trì hoặc không build được với SDK 37, dùng Google Tink cho AEAD và Argon2id từ Bouncy Castle. Phải hỏi tôi trước khi đổi.
 
@@ -191,6 +191,7 @@ Mọi dữ liệu nhật ký nằm trong một CSDL SQLCipher duy nhất trên �
 - Xoá mềm: bài bị xoá vào Thùng rác 30 ngày, sau đó xoá thật (kèm file ảnh).
 - Nội dung bài là Markdown thuần văn bản.
 - Migration Room viết tay, có test cho từng phiên bản schema. Không dùng `fallbackToDestructiveMigration`.
+  - **Phiên bản schema hiện tại: 2.** 1 → 2 (2026-12-05): thêm `idx_entries_timeline` (`is_deleted ASC, entry_date DESC, created_at DESC, id DESC`, khớp đúng `ORDER BY` của timeline, `page`, `pageAfter`) và bỏ `idx_entries_deleted` (cột duy nhất của nó là cột đầu của index mới, nên index mới làm được mọi việc của nó). Giữ `idx_entries_date` cho các truy vấn lọc theo ngày mà không có `is_deleted`. Lý do: trước đó mỗi trang đọc qua `idx_entries_deleted` rồi sắp xếp cả 5.000 bài trong một B-tree tạm (`USE TEMP B-TREE FOR ORDER BY`), 110 ms trên bản `benchmark` (mục 10.4). Bảng FTS và trigger không đổi. Schema xuất ra `androidApp/schemas/.../1.json` (giữ nguyên) và `2.json`; test: `DiaryMigrationsTest` (JVM) và `DiaryMigrationInstrumentedTest` (điện thoại, `MigrationTestHelper`).
 
 ### 3.2 Schema
 
@@ -214,7 +215,8 @@ CREATE TABLE entries (
 );
 CREATE INDEX idx_entries_date    ON entries(entry_date);
 CREATE INDEX idx_entries_updated ON entries(updated_at);
-CREATE INDEX idx_entries_deleted ON entries(is_deleted);
+-- Schema 2 (2026-12-05) thay idx_entries_deleted bằng index khớp đúng ORDER BY của timeline (mục 10.4):
+CREATE INDEX idx_entries_timeline ON entries(is_deleted ASC, entry_date DESC, created_at DESC, id DESC);
 
 CREATE TABLE tags (
   id     TEXT PRIMARY KEY NOT NULL,
