@@ -43,13 +43,16 @@ fun main() {
     errors.installAsDefault()
     val services = AppServices.start()
     val scope = MainScope()
-    val controller = AppController(services.environment(), scope, Dispatchers.IO)
+    val env = services.environment()
+    val controller = AppController(env, scope, Dispatchers.IO)
     controller.start()
     val icon = loadIcon()
 
     application {
         val windowState = rememberWindowState(width = 1200.dp, height = 800.dp)
         val screen by controller.screen.collectAsState()
+        val themeMode by env.theme.mode.collectAsState()
+        val systemDark by env.theme.system.dark.collectAsState()
         val quit = {
             controller.shutDown()
             services.close()
@@ -62,6 +65,7 @@ fun main() {
                 state = windowState,
                 icon = icon,
                 onCloseRequest = quit,
+                darkTitleBar = themeMode.isDark(systemDark),
                 onPreviewKeyEvent = { handleShortcut(controller, it) },
             ) {
                 (screen as? Screen.Main)?.let { FocusModeFullscreen(it.model, windowState) }

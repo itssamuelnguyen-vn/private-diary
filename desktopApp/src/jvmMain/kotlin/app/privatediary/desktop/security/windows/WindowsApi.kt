@@ -92,4 +92,21 @@ internal object Win32 {
     const val MOVEFILE_WRITE_THROUGH = 0x8
 
     const val CRYPTPROTECT_UI_FORBIDDEN = 0x1
+
+    const val WM_SETTINGCHANGE = 0x001A
+
+    /** DWMWA_USE_IMMERSIVE_DARK_MODE (Windows 10 20H1 and later); 19 before that. */
+    const val DWMWA_USE_IMMERSIVE_DARK_MODE = 20
+    const val DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1 = 19
+}
+
+/** dwmapi: the dark title bar of a window (docs/design/desktop-ui.md section 1). Not mapped by `jna-platform`. */
+@Suppress("FunctionNaming", "FunctionParameterNaming") // Win32 names, bound by JNA through the method name.
+internal interface Dwmapi : StdCallLibrary {
+    /** Returns an HRESULT (0 = S_OK). */
+    fun DwmSetWindowAttribute(hwnd: HWND, dwAttribute: Int, pvAttribute: IntByReference, cbAttribute: Int): Int
+
+    companion object {
+        val INSTANCE: Dwmapi by lazy { Native.load("dwmapi", Dwmapi::class.java, W32APIOptions.DEFAULT_OPTIONS) }
+    }
 }

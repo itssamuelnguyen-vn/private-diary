@@ -10,6 +10,7 @@ import androidx.compose.material3.DatePickerState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.key.KeyEvent
@@ -17,11 +18,13 @@ import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowState
 import app.privatediary.desktop.security.windows.WindowsDisplayAffinity
+import app.privatediary.desktop.security.windows.WindowsTheme
 
 /**
  * Every top-level window of the app (SPEC 5.5, 9.2): the raw `Window` plus capture exclusion
  * (`WDA_EXCLUDEFROMCAPTURE`) applied as soon as the window exists. The global AWT listener installed in `main`
- * covers windows made elsewhere; this applies it again for this window directly.
+ * covers windows made elsewhere; this applies it again for this window directly. The title bar is dark when
+ * [darkTitleBar] (docs/design/desktop-ui.md section 1), and follows it as it changes.
  */
 @Composable
 fun SecureWindow(
@@ -29,6 +32,7 @@ fun SecureWindow(
     state: WindowState,
     icon: Painter?,
     onCloseRequest: () -> Unit,
+    darkTitleBar: Boolean = false,
     onPreviewKeyEvent: (KeyEvent) -> Boolean = { false },
     content: @Composable FrameWindowScope.() -> Unit,
 ) {
@@ -43,6 +47,7 @@ fun SecureWindow(
             WindowsDisplayAffinity.protect(window)
             onDispose { }
         }
+        LaunchedEffect(window, darkTitleBar) { WindowsTheme.setDarkTitleBar(window, darkTitleBar) }
         content()
     }
 }

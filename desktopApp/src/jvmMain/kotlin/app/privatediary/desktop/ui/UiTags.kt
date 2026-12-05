@@ -85,5 +85,7 @@ object UiTags {
 
     fun tag(name: String): String = "tag_$name"
 
+    fun theme(key: String): String = "theme_$key"
+
     fun removeImage(attachmentId: String): String = "remove_image_$attachmentId"
 }

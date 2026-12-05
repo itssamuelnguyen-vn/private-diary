@@ -532,6 +532,7 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
 - Lỗi không mong muốn không bao giờ hiện hộp thoại lỗi Java rồi tắt app: lỗi của cửa sổ (thay `DefaultWindowExceptionHandlerFactory` của Compose, vốn hiện hộp thoại rồi đóng cửa sổ) và của mọi luồng khác (`Thread.setDefaultUncaughtExceptionHandler`) đều về `UnexpectedErrors`, cửa sổ hiện một dòng báo lỗi (chỉ tên loại lỗi, không có message) cho tới khi người dùng đóng, app chạy tiếp. Các thao tác gọi tới nền tảng (hộp chọn ảnh) bắt lỗi ngay tại ranh giới và báo trong màn hình đang dùng.
 - Nội dung copy từ app được đánh dấu để không vào lịch sử clipboard (`Win+V`) và clipboard đám mây, và bị xoá khỏi clipboard sau 60 giây (chi tiết mục 9.2). Mọi lệnh copy/cut của ô nhập và vùng chọn đi qua `LocalClipboard` của app (`SecureClipboard`). Việc xoá chỉ xảy ra nếu số thứ tự clipboard (`GetClipboardSequenceNumber`) chưa đổi, tức là clipboard vẫn giữ đúng bản sao đó; thứ người dùng copy sau đó ở app khác không bao giờ bị xoá.
 - Không ghi log nội dung; file log (nếu có) chỉ chứa mã lỗi và trạng thái.
+- **Giao diện (5c, `docs/design/desktop-ui.md`).** Chủ đề sáng/tối: Theo Windows (mặc định), Sáng, Tối. "Theo Windows" đọc `AppsUseLightTheme` (HKCU) và đọc lại mỗi khi cửa sổ ẩn nhận `WM_SETTINGCHANGE`, nên đổi ngay khi người dùng đổi trong Windows; thanh tiêu đề đổi theo qua `DwmSetWindowAttribute(DWMWA_USE_IMMERSIVE_DARK_MODE)`. Lựa chọn lưu trong `ui_settings.json` ở thư mục dữ liệu, **bản rõ** vì màn hình khoá cần nó trước khi có khoá: đúng hai trường `{"version":1,"theme":"system|light|dark"}`, không gì khác; file thiếu, hỏng, quá 4 KiB, phiên bản hay giá trị lạ đều đọc thành `system`; ghi atomic (`.tmp` → `MoveFileEx`). File này không chứa gì về nhật ký. Font Be Vietnam Pro và Lora đóng gói trong app (mục 9.3), không tải qua mạng.
 
 ### 5.6 Đóng gói
 
@@ -943,6 +944,20 @@ Ghi chú hiện thực (5c): các mục trên đã có code và test trên JVM/W
 - [ ] JDK đóng gói (mục 5.6): Eclipse Temurin **25.0.5.1+2** (release `jdk-25.0.5.1+2`, 2026-11-17, build `25.0.5.1+2-LTS`), Windows x64 zip `OpenJDK25U-jdk_x64_windows_hotspot_25.0.5.1_2.zip`, SHA-256 `849d380ab0a64d9098e7d3a2de28beb73841c3b255c8284f019ccd8748c5eb5b`, khớp ở ba nguồn (API Adoptium, file `.sha256.txt` của release, digest GitHub của asset); `java.exe` và `jpackage.exe` có chữ ký Authenticode hợp lệ của Eclipse Foundation. Không nằm trong `verification-metadata.xml` (không phải dependency Gradle) (T3)
 - [ ] **Cập nhật JRE theo quý:** JRE nằm trong bản phân phối (thư mục `runtime\\` của bản portable, mục 5.6), nên app đã cài giữ nguyên JRE cũ cho tới khi cài bản mới. Mỗi khi Oracle/Adoptium phát hành bản vá bảo mật theo quý (Critical Patch Update, tháng 1, 4, 7, 10), phải: tải bản Temurin 25 mới nhất, kiểm SHA-256 ở cả ba nguồn và chữ ký Authenticode như trên, thay `D:\dev\jdk-temurin-25`, ghi phiên bản chính xác và SHA-256 mới vào mục 5.6 và mục này, tăng `appVersion` trong `desktopApp/build.gradle.kts`, build lại bản portable (`tool/build_portable.ps1`) và cài bằng `install.ps1` (bản mới nằm trong thư mục riêng, shortcut trỏ sang) (T8: lỗ hổng của JVM)
 - [ ] (Giai đoạn 7) Robolectric chạy offline với file `android-all` khai báo qua Gradle để được kiểm tra checksum. Hiện Robolectric tự tải `android-all-instrumented` từ Maven lúc chạy test, ngoài `verification-metadata.xml` (T3)
+- [ ] Font đóng gói trong app desktop (`desktopApp/src/jvmMain/resources/fonts/`, giấy phép SIL OFL 1.1, file giấy phép `OFL-BeVietnamPro.txt` và `OFL-Lora.txt` nằm cạnh font; dùng nguyên file, không cắt bớt hay sửa, vì "Lora" là tên font dành riêng theo OFL). Tải qua HTTPS ngày 2026-12-05; `BundledFontsTest` kiểm SHA-256 dưới đây và kiểm mỗi file có glyph riêng cho "ặ ỡ ự Đ" (T3):
+  - Be Vietnam Pro, repo `github.com/google/fonts` commit `4662aa00aa3cbe69de11428b65ead922c2ab9683`, thư mục `ofl/bevietnampro/` (bản gốc: `github.com/bettergui/BeVietnamPro` commit `804e62d81abb`, theo `upstream_info.md` của thư mục đó):
+    - `BeVietnamPro-Regular.ttf` `cd1ef6e9d7db28ad5cdb88a65ccbe693870e60d340b791f349d248342b4fe4c3`
+    - `BeVietnamPro-Medium.ttf` `b60832bfa0fcd015158112c64d7e3fdad3b0c6287d1823f85a3103636e845268`
+    - `BeVietnamPro-SemiBold.ttf` `bd8e27eb02720b9d91e59e4f10a90878643219f25ce6a8d9a4f06a8a88d3bb71`
+    - `BeVietnamPro-Bold.ttf` `7f738fe5c43c8872807b20e2d30d42163618de8a4daf7f48a939adac32c16847`
+    - `OFL.txt` (lưu thành `OFL-BeVietnamPro.txt`) `6b7f8f73609a25ea78c891e34cf37b06f8a676b7ea986e941e43b009110f2a85`
+  - Lora, repo gốc `github.com/cyrealtype/Lora-Cyrillic` tag `v3.021` (phát hành 2025-10-22), thư mục `fonts/ttf/`:
+    - `Lora-Regular.ttf` `c72a925082ba55885e7b4ead25d34a3c91fa44edda72a16a3a2983fc7fa7cef3`
+    - `Lora-Italic.ttf` `1985f2fa49d675c3d88ca6a0b9161be38f955bec7efb025d2a5b68bc03e471fe`
+    - `Lora-SemiBold.ttf` `a9f5bbcebb6b53d53b6d7d571b2076f3db4931026693397200f69801b6701a81`
+    - `Lora-Bold.ttf` `32baf740eac1bf3f257904a6cf89e4e067ca1566b375bf22f743a26fc88b3791`
+    - `Lora-BoldItalic.ttf` `f448e41ab0bf529ec7bd4f8aef843eb4d33b5608c7ed0a53128ead588e6ea9e5`
+    - `OFL.txt` ở gốc repo cùng tag (lưu thành `OFL-Lora.txt`) `1d9a970809ac804b582a6ce7f0ebc4e7fefcbfd7ff6299cad35ee656a21be716`
 - [ ] Không dùng thư viện ngoài bảng mục 2.2
 - [ ] detekt + Android Lint (nhóm Security) chạy trong `./gradlew check`, không có cảnh báo bị bỏ qua không lý do
 - [ ] Tìm bằng grep toàn repo: không còn `Log.`, `println`, `printStackTrace` ở code nội dung; không còn các mục trong danh sách cấm 6.7

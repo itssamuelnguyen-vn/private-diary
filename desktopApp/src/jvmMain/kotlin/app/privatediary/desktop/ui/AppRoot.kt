@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,6 +30,7 @@ import app.privatediary.desktop.ui.main.MainPlatform
 import app.privatediary.desktop.ui.main.MainScreen
 import app.privatediary.desktop.ui.main.shortcutOf
 import app.privatediary.desktop.ui.onboarding.SetupScreen
+import app.privatediary.desktop.ui.theme.AppTheme
 
 /**
  * The whole UI inside the window: the theme, the app clipboard ([clipboard]: every copy is sensitive, SPEC 9.2) and
@@ -48,7 +48,7 @@ fun AppRoot(
     devCaptureWarning: Boolean = false,
 ) {
     val screen by controller.screen.collectAsState()
-    DesktopTheme {
+    AppTheme(controller.theme) {
         CompositionLocalProvider(LocalClipboard provides clipboard) {
             Column(Modifier.fillMaxSize()) {
                 errors?.let { UnexpectedErrorLine(it) }
@@ -64,12 +64,12 @@ private fun UnexpectedErrorLine(errors: UnexpectedErrors) {
     val last by errors.last.collectAsState()
     val type = last ?: return
     Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 12.dp)
+        Modifier.fillMaxWidth().background(AppTheme.colors.dangerSoft).padding(horizontal = 12.dp)
             .testTag(UiTags.UNEXPECTED_ERROR),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(S.UNEXPECTED_ERROR.format(type), color = MaterialTheme.colorScheme.onErrorContainer)
+        Text(S.UNEXPECTED_ERROR.format(type), color = AppTheme.colors.danger)
         TextButton(onClick = errors::dismiss, modifier = Modifier.testTag(UiTags.UNEXPECTED_ERROR_DISMISS)) {
             Text(S.CLOSE.text)
         }
@@ -81,11 +81,11 @@ private fun UnexpectedErrorLine(errors: UnexpectedErrors) {
 private fun DevCaptureWarning() {
     Text(
         S.DEV_CAPTURE_WARNING.text,
-        color = MaterialTheme.colorScheme.onError,
+        color = AppTheme.colors.onDevBanner,
         fontWeight = FontWeight.Bold,
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.error)
+            .background(AppTheme.colors.devBanner)
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .testTag(UiTags.DEV_CAPTURE_WARNING),
     )

@@ -9,6 +9,8 @@ import app.privatediary.desktop.security.SessionLockedException
 import app.privatediary.desktop.security.VaultException
 import app.privatediary.desktop.security.WindowsAccountKeyException
 import app.privatediary.desktop.ui.ScreenModel
+import app.privatediary.desktop.ui.theme.ThemeController
+import app.privatediary.desktop.ui.theme.ThemeMode
 import app.privatediary.shared.crypto.CryptoException
 import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -43,6 +45,7 @@ class SettingsActions(
     val onChangePassword: (CharSequence, CharSequence) -> Unit,
     val onEnableWindowsAccount: (CharSequence) -> Unit,
     val onDisableWindowsAccount: () -> Unit,
+    val onTheme: (ThemeMode) -> Unit,
     val onClose: () -> Unit,
 )
 
@@ -55,6 +58,7 @@ data class SettingsUiState(
     val deviceName: String = "",
     val windowsAccountAvailable: Boolean = false,
     val windowsAccountEnabled: Boolean = false,
+    val theme: ThemeMode = ThemeMode.SYSTEM,
     val busy: Boolean = false,
     val message: SettingsMessage? = null,
 )
@@ -62,11 +66,13 @@ data class SettingsUiState(
 /**
  * Settings of the unlocked app: device name, change password (old one counted, SPEC 6.5), and "remember on this
  * Windows account" (SPEC 5.1 step 4): turning it on asks for the password (counted), turning it off does not.
- * Passwords stay in the dialog's fields (SPEC 6.6).
+ * Passwords stay in the dialog's fields (SPEC 6.6). The theme (docs/design/desktop-ui.md section 1) applies at once
+ * and is stored in ui_settings.json.
  */
 class SettingsViewModel(
     private val vault: DesktopVault,
     private val session: DesktopSession,
+    private val theme: ThemeController,
     scope: CoroutineScope,
     io: CoroutineDispatcher,
 ) : ScreenModel(scope, io) {
@@ -87,8 +93,22 @@ class SettingsViewModel(
                 deviceName = name,
                 windowsAccountAvailable = vault.windowsAccount.isAvailable,
                 windowsAccountEnabled = enabled,
+                theme = theme.mode.value,
             )
         }
+    }
+
+    /** Light, dark or follow Windows: shown at once, then stored (a failed write keeps it for this run). */
+    fun selectTheme(mode: ThemeMode) {
+        mutableState.update { it.copy(theme = mode, message = null) }
+        background({
+            try {
+                theme.select(mode)
+                null
+            } catch (expected: IOException) {
+                SettingsMessage.Failed
+            }
+        }) { message -> if (message != null) mutableState.update { it.copy(message = message) } }
     }
 
     fun close() {

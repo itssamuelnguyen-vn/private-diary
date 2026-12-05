@@ -48,7 +48,7 @@ class MainViewModel(
     val editor = EditorViewModel(env.session, scope, io, env.zone, env.today, ::refresh)
     val attachments = AttachmentsViewModel(env.session, env.images, editor, scope, io)
     val export = ExportViewModel(env.session, env.exporter, scope, io, { editor.save() }, ::titleOf, ::refresh)
-    val settings = SettingsViewModel(vault, env.session, scope, io)
+    val settings = SettingsViewModel(vault, env.session, env.theme, scope, io)
 
     init {
         refresh()

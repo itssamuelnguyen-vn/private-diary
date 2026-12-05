@@ -7,6 +7,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,6 +23,7 @@ import app.privatediary.desktop.ui.SecureAlertDialog
 import app.privatediary.desktop.ui.UiTags
 import app.privatediary.desktop.ui.Warning
 import app.privatediary.desktop.ui.checkNewPassword
+import app.privatediary.desktop.ui.theme.ThemeMode
 import app.privatediary.desktop.ui.wipe
 
 
@@ -78,6 +80,29 @@ private fun MainPage(state: SettingsUiState, actions: SettingsActions) {
         }
         Warning(S.REMEMBER_ON_WINDOWS_WARNING.text, UiTags.REMEMBER_WARNING)
     }
+    ThemeChoice(state.theme, actions.onTheme)
+}
+
+/** Follow Windows (default), light or dark (docs/design/desktop-ui.md section 1). */
+@Composable
+private fun ThemeChoice(current: ThemeMode, onTheme: (ThemeMode) -> Unit) {
+    Text(S.THEME.text)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        for (mode in ThemeMode.entries) {
+            RadioButton(
+                selected = current == mode,
+                onClick = { onTheme(mode) },
+                modifier = Modifier.testTag(UiTags.theme(mode.key)),
+            )
+            Text(themeLabel(mode))
+        }
+    }
+}
+
+private fun themeLabel(mode: ThemeMode): String = when (mode) {
+    ThemeMode.SYSTEM -> S.THEME_SYSTEM.text
+    ThemeMode.LIGHT -> S.THEME_LIGHT.text
+    ThemeMode.DARK -> S.THEME_DARK.text
 }
 
 @Composable

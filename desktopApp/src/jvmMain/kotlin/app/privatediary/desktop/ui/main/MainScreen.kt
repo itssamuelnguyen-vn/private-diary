@@ -113,6 +113,7 @@ private fun MainDialogs(model: MainViewModel, platform: MainPlatform) {
                 onChangePassword = model.settings::changePassword,
                 onEnableWindowsAccount = model.settings::enableWindowsAccount,
                 onDisableWindowsAccount = model.settings::disableWindowsAccount,
+                onTheme = model.settings::selectTheme,
                 onClose = model.settings::close,
             ),
         )
