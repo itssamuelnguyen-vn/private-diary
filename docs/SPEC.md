@@ -279,7 +279,7 @@ CREATE VIRTUAL TABLE entries_fts USING fts5(
 
 - Bảng `entries` giữ `rowid` ngầm (không khai báo `WITHOUT ROWID`) để FTS dùng làm `content_rowid`.
 - Bảng FTS nằm trong cùng file SQLCipher nên cũng được mã hoá.
-- `remove_diacritics 2` bỏ dấu thanh và dấu mũ (`nhật` → `nhat`) nhưng **không** đổi `đ`/`Đ` thành `d`: `đ` là một chữ cái riêng, không phải `d` cộng dấu, nên index lưu `đường` thành `đuong` (đo trên điện thoại ngày 2026-12-05, SQLite 3.54.1 của SQLCipher 4.21.0). Xử lý ở phía truy vấn, không đổi schema: mỗi từ gõ vào thành một chuỗi FTS5 trong ngoặc kép, các từ nối bằng `AND` tường minh, và mỗi chữ `d`/`đ` trong từ (tối đa 3 chữ đầu) được thử cả hai cách: `duong` → `("duong" OR "đuong")`. Gõ `duong`, `DUONG` hay `đường` đều ra bài có `đường`.
+- `remove_diacritics 2` bỏ dấu thanh và dấu mũ (`nhật` → `nhat`) nhưng **không** đổi `đ`/`Đ` thành `d`: `đ` là một chữ cái riêng, không phải `d` cộng dấu, nên index lưu `đường` thành `đuong` (đo trên điện thoại ngày 2026-12-05, SQLite 3.54.1 của SQLCipher 4.21.0). Xử lý ở phía truy vấn, không đổi schema: mỗi từ gõ vào thành một chuỗi FTS5 trong ngoặc kép, các từ nối bằng `AND` tường minh, và mỗi chữ `d`/`đ` trong từ (tối đa 3 chữ đầu) được thử cả hai cách: `duong` → `("duong" OR "đuong")`. Gõ `duong`, `DUONG` hay `đường` đều ra bài có `đường`. Giới hạn để câu `MATCH` không phình to: tối đa 8 biến thể mỗi từ, chỉ 10 từ đầu được tìm, mỗi từ cắt còn 50 ký tự (theo code point).
 - Room không hỗ trợ FTS5 bằng annotation: tạo bằng SQL thuần trong `RoomDatabase.Callback.onCreate` và trong migration.
 - **Kiểm tra bắt buộc:** chạy `PRAGMA compile_options` với SQLCipher đã đóng gói và xác nhận có `ENABLE_FTS5`. Nếu không có, dùng FTS4 (Room hỗ trợ `@Fts4`) và báo lại cho tôi.
 

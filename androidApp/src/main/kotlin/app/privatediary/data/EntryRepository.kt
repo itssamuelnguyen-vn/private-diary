@@ -153,9 +153,14 @@ class EntryRepository(
          * Each word becomes a quoted FTS5 string, joined by AND (all words must match); quotes inside are dropped.
          * The tokenizer removes diacritics but keeps đ, a letter of its own (SPEC 3.3), so each d or đ of a word (the
          * first [MAX_STROKE_EXPANSIONS]) is tried both ways: "duong" → ("duong" OR "đuong"), which finds "đường".
+         * Only the first [MAX_WORDS] words count, each cut to [MAX_WORD_LENGTH] code points.
          */
         internal fun ftsMatch(text: String): String? {
-            val words = text.split(Regex("\\s+")).map { it.replace("\"", "") }.filter { it.isNotBlank() }
+            val words = text.split(Regex("\\s+"))
+                .map { it.replace("\"", "") }
+                .filter { it.isNotBlank() }
+                .take(MAX_WORDS)
+                .map { it.takeCodePoints(MAX_WORD_LENGTH) }
             if (words.isEmpty()) return null
             // Explicit AND: FTS5 refuses an implicit AND next to a parenthesized OR group.
             return words.joinToString(" AND ") { word ->
@@ -179,7 +184,14 @@ class EntryRepository(
             return variants
         }
 
+        private fun String.takeCodePoints(n: Int): String =
+            if (codePointCount(0, length) <= n) this else substring(0, offsetByCodePoints(0, n))
+
         /** At most 2^3 = 8 strings per word; a Vietnamese syllable has one đ at most. */
         private const val MAX_STROKE_EXPANSIONS = 3
+
+        /** The MATCH string stays bounded: at most 10 words of 50 characters, 80 quoted strings, under 5,000 chars. */
+        private const val MAX_WORDS = 10
+        private const val MAX_WORD_LENGTH = 50
     }
 }

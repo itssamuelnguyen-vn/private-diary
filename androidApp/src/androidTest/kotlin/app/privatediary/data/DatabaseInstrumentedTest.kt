@@ -225,6 +225,8 @@ class DatabaseInstrumentedTest {
         entries.create(title = "a", body = "c++ \"quoted\" OR NOT")
         // Characters that are FTS5 operators must not throw.
         for (q in listOf("\"", "c++", "OR", "NOT", "*", "a AND", "(", "title:x", "")) entries.search(q)
+        // The largest MATCH the app builds (10 words of 50 characters, 8 strings each) is valid FTS5.
+        assertTrue(entries.search(List(20) { "d".repeat(60) }.joinToString(" ")).isEmpty())
     }
 
     // --- Lock (SPEC 6.6, 10.2) ---

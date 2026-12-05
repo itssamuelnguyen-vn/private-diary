@@ -2,7 +2,9 @@ package app.privatediary.data
 
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class FtsMatchTest {
     @Test
@@ -45,5 +47,31 @@ class FtsMatchTest {
             ?.toSet()
         val expected = setOf("dddd", "ddđd", "dđdd", "dđđd", "đddd", "đdđd", "đđdd", "đđđd")
         assertEquals(expected, variants)
+    }
+
+    @Test
+    fun `only the first ten words are searched`() {
+        val match = EntryRepository.ftsMatch((1..12).joinToString(" ") { "w$it" })
+        assertEquals((1..10).joinToString(" AND ") { "\"w$it\"" }, match)
+    }
+
+    @Test
+    fun `a word is cut to its first fifty characters`() {
+        assertEquals("\"" + "a".repeat(50) + "\"", EntryRepository.ftsMatch("a".repeat(60)))
+    }
+
+    @Test
+    fun `a word is cut on whole code points`() {
+        val emoji = "\uD83D\uDE00" // one code point, two UTF-16 chars
+        assertEquals("\"" + "a".repeat(49) + emoji + "\"", EntryRepository.ftsMatch("a".repeat(49) + emoji + emoji))
+    }
+
+    @Test
+    fun `the worst case is ten words of eight strings each`() {
+        val match = assertNotNull(EntryRepository.ftsMatch(List(20) { "d".repeat(60) }.joinToString(" ")))
+        val words = match.split(" AND ")
+        assertEquals(10, words.size)
+        words.forEach { assertEquals(8, it.split(" OR ").size) }
+        assertTrue(match.length < 5_000, "match is ${match.length} chars")
     }
 }
