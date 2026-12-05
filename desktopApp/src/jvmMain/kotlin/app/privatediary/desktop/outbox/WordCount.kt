@@ -1,4 +1,4 @@
-package app.privatediary.desktop.ui.main
+package app.privatediary.desktop.outbox
 
 /**
  * Words of a draft for the counter (SPEC 5.2): runs of letters, digits or combining marks, as the phone counts

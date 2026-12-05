@@ -4,6 +4,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import app.privatediary.desktop.outbox.DraftAttachment
 import app.privatediary.desktop.outbox.DraftContent
 import app.privatediary.desktop.outbox.DraftState
+import app.privatediary.desktop.outbox.wordCount
 import java.time.LocalDate
 
 /** Whether what is on screen is in the outbox yet. */
