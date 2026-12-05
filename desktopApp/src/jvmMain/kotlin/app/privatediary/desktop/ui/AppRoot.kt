@@ -1,10 +1,25 @@
 package app.privatediary.desktop.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalClipboard
 import app.privatediary.desktop.ui.lock.KeyMissingScreen
 import app.privatediary.desktop.ui.lock.LockScreen
@@ -18,14 +33,41 @@ import app.privatediary.desktop.ui.onboarding.SetupScreen
 
 /**
  * The whole UI inside the window: the theme, the app clipboard ([clipboard]: every copy is sensitive, SPEC 9.2) and
- * the current [Screen] of [controller].
+ * the current [Screen] of [controller]. An error reported to [errors] shows as one line above the screen until it is
+ * dismissed; the app runs on.
  */
 @Composable
-fun AppRoot(controller: AppController, clipboard: SecureClipboard, platform: MainPlatform, onQuit: () -> Unit) {
+fun AppRoot(
+    controller: AppController,
+    clipboard: SecureClipboard,
+    platform: MainPlatform,
+    onQuit: () -> Unit,
+    errors: UnexpectedErrors? = null,
+) {
     val screen by controller.screen.collectAsState()
     DesktopTheme {
         CompositionLocalProvider(LocalClipboard provides clipboard) {
-            ScreenContent(screen, controller, platform, onQuit)
+            Column(Modifier.fillMaxSize()) {
+                errors?.let { UnexpectedErrorLine(it) }
+                Box(Modifier.weight(1f)) { ScreenContent(screen, controller, platform, onQuit) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UnexpectedErrorLine(errors: UnexpectedErrors) {
+    val last by errors.last.collectAsState()
+    val type = last ?: return
+    Row(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 12.dp)
+            .testTag(UiTags.UNEXPECTED_ERROR),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(S.UNEXPECTED_ERROR.format(type), color = MaterialTheme.colorScheme.onErrorContainer)
+        TextButton(onClick = errors::dismiss, modifier = Modifier.testTag(UiTags.UNEXPECTED_ERROR_DISMISS)) {
+            Text(S.CLOSE.text)
         }
     }
 }

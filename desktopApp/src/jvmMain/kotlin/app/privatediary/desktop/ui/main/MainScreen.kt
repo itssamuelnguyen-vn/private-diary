@@ -135,7 +135,7 @@ private fun EditorColumn(model: MainViewModel, platform: MainPlatform, state: Ma
                 onChange = model.editor::edit,
                 onToggleReady = model.editor::toggleReady,
                 onDiscard = model::requestDiscard,
-                onAddImages = { model.attachments.add(platform.pickImages()) },
+                onAddImages = { model.attachments.pickAndAdd(platform.pickImages) },
                 onRemoveImage = model.attachments::remove,
             ),
         )

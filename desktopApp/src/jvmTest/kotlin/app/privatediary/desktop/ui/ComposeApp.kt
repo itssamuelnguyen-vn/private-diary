@@ -22,7 +22,11 @@ internal class ComposeApp(
     val desktop: TestDesktop = TestDesktop(),
     var packageTarget: Path? = null,
     var pickedImages: List<Path> = emptyList(),
+    private val errors: UnexpectedErrors = UnexpectedErrors(),
 ) {
+    /** When set, the image picker throws it, as the native dialog did ("Can't get drawing surface lock"). */
+    var pickImagesError: Throwable? = null
+
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
     val controller = AppController(desktop.env, scope, Dispatchers.IO)
     var quitCalls = 0
@@ -30,10 +34,13 @@ internal class ComposeApp(
     fun start() {
         controller.start()
         val clipboard = SecureClipboard(desktop.clipboard, Dispatchers.IO)
-        val platform = MainPlatform(pickImages = { pickedImages }, choosePackageTarget = { packageTarget })
+        val platform = MainPlatform(
+            pickImages = { pickImagesError?.let { throw it } ?: pickedImages },
+            choosePackageTarget = { packageTarget },
+        )
         rule.setContent {
             Box(Modifier.fillMaxSize().onPreviewKeyEvent { handleShortcut(controller, it) }) {
-                AppRoot(controller, clipboard, platform, onQuit = { quitCalls++ })
+                AppRoot(controller, clipboard, platform, onQuit = { quitCalls++ }, errors = errors)
             }
         }
     }

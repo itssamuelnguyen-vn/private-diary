@@ -265,6 +265,12 @@ rồi xoá thư mục đó (chỉ khi không có bản nháp thật).
   hiện tên thư mục, "Thoát" đóng app, "Tôi hiểu, tiếp tục" đi tiếp; mở lại app thì cảnh báo hiện lại.
 - [ ] Mở app lần thứ hai khi app đang chạy: cửa sổ thứ hai báo "đang chạy ở một cửa sổ khác".
 
+- [ ] Thêm ảnh bằng nút và bằng kéo thả, trên cả bản phát triển (`gradlew run`, JBR) và bản portable (JRE Temurin): nút
+  "Thêm ảnh" mở hộp chọn file của Windows, chọn 2–3 ảnh thì ảnh thu nhỏ hiện ra; kéo thả từ Explorer cũng vậy. Trước
+  bản sửa (2026-12-05) nút này hiện hộp thoại lỗi Java "Can't get drawing surface lock" rồi tắt app. Thử thêm nút
+  "Xuất gói" (cũng mở hộp chọn file). Không còn hộp thoại lỗi Java nào; nếu có lỗi bất ngờ thì app hiện một dòng báo
+  lỗi ở trên cùng và vẫn chạy.
+
 ### Chặn chụp màn hình (SPEC 5.5, 9.2)
 
 - [ ] Snipping Tool (`Win+Shift+S`) và `PrtScn`: cửa sổ app ra vùng trống/đen trong ảnh chụp, ở mọi màn hình (thiết
