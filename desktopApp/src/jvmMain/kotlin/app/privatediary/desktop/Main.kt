@@ -29,6 +29,11 @@ import app.privatediary.desktop.ui.main.MainViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import java.awt.Dimension
+
+/** Smallest window (docs/design/desktop-ui.md section 5); AWT sizes are in scaled units, like dp. */
+private const val MIN_WIDTH_DP = 960
+private const val MIN_HEIGHT_DP = 600
 
 /** Starts the desktop app (SPEC 5): platform services first ([AppServices]), then the screens of [AppController]. */
 @OptIn(ExperimentalComposeUiApi::class) // LocalWindowExceptionHandlerFactory
@@ -63,6 +68,7 @@ fun main() {
                 darkTitleBar = themeMode.isDark(systemDark),
                 onPreviewKeyEvent = { handleShortcut(controller, it) },
             ) {
+                LaunchedEffect(window) { window.minimumSize = Dimension(MIN_WIDTH_DP, MIN_HEIGHT_DP) }
                 (screen as? Screen.Main)?.let { FocusModeFullscreen(it.model, windowState) }
                 val clipboard = remember { SecureClipboard(services.clipboard, Dispatchers.IO) }
                 val platform = remember {

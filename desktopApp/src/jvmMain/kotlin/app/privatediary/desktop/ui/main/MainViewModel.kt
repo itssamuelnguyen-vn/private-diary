@@ -20,6 +20,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** The two lists of the navigation column (docs/design/desktop-ui.md section 5). */
+enum class OutboxFilter { ALL, READY }
+
 /** The outbox column and what is selected (SPEC 5.2, 5.3). */
 data class MainUiState(
     val drafts: List<DraftSummary> = emptyList(),
@@ -29,8 +32,15 @@ data class MainUiState(
     val focusMode: Boolean = false,
     val confirmDiscard: Boolean = false,
 ) {
-    val readyCount: Int get() = drafts.count { it.state == DraftState.READY && !it.damaged }
+    val readyCount: Int get() = drafts.count { it.isReady() }
 }
+
+/** A Ready draft that can be exported (not damaged). */
+fun DraftSummary.isReady(): Boolean = state == DraftState.READY && !damaged
+
+/** The drafts the list shows for [filter]. */
+fun List<DraftSummary>.shownFor(filter: OutboxFilter): List<DraftSummary> =
+    if (filter == OutboxFilter.ALL) this else filter { it.isReady() }
 
 /**
  * The main screen (SPEC 5.2): outbox list on the left, editor on the right, export and settings dialogs. Lives from

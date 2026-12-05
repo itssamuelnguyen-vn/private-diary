@@ -65,6 +65,14 @@ sealed interface EditorChange {
     /** Ctrl+I. */
     data object Italic : EditorChange
 
+    /** Format bar (docs/design/desktop-ui.md section 5): a prefix on every selected line, off if all have it. */
+    enum class Line(val prefix: String) : EditorChange {
+        HEADING("## "),
+        BULLETS("- "),
+        TASKS("- [ ] "),
+        QUOTE("> "),
+    }
+
     /** Edit / preview (rendered Markdown). Not a content change. */
     data object TogglePreview : EditorChange
 }
@@ -80,6 +88,7 @@ fun EditorState.apply(change: EditorChange): EditorState = when (change) {
     is EditorChange.RemoveTag -> copy(tags = tags - change.name).dirty()
     EditorChange.Bold -> format("**")
     EditorChange.Italic -> format("*")
+    is EditorChange.Line -> linePrefix(change.prefix)
     EditorChange.TogglePreview -> copy(preview = !preview)
 }
 
@@ -92,6 +101,12 @@ private fun EditorState.addTag(name: String): EditorState {
     val tag = name.trim()
     val known = tags.any { it.equals(tag, ignoreCase = true) }
     return if (tag.isEmpty() || known) this else copy(tags = tags + tag).dirty()
+}
+
+private fun EditorState.linePrefix(prefix: String): EditorState {
+    if (preview) return this
+    val edit = MarkdownFormat.linePrefix(body.text, body.selection, prefix)
+    return copy(body = TextFieldValue(edit.text, edit.selection)).dirty()
 }
 
 private fun EditorState.format(marker: String): EditorState {

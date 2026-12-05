@@ -36,6 +36,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.privatediary.desktop.ui.theme.AppTheme
@@ -147,6 +149,7 @@ fun AppIconButton(
     tint: Color = AppTheme.colors.muted,
     size: Dp = ICON_BUTTON,
     iconSize: Dp = ICON_IN_BUTTON,
+    selected: Boolean? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -166,6 +169,7 @@ fun AppIconButton(
                 onClick = onClick,
             )
             .alpha(if (enabled) 1f else DISABLED_ALPHA)
+            .then(if (selected != null) Modifier.semantics { this.selected = selected } else Modifier)
             .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {

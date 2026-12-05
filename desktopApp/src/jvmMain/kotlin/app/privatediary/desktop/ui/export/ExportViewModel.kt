@@ -67,13 +67,18 @@ class ExportViewModel(
 ) : ScreenModel(scope, io) {
     private val mutableState = MutableStateFlow(ExportUiState())
     private val mutableMarkSent = MutableStateFlow<MarkSentUiState?>(null)
+    private val mutableHasReceipt = MutableStateFlow(false)
     private var receipt: ExportReceipt? = null
+        set(value) {
+            field = value
+            mutableHasReceipt.value = value != null
+        }
 
     val state: StateFlow<ExportUiState> = mutableState.asStateFlow()
     val markSent: StateFlow<MarkSentUiState?> = mutableMarkSent.asStateFlow()
 
     /** Whether there is an export this session that "mark as sent" can use. */
-    val hasReceipt: Boolean get() = receipt != null
+    val hasReceipt: StateFlow<Boolean> = mutableHasReceipt.asStateFlow()
 
     fun open(readyCount: Int) {
         mutableState.value = ExportUiState(open = true, readyCount = readyCount)

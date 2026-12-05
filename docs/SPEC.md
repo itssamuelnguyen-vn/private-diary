@@ -448,7 +448,7 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
 
 ### 5.2 Giao diện và trình soạn thảo
 
-- Bố cục 2 cột: trái là danh sách outbox, phải là trình soạn thảo.
+- Bố cục (5c, `docs/design/desktop-ui.md` mục 5): ba cột, thanh điều hướng (thu thành dải icon 64 dp khi cửa sổ hẹp hơn 1100 dp), danh sách outbox (lọc Tất cả / Sẵn sàng gửi, nhóm theo tháng của ngày viết, mới nhất trước) và trình soạn thảo. Cửa sổ nhỏ nhất 960×600 dp.
 - Trình soạn thảo có đủ trường như mục 4.4: tiêu đề, Markdown, ngày, tâm trạng, tag (nhập tự do; điện thoại tự ghép với tag có sẵn theo tên, không phân biệt hoa thường), ảnh (kéo thả hoặc chọn file; xử lý xoay, thu nhỏ, bỏ EXIF như Android).
 - Phím tắt: `Ctrl+N` bài mới, `Ctrl+S` lưu, `Ctrl+B/I` đậm/nghiêng, `Ctrl+Enter` đánh dấu Sẵn sàng gửi, `Ctrl+L` khoá app, `F11` chế độ tập trung toàn màn hình.
 - Tự lưu (đã mã hoá) 2 giây sau lần gõ cuối và khi khoá app.

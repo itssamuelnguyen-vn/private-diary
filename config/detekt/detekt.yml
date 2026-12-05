@@ -33,6 +33,13 @@ style:
         reason: 'Add a secure wrapper in desktop ui/SecureUi.kt: capture exclusion for every window (SPEC 9.2).'
       - value: 'androidx.compose.ui.window.singleWindowApplication'
         reason: 'Use application + SecureWindow (desktop ui/SecureUi.kt) (SPEC 5.5, 9.2).'
+      # Menus and tooltips are popups too (CONVENTION 3.4). Use SecureDropdownMenu / SecureTooltip (desktop ui/SecureUi.kt).
+      - value: 'androidx.compose.material3.DropdownMenu'
+        reason: 'Use SecureDropdownMenu (desktop ui/SecureUi.kt): popups stay in the protected window (SPEC 9.2).'
+      - value: 'androidx.compose.foundation.TooltipArea'
+        reason: 'Use SecureTooltip (desktop ui/SecureUi.kt): popups stay in the protected window (SPEC 9.2).'
+      - value: 'androidx.compose.material3.TooltipBox'
+        reason: 'Use SecureTooltip (desktop ui/SecureUi.kt): popups stay in the protected window (SPEC 9.2).'
 
 naming:
   FunctionNaming:

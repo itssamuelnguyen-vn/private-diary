@@ -13,7 +13,8 @@ import org.jetbrains.skia.Surface
 
 /** Small previews of a draft's images, decoded in RAM only (no disk cache, SPEC 9.2). */
 object Thumbnails {
-    const val SIDE_PX: Int = 160
+    /** Long side of a thumbnail: twice the 168 dp tile, so it stays sharp on a 200 % display. */
+    const val SIDE_PX: Int = 336
 
     /** A thumbnail of the (already normalized) image [bytes], or null if it cannot be decoded. Wipes [bytes]. */
     fun make(bytes: ByteArray): ImageBitmap? = try {
