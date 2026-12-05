@@ -36,6 +36,21 @@ class DevCaptureTest {
     }
 
     @Test
+    fun `the packaged app, with neither property, is not a development run`() {
+        assertFalse(DevCapture.isDevelopmentRun(emptyMap<String, String>()::get))
+    }
+
+    @Test
+    fun `every gradlew run is a development run`() {
+        assertTrue(DevCapture.isDevelopmentRun(mapOf(DevCapture.DEV_RUN to "true")::get))
+    }
+
+    @Test
+    fun `the capture opt-in alone also means development, so it never touches the real diary`() {
+        assertTrue(DevCapture.isDevelopmentRun(mapOf(DevCapture.ALLOW_CAPTURE to "true")::get))
+    }
+
+    @Test
     fun `both properties carry the prefix the packaged launcher refuses`() {
         assertTrue(DevCapture.ALLOW_CAPTURE.startsWith("privatediary.dev."))
         assertTrue(DevCapture.DEV_RUN.startsWith("privatediary.dev."))

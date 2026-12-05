@@ -7,6 +7,9 @@ package app.privatediary.desktop.security
  * - [DEV_RUN], set by the `:desktopApp:run` task only (desktopApp/build.gradle.kts).
  * A packaged app has neither: verifyPortableLauncher, verifyMsiJvmOptions and install.ps1 refuse any
  * `privatediary.dev.*` property in its launcher. While capture is allowed the window shows a warning line.
+ *
+ * Any development run ([isDevelopmentRun]) also keeps its own data directory, `%LOCALAPPDATA%\PrivateDiary-dev`
+ * ([DataDirectory.locate]), so it never opens or changes the installed app's diary.
  */
 object DevCapture {
     const val ALLOW_CAPTURE: String = "privatediary.dev.allowCapture"
@@ -14,6 +17,16 @@ object DevCapture {
 
     /** Decided once per process, from the system properties. */
     val allowed: Boolean by lazy { isAllowed(System::getProperty) }
+
+    /** Decided once per process: this is a development run ([isDevelopmentRun]). */
+    val developmentRun: Boolean by lazy { isDevelopmentRun(System::getProperty) }
+
+    /**
+     * A `gradlew run` development run ([DEV_RUN]), or any process given the capture opt-in ([ALLOW_CAPTURE]): either
+     * one exactly "true". The packaged app has neither.
+     */
+    fun isDevelopmentRun(property: (String) -> String?): Boolean =
+        property(DEV_RUN) == "true" || property(ALLOW_CAPTURE) == "true"
 
     /** True only for a development run ([DEV_RUN]) with the opt-in ([ALLOW_CAPTURE]), both exactly "true". */
     fun isAllowed(property: (String) -> String?): Boolean =

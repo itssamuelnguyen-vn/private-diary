@@ -31,7 +31,7 @@ class DataDirectoryTest {
         temp.deleteRecursively()
     }
 
-    private fun locate(vararg env: Pair<String, String>) = DataDirectory.locate(mapOf(*env))
+    private fun locate(vararg env: Pair<String, String>) = DataDirectory.locate(mapOf(*env), development = false)
 
     @Test
     fun `the data directory is PrivateDiary under LOCALAPPDATA`() {
@@ -39,6 +39,21 @@ class DataDirectoryTest {
         assertEquals(Path.of("""C:\Users\An\AppData\Local\PrivateDiary"""), dir.root)
         assertFalse(dir.needsConfirmation)
         assertNull(dir.oneDriveRoot)
+    }
+
+    @Test
+    fun `the packaged app keeps PrivateDiary and a development run gets PrivateDiary-dev beside it`() {
+        val local = Path.of(System.getProperty("java.io.tmpdir")).resolve("pd-dirs").toAbsolutePath()
+        val env = mapOf("LOCALAPPDATA" to local.toString())
+        assertEquals(local.resolve("PrivateDiary"), DataDirectory.locate(env, development = false).root)
+        assertEquals(local.resolve("PrivateDiary-dev"), DataDirectory.locate(env, development = true).root)
+    }
+
+    @Test
+    fun `a development data directory inside OneDrive needs confirmation too`() {
+        val oneDrive = Path.of(System.getProperty("java.io.tmpdir")).resolve("pd-onedrive").toAbsolutePath()
+        val env = mapOf("LOCALAPPDATA" to oneDrive.resolve("Local").toString(), "OneDrive" to oneDrive.toString())
+        assertTrue(DataDirectory.locate(env, development = true).needsConfirmation)
     }
 
     @Test
