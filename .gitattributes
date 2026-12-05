@@ -1,0 +1,6 @@
+# LF everywhere, whatever the core.autocrlf of the git that checks out (WSL or Windows).
+* text=auto eol=lf
+
+# Windows batch files need CRLF; the Unix wrapper needs LF.
+*.bat text eol=crlf
+gradlew text eol=lf
