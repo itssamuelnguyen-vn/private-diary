@@ -21,7 +21,8 @@ import kotlinx.coroutines.cancel
 import org.junit.Rule
 
 /**
- * Lock screen (SPEC 4.2, 6.6; owner's check 2026-12-05): the lockout shows right after the 5th wrong password.
+ * Lock screen and password fields (SPEC 4.2, 6.6; owner's checks 2026-12-05): the lockout shows right after the 5th
+ * wrong password, and no password field ever undoes or redoes, whoever deleted the text.
  */
 @OptIn(ExperimentalTestApi::class)
 class LockUxTest {
@@ -56,6 +57,27 @@ class LockUxTest {
         withKeyDown(Key.CtrlLeft) { if (shift) withKeyDown(Key.ShiftLeft) { pressKey(key) } else pressKey(key) }
     }
 
+    /** Deletes everything in the field the way a user does: select all, then Backspace. */
+    private fun SemanticsNodeInteraction.deleteAll() {
+        ctrl(Key.A)
+        performKeyInput { pressKey(Key.Backspace) }
+    }
+
+    private fun assertUndoRedoDoNothing(tag: String) {
+        val field = rule.onNodeWithTag(tag)
+        field.performTextInput("bị-xoá-bởi-người-dùng")
+        field.deleteAll()
+        assertEquals("", field.editableText())
+        field.ctrl(Key.Z)
+        assertEquals("", field.editableText(), "Ctrl+Z brought back deleted text in $tag")
+        field.ctrl(Key.Y)
+        field.ctrl(Key.Z, shift = true)
+        assertEquals("", field.editableText(), "redo brought back deleted text in $tag")
+        field.performTextInput("giữ-nguyên")
+        field.ctrl(Key.Z)
+        assertEquals("giữ-nguyên", field.editableText(), "Ctrl+Z undid typing in $tag")
+    }
+
     @Test
     fun `the fifth wrong password shows the countdown at once and disables the field and the button`() {
         setUpAndLock()
@@ -71,4 +93,17 @@ class LockUxTest {
         rule.onNodeWithTag(UiTags.UNLOCK).assertIsNotEnabled()
     }
 
+    @Test
+    fun `undo and redo never bring back what the user deleted from a new password field`() {
+        app.start()
+        app.waitFor(UiTags.SETUP_SCREEN)
+        assertUndoRedoDoNothing(UiTags.NEW_PASSWORD)
+        assertUndoRedoDoNothing(UiTags.CONFIRM_PASSWORD)
+    }
+
+    @Test
+    fun `undo and redo never bring back what the user deleted from the lock screen field`() {
+        setUpAndLock()
+        assertUndoRedoDoNothing(UiTags.PASSWORD)
+    }
 }
