@@ -1,0 +1,98 @@
+﻿# Cài hoặc cập nhật Nhật Ký trên máy tính (SPEC 5.6). Chạy từ thư mục đã giải nén:
+#   powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
+# Không cần quyền admin, không có file thực thi chưa ký số: shortcut chạy javaw.exe (có chữ ký của Eclipse Foundation)
+# của JRE đi kèm. Mỗi phiên bản nằm trong thư mục riêng <InstallRoot>\<phiên bản>; shortcut "Nhật Ký" trong Start Menu
+# trỏ sang bản vừa cài; chỉ giữ thêm bản liền trước để quay lại khi cần.
+# KHÔNG BAO GIỜ đụng vào thư mục dữ liệu %LOCALAPPDATA%\PrivateDiary (bản nháp đã mã hoá).
+param(
+    [string]$InstallRoot = (Join-Path $env:LOCALAPPDATA 'Programs\NhatKy'),
+    [string]$ShortcutDir = [Environment]::GetFolderPath('Programs'),
+    # Chỉ in tham số dòng lệnh của shortcut rồi thoát (dùng cho task Gradle verifyPortableLauncher).
+    [switch]$PrintArguments
+)
+$ErrorActionPreference = 'Stop'
+
+$source = $PSScriptRoot
+$version = (Get-Content -LiteralPath (Join-Path $source 'version.txt') -Raw).Trim()
+$dataDir = Join-Path $env:LOCALAPPDATA 'PrivateDiary'
+$shortcutName = 'Nhật Ký.lnk'
+
+function Assert-NotDataDirectory([string]$path) {
+    $full = [IO.Path]::GetFullPath($path).TrimEnd('\')
+    $data = [IO.Path]::GetFullPath($dataDir).TrimEnd('\')
+    if ($full -ieq $data -or $full.StartsWith($data + '\', [StringComparison]::OrdinalIgnoreCase) -or
+        $data.StartsWith($full + '\', [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Thư mục cài đặt không được chứa hoặc nằm trong thư mục dữ liệu $dataDir"
+    }
+}
+
+# Tham số của shortcut: các cờ JVM trong jvm-options.txt ($APPDIR = thư mục app của bản này), classpath, lớp main.
+function Get-LauncherArguments([string]$versionDir) {
+    $appDir = Join-Path $versionDir 'app'
+    $options = Get-Content -LiteralPath (Join-Path $source 'jvm-options.txt') |
+        Where-Object { $_.Trim() -ne '' -and -not $_.StartsWith('#') } |
+        ForEach-Object { $_.Replace('$APPDIR', $appDir) } |
+        ForEach-Object { if ($_.Contains(' ')) { '"' + $_ + '"' } else { $_ } }
+    $classpath = '"' + (Join-Path $appDir '*') + '"'
+    (@($options) + @('-cp', $classpath, 'app.privatediary.desktop.MainKt')) -join ' '
+}
+
+Assert-NotDataDirectory $InstallRoot
+$target = Join-Path $InstallRoot $version
+$arguments = Get-LauncherArguments $target
+if ($PrintArguments) {
+    Write-Output $arguments
+    return
+}
+
+$running = Get-CimInstance Win32_Process -Filter "Name='javaw.exe'" |
+    Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($InstallRoot, [StringComparison]::OrdinalIgnoreCase) }
+if ($running) { throw 'Nhật Ký đang chạy. Đóng app rồi chạy lại lệnh cài.' }
+
+# Chép vào thư mục tạm rồi đổi tên: không bao giờ để lại một phiên bản cài dở.
+New-Item -ItemType Directory -Force -Path $InstallRoot | Out-Null
+$staging = "$target.partial"
+if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
+New-Item -ItemType Directory -Path $staging | Out-Null
+foreach ($item in 'runtime', 'app', 'NhatKy.ico', 'jvm-options.txt', 'version.txt', 'uninstall.ps1') {
+    Copy-Item -LiteralPath (Join-Path $source $item) -Destination $staging -Recurse
+}
+if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
+Rename-Item -LiteralPath $staging -NewName $version
+
+$javaw = Join-Path $target 'runtime\bin\javaw.exe'
+$signature = Get-AuthenticodeSignature -LiteralPath $javaw
+if ($signature.Status -ne 'Valid') { throw "javaw.exe không có chữ ký hợp lệ: $($signature.Status)" }
+
+New-Item -ItemType Directory -Force -Path $ShortcutDir | Out-Null
+$lnk = Join-Path $ShortcutDir $shortcutName
+# WScript.Shell saves through the ANSI code page ("ậ" would become "?"): write an ASCII name, check it, then rename.
+$asciiLnk = Join-Path $ShortcutDir ("NhatKy-" + [guid]::NewGuid().ToString('N') + '.lnk')
+$shell = New-Object -ComObject WScript.Shell
+$shortcut = $shell.CreateShortcut($asciiLnk)
+$shortcut.TargetPath = $javaw
+$shortcut.Arguments = $arguments
+$shortcut.WorkingDirectory = $target
+$shortcut.IconLocation = (Join-Path $target 'NhatKy.ico') + ',0'
+$shortcut.Description = 'Nhật Ký'
+$shortcut.Save()
+
+# Đọc lại shortcut: đủ mọi cờ JVM (SPEC 9.2), đúng javaw.exe và icon của app.
+$check = $shell.CreateShortcut($asciiLnk)
+$required = Get-Content -LiteralPath (Join-Path $source 'jvm-options.txt') | Where-Object { $_.StartsWith('-XX:') }
+$missing = $required | Where-Object { -not $check.Arguments.Contains($_) }
+if ($missing -or $check.TargetPath -ne $javaw -or -not $check.IconLocation.StartsWith((Join-Path $target 'NhatKy.ico'))) {
+    Remove-Item -LiteralPath $asciiLnk -Force
+    throw "Shortcut sai: thiếu $($missing -join ', ')"
+}
+Move-Item -LiteralPath $asciiLnk -Destination $lnk -Force
+
+# Chỉ giữ bản vừa cài và bản liền trước.
+Get-ChildItem -LiteralPath $InstallRoot -Directory |
+    Where-Object { $_.Name -ne $version -and -not $_.Name.EndsWith('.partial') } |
+    Sort-Object { try { [version]$_.Name } catch { [version]'0.0' } } -Descending |
+    Select-Object -Skip 1 |
+    ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
+
+Write-Host "Đã cài Nhật Ký $version vào $target"
+Write-Host "Shortcut: $lnk"

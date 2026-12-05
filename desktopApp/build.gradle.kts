@@ -1,4 +1,7 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -19,9 +22,19 @@ kotlin {
             implementation(libs.kotlinx.coroutines.swing)
             // desktop_keyfile.json and the outbox index/draft JSON (SPEC 2.2: kotlinx.serialization on both apps).
             implementation(libs.kotlinx.serialization.json)
+            // Phase 5c (SPEC 2.2): UI, Markdown preview, password strength, Windows integration through JNA.
+            implementation(libs.compose.mp.material3)
+            implementation(libs.markdown.renderer)
+            implementation(libs.markdown.renderer.m3)
+            implementation(libs.zxcvbn)
+            implementation(libs.jna)
+            implementation(libs.jnaPlatform)
         }
         jvmTest.dependencies {
             implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.compose.mp.ui.test.junit4)
+            implementation(libs.junit)
         }
     }
 }
@@ -34,17 +47,252 @@ tasks.named<Test>("jvmTest") {
     }
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Packaging (SPEC 5.6, 9.2, 9.3)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * JVM flags of the packaged app only (SPEC 9.2: no crash or memory dump that could hold diary text; no other process
+ * attaching to read the heap). `gradlew run` keeps the normal JVM diagnostics for development.
+ */
+val packagedJvmArgs = listOf(
+    "-XX:+DisableAttachMechanism", // no jcmd/jstack/agents attaching to read RAM
+    "-XX:-HeapDumpOnOutOfMemoryError", // no heap dump file
+    "-XX:+SuppressFatalErrorMessage", // a crash aborts at once: no hs_err file
+    "-XX:ErrorFile=NUL", // and should one be written, it goes nowhere
+    "-XX:-CreateCoredumpOnCrash", // no core dump / minidump
+    "-XX:-UsePerfData", // no hsperfdata file in %TEMP% (also hides the process from jps/jcmd)
+)
+
+/** Version of the desktop app: the portable folder name, the install folder name, and the MSI version. */
+val appVersion = "0.5.3"
+
 compose.desktop {
     application {
         mainClass = "app.privatediary.desktop.MainKt"
-        // .msi/.exe packaging belongs to Phase 5 (SPEC 5.6).
-        // Only the display name and icon are set here (no targetFormats yet). Phase 5 tries the accented name
-        // with jpackage/WiX and falls back to "NhatKy" if it fails.
         nativeDistributions {
-            packageName = "Nhật Ký"
+            targetFormats(TargetFormat.Msi)
+            // SPEC 5.6, 11.1: "Nhật Ký" was tried first; WiX 3 refuses it (LGHT0311: "ậ" is not in the MSI code page
+            // 1252), so the installer, the shortcut and the .exe use the fallback "NhatKy". The window title stays
+            // "Nhật Ký". Every string WiX sees stays ASCII.
+            packageName = "NhatKy"
+            packageVersion = appVersion
+            description = "NhatKy - desktop outbox of the Nhat Ky diary"
+            vendor = "PrivateDiary"
+            // A JDK with jpackage and jlink (the Android Studio JBR has neither): -PpackagingJdk=<dir>.
+            providers.gradleProperty("packagingJdk").orNull?.let { javaHome = it }
+            modules("java.desktop", "java.naming", "jdk.unsupported", "jdk.zipfs")
             windows {
                 iconFile.set(project.file("icon.ico"))
+                menuGroup = "NhatKy"
+                shortcut = true
+                perUserInstall = true
+                dirChooser = false
+                // Fixed so a new .msi replaces the installed version.
+                upgradeUuid = "9b72567a-fdb9-4d78-8c37-fc15e078c509"
             }
         }
     }
 }
+
+afterEvaluate {
+    tasks.withType<AbstractJPackageTask>().configureEach { launcherJvmArgs.addAll(packagedJvmArgs) }
+}
+
+/**
+ * MSI only (not part of the default build, SPEC 5.6): fails packageMsi if the jpackage launcher config misses any of
+ * [packagedJvmArgs]. The default distribution is the portable folder, checked by verifyPortableLauncher.
+ */
+val verifyMsiJvmOptions = tasks.register("verifyMsiJvmOptions") {
+    group = "verification"
+    description = "Checks the jpackage .cfg for the SPEC 9.2 JVM flags (MSI only)."
+    val appDir = layout.buildDirectory.dir("compose/binaries/main/app")
+    inputs.dir(appDir)
+    doLast {
+        // The launcher config is <app>/app/<name>.cfg (runtime/lib/jvm.cfg belongs to the JRE, not the launcher).
+        val cfgs = appDir.get().asFile.walkTopDown()
+            .filter { it.isFile && it.extension == "cfg" && it.parentFile.name == "app" }.toList()
+        if (cfgs.isEmpty()) throw GradleException("No packaged .cfg found under ${appDir.get().asFile}")
+        for (cfg in cfgs) {
+            val options = cfg.readLines(Charsets.UTF_8).filter { it.startsWith("java-options=") }
+                .map { it.removePrefix("java-options=") }
+            val missing = packagedJvmArgs.filterNot { it in options }
+            if (missing.isNotEmpty()) throw GradleException("${cfg.name} lacks JVM options: $missing")
+        }
+    }
+}
+
+tasks.matching { it.name == "packageMsi" }.configureEach { dependsOn(verifyMsiJvmOptions) }
+verifyMsiJvmOptions.configure { dependsOn("createDistributable") }
+
+/**
+ * SPEC 9.3: packageMsi downloads the WiX 3.11.2 binaries (outside verification-metadata.xml). This checks the zip
+ * against the SHA-256 recorded in SPEC 9.3 before it is unpacked; a mismatch deletes it and fails the build.
+ */
+val wixSha256 = "2c1888d5d1dba377fc7fa14444cf556963747ff9a0a289a3599cf09da03b9e2e"
+val wixZip: File = gradle.gradleUserHomeDir.resolve("compose-jb/wix311.zip")
+val verifyWixDownload = tasks.register("verifyWixDownload") {
+    group = "verification"
+    description = "Checks the SHA-256 of the WiX download before it is used."
+    dependsOn(rootProject.tasks.matching { it.name == "downloadWix" })
+    doLast {
+        if (!wixZip.isFile) throw GradleException("WiX download not found at $wixZip")
+        val digest = MessageDigest.getInstance("SHA-256") // file checksum of a build tool, not a password
+        wixZip.inputStream().use { input ->
+            val buffer = ByteArray(1 shl 16)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+            }
+        }
+        val actual = digest.digest().joinToString("") { "%02x".format(it) }
+        if (actual != wixSha256) {
+            wixZip.delete()
+            throw GradleException("WiX download SHA-256 mismatch: $actual (expected $wixSha256); file deleted")
+        }
+    }
+}
+rootProject.tasks.matching { it.name == "unzipWix" }.configureEach { dependsOn(verifyWixDownload) }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Portable distribution: the default (SPEC 5.6, owner decision 2026-12-04)
+// ---------------------------------------------------------------------------------------------------------------
+// Smart App Control blocks every unsigned binary jpackage makes (the MSI custom-action DLL, the NhatKy.exe launcher).
+// The portable folder ships none: a JRE linked with jlink that keeps the Eclipse-signed javaw.exe, the app jars and
+// natives from createDistributable, and install/uninstall scripts. The Start Menu shortcut runs javaw.exe with
+// [packagedJvmArgs] (SPEC 9.2). `tool/build_portable.ps1` builds it.
+
+val portableModules = listOf("java.desktop", "java.naming", "jdk.unsupported", "jdk.zipfs")
+val portableName = "NhatKy-$appVersion"
+val portableDir = layout.buildDirectory.dir("portable/$portableName")
+val portableRuntimeDir = layout.buildDirectory.dir("portable/runtime")
+
+/** JRE for the portable app: the packaging JDK's modules, keeping its signed launchers (java.exe, javaw.exe). */
+val portableRuntime = tasks.register<Exec>("portableRuntime") {
+    group = "distribution"
+    description = "Links the JRE of the portable app (keeps the signed javaw.exe)."
+    val jdk = providers.gradleProperty("packagingJdk")
+    val out = portableRuntimeDir.get().asFile
+    inputs.property("modules", portableModules)
+    inputs.property("jdk", jdk.orElse(""))
+    outputs.dir(out)
+    doFirst {
+        if (!jdk.isPresent) throw GradleException("Give the packaging JDK: -PpackagingJdk=<dir> (SPEC 5.6)")
+        delete(out)
+    }
+    executable = jdk.map { "$it/bin/jlink" }.getOrElse("jlink")
+    args(
+        "--add-modules", portableModules.joinToString(","),
+        "--strip-debug", "--no-header-files", "--no-man-pages",
+        "--output", out.absolutePath,
+    )
+}
+
+/** The portable folder: runtime/, app/ (jars, skiko DLL), icon, launcher options, install and uninstall scripts. */
+val assemblePortable = tasks.register<Sync>("assemblePortable") {
+    group = "distribution"
+    description = "Assembles the portable desktop app folder."
+    dependsOn("createDistributable", portableRuntime)
+    into(portableDir)
+    from(portableRuntimeDir) { into("runtime") }
+    from(layout.buildDirectory.dir("compose/binaries/main/app/NhatKy/app")) {
+        into("app")
+        exclude("*.cfg", ".jpackage.xml")
+    }
+    from("icon.ico") { rename { "NhatKy.ico" } }
+    from("packaging")
+    doLast {
+        val dir = portableDir.get().asFile
+        dir.resolve("version.txt").writeText(appVersion)
+        val options = packagedJvmArgs + listOf(
+            "-Dcompose.application.configure.swing.globals=true",
+            "-Dskiko.library.path=\$APPDIR",
+        )
+        dir.resolve("jvm-options.txt").writeText(
+            "# JVM options of the Start Menu shortcut (SPEC 9.2). \$APPDIR = <install>\\<version>\\app\n" +
+                options.joinToString("\n") + "\n",
+        )
+    }
+}
+
+/**
+ * SPEC 9.2: the launcher of the portable app is the Start Menu shortcut, so this checks what the shortcut will run:
+ * the arguments install.ps1 builds (its -PrintArguments mode) hold every flag of [packagedJvmArgs]; the target is the
+ * JRE's javaw.exe with a valid Authenticode signature; and no other .exe ships (no unsigned launcher).
+ */
+val verifyPortableLauncher = tasks.register("verifyPortableLauncher") {
+    group = "verification"
+    description = "Checks the shortcut arguments and the signed javaw.exe of the portable app."
+    dependsOn(assemblePortable)
+    doLast {
+        val dir = portableDir.get().asFile
+        fun powershell(command: String): String {
+            val process = ProcessBuilder("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command)
+                .redirectErrorStream(true).start()
+            val output = process.inputStream.bufferedReader(Charsets.UTF_8).readText()
+            if (process.waitFor() != 0) throw GradleException("PowerShell failed: $output")
+            return output
+        }
+        val arguments = powershell(
+            "& '${dir.resolve("install.ps1")}' -PrintArguments -InstallRoot 'C:\\NhatKyVerify'",
+        )
+        val missing = packagedJvmArgs.filterNot { it in arguments }
+        if (missing.isNotEmpty()) throw GradleException("Shortcut arguments lack JVM options: $missing")
+        if ("app.privatediary.desktop.MainKt" !in arguments) throw GradleException("No main class in: $arguments")
+        val javaw = dir.resolve("runtime/bin/javaw.exe")
+        if (!javaw.isFile) throw GradleException("No runtime/bin/javaw.exe")
+        val status = powershell("(Get-AuthenticodeSignature -LiteralPath '$javaw').Status").trim()
+        if (status != "Valid") throw GradleException("javaw.exe signature: $status")
+        val extraExe = dir.walkTopDown()
+            .filter { it.isFile && it.extension.equals("exe", true) && it.parentFile != javaw.parentFile }.toList()
+        if (extraExe.isNotEmpty()) throw GradleException("Unexpected executables: $extraExe")
+    }
+}
+
+/** The zip to hand over: build/portable/NhatKy-<version>.zip, one top folder NhatKy-<version>/. */
+tasks.register<Zip>("portableZip") {
+    group = "distribution"
+    description = "Builds the portable desktop app zip (default distribution, SPEC 5.6)."
+    dependsOn(verifyPortableLauncher)
+    archiveFileName.set("$portableName.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("portable"))
+    from(portableDir) { into(portableName) }
+}
+
+/**
+ * SPEC 5.6 (verification with Smart App Control on): runs the app's own end-to-end and Windows tests on the JRE and
+ * the native libraries of an installed portable copy (-PinstalledApp=<install root>\<version>), with the shortcut's
+ * JVM flags, so every binary the installed app loads goes through Windows code integrity. -PinstalledPid=<pid> also
+ * checks the capture exclusion of that running app's windows. Not part of `check`.
+ */
+tasks.register<JavaExec>("smokeTestInstalledApp") {
+    group = "verification"
+    description = "Runs end-to-end and Windows tests on an installed portable copy's JRE."
+    val installed = providers.gradleProperty("installedApp")
+    val tests = kotlin.jvm().compilations.getByName("test")
+    dependsOn("jvmTestClasses")
+    onlyIf { installed.isPresent }
+    executable(installed.map { "$it/runtime/bin/java.exe" }.getOrElse("java"))
+    classpath = files({ installed.orNull?.let { dir -> fileTree("$dir/app") { include("*.jar") } } ?: emptyList<File>() }) +
+        tests.output.allOutputs + checkNotNull(tests.runtimeDependencyFiles)
+    mainClass.set("org.junit.runner.JUnitCore")
+    jvmArgs(packagedJvmArgs)
+    jvmArgs(installed.map { listOf("-Dskiko.library.path=$it/app") }.getOrElse(emptyList()))
+    providers.gradleProperty("installedPid").orNull?.let { systemProperty("installed.pid", it) }
+    args(
+        "app.privatediary.desktop.ui.AppFlowTest",
+        "app.privatediary.desktop.ui.ExportFlowTest",
+        "app.privatediary.desktop.ui.StartupFlowTest",
+        "app.privatediary.desktop.ui.SecureClipboardTest",
+        "app.privatediary.desktop.ui.main.AttachmentsViewModelTest",
+        "app.privatediary.desktop.outbox.ImageNormalizerTest",
+        "app.privatediary.desktop.security.windows.WindowsDpapiTest",
+        "app.privatediary.desktop.security.windows.WindowsDisplayAffinityTest",
+        "app.privatediary.desktop.security.windows.WindowsClipboardTest",
+        "app.privatediary.desktop.security.windows.WindowsSystemEventSourceTest",
+        "app.privatediary.desktop.security.windows.WindowsFileOpsTest",
+        "app.privatediary.desktop.security.windows.InstalledAppWindowTest",
+    )
+}
+

@@ -27,37 +27,37 @@ keyfile, so do not run them on a phone that holds a real diary.
 
 ## Phase 2a: data layer (`data/DatabaseInstrumentedTest`, 13 tests)
 
-- [ ] `fileOnDiskIsNotPlainSqliteAndOpensWithNoOtherKey`: header is not `SQLite format 3`; plain SQLite and another DEK cannot open it; the right DEK can (SPEC 10.2).
-- [ ] `sqlcipherSettingsAndFts5`: `PRAGMA cipher_memory_security` = 1; `compile_options` has `ENABLE_FTS5` (SPEC 3.3, 6.2). If FTS5 is missing: stop and report (SPEC 3.3 says FTS4 + tell the owner).
-- [ ] `createReadUpdateKeepsVersionWordCountAndTimes`
-- [ ] `tagsAreCaseInsensitiveAndFollowTheirEntry` (Vietnamese case folding, `entry_tags` cascade)
-- [ ] `softDeleteRestoreAndDeleteForever`
-- [ ] `trashIsPurgedAfterThirtyDaysWhenTheDatabaseOpens`
-- [ ] `ftsFollowsInsertUpdateDeleteAndIgnoresDiacritics` ("nhat ky" finds "nhật ký"; the 3 triggers)
-- [ ] `searchInputIsNotFtsSyntax`
-- [ ] `afterLockEveryQueryIsRefused` (SPEC 10.2: DAO fails after the lock)
-- [ ] `textTypedJustBeforeTheLockIsSaved` (autosave flushed by the lock before the database closes)
-- [ ] `lockWhileWritingLeavesConsistentData`
-- [ ] `lockThenUnlockAtOnceWaitsForTheCleanupAndWorks`
-- [ ] `fiveThousandEntriesListQuickly`: median of a 50-entry page among 5,000 entries < 100 ms (SPEC 10.4). Record the `PERF` line here: ______
+- [x] `fileOnDiskIsNotPlainSqliteAndOpensWithNoOtherKey`: header is not `SQLite format 3`; plain SQLite and another DEK cannot open it; the right DEK can (SPEC 10.2). — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `sqlcipherSettingsAndFts5`: `PRAGMA cipher_memory_security` = 1; `compile_options` has `ENABLE_FTS5` (SPEC 3.3, 6.2). If FTS5 is missing: stop and report (SPEC 3.3 says FTS4 + tell the owner). — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [ ] `createReadUpdateKeepsVersionWordCountAndTimes` — **FAIL** (xem "Lần chạy 2026-12-04").
+- [x] `tagsAreCaseInsensitiveAndFollowTheirEntry` (Vietnamese case folding, `entry_tags` cascade) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `softDeleteRestoreAndDeleteForever` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `trashIsPurgedAfterThirtyDaysWhenTheDatabaseOpens` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [ ] `ftsFollowsInsertUpdateDeleteAndIgnoresDiacritics` ("nhat ky" finds "nhật ký"; the 3 triggers) — **FAIL** (xem "Lần chạy 2026-12-04").
+- [ ] `searchInputIsNotFtsSyntax` — **FAIL** (xem "Lần chạy 2026-12-04").
+- [x] `afterLockEveryQueryIsRefused` (SPEC 10.2: DAO fails after the lock) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `textTypedJustBeforeTheLockIsSaved` (autosave flushed by the lock before the database closes) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `lockWhileWritingLeavesConsistentData` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `lockThenUnlockAtOnceWaitsForTheCleanupAndWorks` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [ ] `fiveThousandEntriesListQuickly`: median of a 50-entry page among 5,000 entries < 100 ms (SPEC 10.4). Record the `PERF` line here: `PERF list page of 50 among 5000: median 287 ms, all [257, 269, 287, 289, 291]` (bản debug, 2026-12-04) — **FAIL**: median 287 ms (xem "Lần chạy 2026-12-04").
 
 Also changed in 2a: `security/ScreenOffInstrumentedTest.screenOffLocksAtOnceAndWipesTheDek` now waits for the lock
 cleanup before checking the DEK wipe (it is wiped after save → close).
 
 ## Phase 1b: carried over (written, compiled, never run on a phone)
 
-- [ ] `ui/FlowsInstrumentedTest` (onboarding, unlock, lockout, recovery key, change password, fingerprint re-auth)
-- [ ] `ui/NavLockInstrumentedTest` (back stack cleared by the lock button and the background timeout)
-- [ ] `ui/SecretInputsInstrumentedTest` (no undo after submit, no cut/copy on recovery fields, no secret in saved state)
-- [ ] `ui/OnboardingKeyInstrumentedTest` (recovery key hidden in the background, shown again with the password)
-- [ ] `ui/ImeFlagsInstrumentedTest`
-- [ ] `security/BiometricFailureInstrumentedTest`
-- [ ] `security/RecoveryInputInstrumentedTest`
-- [ ] `security/LockInstrumentedTest`
-- [ ] `security/KeystoreKeysInstrumentedTest`
-- [ ] `security/SecureWindowInstrumentedTest`
-- [ ] `crypto/SodiumAndroidInstrumentedTest`
-- [ ] `security/ScreenOffInstrumentedTest` (alone, last)
+- [x] `ui/FlowsInstrumentedTest` (onboarding, unlock, lockout, recovery key, change password, fingerprint re-auth) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [ ] `ui/NavLockInstrumentedTest` (back stack cleared by the lock button and the background timeout) — **FAIL** 0/2 (xem "Lần chạy 2026-12-04").
+- [ ] `ui/SecretInputsInstrumentedTest` (no undo after submit, no cut/copy on recovery fields, no secret in saved state) — **FAIL** 3/5 (xem "Lần chạy 2026-12-04").
+- [x] `ui/OnboardingKeyInstrumentedTest` (recovery key hidden in the background, shown again with the password) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `ui/ImeFlagsInstrumentedTest` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [ ] `security/BiometricFailureInstrumentedTest` — **FAIL** 1/2 (xem "Lần chạy 2026-12-04").
+- [x] `security/RecoveryInputInstrumentedTest` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `security/LockInstrumentedTest` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `security/KeystoreKeysInstrumentedTest` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `security/SecureWindowInstrumentedTest` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `crypto/SodiumAndroidInstrumentedTest` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `security/ScreenOffInstrumentedTest` (alone, last) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
 
 ## Manual checks on the phone
 
@@ -70,12 +70,12 @@ Covered on the JVM already (Robolectric + Compose, `gradlew.bat check`): editor 
 saves, focus mode, toolbar, undo, no saveable content, IME flag), timeline data and screen, trash, tags, bottom bar.
 What still needs the phone:
 
-- [ ] `ui/DiaryFlowInstrumentedTest.writeLockUnlockAndTheEntryIsStillThere`: write through the UI on the real
-  SQLCipher database, lock, unlock, the entry is in the timeline and opens (SPEC 11.1 phase 2).
-- [ ] `ui/DiaryFlowInstrumentedTest.goingToTheBackgroundSavesTheTextWithoutLeavingTheEditor`: HOME key while typing
-  flushes the autosave (SPEC 4.4).
+- [x] `ui/DiaryFlowInstrumentedTest.writeLockUnlockAndTheEntryIsStillThere`: write through the UI on the real
+  SQLCipher database, lock, unlock, the entry is in the timeline and opens (SPEC 11.1 phase 2). — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `ui/DiaryFlowInstrumentedTest.goingToTheBackgroundSavesTheTextWithoutLeavingTheEditor`: HOME key while typing
+  flushes the autosave (SPEC 4.4). — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
 - [ ] The 1b UI tests were updated for the new main screen (Settings tab): run `ui/FlowsInstrumentedTest`,
-  `ui/NavLockInstrumentedTest`, `security/BiometricFailureInstrumentedTest` again.
+  `ui/NavLockInstrumentedTest`, `security/BiometricFailureInstrumentedTest` again. — Flows đạt; NavLock và BiometricFailure **FAIL** (xem "Lần chạy 2026-12-04").
 - [ ] Timeline with Paging on the phone: scroll a long list (e.g. after `fiveThousandEntriesListQuickly`, or 100+
   entries written by hand), month headers in place, filters Favourites / tag update the list. paging-compose's
   presenter is not reliable under Robolectric, so the JVM test renders a plain list.
@@ -94,14 +94,14 @@ What still needs the phone:
 Written test-first: before the fix, the 5 tests of the two new cases failed on the phone (2026-12-04) and the 3
 regression guards passed.
 
-- [ ] `keyfileAndDatabaseShowTheLockScreen`, `onlyThePreviousKeyfileStillShowsTheLockScreen` (yes / yes)
-- [ ] `noKeyfileAndNoDatabaseStartOnboarding` (no / no)
-- [ ] `databaseWithoutKeyfileExplainsAndDeletesOnlyAfterTheWordIsTyped`: nothing deleted by itself; XOÁ deletes the
-  database, `att/` and the old KEK_bio, then onboarding (no / yes)
-- [ ] `theWipeWorksWithoutAFingerprintKeyAndThenOnboardingCreatesANewDiary` (NFD, lower case `xóa`)
-- [ ] `theOrphanedDiaryScreenSurvivesARelaunch`
-- [ ] `keyfileWithoutDatabaseAsksBeforeCreatingAnEmptyOne`, `keyfileWithoutDatabaseCanLockAgainWithoutCreatingAnything`
-  (yes / no)
+- [x] `keyfileAndDatabaseShowTheLockScreen`, `onlyThePreviousKeyfileStillShowsTheLockScreen` (yes / yes) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `noKeyfileAndNoDatabaseStartOnboarding` (no / no) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `databaseWithoutKeyfileExplainsAndDeletesOnlyAfterTheWordIsTyped`: nothing deleted by itself; XOÁ deletes the
+  database, `att/` and the old KEK_bio, then onboarding (no / yes) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `theWipeWorksWithoutAFingerprintKeyAndThenOnboardingCreatesANewDiary` (NFD, lower case `xóa`) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `theOrphanedDiaryScreenSurvivesARelaunch` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `keyfileWithoutDatabaseAsksBeforeCreatingAnEmptyOne`, `keyfileWithoutDatabaseCanLockAgainWithoutCreatingAnything`
+  (yes / no) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
 
 ## Phase 5b: keyfile store refactor (`GuardedFileStore`)
 
@@ -109,10 +109,146 @@ regression guards passed.
 with the desktop keyfile. No behavior change: `KeyfileStoreTest` and the other keyfile tests pass unchanged on the
 JVM. The phone still runs the real file system through it, so run the keyfile flows again:
 
-- [ ] `ui/StartupCasesInstrumentedTest` (all 8, above), above all `onlyThePreviousKeyfileStillShowsTheLockScreen`
-- [ ] `ui/FlowsInstrumentedTest` (onboarding writes the keyfile; change password rewrites it and deletes `.prev`)
-- [ ] `crypto/SodiumAndroidInstrumentedTest`
+- [x] `ui/StartupCasesInstrumentedTest` (all 8, above), above all `onlyThePreviousKeyfileStillShowsTheLockScreen` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `ui/FlowsInstrumentedTest` (onboarding writes the keyfile; change password rewrites it and deletes `.prev`) — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
+- [x] `crypto/SodiumAndroidInstrumentedTest` — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
 
 Desktop core (phase 5b): nothing pending on hardware. Its tests run on the Windows JVM through `gradlew.bat`, so
 the atomic renames, the instance lock (including a killed child process) and the data-directory paths ran on NTFS.
 The Windows hooks (Win+L, sleep, screen capture, clipboard) arrive with 5c and will add items here.
+
+## Lần chạy 2026-12-04 trên điện thoại: các case FAIL cần sửa
+
+Thiết bị: Xiaomi 23078PND5G (corot), Android 16 (API 36), bản `fullDebug`, code của nhánh `phase-5c` (HEAD `549f8d4`;
+phần Android giống `main`, chỉ khác `shared`: `Password.codePointCount`, tham số `FileRename` của `GuardedFileStore`).
+Lệnh: như mục "How to run", từng nhóm class. Tổng: 69 test, 60 đạt, 9 fail. Mỗi class fail ở nhóm 1b đã chạy lại một
+lần và fail y hệt; các class của 2a chưa chạy lại (chủ dự án cần rút điện thoại, yêu cầu chạy hết rồi ghi lại).
+Chưa sửa gì.
+
+Kết quả theo class: `FlowsInstrumentedTest` 6/6, `OnboardingKeyInstrumentedTest` 1/1, `ImeFlagsInstrumentedTest` 2/2,
+`RecoveryInputInstrumentedTest` 4/4, `LockInstrumentedTest` 4/4, `KeystoreKeysInstrumentedTest` 8/8,
+`SecureWindowInstrumentedTest` 3/3, `SodiumAndroidInstrumentedTest` 7/7, `DiaryFlowInstrumentedTest` 2/2,
+`StartupCasesInstrumentedTest` 8/8, `ScreenOffInstrumentedTest` 2/2; `NavLockInstrumentedTest` 0/2,
+`SecretInputsInstrumentedTest` 3/5, `BiometricFailureInstrumentedTest` 1/2, `DatabaseInstrumentedTest` 9/13.
+
+### Lỗi phía test (app làm đúng SPEC)
+
+- [ ] `NavLockInstrumentedTest` (cả 2 test): `IllegalStateException: You cannot access the NavBackStackEntry's
+  ViewModels after the NavBackStackEntry is destroyed` ở `NavLockInstrumentedTest.kt:91` (`entry.viewModelStore`).
+  Navigation Compose 2.10.2 cấm đọc `viewModelStore` của entry đã huỷ. Các kiểm tra trước đó đạt (chỉ còn màn hình
+  khoá, entry cũ `DESTROYED`). Sửa: coi lỗi này là bằng chứng ViewModel đã bị xoá, hoặc kiểm `onCleared()`.
+- [ ] `SecretInputsInstrumentedTest.typedPasswordAndRecoveryKeyAreNotInTheSavedState` (dòng 175) và
+  `displayedRecoveryKeyIsNotInTheSavedState` (dòng 197): `No compose hierarchies found in the app`, ngay sau lần gọi
+  đầu của `savedStateBytes()` (`callActivityOnSaveInstanceState` trên Activity đang chạy). Khả năng cao:
+  `ComponentActivity.onSaveInstanceState` hạ lifecycle xuống `CREATED`, Compose test không còn thấy cây UI. Kiểm tra đầu
+  tiên của mỗi test đạt (mật khẩu không có trong saved state); phần recovery key và cut/copy ở ô xác nhận **chưa được
+  kiểm**. Sửa: lấy saved state ở cuối test, hoặc `scenario.moveToState(RESUMED)` sau khi lấy.
+- [ ] `BiometricFailureInstrumentedTest.brokenFingerprintSlotNeverCrashesAndCanBeTurnedOffFromTheLockScreen`:
+  `ComposeTimeoutException` chờ `LOCK_ERROR` (dòng 68). Test tự gọi `bio.prepareUnlock()` ở dòng 62, việc này bật
+  `failedThisProcess` (`BiometricInteractor.kt:156`), nên màn hình khoá đúng SPEC 4.2 không tự mở vân tay và không có lỗi
+  để hiện. Phần "bấm Tắt thì xoá mục `bio`" **chưa được kiểm**. Sửa: đặt lại cờ sau lời gọi kiểm tra, hoặc dùng một
+  `BiometricInteractor` riêng.
+
+### Lỗi phía app hoặc test/app lệch nhau (cần xem)
+
+- [ ] `DatabaseInstrumentedTest.ftsFollowsInsertUpdateDeleteAndIgnoresDiacritics` và `searchInputIsNotFtsSyntax`:
+  `IllegalStateException: Missing column 'origin' for a NON-NULL value, column not found in result` ở
+  `SearchDao_Impl.summaries`. **Lỗi app:** câu `EntryQueries.SEARCH` (`data/db/Daos.kt`) không chọn cột `origin`, trong
+  khi `EntrySummary` có trường `origin` (thêm ở 2b). Tìm kiếm FTS hiện hỏng trên máy thật; Robolectric không bắt được.
+- [ ] `DatabaseInstrumentedTest.createReadUpdateKeepsVersionWordCountAndTimes`: `Expected <4>, actual <6>` (dòng 126)
+  với tiêu đề "Ngày đầu" và nội dung "Hôm nay trời đẹp". Code đếm cả tiêu đề (2 + 4 = 6), test (viết ở 2a) chỉ đếm nội
+  dung. Cần quyết định `word_count` gồm tiêu đề hay không (SPEC 3.2/4.4 chưa nói rõ), rồi sửa bên sai. Desktop
+  (`EditorState.wordCount`, 5c) đang đếm tiêu đề + nội dung.
+- [ ] `DatabaseInstrumentedTest.fiveThousandEntriesListQuickly`: median 287 ms (257–291), ngưỡng SPEC 10.4 là 100 ms.
+  Đo trên bản **debug** (chưa R8, có debug của SQLCipher/Room). Cần đo lại trên bản release trước khi kết luận; nếu vẫn
+  vượt thì xem truy vấn trang (index, `LIMIT/OFFSET` so với keyset).
+
+## Desktop — cần ngồi trước laptop
+
+Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,
+DPAPI, `MoveFileEx`, message `WTS`/`POWERBROADCAST` gửi bằng `SendMessage`) đã chạy trong `gradlew.bat check`; các
+mục dưới đây cần mắt người hoặc thao tác thật của Windows. Đánh dấu kèm ngày và phiên bản Windows khi đã chạy.
+
+Chuẩn bị: chạy app bằng `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :desktopApp:run"` (bản phát
+triển), hoặc cài bản portable (mục cuối, cách dùng thật). Dữ liệu nằm ở `%LOCALAPPDATA%\PrivateDiary\`; muốn thử lại từ đầu thì thoát app
+rồi xoá thư mục đó (chỉ khi không có bản nháp thật).
+
+### Giao diện
+
+- [ ] Thiết lập: cảnh báo "không có recovery key" hiện trên cùng; thanh độ mạnh chạy theo mật khẩu; nút Tạo chỉ bật khi
+  mật khẩu ≥ 10 ký tự, đủ mạnh và gõ lại khớp; tên máy mặc định là tên máy tính; ô "Nhớ mật khẩu trên tài khoản Windows
+  này" mặc định tắt, bật thì hiện cảnh báo.
+- [ ] Gõ mật khẩu tiếng Việt bằng Unikey/EVKey (Telex) ở thiết lập, rồi mở khoá bằng cùng mật khẩu gõ lại: mở được.
+- [ ] Màn hình chính: 2 cột, danh sách bên trái, soạn thảo bên phải; dark mode theo Windows; chữ tiếng Việt hiển thị đúng.
+- [ ] Phím tắt: `Ctrl+N` bài mới, `Ctrl+S` lưu ("Đã lưu"), `Ctrl+B`/`Ctrl+I` bọc phần chọn, `Ctrl+Enter` chuyển
+  Nháp ↔ Sẵn sàng, `Ctrl+L` khoá, `F11` toàn màn hình chỉ còn tiêu đề và nội dung, `Esc` thoát.
+- [ ] Tự lưu: gõ, chờ 2 giây, trạng thái thành "Đã lưu"; gõ rồi bấm `Ctrl+L` ngay: mở khoá lại thì chữ vẫn còn.
+- [ ] Xem trước Markdown: tiêu đề, đậm, danh sách hiện đúng; `![](https://…)` hiện khung "không tải"; bấm liên kết
+  `https://` mở trình duyệt, liên kết `file:` không mở gì.
+- [ ] Ảnh: kéo thả 2–3 ảnh chụp bằng điện thoại (ảnh dọc, có GPS) từ Explorer vào khung soạn thảo, và thêm bằng nút
+  "Thêm ảnh": ảnh thu nhỏ hiện đúng chiều (không bị xoay ngang). Xuất gói, nhập trên điện thoại (khi có 5d) hoặc kiểm
+  bằng test: không còn EXIF/GPS.
+- [ ] Xuất gói: mật khẩu chuyển giao yếu thì nút xuất không bật; chọn nơi lưu (thử ổ USB); "Đánh dấu đã gửi" liệt kê
+  đúng bài, ô "Xoá luôn file gói" mặc định bật; sau khi xác nhận, bài biến mất khỏi danh sách và file gói bị xoá.
+- [ ] Cài đặt: đổi tên máy; đổi mật khẩu (mật khẩu cũ sai thì báo sai); bật "Nhớ mật khẩu…" (phải nhập mật khẩu), khoá
+  app, bấm "Mở bằng tài khoản Windows": mở được không cần mật khẩu; tắt lại thì nút biến mất.
+- [ ] Sai mật khẩu 5 lần ở màn hình khoá: hiện đếm ngược 30 giây, ô mật khẩu bị khoá; hết giờ thì thử lại được.
+- [ ] Cảnh báo OneDrive: trong `cmd`, `set OneDrive=%LOCALAPPDATA%` rồi chạy app từ chính cửa sổ đó: màn hình cảnh báo
+  hiện tên thư mục, "Thoát" đóng app, "Tôi hiểu, tiếp tục" đi tiếp; mở lại app thì cảnh báo hiện lại.
+- [ ] Mở app lần thứ hai khi app đang chạy: cửa sổ thứ hai báo "đang chạy ở một cửa sổ khác".
+
+### Chặn chụp màn hình (SPEC 5.5, 9.2)
+
+- [ ] Snipping Tool (`Win+Shift+S`) và `PrtScn`: cửa sổ app ra vùng trống/đen trong ảnh chụp, ở mọi màn hình (thiết
+  lập, khoá, chính, hộp thoại xuất gói, date picker, cài đặt).
+- [ ] Ghi màn hình (Snipping Tool ghi video, Xbox Game Bar `Win+Alt+R`) và chia sẻ màn hình Teams/Zoom/Meet: không thấy
+  nội dung app.
+- [ ] Hộp thoại chọn file của Windows (thêm ảnh, chọn nơi lưu gói) chỉ hiện tên file; ghi lại nó có bị che hay không.
+
+### Tự khoá (SPEC 5.5, 9.2)
+
+- [ ] `Win+L` khi đang soạn: mở khoá Windows thì app đang ở màn hình khoá, không còn nội dung; mở khoá app thì chữ vừa
+  gõ vẫn còn.
+- [ ] Start → Sleep (và gập máy nếu laptop dùng Modern Standby): mở lại thì app đã khoá.
+- [ ] Để màn hình tự tắt (Settings → Power → Screen) khi app mở: bật lại thì app đã khoá.
+- [ ] Rảnh 5 phút không chạm phím/chuột: app tự khoá.
+
+### Clipboard (SPEC 5.5, 9.2)
+
+- [ ] Bật Clipboard history (`Win+V`). Copy một đoạn trong app (`Ctrl+C`) rồi dán vào Notepad: dán được; mở `Win+V`:
+  đoạn đó **không** có trong lịch sử.
+- [ ] Nếu bật "Sync across devices": đoạn copy từ app không xuất hiện trên máy khác.
+- [ ] Copy trong app, chờ 60 giây, dán vào Notepad: không còn gì. Copy trong app, rồi copy một chữ ở Notepad, chờ 60
+  giây: chữ của Notepad vẫn còn.
+- [ ] Copy trong app rồi bấm `Ctrl+L`: clipboard bị xoá ngay.
+- [ ] Ô mật khẩu: không copy/cut được; sau khi bấm Mở khoá, ô trống và `Ctrl+Z` không đưa mật khẩu về.
+
+### Cài, cập nhật, gỡ bản portable (SPEC 5.6) — anh tự làm
+
+MSI đã bỏ: Smart App Control chặn DLL custom action chưa ký của jpackage (lỗi 1723). Đã kiểm chứng tự động khi Smart
+App Control bật (2026-12-04): cài vào thư mục tạm, 44 test end-to-end trên JRE của bản cài, cửa sổ có
+`WDA_EXCLUDEFROMCAPTURE`, log CodeIntegrity không có sự kiện chặn nào. Các bước dưới đây là cài thật, bằng tay.
+
+1. Build: `powershell -NoProfile -ExecutionPolicy Bypass -File tool\build_portable.ps1`. Ghi lại đường dẫn zip và
+   SHA-256 in ra.
+2. Giải nén zip vào một thư mục bất kỳ (ví dụ `Downloads`), mở PowerShell trong thư mục `NhatKy-<phiên bản>` vừa giải nén:
+   `powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1`
+
+- [ ] Cài không cần quyền admin, không có hộp thoại Smart App Control / SmartScreen; script in "Đã cài Nhật Ký …".
+- [ ] Start Menu có shortcut **"Nhật Ký"** (đúng dấu), icon là icon của app (không phải icon Java). Chuột phải →
+  Properties: Target là `…\Programs\NhatKy\<phiên bản>\runtime\bin\javaw.exe` và có đủ 6 cờ `-XX:`
+  (`+DisableAttachMechanism`, `-HeapDumpOnOutOfMemoryError`, `+SuppressFatalErrorMessage`, `ErrorFile=NUL`,
+  `-CreateCoredumpOnCrash`, `-UsePerfData`).
+- [ ] Mở app từ shortcut: tiêu đề cửa sổ "Nhật Ký"; chạy các mục "Giao diện", "Chặn chụp màn hình", "Tự khoá",
+  "Clipboard" ở trên **trên bản cài này** (không phải `gradlew run`).
+- [ ] Khi app đang chạy: `D:\dev\jdk-temurin-25\bin\jcmd.exe -l` không liệt kê nó; không có file `hsperfdata_*` mới
+  cho tiến trình này trong `%TEMP%`.
+- [ ] Sau khi dùng thử, Event Viewer → Applications and Services Logs → Microsoft → Windows → CodeIntegrity →
+  Operational: không có sự kiện 3077/3033/3118 nào nhắc tới `NhatKy`, `javaw.exe`, `jnidispatch`, `libsodium`, `skiko`.
+- [ ] Chạy `install.ps1` lần nữa khi app đang mở: script từ chối ("đang chạy"). Đóng app rồi chạy lại: cài được.
+- [ ] Cập nhật: build lại với `appVersion` cao hơn (hoặc thử bằng cách đổi `version.txt` trong thư mục giải nén thành
+  ví dụ `0.5.4`), chạy `install.ps1`: có thư mục `…\Programs\NhatKy\0.5.4`, shortcut trỏ sang bản mới, bản cũ
+  `0.5.3` vẫn còn (chỉ giữ một bản cũ); bản nháp vẫn mở được; `%LOCALAPPDATA%\PrivateDiary` không đổi.
+- [ ] Gỡ: `powershell -NoProfile -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\Programs\NhatKy\<phiên bản>\uninstall.ps1"`:
+  shortcut và thư mục `Programs\NhatKy` biến mất; script hỏi riêng về dữ liệu: **Enter** thì dữ liệu còn nguyên (mở
+  lại sau khi cài lại vẫn thấy bản nháp). Chỉ thử gõ `XOÁ` khi không có bản nháp thật.

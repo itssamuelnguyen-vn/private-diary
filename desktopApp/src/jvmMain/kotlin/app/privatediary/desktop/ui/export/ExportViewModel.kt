@@ -1,0 +1,164 @@
+package app.privatediary.desktop.ui.export
+
+import app.privatediary.desktop.outbox.ExportReceipt
+import app.privatediary.desktop.outbox.MarkSentConfirmation
+import app.privatediary.desktop.outbox.OutboxException
+import app.privatediary.desktop.outbox.OutboxExporter
+import app.privatediary.desktop.security.DesktopSession
+import app.privatediary.desktop.security.SessionLockedException
+import app.privatediary.desktop.ui.ScreenModel
+import java.io.IOException
+import java.nio.file.Path
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Why an export did not happen. */
+enum class ExportError { PASSWORD_TOO_SHORT, PASSWORD_TOO_WEAK, NOTHING_READY, TARGET_EXISTS, WRITE_FAILED }
+
+/** The export dialog. The transfer password stays in the dialog's fields (SPEC 6.6). */
+data class ExportUiState(
+    val open: Boolean = false,
+    val readyCount: Int = 0,
+    val busy: Boolean = false,
+    val error: ExportError? = null,
+    /** File name of the package just written (the dialog then offers "mark as sent"). */
+    val exportedName: String? = null,
+)
+
+/** The "mark as sent" question (SPEC 5.4): what would be destroyed, kept or is gone, and the package file. */
+class MarkSentUiState(
+    val confirmation: MarkSentConfirmation,
+    val toDestroyTitles: List<String>,
+    val changedCount: Int,
+    val goneCount: Int,
+    /** The exported file, still unchanged where it was written; null if moved or replaced. */
+    val packageName: String?,
+    val deletePackage: Boolean,
+    val busy: Boolean = false,
+) {
+    fun withDeletePackage(on: Boolean) =
+        MarkSentUiState(confirmation, toDestroyTitles, changedCount, goneCount, packageName, on, busy)
+
+    fun busy() =
+        MarkSentUiState(confirmation, toDestroyTitles, changedCount, goneCount, packageName, deletePackage, true)
+
+    override fun toString(): String = "MarkSentUiState(destroy=${toDestroyTitles.size})"
+}
+
+/**
+ * Export of the Ready drafts to a `.pdpkg` with a transfer password (SPEC 5.4; ≥ 10 characters and zxcvbn ≥ 3,
+ * checked again by the core), and the two-step "mark as sent" with confirmation. The receipt of the last export
+ * lives in RAM only.
+ */
+class ExportViewModel(
+    private val session: DesktopSession,
+    private val exporter: OutboxExporter,
+    scope: CoroutineScope,
+    io: CoroutineDispatcher,
+    private val beforeExport: suspend () -> Unit,
+    private val titleOf: (String) -> String,
+    private val onChanged: () -> Unit,
+) : ScreenModel(scope, io) {
+    private val mutableState = MutableStateFlow(ExportUiState())
+    private val mutableMarkSent = MutableStateFlow<MarkSentUiState?>(null)
+    private var receipt: ExportReceipt? = null
+
+    val state: StateFlow<ExportUiState> = mutableState.asStateFlow()
+    val markSent: StateFlow<MarkSentUiState?> = mutableMarkSent.asStateFlow()
+
+    /** Whether there is an export this session that "mark as sent" can use. */
+    val hasReceipt: Boolean get() = receipt != null
+
+    fun open(readyCount: Int) {
+        mutableState.value = ExportUiState(open = true, readyCount = readyCount)
+    }
+
+    fun close() {
+        mutableState.value = ExportUiState()
+    }
+
+    /** The dialog calls this with the chosen [target] and then wipes its fields at once. */
+    fun export(target: Path, password: CharSequence) {
+        if (state.value.busy) return
+        val typed = password.toString()
+        mutableState.update { it.copy(busy = true, error = null) }
+        scope.launch {
+            beforeExport()
+            val result = withContext(io) { runExport(target, typed) }
+            val name = result.first?.let { target.fileName.toString() }
+            mutableState.update { it.copy(busy = false, error = result.second, exportedName = name) }
+            if (result.first != null) receipt = result.first
+        }
+    }
+
+    /** Step 1 of "mark as sent": what would happen now. Changes nothing. */
+    fun prepareMarkSent() {
+        val r = receipt ?: return
+        background({ outbox { exporter.prepareMarkSent(it, r) } }) { confirmation ->
+            if (confirmation == null) return@background
+            mutableMarkSent.value = MarkSentUiState(
+                confirmation = confirmation,
+                toDestroyTitles = confirmation.toDestroy.map(titleOf),
+                changedCount = confirmation.changedSinceExport.size,
+                goneCount = confirmation.alreadyGone.size,
+                packageName = confirmation.packageFile?.fileName?.toString(),
+                deletePackage = confirmation.packageFile != null,
+            )
+        }
+    }
+
+    fun setDeletePackage(on: Boolean) = mutableMarkSent.update { it?.withDeletePackage(on) }
+
+    fun cancelMarkSent() {
+        mutableMarkSent.value = null
+    }
+
+    /** Step 2, after the user confirmed: destroys the drafts still unchanged since the export (crypto-shredding). */
+    fun confirmMarkSent() {
+        val ui = mutableMarkSent.value ?: return
+        mutableMarkSent.value = ui.busy()
+        background({
+            outbox { store ->
+                try {
+                    exporter.confirmMarkSent(store, ui.confirmation, ui.deletePackage && ui.packageName != null)
+                } catch (expected: IOException) {
+                    // The drafts are destroyed; only the package file could not be deleted.
+                    -1
+                }
+            }
+        }) {
+            receipt = null
+            mutableMarkSent.value = null
+            close()
+            onChanged()
+        }
+    }
+
+    private fun runExport(target: Path, password: String): Pair<ExportReceipt?, ExportError?> = try {
+        outbox { exporter.exportWithPassword(it, target, password) } to null
+    } catch (expected: OutboxException.TransferPasswordTooShort) {
+        null to ExportError.PASSWORD_TOO_SHORT
+    } catch (expected: OutboxException.TransferPasswordTooWeak) {
+        null to ExportError.PASSWORD_TOO_WEAK
+    } catch (expected: OutboxException.NothingReady) {
+        null to ExportError.NOTHING_READY
+    } catch (expected: OutboxException.TargetExists) {
+        null to ExportError.TARGET_EXISTS
+    } catch (expected: OutboxException) {
+        null to ExportError.WRITE_FAILED
+    } catch (expected: IOException) {
+        null to ExportError.WRITE_FAILED
+    }
+
+    private fun <T> outbox(block: (app.privatediary.desktop.outbox.OutboxStore) -> T): T? = try {
+        session.withOutbox(block)
+    } catch (expected: SessionLockedException) {
+        null
+    }
+}

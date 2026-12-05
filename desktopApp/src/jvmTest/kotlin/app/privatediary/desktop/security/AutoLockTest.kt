@@ -110,6 +110,14 @@ class AutoLockTest {
     }
 
     @Test
+    fun `the display turning off locks at once`() {
+        unlock()
+        autoLock.onSystemEvent(SystemEvent.DISPLAY_OFF)
+        assertEquals(SessionState.LOCKED, session.state.value)
+        assertEquals(listOf(LockReason.DISPLAY_OFF), reasons)
+    }
+
+    @Test
     fun `a system event while locked still cancels an unlock in progress`() {
         val generation = session.lockGeneration()
         autoLock.onSystemEvent(SystemEvent.SUSPEND)

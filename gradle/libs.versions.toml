@@ -10,6 +10,9 @@ composeMultiplatform = "1.13.0"
 # detekt 1.23.8 (last stable 1.x) only understands Kotlin 2.0.x; the 2.x line supports newer Kotlin but is
 # still alpha. Alpha is used because no stable option works with Kotlin 2.5.
 detekt = "2.0.0-alpha.7"
+# Compose Multiplatform libraries for the desktop app (Material 3 and the JVM UI test runner), same release line as
+# the plugin: material3 1.13.0 and ui-test-junit4 1.13.0 match composeMultiplatform 1.13.0 (checked 2026-12-04).
+composeMultiplatformMaterial3 = "1.13.0"
 
 # --- Android SDK ---
 minSdk = "29"
@@ -93,6 +96,10 @@ sqlcipher-android = { module = "net.zetetic:sqlcipher-android", version.ref = "s
 lazysodium-android = { module = "com.goterl:lazysodium-android", version.ref = "lazysodium" }
 lazysodium-java = { module = "com.goterl:lazysodium-java", version.ref = "lazysodium" }
 jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
+# Desktop only (phase 5c, approved 2026-12-04): Windows API mappings (User32, Kernel32, Crypt32, Wtsapi32). Same
+# version as the JNA that lazysodium uses.
+# Named without "jna-" so libs.jna stays a plain library accessor (shared/build.gradle.kts uses libs.jna.get()).
+jnaPlatform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
 noise-java = { module = "org.signal.forks:noise-java", version.ref = "noiseJava" }
 
 # Hardware / background
@@ -118,6 +125,11 @@ zxcvbn = { module = "com.nulab-inc:zxcvbn", version.ref = "zxcvbn" }
 koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
 koin-compose = { module = "io.insert-koin:koin-compose", version.ref = "koin" }
+
+# Compose Multiplatform (desktop)
+compose-mp-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "composeMultiplatformMaterial3" }
+# Test only: Compose UI tests on the JVM for the desktop screens (phase 5c, approved 2026-12-04).
+compose-mp-ui-test-junit4 = { module = "org.jetbrains.compose.ui:ui-test-junit4", version.ref = "composeMultiplatform" }
 
 # Testing
 junit = { module = "junit:junit", version.ref = "junit" }
