@@ -16,6 +16,11 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,18 +44,23 @@ import app.privatediary.desktop.ui.main.StateChip
 import app.privatediary.desktop.ui.theme.AppTheme
 import app.privatediary.desktop.ui.wipe
 import java.nio.file.Path
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * Export of the Ready drafts (SPEC 5.4; docs/design/desktop-ui.md section 7): the drafts that will go, a transfer
  * password typed twice with its strength meter (same rule as the main password), a note, then "Chọn nơi lưu…" for the
- * target file. Both fields are wiped as soon as they are handed over. After success it offers "mark as sent".
+ * target file (the native dialog, [chooseTarget]; if the app locks meanwhile this dialog is gone and the choice is
+ * dropped). Both fields are wiped as soon as they are handed over. After success it offers "mark as sent".
  */
 @Composable
 fun ExportDialog(
     state: ExportUiState,
     deviceName: String,
-    chooseTarget: () -> Path?,
+    chooseTarget: suspend () -> Path?,
     onExport: (Path, CharSequence) -> Unit,
+    onPickerFailed: () -> Unit,
     onMarkSent: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -58,13 +68,16 @@ fun ExportDialog(
     val confirm = rememberTextFieldState()
     val words = listOf(deviceName)
     val acceptable = checkNewPassword(password.text, confirm.text, words).acceptable
-    val canExport = acceptable && !state.busy && state.readyCount > 0
-    val submit = {
-        val target = if (canExport) chooseTarget() else null
-        if (target != null) {
-            onExport(target, password.text)
-            password.wipe()
-            confirm.wipe()
+    val scope = rememberCoroutineScope()
+    val picker = remember(scope) { TargetPicker(scope) }
+    val canExport = acceptable && !state.busy && state.readyCount > 0 && !picker.picking
+    val submit: () -> Unit = {
+        if (canExport) {
+            picker.pick(chooseTarget, onPickerFailed) { target ->
+                onExport(target, password.text)
+                password.wipe()
+                confirm.wipe()
+            }
         }
     }
     val done = state.exportedName != null
@@ -101,6 +114,34 @@ fun ExportDialog(
             NoteBox(S.EXPORT_USB_HINT.text, UiTags.EXPORT_NOTE)
         }
         state.error?.let { ExportErrorLine(it) }
+    }
+}
+
+/**
+ * Runs the native "save as" dialog for the export dialog, one at a time ([picking]). The dialog is the edge to the
+ * platform: whatever it throws goes to `onFailed`, never a crash. If the export dialog leaves the screen meanwhile
+ * (the app locked), [scope] is cancelled and the choice is dropped.
+ */
+private class TargetPicker(private val scope: CoroutineScope) {
+    var picking by mutableStateOf(false)
+        private set
+
+    fun pick(choose: suspend () -> Path?, onFailed: () -> Unit, onChosen: (Path) -> Unit) {
+        picking = true
+        scope.launch {
+            val target = try {
+                choose()
+            } catch (expected: CancellationException) {
+                throw expected
+            } catch (@Suppress("TooGenericExceptionCaught") expected: Throwable) { // boundary: the native dialog
+                if (expected is VirtualMachineError) throw expected
+                onFailed()
+                null
+            } finally {
+                picking = false
+            }
+            target?.let(onChosen)
+        }
     }
 }
 
@@ -159,6 +200,7 @@ private fun ExportErrorLine(error: ExportError) {
         ExportError.NOTHING_READY -> S.NOTHING_READY
         ExportError.TARGET_EXISTS -> S.TARGET_EXISTS
         ExportError.WRITE_FAILED -> S.WRITE_FAILED
+        ExportError.PICKER_FAILED -> S.SAVE_PICKER_FAILED
     }
     ErrorLine(text.text)
 }

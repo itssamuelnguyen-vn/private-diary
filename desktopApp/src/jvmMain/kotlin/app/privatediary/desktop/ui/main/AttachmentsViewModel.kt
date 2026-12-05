@@ -14,6 +14,7 @@ import app.privatediary.desktop.ui.ScreenModel
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -58,17 +59,22 @@ class AttachmentsViewModel(
     /**
      * Opens the image picker ([pick], the native file dialog) and adds what was picked. The picker is the edge to the
      * platform: whatever it throws becomes [AttachmentProblem.PICKER_FAILED] in the editor, never a crash (it once
-     * threw java.lang.Error and closed the app, 2026-12-05). Dropping files still works.
+     * threw java.lang.Error and closed the app, 2026-12-05). Dropping files still works. If the app locked while the
+     * dialog was open, what it returns is dropped.
      */
-    fun pickAndAdd(pick: () -> List<Path>) {
-        val paths = try {
-            pick()
-        } catch (@Suppress("TooGenericExceptionCaught") expected: Throwable) { // boundary: any failure of the dialog
-            if (expected is VirtualMachineError) throw expected
-            mutableProblem.value = AttachmentProblem.PICKER_FAILED
-            return
+    fun pickAndAdd(pick: suspend () -> List<Path>) {
+        scope.launch {
+            val paths = try {
+                pick()
+            } catch (expected: CancellationException) {
+                throw expected
+            } catch (@Suppress("TooGenericExceptionCaught") expected: Throwable) { // boundary: the dialog failed
+                if (expected is VirtualMachineError) throw expected
+                mutableProblem.value = AttachmentProblem.PICKER_FAILED
+                return@launch
+            }
+            if (!editor.isLocked) add(paths)
         }
-        add(paths)
     }
 
     /** Adds the image files at [paths] to the draft in the editor (saved first if it is new). */

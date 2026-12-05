@@ -20,7 +20,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Why an export did not happen. */
-enum class ExportError { PASSWORD_TOO_SHORT, PASSWORD_TOO_WEAK, NOTHING_READY, TARGET_EXISTS, WRITE_FAILED }
+enum class ExportError {
+    PASSWORD_TOO_SHORT,
+    PASSWORD_TOO_WEAK,
+    NOTHING_READY,
+    TARGET_EXISTS,
+    WRITE_FAILED,
+    PICKER_FAILED,
+}
 
 /** The export dialog. The transfer password stays in the dialog's fields (SPEC 6.6). */
 data class ExportUiState(
@@ -91,6 +98,9 @@ class ExportViewModel(
     fun close() {
         mutableState.value = ExportUiState()
     }
+
+    /** The native "save as" dialog failed: say so in the dialog (only the error, never a path). */
+    fun pickerFailed() = mutableState.update { it.copy(error = ExportError.PICKER_FAILED) }
 
     /** The dialog calls this with the chosen [target] and then wipes its fields at once. */
     fun export(target: Path, password: CharSequence) {

@@ -21,8 +21,8 @@ class NavigationActions(
     val onLock: () -> Unit,
 )
 
-/** Native pieces of the main screen, replaceable in tests. */
+/** Native pieces of the main screen (the file dialogs), replaceable in tests. They suspend while open. */
 class MainPlatform(
-    val pickImages: () -> List<Path>,
-    val choosePackageTarget: () -> Path?,
+    val pickImages: suspend () -> List<Path>,
+    val choosePackageTarget: suspend () -> Path?,
 )

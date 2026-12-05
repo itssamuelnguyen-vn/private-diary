@@ -44,6 +44,7 @@ object UiTags {
     const val FORMAT_TASKS: String = "format_tasks"
     const val FORMAT_TOOLBAR: String = "format_toolbar"
     const val IMAGE_PROBLEM: String = "image_problem"
+    const val IMAGE_PROBLEM_DISMISS: String = "image_problem_dismiss"
     const val KEY_MISSING: String = "key_missing"
     const val KEY_MISSING_TEXT: String = "key_missing_text"
     const val LIST_TITLE: String = "list_title"

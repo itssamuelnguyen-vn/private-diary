@@ -344,9 +344,51 @@ kích thước, SHA-256) trước và sau mọi bước, không đổi.
 - [ ] Thêm ảnh bằng nút và bằng kéo thả, trên cả bản phát triển (`gradlew run`, JBR) và bản portable (JRE Temurin): nút
   "Thêm ảnh" mở hộp chọn file của Windows, chọn 2–3 ảnh thì ảnh thu nhỏ hiện ra; kéo thả từ Explorer cũng vậy. Trước
   bản sửa (2026-12-05) nút này hiện hộp thoại lỗi Java "Can't get drawing surface lock" rồi tắt app. Thử thêm nút
-  "Xuất gói" (cũng mở hộp chọn file). Không còn hộp thoại lỗi Java nào; nếu có lỗi bất ngờ thì app hiện một dòng báo
-  lỗi ở trên cùng và vẫn chạy.
+  "Xuất gói" (cũng mở hộp chọn file). Không còn hộp thoại lỗi Java nào; nếu có lỗi bất ngờ thì app hiện một dải
+  thông báo ở đáy và vẫn chạy (từ `phase-5c-ui`; trước đó là một dòng ở trên cùng).
   **2026-12-05, một phần:** đạt: nút "Thêm ảnh" trên bản phát triển (Claude (bản phát triển)) và trên bản portable JRE Temurin (chủ dự án (bằng tay)); hộp lưu `.pdpkg` mở được trên bản phát triển (Claude (bản phát triển)); không có hộp thoại lỗi Java. Chưa kiểm: kéo thả trên cả hai bản.
+
+### Giao diện mới (nhánh `phase-5c-ui`, `docs/design/desktop-ui.md`)
+
+Đã có Compose UI test và test Win32 thật (chuyển sáng/tối, 5 pha trăng, Nháp/Sẵn sàng, nút Windows chỉ khi DPAPI bật,
+khung hộp thoại, dải thông báo, hộp chọn file mở thật rồi đóng); các mục dưới đây cần mắt người. Thử trên cả bản phát
+triển (JBR) và bản portable (Temurin), ở tỉ lệ màn hình 100 % và 150 % (hoặc 200 %).
+
+- [ ] Sáng/tối: Cài đặt → "Giao diện": Theo Windows (mặc định), Sáng, Tối đổi ngay. Ở "Theo Windows", đổi Windows
+  Settings → Personalization → Colors → "Choose your mode" (App mode): app và **thanh tiêu đề** đổi ngay, không cần mở
+  lại app. Đóng app mở lại: màn hình khoá vẽ đúng chủ đề đã chọn.
+- [ ] Màu đúng bảng token (desktop-ui mục 2) ở cả hai chủ đề; không chỗ nào lệch màu (đặc biệt lịch chọn ngày, menu
+  "…", tooltip, công tắc Windows trong Cài đặt).
+- [ ] Font: giao diện là Be Vietnam Pro, tiêu đề/nội dung bài là Lora; chữ "ặ ỡ ự Đ" hiển thị đúng; chữ đậm (`**`) và
+  nghiêng (`*`) trong xem trước là font thật, không bị làm đậm/nghiêng giả (so với chữ thường cùng font).
+- [ ] Màn hình khoá: icon 76 có bóng, "Nhật Ký" Lora 32, ô mật khẩu có tiêu điểm ngay khi mở, nút con mắt hiện/ẩn,
+  "hoặc" + "Mở bằng tài khoản Windows" (icon người kèm khiên) chỉ khi DPAPI bật; sai mật khẩu và đếm ngược màu `danger`
+  ngay dưới ô; hai dòng chân trang.
+- [ ] Thiết lập lần đầu: cùng cột 380, cảnh báo không có recovery key trong khung `dangerSoft`; thanh 4 vạch và chữ
+  Yếu/Trung bình/Mạnh/Rất mạnh.
+- [ ] Màn hình viết: ba cột 232/320/phần còn lại; kéo cửa sổ hẹp hơn 1100 dp thì cột điều hướng thành dải icon 64 dp
+  (tooltip ở bên phải, không che nút); không kéo được nhỏ hơn 960×600; thẻ bài nhóm theo tháng, rê chuột đổi nền;
+  huy hiệu số bài sẵn sàng màu vàng, nút xuất mờ khi bằng 0; "Đánh dấu đã gửi" chỉ hiện sau khi xuất.
+- [ ] Thanh trên: nút ngày "Thứ Bảy, 5 tháng 12, 2026" mở lịch; nhóm "Nháp | Sẵn sàng gửi" (nút đang chọn nổi trên
+  nền `surface`); "✓ Đã lưu · N từ"; sao vàng khi yêu thích; con mắt xem trước; "…" → "Huỷ bản nháp" vẫn hỏi lại.
+- [ ] 5 pha trăng đúng hình (trăng non chỉ viền → lưỡi liềm → bán nguyệt → khuyết lồi → tròn), mức chọn viền và màu
+  vàng; bấm lại để bỏ chọn; trình đọc màn hình (Narrator) đọc "Rất tệ" … "Rất vui".
+- [ ] Thanh định dạng nổi ở giữa đáy, có bóng, không che chữ khi cuộn tới cuối; tooltip hiện tên nút (B, I kèm
+  Ctrl+B/Ctrl+I); H, danh sách, danh sách việc, trích dẫn thêm/gỡ tiền tố đầu dòng; bấm nút không làm mất vị trí con trỏ.
+- [ ] Ảnh 168×116 cạnh nhau, xuống dòng; ô "Thêm ảnh" viền đứt; rê chuột lên ảnh hiện "Bỏ"; dùng Tab tới "Bỏ" và × của
+  tag thì hiện ra kèm viền tiêu điểm rõ. Tag: viên thuốc tím nhạt, "+ Thêm tag" viền đứt.
+- [ ] F11: chỉ còn tiêu đề và nội dung, cột viết vẫn tối đa 720; Esc hoặc F11 để thoát.
+- [ ] Hộp thoại (Xuất gói, Đánh dấu đã gửi, Huỷ bản nháp, Cài đặt): lớp phủ toàn cửa sổ, khung bo 18 có bóng, ô biểu
+  tượng 44; Esc = Huỷ, Enter = nút chính khi được phép. Xuất gói: danh sách bài (ngày Lora, tiêu đề, "N từ · N ảnh"),
+  khung lưu ý nền tím nhạt có khiên, nút "Chọn nơi lưu…" có biểu tượng tải xuống.
+- [ ] Hộp chọn file là hộp thoại **kiểu Windows 11** (thanh địa chỉ, ô tìm kiếm, khung Home/Gallery…), không phải
+  kiểu cũ, trên **cả** bản phát triển (JBR) **và** bản portable (Temurin): "Thêm ảnh" (chọn nhiều ảnh, lọc "Ảnh") và
+  "Chọn nơi lưu…" (tên mặc định `PrivateDiary-YYYYMMDD-HHmm.pdpkg`, hỏi trước khi ghi đè). Không có hộp thoại lỗi Java,
+  không có lỗi "Can't get drawing surface lock". Khi hộp đang mở, cửa sổ app không bấm được nhưng vẫn vẽ (kéo hộp qua lại
+  không để lại vệt). Bấm Win+L khi hộp đang mở: mở khoá lại, chọn file trong hộp cũ → không có gì được thêm.
+  Tự động đã đạt: `WindowsFileDialogTest` (JBR qua `check`; Temurin qua `smokeTestInstalledApp`).
+- [ ] Dải thông báo: chọn một file không phải ảnh → dải ở đáy vùng viết (trên thanh định dạng), tự ẩn sau 6 giây; rê
+  chuột lên thì không ẩn; nút × đóng ngay.
 
 ### Chặn chụp màn hình (SPEC 5.5, 9.2)
 

@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
@@ -24,6 +26,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.privatediary.desktop.outbox.DraftState
 import app.privatediary.desktop.ui.FileDialogs
+import app.privatediary.desktop.ui.NoticeBar
+import app.privatediary.desktop.ui.UnexpectedErrorNotice
+import app.privatediary.desktop.ui.UnexpectedErrors
 import app.privatediary.desktop.ui.S
 import app.privatediary.desktop.ui.PrimaryButton
 import app.privatediary.desktop.ui.SecureDialog
@@ -45,10 +50,11 @@ import java.nio.file.Path
 /**
  * The main screen (SPEC 5.2; docs/design/desktop-ui.md section 5): navigation column, list column, writing area,
  * dialogs on top. Below [RAIL_BELOW] wide the navigation becomes a 64 dp icon rail. Focus mode (F11) shows the
- * writing area alone. Images can be dropped on the writing area.
+ * writing area alone. Images can be dropped on the writing area. Notices (an image problem, an unexpected error)
+ * show at the bottom of the writing area.
  */
 @Composable
-fun MainScreen(model: MainViewModel, platform: MainPlatform) {
+fun MainScreen(model: MainViewModel, platform: MainPlatform, errors: UnexpectedErrors? = null) {
     val state by model.state.collectAsState()
     val canMarkSent by model.export.hasReceipt.collectAsState()
     val drop = remember(model) { FileDrop { model.attachments.add(it) } }
@@ -79,7 +85,7 @@ fun MainScreen(model: MainViewModel, platform: MainPlatform) {
             Box(
                 Modifier.weight(1f).fillMaxSize().dragAndDropTarget(shouldStartDragAndDrop = { true }, target = drop),
             ) {
-                EditorColumn(model, platform, state)
+                EditorColumn(model, platform, state, errors)
             }
         }
     }
@@ -117,6 +123,7 @@ private fun MainDialogs(model: MainViewModel, platform: MainPlatform) {
             deviceName = settings.deviceName,
             chooseTarget = platform.choosePackageTarget,
             onExport = model.export::export,
+            onPickerFailed = model.export::pickerFailed,
             onMarkSent = model.export::prepareMarkSent,
             onClose = model.export::close,
         )
@@ -142,30 +149,51 @@ private fun MainDialogs(model: MainViewModel, platform: MainPlatform) {
 }
 
 @Composable
-private fun EditorColumn(model: MainViewModel, platform: MainPlatform, state: MainUiState) {
+private fun EditorColumn(model: MainViewModel, platform: MainPlatform, state: MainUiState, errors: UnexpectedErrors?) {
     val editor by model.editor.state.collectAsState()
     val thumbnails by model.attachments.thumbnails.collectAsState()
     val problem by model.attachments.problem.collectAsState()
     val current = editor
-    when {
-        current != null -> EditorPane(
-            state = current,
-            thumbnails = thumbnails,
-            attachmentProblem = problem,
-            focusMode = state.focusMode,
-            actions = EditorActions(
-                onChange = model.editor::edit,
-                onSetReady = { ready ->
-                    model.editor.toggleReady(from = if (ready) DraftState.DRAFT else DraftState.READY)
-                },
-                onDiscard = model::requestDiscard,
-                onAddImages = { model.attachments.pickAndAdd(platform.pickImages) },
-                onRemoveImage = model.attachments::remove,
-            ),
-        )
-        state.selectedDamaged -> DamagedDraft(model::requestDiscard)
-        else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(S.NOTHING_OPEN.text, style = AppTheme.type.body, color = AppTheme.colors.muted)
+    Box(Modifier.fillMaxSize()) {
+        when {
+            current != null -> EditorPane(
+                state = current,
+                thumbnails = thumbnails,
+                focusMode = state.focusMode,
+                actions = EditorActions(
+                    onChange = model.editor::edit,
+                    onSetReady = { ready ->
+                        model.editor.toggleReady(from = if (ready) DraftState.DRAFT else DraftState.READY)
+                    },
+                    onDiscard = model::requestDiscard,
+                    onAddImages = { model.attachments.pickAndAdd(platform.pickImages) },
+                    onRemoveImage = model.attachments::remove,
+                ),
+            )
+            state.selectedDamaged -> DamagedDraft(model::requestDiscard)
+            else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(S.NOTHING_OPEN.text, style = AppTheme.type.body, color = AppTheme.colors.muted)
+            }
+        }
+        val toolbarShown = current != null && !state.focusMode && !current.preview
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 24.dp)
+                .padding(bottom = if (toolbarShown) NOTICE_ABOVE_TOOLBAR else NOTICE_BOTTOM),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            errors?.let { UnexpectedErrorNotice(it) }
+            problem?.let {
+                NoticeBar(
+                    text = problemText(it),
+                    textTag = UiTags.IMAGE_PROBLEM,
+                    closeTag = UiTags.IMAGE_PROBLEM_DISMISS,
+                    onClose = model.attachments::dismissProblem,
+                    autoHide = true,
+                )
+            }
         }
     }
 }

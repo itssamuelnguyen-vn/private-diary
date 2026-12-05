@@ -43,6 +43,9 @@ class EditorViewModel(
 
     val state: StateFlow<EditorState?> = mutableState.asStateFlow()
 
+    /** The app locked since this editor opened: nothing it gets any more (a file dialog's result) may be used. */
+    val isLocked: Boolean get() = closed
+
     /** Shows [draft] (already loaded by the caller). */
     fun open(draft: Draft) {
         val c = draft.content

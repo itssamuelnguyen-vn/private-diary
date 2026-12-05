@@ -23,7 +23,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import app.privatediary.desktop.ui.ErrorLine
 import app.privatediary.desktop.ui.S
 import app.privatediary.desktop.ui.UiTags
 import app.privatediary.desktop.ui.theme.AppTheme
@@ -40,7 +39,6 @@ private val WRITING_WIDTH = 720.dp
 fun EditorPane(
     state: EditorState,
     thumbnails: Map<String, ImageBitmap>,
-    attachmentProblem: AttachmentProblem?,
     focusMode: Boolean,
     actions: EditorActions,
 ) {
@@ -78,7 +76,6 @@ fun EditorPane(
                             onRemove = { actions.onChange(EditorChange.RemoveTag(it)) },
                         )
                     }
-                    attachmentProblem?.let { ErrorLine(problemText(it), UiTags.IMAGE_PROBLEM) }
                 }
             }
             if (!focusMode && !state.preview) {
@@ -141,4 +138,8 @@ internal fun problemText(problem: AttachmentProblem): String = when (problem) {
 
 /** Room under the text so the floating format bar never covers it. */
 private val BOTTOM_ROOM = 120.dp
+
+/** Distance of the notices from the bottom of the writing area: above the format bar when it shows. */
+internal val NOTICE_ABOVE_TOOLBAR = 82.dp
+internal val NOTICE_BOTTOM = 24.dp
 private val BODY_MIN_HEIGHT = 240.dp
