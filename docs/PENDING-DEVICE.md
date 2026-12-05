@@ -269,6 +269,19 @@ Chủ dự án tự kiểm bằng tay — **ĐẠT**:
 - `Win+L` rồi mở lại: app đã khoá.
 - Thêm ảnh trên bản portable (JRE Temurin).
 
+Claude điều khiển máy, bản phát triển, đợt hai cùng ngày — **ĐẠT**:
+- Khoá 30 giây sau 5 lần sai mật khẩu: đếm lùi, ô và nút bị vô hiệu, hết giờ mở được.
+- Copy từ app không vào lịch sử `Win+V`; clipboard tự xoá sau 60 giây; `Ctrl+L` xoá clipboard.
+- Ô mật khẩu chặn `Ctrl+C`/`Ctrl+X`; `Ctrl+Z` không khôi phục sau khi app xoá ô.
+- `Ctrl+L` ngay sau khi gõ không mất chữ.
+- `Ctrl+B`, `Ctrl+I`, `Ctrl+S`, `Ctrl+Enter`, `F11`, `Esc`.
+- Đổi tên máy; tắt DPAPI thì nút "Mở bằng tài khoản Windows" biến mất; đổi mật khẩu.
+
+Lỗi trải nghiệm thấy trong đợt này, sửa ở nhánh `fix/desktop-lock-ux`: đếm lùi chỉ hiện ở lần thử thứ 6 (không ngay sau
+lần sai thứ 5); trong ô mật khẩu, `Ctrl+Z` khôi phục được nội dung người dùng tự xoá.
+
+Liên kết `https://` / `file:` trong bản xem trước: chưa kiểm, chủ dự án tự làm.
+
 Lưu ý: số phiên bản `appVersion` vẫn là 0.5.3 cho cả bản build trước và sau bản sửa thêm ảnh, nên "0.5.3" không cho biết
 bản cài có bản sửa hay chưa.
 
@@ -304,14 +317,14 @@ kích thước, SHA-256) trước và sau mọi bước, không đổi.
   **2026-12-05, một phần:** chủ dự án (bằng tay): gõ Telex trong app đạt. Chưa ghi nhận riêng việc đặt mật khẩu bằng Telex rồi mở khoá bằng chính mật khẩu đó.
 - [ ] Màn hình chính: 2 cột, danh sách bên trái, soạn thảo bên phải; dark mode theo Windows; chữ tiếng Việt hiển thị đúng.
   **2026-12-05, một phần:** đạt (Claude (bản phát triển)): bố cục 2 cột; tiêu đề, nội dung, tag tiếng Việt có dấu hiển thị đúng. Chưa kiểm: dark mode theo Windows.
-- [ ] Phím tắt: `Ctrl+N` bài mới, `Ctrl+S` lưu ("Đã lưu"), `Ctrl+B`/`Ctrl+I` bọc phần chọn, `Ctrl+Enter` chuyển
+- [x] Phím tắt: `Ctrl+N` bài mới, `Ctrl+S` lưu ("Đã lưu"), `Ctrl+B`/`Ctrl+I` bọc phần chọn, `Ctrl+Enter` chuyển
   Nháp ↔ Sẵn sàng, `Ctrl+L` khoá, `F11` toàn màn hình chỉ còn tiêu đề và nội dung, `Esc` thoát.
-  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): `Ctrl+N`, `Ctrl+L`, chuyển Nháp → Sẵn sàng. Chưa kiểm: `Ctrl+S`, `Ctrl+B`/`Ctrl+I`, `Ctrl+Enter` theo chiều Sẵn sàng → Nháp, `F11`, `Esc`.
-- [ ] Tự lưu: gõ, chờ 2 giây, trạng thái thành "Đã lưu"; gõ rồi bấm `Ctrl+L` ngay: mở khoá lại thì chữ vẫn còn.
-  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): tự lưu, đếm từ; app bị tắt đột ngột thì bản nháp vẫn còn. Chưa kiểm: gõ rồi bấm `Ctrl+L` ngay, mở khoá lại thì chữ vẫn còn.
+  **Đạt 2026-12-05** (Claude (bản phát triển)): `Ctrl+N`, `Ctrl+S`, `Ctrl+B`/`Ctrl+I`, `Ctrl+Enter`, `Ctrl+L`, `F11`, `Esc`.
+- [x] Tự lưu: gõ, chờ 2 giây, trạng thái thành "Đã lưu"; gõ rồi bấm `Ctrl+L` ngay: mở khoá lại thì chữ vẫn còn.
+  **Đạt 2026-12-05** (Claude (bản phát triển)): tự lưu, đếm từ; gõ rồi bấm `Ctrl+L` ngay, mở khoá lại chữ vẫn còn; app bị tắt đột ngột thì bản nháp vẫn còn.
 - [ ] Xem trước Markdown: tiêu đề, đậm, danh sách hiện đúng; `![](https://…)` hiện khung "không tải"; bấm liên kết
   `https://` mở trình duyệt, liên kết `file:` không mở gì.
-  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): xem trước Markdown; ảnh từ Internet không tải, hiện khung thay thế. Chưa kiểm: liên kết `https://` mở trình duyệt, liên kết `file:` không mở gì.
+  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): xem trước Markdown; ảnh từ Internet không tải, hiện khung thay thế. Chưa kiểm (chủ dự án tự làm): liên kết `https://` mở trình duyệt, liên kết `file:` không mở gì.
 - [ ] Ảnh: kéo thả 2–3 ảnh chụp bằng điện thoại (ảnh dọc, có GPS) từ Explorer vào khung soạn thảo, và thêm bằng nút
   "Thêm ảnh": ảnh thu nhỏ hiện đúng chiều (không bị xoay ngang). Xuất gói, nhập trên điện thoại (khi có 5d) hoặc kiểm
   bằng test: không còn EXIF/GPS.
@@ -321,8 +334,9 @@ kích thước, SHA-256) trước và sau mọi bước, không đổi.
   **2026-12-05, một phần:** đạt (Claude (bản phát triển)): mật khẩu yếu bị chặn, lưu `.pdpkg` được với mật khẩu mạnh; "Đánh dấu đã gửi" giữ lại bài sửa sau khi xuất (không huỷ). **Không áp dụng:** lưu ra ổ USB (cùng một luồng ghi file cho mọi đường dẫn). Chưa kiểm: ô "Xoá luôn file gói" mặc định bật, file gói bị xoá sau khi xác nhận.
 - [ ] Cài đặt: đổi tên máy; đổi mật khẩu (mật khẩu cũ sai thì báo sai); bật "Nhớ mật khẩu…" (phải nhập mật khẩu), khoá
   app, bấm "Mở bằng tài khoản Windows": mở được không cần mật khẩu; tắt lại thì nút biến mất.
-  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): bật DPAPI phải nhập mật khẩu hiện tại (sai thì báo lỗi), màn hình khoá không tự mở, mở được bằng "Mở bằng tài khoản Windows". Chưa kiểm: đổi tên máy, đổi mật khẩu, tắt "Nhớ mật khẩu…" thì nút biến mất.
-- [ ] Sai mật khẩu 5 lần ở màn hình khoá: hiện đếm ngược 30 giây, ô mật khẩu bị khoá; hết giờ thì thử lại được.
+  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): đổi tên máy; đổi mật khẩu; bật DPAPI phải nhập mật khẩu hiện tại (sai thì báo lỗi), màn hình khoá không tự mở, mở được bằng "Mở bằng tài khoản Windows"; tắt DPAPI thì nút biến mất. Chưa ghi nhận riêng: đổi mật khẩu với mật khẩu cũ sai thì báo sai.
+- [x] Sai mật khẩu 5 lần ở màn hình khoá: hiện đếm ngược 30 giây, ô mật khẩu bị khoá; hết giờ thì thử lại được.
+  **Đạt 2026-12-05** (Claude (bản phát triển)): khoá 30 giây sau 5 lần sai, đếm lùi, ô và nút bị vô hiệu, hết giờ mở được. Lỗi trải nghiệm thấy khi kiểm: đếm lùi chỉ hiện ở lần thử thứ 6, không hiện ngay sau lần sai thứ 5; sửa ở nhánh `fix/desktop-lock-ux`.
 - [ ] Cảnh báo OneDrive: trong `cmd`, `set OneDrive=%LOCALAPPDATA%` rồi chạy app từ chính cửa sổ đó: màn hình cảnh báo
   hiện tên thư mục, "Thoát" đóng app, "Tôi hiểu, tiếp tục" đi tiếp; mở lại app thì cảnh báo hiện lại.
 - [ ] Mở app lần thứ hai khi app đang chạy: cửa sổ thứ hai báo "đang chạy ở một cửa sổ khác".
@@ -363,14 +377,18 @@ kích thước, SHA-256) trước và sau mọi bước, không đổi.
 
 ### Clipboard (SPEC 5.5, 9.2)
 
-- [ ] Bật Clipboard history (`Win+V`). Copy một đoạn trong app (`Ctrl+C`) rồi dán vào Notepad: dán được; mở `Win+V`:
+- [x] Bật Clipboard history (`Win+V`). Copy một đoạn trong app (`Ctrl+C`) rồi dán vào Notepad: dán được; mở `Win+V`:
   đoạn đó **không** có trong lịch sử.
+  **Đạt 2026-12-05** (Claude (bản phát triển)): đoạn copy từ app không vào lịch sử `Win+V`.
 - [x] Nếu bật "Sync across devices": đoạn copy từ app không xuất hiện trên máy khác.
   **Không áp dụng (2026-12-05):** cần một máy thứ hai. `WindowsClipboardTest` ("a copy carries the text and the history and cloud exclusion formats") kiểm mỗi lần copy có `CanUploadToCloudClipboard = 0`.
 - [ ] Copy trong app, chờ 60 giây, dán vào Notepad: không còn gì. Copy trong app, rồi copy một chữ ở Notepad, chờ 60
   giây: chữ của Notepad vẫn còn.
-- [ ] Copy trong app rồi bấm `Ctrl+L`: clipboard bị xoá ngay.
-- [ ] Ô mật khẩu: không copy/cut được; sau khi bấm Mở khoá, ô trống và `Ctrl+Z` không đưa mật khẩu về.
+  **2026-12-05, một phần:** đạt (Claude (bản phát triển)): clipboard tự xoá sau 60 giây. Chưa ghi nhận riêng: copy ở Notepad sau đó thì chữ của Notepad vẫn còn sau 60 giây (đã có `WindowsClipboardTest` "something copied since is never cleared").
+- [x] Copy trong app rồi bấm `Ctrl+L`: clipboard bị xoá ngay.
+  **Đạt 2026-12-05** (Claude (bản phát triển)).
+- [x] Ô mật khẩu: không copy/cut được; sau khi bấm Mở khoá, ô trống và `Ctrl+Z` không đưa mật khẩu về.
+  **Đạt 2026-12-05** (Claude (bản phát triển)): ô mật khẩu chặn `Ctrl+C`/`Ctrl+X`; `Ctrl+Z` không khôi phục sau khi app xoá ô. Lỗi thấy khi kiểm: người dùng tự xoá ô thì `Ctrl+Z` vẫn khôi phục được; sửa ở nhánh `fix/desktop-lock-ux` (tắt hẳn hoàn tác/làm lại trong mọi ô mật khẩu).
 
 ### Cài, cập nhật, gỡ bản portable (SPEC 5.6) — anh tự làm
 
