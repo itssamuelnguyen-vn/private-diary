@@ -7,8 +7,8 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /**
- * The native Windows file dialogs (AWT `FileDialog`). They show file names only, never diary content; the global
- * capture-exclusion listener still tries to protect them.
+ * The native Windows file dialogs (AWT `FileDialog`). They show file names only, never diary content, and are not
+ * excluded from capture: JAWT cannot reach their window (WindowsDisplayAffinity skips them, SPEC 9.2).
  */
 object FileDialogs {
     private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
