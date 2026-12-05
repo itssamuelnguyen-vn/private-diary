@@ -22,6 +22,7 @@ internal class ComposeApp(
     val desktop: TestDesktop = TestDesktop(),
     var packageTarget: Path? = null,
     var pickedImages: List<Path> = emptyList(),
+    private val errors: UnexpectedErrors = UnexpectedErrors(),
 ) {
     /** When set, the image picker throws it, as the native dialog did ("Can't get drawing surface lock"). */
     var pickImagesError: Throwable? = null
@@ -39,7 +40,7 @@ internal class ComposeApp(
         )
         rule.setContent {
             Box(Modifier.fillMaxSize().onPreviewKeyEvent { handleShortcut(controller, it) }) {
-                AppRoot(controller, clipboard, platform, onQuit = { quitCalls++ })
+                AppRoot(controller, clipboard, platform, onQuit = { quitCalls++ }, errors = errors)
             }
         }
     }
