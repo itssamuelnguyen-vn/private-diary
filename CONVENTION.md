@@ -27,6 +27,11 @@ Order of precedence when rules conflict: `docs/SPEC.md` > `CLAUDE.md` > `CONVENT
 - `main` is protected. Every change reaches `main` through a PR.
 - NEVER force push to `main`. The only exception: the repository owner explicitly asks for it in chat, for one specific occasion.
 - Every commit on `main` MUST build and `./gradlew check` MUST pass. (Current environment: `cmd.exe /c gradlew.bat check`.)
+- Three levels of checking:
+  - While working, every commit: `cmd.exe /c gradlew.bat quickCheck` (compile, detekt and unit tests of every module;
+    androidApp in fullDebug only, its instrumented tests compiled but not run; no Android Lint, no release build).
+  - Before every push and before opening or updating a PR: the full `check`, green.
+  - CI runs `check` on every push and PR: it is the final, required gate. Never merge a PR whose CI is not green.
 - PR merge method: "Create a merge commit". Keep the branch's commit history so the test-first process stays traceable.
 
 ### 1.3 PRs
@@ -167,7 +172,8 @@ Do NOT add session links (session URLs) to commits.
 ### 2.7 What a commit is
 
 - One complete, logical change. Tests and code for the same change go in the same commit.
-- Every commit builds and passes `check`, so `git bisect` always works.
+- Every commit builds and passes `quickCheck`, so `git bisect` always works; the branch passes the full `check` before it is
+  pushed (§1.2).
 - Never mix `refactor` with `feat`/`fix` in one commit. Refactor first (one commit), change behavior afterwards (another commit).
 - Never commit temporary files, build outputs, `local.properties`, the app signing keystore, `.env`, or any real diary content, password or recovery key.
 
@@ -295,7 +301,7 @@ These add to the banned list in `docs/SPEC.md` §6.7; they do not replace it.
 ## 5. Checklist before every commit
 
 - [ ] One logical change; tests and code travel together
-- [ ] `check` passes
+- [ ] `quickCheck` passes (every commit); the full `check` passes before push / PR
 - [ ] Subject is `type(scope): subject`, ≤ 72 characters, imperative, no status
 - [ ] Body explains why; `Phase:` footer present; `Security:` if security is touched
 - [ ] No secrets, diary content, build outputs or `local.properties`
