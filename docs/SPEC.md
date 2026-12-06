@@ -620,7 +620,9 @@ File `keyfile.json` ở `noBackupFilesDir`, không chứa bí mật nào ở d�
 - Ghi file kiểu atomic: ghi `keyfile.json.tmp` → `fsync` → đổi tên `keyfile.json` cũ thành `keyfile.json.prev` → đổi tên `.tmp` thành `keyfile.json` → `fsync` thư mục.
 - `keyfile.json.prev` chỉ được dùng khi `keyfile.json` bị mất hoặc không đọc/parse được (kể cả tham số KDF ngoài giới hạn). **Không bao giờ** thử `.prev` khi sai mật khẩu hay sai recovery key (nếu thử, mật khẩu cũ sẽ còn mở được app sau khi đã đổi).
 - Xoá `.prev` ngay sau lần mở khoá thành công bằng bản mới. Khi app tự ghi keyfile (đổi mật khẩu, tạo recovery key mới, bật/tắt vân tay), bản mới đã được mở thử bằng chính KEK mới trong RAM trước khi ghi; sau khi ghi, app đọc lại `keyfile.json`, so khớp từng byte với bản vừa ghi rồi xoá `.prev` ngay. Nếu tiến trình chết trước bước đó, `.prev` bị xoá ở lần mở khoá thành công kế tiếp bằng `keyfile.json`. Nếu phải dùng `.prev` và mở khoá thành công, `.prev` được đổi tên lại thành `keyfile.json`.
-- **Recovery key** không bao giờ được lưu (kể cả dạng mã hoá); chỉ hiển thị một lần. Định dạng hiển thị: Base32 RFC 4648 (chữ `A–Z`, `2–7`, không padding) của 32 byte key = 52 ký tự = 13 nhóm × 4, cộng **1 nhóm kiểm tra** = 4 ký tự đầu của Base32(BLAKE2b-256(key)) (`crypto_generichash`, không khoá, 32 B); tổng 14 nhóm. Khi nhập: bỏ mọi khoảng trắng và dấu `-`, không phân biệt hoa thường, tự đổi `0→O`, `1→I`, `8→B`; sai độ dài, ký tự lạ, bit thừa cuối khác 0 hoặc sai nhóm kiểm tra thì báo "recovery key gõ sai" trước khi dẫn xuất khoá.
+- **Recovery key** không bao giờ được lưu (kể cả dạng mã hoá); chỉ hiển thị một lần. Chỉ `KEK_rec` dẫn xuất từ nó
+  được giữ, bọc bằng khoá con của DEK, để backup tự động bọc được khoá backup (mục 7.3; chủ dự án quyết định
+  2026-12-06, review 4b-1 #3). Định dạng hiển thị: Base32 RFC 4648 (chữ `A–Z`, `2–7`, không padding) của 32 byte key = 52 ký tự = 13 nhóm × 4, cộng **1 nhóm kiểm tra** = 4 ký tự đầu của Base32(BLAKE2b-256(key)) (`crypto_generichash`, không khoá, 32 B); tổng 14 nhóm. Khi nhập: bỏ mọi khoảng trắng và dấu `-`, không phân biệt hoa thường, tự đổi `0→O`, `1→I`, `8→B`; sai độ dài, ký tự lạ, bit thừa cuối khác 0 hoặc sai nhóm kiểm tra thì báo "recovery key gõ sai" trước khi dẫn xuất khoá.
 - **Keyfile và CSDL phải đi cùng nhau** (bảng ở mục 4.1). Mất keyfile (cả `keyfile.json` lẫn `.prev`) thì DEK mất theo: không mật khẩu hay recovery key nào mở được CSDL cũ, nên app không đi vào onboarding đè lên CSDL đó, mà hỏi người dùng (xoá sau khi gõ `XOÁ`/`XÓA`, hoặc khôi phục từ backup từ giai đoạn 4b). Mất CSDL mà còn keyfile: tầng dữ liệu không bao giờ tự tạo CSDL mới khi mở (`DatabaseMissingException`); chỉ onboarding (ngay sau khi ghi keyfile) và lựa chọn "Tạo nhật ký trống" của người dùng mới tạo CSDL.
 - SQLCipher: truyền khoá thô dạng chuỗi `x'<64 ký tự hex>'` để bỏ bước PBKDF2 nội bộ (khoá đã đủ ngẫu nhiên). Giữ cấu hình mặc định của SQLCipher 4, bật `PRAGMA cipher_memory_security = ON`.
 
@@ -650,7 +652,13 @@ AD của chunk đầu tiên = attachment id (UTF-8)
 không nằm trong AD (chỉ `id` ảnh), đổi chúng chỉ làm file bị từ chối. Ảnh chỉ được trả về sau `TAG_FINAL`, khi không
 còn byte nào phía sau; sai khoá, sai `id` (file của ảnh khác), sửa bất kỳ byte nào, cắt cụt hay thêm byte đều báo lỗi.
 Ghi: ảnh tối đa 32 MiB; header secretstream mới, ngẫu nhiên mỗi lần. Golden file bất biến
-`shared/src/jvmTest/resources/fixtures/attachment-v1.pdat`: mọi phiên bản app sau phải đọc được.
+`shared/src/jvmTest/resources/fixtures/attachment-v1.pdat` (SHA-256 ghim trong test): mọi phiên bản app sau phải đọc
+được.
+
+**Luật cho các phiên bản sau và cho `file_key` (review 4b-1 #7).** Version 1 không xác thực byte `version`. Mọi phiên
+bản sau (2 trở đi) dùng AD chunk đầu `"PDAT|<version>|<id>"`, để không hạ hay nâng phiên bản được bằng cách sửa một
+byte. `file_key` luôn là khoá mới, ngẫu nhiên, riêng cho mỗi file ghi ra (kể cả khi khôi phục từ backup và khi nhận
+ảnh qua đồng bộ), không bao giờ dùng lại hay dùng cho việc khác.
 
 ### 6.5 Khoá trên desktop
 
@@ -818,7 +826,21 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
   kiểm trước, trường lạ bị từ chối, kiểm từng độ dài (`salt` 16 B, `nonce` 24 B, `ct` 48 B) và tham số Argon2id theo
   mục 6.1 trước khi giải mã. Chỉ nhận đúng dạng chuẩn mà app ghi ra (thứ tự trường như trên, không khoảng trắng, số
   thập phân ASCII không có số 0 đứng đầu, Base64 chuẩn có padding; không khoá trùng): `<ops>`, `<mem>` trong AD cũng ở
-  dạng số thập phân đó. Golden file bất biến `fixtures/kekcopy-v1-pass.json`, `fixtures/kekcopy-v1-recovery.json`.
+  dạng số thập phân đó. Golden file bất biến `fixtures/kekcopy-v1-pass.json`, `fixtures/kekcopy-v1-recovery.json`
+  (SHA-256 ghim trong test).
+- **Hệ quả đã chấp nhận của bản sao KEK (review 4b-1 #3, #5; chủ dự án quyết định 2026-12-06).** Bản sao `KEK_rec` có
+  đúng quyền của recovery key, bản sao `KEK_pass` có quyền ngang mật khẩu đối với keyfile và mọi backup tự động. Vì vậy
+  lộ DEK kéo theo lộ mọi backup bọc bằng `KEK_rec` hiện tại (kể cả bài đã xoá khỏi máy nhưng còn trong backup cũ, và
+  backup thủ công đặt mật khẩu riêng), không chỉ dữ liệu đang có trên máy. Chỉ T8 (ngoài phạm vi) lấy được DEK mà không
+  có mật khẩu hay vân tay; đổi lại, backup tự động chạy được mà không hỏi mật khẩu. Có một vòng khoá (DEK → khoá con
+  `pdbackup` bọc `KEK_pass`/`KEK_rec`, còn `KEK_pass`/`KEK_rec` bọc DEK trong keyfile), nằm ngoài các chứng minh an toàn
+  thông thường của AEAD (mã hoá phụ thuộc khoá); được chấp nhận vì khoá bọc là khoá con qua KDF chứ không phải DEK, bản
+  sao còn nằm trong trang SQLCipher (khoá cũng từ DEK), và chưa có tấn công đã biết với XChaCha20-Poly1305.
+- **Bản sao phải khớp keyfile hiện tại (review 4b-1 #1, làm ở 4b-2).** Keyfile và CSDL không cập nhật cùng lúc được,
+  nên bản sao có thể cũ (app chết giữa lúc đổi mật khẩu/recovery key, hạ phiên bản app). Trước mỗi lần dùng bản sao để
+  bọc khoá backup: mở thử slot `pass` và `recovery` của keyfile hiện tại bằng KEK trong bản sao (mỗi slot một phép AEAD,
+  không chạy Argon2id) và so `salt`, tham số Argon2id của bản sao với keyfile. Không khớp thì không backup bằng bản sao
+  đó, báo người dùng, và làm mới bản sao ở lần nhập mật khẩu hoặc recovery key kế tiếp.
 - Giữ N bản gần nhất trong thư mục (mặc định 7), xoá bản cũ hơn.
 - Ghi ra file tạm trước, kiểm tra lại bằng cách giải mã toàn bộ, rồi mới đổi tên thành file chính thức.
 - Hiển thị "Lần backup gần nhất: …" trên trang Cài đặt; nhắc nếu đã quá 14 ngày chưa backup.
