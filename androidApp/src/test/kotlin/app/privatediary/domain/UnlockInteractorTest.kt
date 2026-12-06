@@ -325,4 +325,5 @@ internal fun testKeeper(
     session: SessionManager,
     keyfiles: KeyfileGateway,
     dispatcher: TestDispatcher,
-) = KekCopyKeeper(settings, FakeKekSealing(), session, keyfiles, CoroutineScope(dispatcher), dispatcher)
+    sealing: FakeKekSealing = FakeKekSealing(),
+) = KekCopyKeeper(settings, sealing, session, keyfiles, CoroutineScope(dispatcher), dispatcher)

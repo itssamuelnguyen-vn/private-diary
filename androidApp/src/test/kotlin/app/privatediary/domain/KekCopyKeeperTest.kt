@@ -5,6 +5,7 @@ import app.privatediary.security.SessionManager
 import app.privatediary.shared.crypto.CryptoException
 import app.privatediary.shared.crypto.KdfParams
 import app.privatediary.shared.crypto.PassKekCopy
+import app.privatediary.shared.crypto.RecoveryKey
 import app.privatediary.shared.crypto.keyfile.Keyfile
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -188,4 +189,12 @@ internal class FakeKekSealing : KekSealing {
         copy.kek.contentEquals(validPassKek) && copy.salt.contentEquals(keyfile.pass.salt)
 
     override fun recoveryMatches(keyfile: Keyfile, kek: ByteArray) = kek.contentEquals(validRecoveryKek)
+
+    /** Whether a typed recovery key "opens" the keyfile. */
+    var recoveryKeyOpens = true
+
+    override fun recoveryKekFor(keyfile: Keyfile, recoveryKey: RecoveryKey): ByteArray {
+        if (!recoveryKeyOpens) throw CryptoException.WrongRecoveryKey()
+        return validRecoveryKek.copyOf()
+    }
 }

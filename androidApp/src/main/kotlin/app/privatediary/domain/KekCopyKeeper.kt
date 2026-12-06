@@ -5,6 +5,7 @@ import app.privatediary.security.SessionManager
 import app.privatediary.shared.crypto.CryptoException
 import app.privatediary.shared.crypto.KekCopies
 import app.privatediary.shared.crypto.PassKekCopy
+import app.privatediary.shared.crypto.RecoveryKey
 import app.privatediary.shared.crypto.keyfile.Keyfile
 import app.privatediary.shared.crypto.keyfile.KeyfileKeks
 import app.privatediary.shared.crypto.wipe
@@ -35,6 +36,9 @@ interface KekSealing {
     fun passMatches(keyfile: Keyfile, copy: PassKekCopy): Boolean
 
     fun recoveryMatches(keyfile: Keyfile, kek: ByteArray): Boolean
+
+    /** KEK_rec of [recoveryKey] if it opens [keyfile]; throws `CryptoException.WrongRecoveryKey` otherwise. */
+    fun recoveryKekFor(keyfile: Keyfile, recoveryKey: RecoveryKey): ByteArray
 }
 
 class SodiumKekSealing(
@@ -52,6 +56,8 @@ class SodiumKekSealing(
     override fun passMatches(keyfile: Keyfile, copy: PassKekCopy) = keks.passCopyMatches(keyfile, copy)
 
     override fun recoveryMatches(keyfile: Keyfile, kek: ByteArray) = keks.recoveryKekMatches(keyfile, kek)
+
+    override fun recoveryKekFor(keyfile: Keyfile, recoveryKey: RecoveryKey) = keks.recoveryKek(keyfile, recoveryKey)
 }
 
 /** What a backup can wrap its key with now (SPEC 7.3). */
@@ -133,6 +139,21 @@ class KekCopyKeeper(
     }
 
     /**
+     * The recovery key typed once (a device set up before phase 4b, SPEC 7.3): KEK_rec is kept only if the key opens
+     * the current keyfile. Returns false for a wrong key. Throws [SessionLockedException] when locked.
+     */
+    suspend fun keepRecoveryFrom(recoveryKey: RecoveryKey): Boolean {
+        val keyfile = withContext(io) { keyfiles.read().keyfile }
+        val kek = try {
+            sealing.recoveryKekFor(keyfile, recoveryKey)
+        } catch (expected: CryptoException.WrongRecoveryKey) {
+            return false
+        }
+        keepRecoveryNow(kek)
+        return true
+    }
+
+    /**
      * Both copies, if they match the current keyfile; otherwise what must be typed. Throws [SessionLockedException]
      * when locked.
      */
@@ -171,29 +192,29 @@ class KekCopyKeeper(
         return unreadableAsNull { session.withDek { dek -> sealing.openRecovery(dek, stored) } }
     }
 
-    private inline fun <T> unreadableAsNull(open: () -> T): T? = try {
-        open()
-    } catch (expected: CryptoException) {
-        null
-    }
-
-    /**
-     * A background write that fails changes nothing that matters (see the class comment): the app locked, or the
-     * database could not be written. Boundary of a background job: never crash the app for it.
-     */
-    private suspend fun bestEffort(write: suspend () -> Unit) {
-        try {
-            write()
-        } catch (expected: SessionLockedException) {
-            // Locked meanwhile: written again at the next password unlock or asked at the next backup.
-        } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
-            // Boundary of a background job (database error): same as above; the next backup checks the copies.
-            if (expected is kotlinx.coroutines.CancellationException) throw expected
-        }
-    }
-
     companion object {
         const val PASS_KEY = "kek_pass_copy"
         const val RECOVERY_KEY = "kek_rec_copy"
+    }
+}
+
+private inline fun <T> unreadableAsNull(open: () -> T): T? = try {
+    open()
+} catch (expected: CryptoException) {
+    null
+}
+
+/**
+ * A background write that fails changes nothing that matters (see the class comment): the app locked, or the
+ * database could not be written. Boundary of a background job: never crash the app for it.
+ */
+private suspend fun bestEffort(write: suspend () -> Unit) {
+    try {
+        write()
+    } catch (expected: SessionLockedException) {
+        // Locked meanwhile: written again at the next password unlock or asked at the next backup.
+    } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
+        // Boundary of a background job (database error): same as above; the next backup checks the copies.
+        if (expected is kotlinx.coroutines.CancellationException) throw expected
     }
 }
