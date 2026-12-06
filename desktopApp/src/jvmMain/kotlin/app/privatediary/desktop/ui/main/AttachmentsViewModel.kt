@@ -45,6 +45,13 @@ class AttachmentsViewModel(
     val thumbnails: StateFlow<Map<String, ImageBitmap>> = mutableThumbnails.asStateFlow()
     val problem: StateFlow<AttachmentProblem?> = mutableProblem.asStateFlow()
 
+    /** The app locked: the thumbnails (decrypted images) are dropped, and nothing loading now is shown. */
+    fun onLocked() {
+        markDropped()
+        mutableThumbnails.value = emptyMap()
+        mutableProblem.value = null
+    }
+
     /** Loads the thumbnails of [itemId]'s [attachments] (decrypted one by one, in RAM). */
     fun load(itemId: String?, attachments: List<DraftAttachment>) {
         mutableThumbnails.value = emptyMap()

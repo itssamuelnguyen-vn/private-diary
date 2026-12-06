@@ -8,6 +8,7 @@ import app.privatediary.desktop.outbox.OutboxStore
 import app.privatediary.desktop.security.DesktopSession
 import app.privatediary.desktop.security.SessionLockedException
 import app.privatediary.desktop.ui.ScreenModel
+import java.io.IOException
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineDispatcher
@@ -46,8 +47,9 @@ class EditorViewModel(
     /** The app locked since this editor opened: nothing it gets any more (a file dialog's result) may be used. */
     val isLocked: Boolean get() = closed
 
-    /** Shows [draft] (already loaded by the caller). */
+    /** Shows [draft] (already loaded by the caller); not once the app locked. */
     fun open(draft: Draft) {
+        if (closed) return
         val c = draft.content
         saver.reset(draft.itemId)
         mutableState.value = EditorState(
@@ -66,6 +68,7 @@ class EditorViewModel(
 
     /** Ctrl+N: an empty draft for today; it is created in the outbox at its first save. */
     fun startNew() {
+        if (closed) return
         saver.reset(null)
         val offsetMin = zone().rules.getOffset(java.time.Instant.now()).totalSeconds / SECONDS_PER_MINUTE
         mutableState.value = EditorState(
@@ -107,7 +110,7 @@ class EditorViewModel(
 
     /** Writes the draft now (also the body of the autosave job, which must not cancel itself). */
     private suspend fun persist(createIfNew: Boolean = false): String? {
-        val outcome = withContext(io) { runSave(createIfNew) }
+        val outcome = withContext(io) { runSave(closed, session, saver, createIfNew) }
         mutableState.update { s ->
             if (s == null) return@update null
             val id = s.itemId ?: saver.itemId
@@ -153,13 +156,39 @@ class EditorViewModel(
         mutableState.update { s -> s?.takeIf { it.itemId == draft.itemId }?.copy(attachments = draft.attachments) }
     }
 
-    /** The lock's save step (SPEC 5.2, 5.5), on the cleanup thread, with the outbox about to close. */
-    fun saveForLock(store: OutboxStore) {
-        try {
+    /**
+     * The lock's save step (SPEC 5.2, 5.5), on the cleanup thread, with the outbox about to close: writes the text on
+     * screen (encrypted, as any save), then drops it from this editor. Saved, only the draft's id is handed back, to
+     * reopen it after the unlock. Not saved (the outbox refused it or the disk failed), the text is handed back so
+     * the next unlock can try again: nothing typed is lost to a lock.
+     */
+    fun saveForLock(store: OutboxStore): LockSave {
+        val state = mutableState.value
+        val outcome = try {
             saver.save(store)
+            LockSave.Saved(state?.itemId ?: saver.itemId)
         } catch (expected: OutboxException) {
-            // The outbox refused the draft (invalid or closed): nothing more can be done while locking.
+            lockSaveFailed(state, saver.itemId)
+        } catch (expected: IOException) {
+            lockSaveFailed(state, saver.itemId)
         }
+        mutableState.value = null
+        saver.reset(null)
+        return outcome
+    }
+
+    /**
+     * After an unlock: [state], which the last lock could not save, is shown again and saved now. Whatever was open
+     * is saved first. Returns false when this save failed too: the text then stays here, marked unsaved.
+     */
+    suspend fun restoreUnsaved(state: EditorState): Boolean {
+        if (closed) return false
+        if (mutableState.value != null) save()
+        saver.reset(state.itemId)
+        saver.onEdited()
+        mutableState.value = state.copy(preview = false, saveStatus = SaveStatus.UNSAVED)
+        persist()
+        return mutableState.value?.saveStatus == SaveStatus.SAVED
     }
 
     /** The app locked: no more saves from here; the screen is dropped. */
@@ -168,21 +197,42 @@ class EditorViewModel(
         autosave?.cancel()
     }
 
-    private fun runSave(createIfNew: Boolean): SaveOutcome = when {
+    companion object {
+        /** SPEC 5.2: 2 seconds after the last keystroke. */
+        const val AUTOSAVE_DELAY_MS: Long = 2_000L
+        private const val SECONDS_PER_MINUTE = 60
+    }
+}
+
+private enum class SaveOutcome { SAVED, NOTHING, FAILED }
+
+/** One save of the editor's draft into the open outbox; nothing once the editor is [closed] (the app locked). */
+private fun runSave(closed: Boolean, session: DesktopSession, saver: DraftSaver, createIfNew: Boolean): SaveOutcome =
+    when {
         closed -> SaveOutcome.NOTHING
         else -> try {
             if (session.outboxOrNull { saver.save(it, createIfNew) } == null) SaveOutcome.NOTHING else SaveOutcome.SAVED
         } catch (expected: OutboxException) {
             SaveOutcome.FAILED
+        } catch (expected: IOException) {
+            SaveOutcome.FAILED
         }
     }
 
-    private enum class SaveOutcome { SAVED, NOTHING, FAILED }
+/** The lock could not write [state] ([savedId]: the id a first save gave it, if any): the text is handed on. */
+private fun lockSaveFailed(state: EditorState?, savedId: String?): LockSave =
+    if (state == null) LockSave.Saved(null) else LockSave.Unsaved(state.copy(itemId = state.itemId ?: savedId))
 
-    companion object {
-        /** SPEC 5.2: 2 seconds after the last keystroke. */
-        const val AUTOSAVE_DELAY_MS: Long = 2_000L
-        private const val SECONDS_PER_MINUTE = 60
+/** What the lock's save step did with the editor's text ([EditorViewModel.saveForLock]). */
+sealed interface LockSave {
+    /** Written (or nothing to write): only the id of the open draft is kept (null: none), never its content. */
+    class Saved(val itemId: String?) : LockSave {
+        override fun toString(): String = "Saved(itemId=$itemId)"
+    }
+
+    /** Not written: the text stays in RAM until the next unlock saves it. toString holds no content. */
+    class Unsaved(val state: EditorState) : LockSave {
+        override fun toString(): String = "Unsaved(itemId=${state.itemId})"
     }
 }
 

@@ -381,6 +381,9 @@ triển (JBR) và bản portable (Temurin), ở tỉ lệ màn hình 100 % và 1
 - [ ] Hộp thoại (Xuất gói, Đánh dấu đã gửi, Huỷ bản nháp, Cài đặt): lớp phủ toàn cửa sổ, khung bo 18 có bóng, ô biểu
   tượng 44; Esc = Huỷ, Enter = nút chính khi được phép, chạy khi **nhả** phím. Xuất gói: danh sách bài (ngày Lora, tiêu đề, "N từ · N ảnh"),
   khung lưu ý nền tím nhạt có khiên, nút "Chọn nơi lưu…" có biểu tượng tải xuống.
+- [ ] Khoá giữa lúc gõ (review phase-5c-ui #1): gõ vài chữ rồi Ctrl+L ngay (trước 2 giây tự lưu), hoặc Win+L; mở khoá:
+  đúng bài đó mở lại với đủ chữ vừa gõ. Huỷ một bài khác rồi khoá khi bài đó đang mở: mở khoá không có bài nào mở,
+  không có dòng "bị hỏng". Tự động đã đạt: `LockDropsContentTest`, `MainViewModelReopenTest`.
 - [ ] Giữ Enter (review phase-5c-ui #3), bàn phím thật, cả Enter chính lẫn Enter bàn phím số: (a) xuất gói xong, giữ
   Enter 3 giây: hộp "Đánh dấu đã gửi" chỉ hiện khi nhả phím; (b) trong hộp đó (ô xoá file gói bật), giữ rồi nhả Enter:
   không bài nào bị huỷ, file gói còn, tiêu điểm ở "Huỷ" (viền tiêu điểm thấy rõ); (c) "…" → "Huỷ bản nháp": Enter

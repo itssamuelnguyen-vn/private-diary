@@ -96,8 +96,8 @@ class AppController(
     private var instanceLock: InstanceLock? = null
     private var vault: DesktopVault? = null
 
-    @Volatile
-    private var main: MainViewModel? = null
+    /** The main screen while unlocked, and what a lock passes to the next unlock (SPEC 5.2). */
+    private val mainSlot = MainScreenSlot()
 
     val screen: StateFlow<Screen> = mutableScreen.asStateFlow()
 
@@ -107,7 +107,7 @@ class AppController(
     init {
         env.session.addLockListener(::onLocked)
         // SPEC 5.2, 5.5: the editor's unsaved text is written when the app locks, before the outbox closes.
-        env.session.addSaveStep { store -> main?.saveForLock(store) }
+        env.session.addSaveStep(mainSlot::saveStep)
     }
 
     /** First screen: the OneDrive warning if needed, otherwise straight on. */
@@ -186,19 +186,24 @@ class AppController(
         mutableScreen.value = if (unlocked) mainScreen() else lockScreen(v, null)
     }
 
-    private fun mainScreen(): Screen {
-        val m = MainViewModel(env, vault = checkNotNull(vault), scope = scope, io = io)
-        main = m
-        return Screen.Main(m)
-    }
+    private fun mainScreen(): Screen = Screen.Main(
+        mainSlot.open { reopenId, unsaved -> MainViewModel(env, checkNotNull(vault), scope, io, reopenId, unsaved) },
+    )
+
+    /** The main screen now, for tests: null while locked. */
+    internal val mainScreenModel: MainViewModel? get() = mainSlot.current
+
+    /** For tests: whether text a lock could not save is waiting for the next unlock. */
+    internal val holdsUnsavedText: Boolean get() = mainSlot.holdsUnsavedText
 
     /** Session lock listener: runs on the thread that locked; the screen state is thread-safe. */
     private fun onLocked(reason: LockReason) {
         env.clipboard.clearIfOurs()
         val v = vault ?: return
         val current = mutableScreen.value
+        // The main screen is dropped now; its editor text only until the save step has written it.
+        mainSlot.drop()
         if (current is Screen.Main || current is Screen.Lock || current is Screen.OutboxProblem) {
-            (current as? Screen.Main)?.model?.onLocked()
             mutableScreen.value = lockScreen(v, reason)
         }
     }

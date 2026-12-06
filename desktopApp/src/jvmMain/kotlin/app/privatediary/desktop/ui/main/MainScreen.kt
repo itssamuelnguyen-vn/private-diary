@@ -164,6 +164,7 @@ private fun EditorColumn(model: MainViewModel, platform: MainPlatform, state: Ma
     val editor by model.editor.state.collectAsState()
     val thumbnails by model.attachments.thumbnails.collectAsState()
     val problem by model.attachments.problem.collectAsState()
+    val restoreFailed by model.afterUnlock.restoreFailed.collectAsState()
     val current = editor
     Box(Modifier.fillMaxSize()) {
         when {
@@ -196,6 +197,16 @@ private fun EditorColumn(model: MainViewModel, platform: MainPlatform, state: Ma
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             errors?.let { UnexpectedErrorNotice(it) }
+            if (restoreFailed) {
+                // Text a lock could not save, still unsaved: stays until closed (SPEC 5.2).
+                NoticeBar(
+                    text = S.UNSAVED_AFTER_LOCK.text,
+                    textTag = UiTags.RESTORE_FAILED,
+                    closeTag = UiTags.RESTORE_FAILED_DISMISS,
+                    onClose = model.afterUnlock::dismiss,
+                    autoHide = false,
+                )
+            }
             problem?.let {
                 NoticeBar(
                     text = problemText(it),
