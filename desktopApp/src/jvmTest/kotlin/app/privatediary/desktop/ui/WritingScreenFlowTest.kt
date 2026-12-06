@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import app.privatediary.desktop.outbox.DraftState
 import app.privatediary.desktop.randomPasswordText
+import app.privatediary.desktop.ui.theme.AppColors
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -18,7 +19,8 @@ import org.junit.Rule
 
 /**
  * The writing screen of docs/design/desktop-ui.md section 5 on the real app: the Draft | Ready buttons change the
- * state in the outbox, the two lists of the navigation filter the cards, "…" leads to the discard question.
+ * state in the outbox, the two lists of the navigation filter the cards, "…" leads to the discard question (its
+ * confirm button in `danger`).
  */
 class WritingScreenFlowTest {
     @get:Rule
@@ -95,6 +97,8 @@ class WritingScreenFlowTest {
         rule.onNodeWithTag(UiTags.DISCARD).performClick()
         app.waitFor(UiTags.DISCARD_DIALOG)
         assertEquals(DraftState.DRAFT, stateInOutbox("Bỏ đi"))
+        // It cannot be undone: the confirm button is `danger`, not the accent (docs/design/desktop-ui.md section 7).
+        assertEquals(AppColors.Light.danger, rule.onNodeWithTag(UiTags.DISCARD_CONFIRM).fillColor())
         rule.onNodeWithTag(UiTags.DISCARD_CONFIRM).performClick()
         app.waitUntil { stateInOutbox("Bỏ đi") == null }
     }

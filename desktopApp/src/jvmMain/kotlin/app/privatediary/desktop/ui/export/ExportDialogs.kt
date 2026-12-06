@@ -241,7 +241,13 @@ fun MarkSentDialog(
                 enabled = !state.busy,
                 modifier = Modifier.focusRequester(cancelFocus),
             )
-            PrimaryButton(S.MARK_SENT_CONFIRM.text, onConfirm, UiTags.MARK_SENT_CONFIRM, enabled = canConfirm)
+            PrimaryButton(
+                S.MARK_SENT_CONFIRM.text,
+                onConfirm,
+                UiTags.MARK_SENT_CONFIRM,
+                enabled = canConfirm,
+                danger = irreversible,
+            )
         },
     ) {
         FramedList(state.toDestroyTitles) { title ->

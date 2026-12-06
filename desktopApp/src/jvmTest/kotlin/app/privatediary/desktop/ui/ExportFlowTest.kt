@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.withKeyDown
 import app.privatediary.desktop.password
 import app.privatediary.desktop.randomPasswordText
 import app.privatediary.desktop.sodium
+import app.privatediary.desktop.ui.theme.AppColors
 import app.privatediary.shared.transfer.PackageReader
 import app.privatediary.shared.transfer.PackageSecret
 import app.privatediary.desktop.security.LockReason
@@ -199,7 +201,16 @@ class ExportFlowTest {
         app.waitFor(UiTags.MARK_SENT_DIALOG)
         rule.onNode(hasText("• Gửi đi") and hasAnyAncestor(hasTestTag(UiTags.MARK_SENT_DIALOG))).assertExists()
         rule.onNodeWithTag(UiTags.DELETE_PACKAGE).assertIsOn()
-        rule.onNodeWithTag(UiTags.MARK_SENT_CONFIRM).performClick()
+        // Deleting the package too cannot be undone: `danger` then, the accent when the package is kept.
+        val confirm = rule.onNodeWithTag(UiTags.MARK_SENT_CONFIRM)
+        assertEquals(AppColors.Light.danger, confirm.fillColor())
+        rule.onNodeWithTag(UiTags.DELETE_PACKAGE).performClick()
+        rule.onNodeWithTag(UiTags.DELETE_PACKAGE).assertIsOff()
+        assertEquals(AppColors.Light.accent, confirm.fillColor())
+        rule.onNodeWithTag(UiTags.DELETE_PACKAGE).performClick()
+        rule.onNodeWithTag(UiTags.DELETE_PACKAGE).assertIsOn()
+        assertEquals(AppColors.Light.danger, confirm.fillColor())
+        confirm.performClick()
         app.waitUntil { app.desktop.session.withOutbox { it.list() }.isEmpty() }
         app.waitUntil { !target.exists() }
         assertFalse(target.exists())

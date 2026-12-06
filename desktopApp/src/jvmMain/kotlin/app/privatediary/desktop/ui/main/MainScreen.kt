@@ -124,7 +124,7 @@ private fun MainDialogs(model: MainViewModel, platform: MainPlatform) {
                     UiTags.CANCEL,
                     modifier = Modifier.focusRequester(cancelFocus),
                 )
-                PrimaryButton(S.DISCARD.text, model::confirmDiscard, UiTags.DISCARD_CONFIRM)
+                PrimaryButton(S.DISCARD.text, model::confirmDiscard, UiTags.DISCARD_CONFIRM, danger = true)
             },
         )
     }

@@ -35,6 +35,7 @@ class AppColorsContrastTest {
         "danger/bg" to (c.danger to c.bg),
         "danger/surface" to (c.danger to c.surface),
         "danger/dangerSoft" to (c.danger to c.dangerSoft),
+        "onDanger/danger" to (c.onDanger to c.danger),
         "onDevBanner/devBanner" to (c.onDevBanner to c.devBanner),
     )
 

@@ -1,5 +1,9 @@
 package app.privatediary.desktop.ui
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.captureToImage
 import app.privatediary.desktop.FakeClock
 import app.privatediary.desktop.FakeWindowsAccountKey
 import app.privatediary.desktop.TEST_KDF
@@ -104,3 +108,11 @@ internal class TestDesktop(oneDrive: Boolean = false, asyncCleanup: Boolean = fa
         base.deleteRecursively()
     }
 }
+
+/** The fill colour of a button: one pixel at the middle of its left edge, inside its padding (no text there). */
+internal fun SemanticsNodeInteraction.fillColor(): Color {
+    val pixels = captureToImage().toPixelMap()
+    return pixels[FILL_PROBE_X, pixels.height / 2]
+}
+
+private const val FILL_PROBE_X = 6
