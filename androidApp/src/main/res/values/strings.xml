@@ -148,7 +148,7 @@
     <string name="settings_backup">Backup &amp; khôi phục</string>
     <string name="settings_backup_interrupted">Một lần backup trước chưa xong. Mở Backup &amp; khôi phục để xem.</string>
     <string name="backup_title">Backup &amp; khôi phục</string>
-    <string name="backup_advice">Quy tắc 3-2-1: giữ 3 bản sao, trên 2 loại thiết bị, 1 bản ở nơi khác. File backup đã mã hoá, an toàn để đưa lên cloud nếu mật khẩu đủ mạnh.</string>
+    <string name="backup_advice">Quy tắc 3–2–1: giữ 3 bản sao, trên 2 loại thiết bị, 1 bản ở nơi khác. File backup đã mã hoá, an toàn để đưa lên cloud nếu mật khẩu đủ mạnh.</string>
     <string name="backup_create_title">Tạo backup</string>
     <string name="backup_separate_password">Đặt mật khẩu backup riêng (cần nhập lại mật khẩu app)</string>
     <string name="backup_random_name">Đặt tên file ngẫu nhiên (tên không lộ ngày giờ)</string>

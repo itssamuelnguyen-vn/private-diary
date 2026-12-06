@@ -1,7 +1,7 @@
 package app.privatediary.data.backup
 
 import android.content.ContentResolver
-import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.DocumentsContract
 import app.privatediary.domain.BackupDocuments
 import app.privatediary.domain.BackupEngine
@@ -40,13 +40,13 @@ class AndroidBackupEngine(
 /** [BackupDocuments] through the [ContentResolver] (documents picked with the Storage Access Framework). */
 class SafBackupDocuments(private val resolver: ContentResolver) : BackupDocuments {
     override fun openOutput(uri: String): OutputStream =
-        resolver.openOutputStream(Uri.parse(uri), "wt") ?: throw FileNotFoundException("No output stream")
+        resolver.openOutputStream(uri.toUri(), "wt") ?: throw FileNotFoundException("No output stream")
 
     override fun openInput(uri: String): InputStream =
-        resolver.openInputStream(Uri.parse(uri)) ?: throw FileNotFoundException("No input stream")
+        resolver.openInputStream(uri.toUri()) ?: throw FileNotFoundException("No input stream")
 
     override fun delete(uri: String): Boolean = try {
-        DocumentsContract.deleteDocument(resolver, Uri.parse(uri))
+        DocumentsContract.deleteDocument(resolver, uri.toUri())
     } catch (expected: IOException) {
         false
     } catch (expected: SecurityException) {
