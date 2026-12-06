@@ -183,3 +183,21 @@ gửi được phím lặp như AWT.
 
 Cao 0, Trung bình 1 (#3), Thấp 2 (#1, #2), Thông tin 2 (#4, #5). Chủ repo quyết định sửa cả 5 mục trên nhánh
 `fix/review-5c-ui` (tách từ `phase-5c-ui`, PR vào `phase-5c-ui`) trước khi merge PR #31.
+
+### Sau khi merge (2026-12-06)
+
+- PR #32 (`fix/review-5c-ui`) được merge vào `phase-5c-ui` lúc 01:40:31Z, rồi PR #31 (`phase-5c-ui`) vào `main` lúc
+  01:44:15Z (`949c591`), **trước** khi review lại các bản sửa #1–#5. Vì vậy việc review lại làm trên `main` (từ
+  `949c591` trở đi), không làm trên nhánh. Các nhánh `phase-5c-ui` và `fix/review-5c-ui` đã xoá.
+- CI của lần push `949c591` lên `main` (run `47594610771`, lần 1): job `apk` pass, job `check` **fail** do 2 test, 387
+  test chạy, 2 lỗi, 1 bỏ qua:
+  - `WindowsFileDialogTest` › "a save dialog is modal to the app window and Esc-like closing cancels it":
+    `AssertionError` (log CI chỉ trỏ tới `showThenClose`, không in câu assert nào hỏng);
+  - `LockUxTest` › "the fifth wrong password shows the countdown at once and disables the field and the button":
+    `ComposeTimeoutException` ở `waitUntil` (dòng 87, chờ bộ đếm lần sai và dòng báo lỗi quá 10 s).
+- Nguyên nhân: **test chập chờn**, không phải lỗi code. Cây của `949c591` giống hệt `b6f4647`, mà CI của PR #31 trên
+  `b6f4647` đã pass; chạy lại job lỗi (lần 2) pass. Trên máy dev, 2 lớp test chạy riêng 6 lần và cả bộ
+  `:desktopApp:jvmTest` chạy 3 lần: đều pass, không tái hiện được. Cả hai test chờ theo thời gian thật (hộp thoại COM
+  thật trên runner Windows; `waitUntil` của Compose chờ việc nền trên `Dispatchers.IO`/`Swing`). Chủ repo quyết định
+  không sửa ở đợt này; không có PR sửa. Nếu lỗi lặp lại: bật `exceptionFormat = FULL` cho log test trên CI để có câu
+  assert, rồi thay các chờ theo thời gian bằng latch hoặc đồng hồ giả lập.
