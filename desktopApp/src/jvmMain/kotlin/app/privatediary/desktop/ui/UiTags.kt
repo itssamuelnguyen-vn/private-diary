@@ -28,6 +28,8 @@ object UiTags {
     const val DISCARD_FAILED_DISMISS: String = "discard_failed_dismiss"
     const val PACKAGE_DELETE_FAILED: String = "package_delete_failed"
     const val PACKAGE_DELETE_FAILED_DISMISS: String = "package_delete_failed_dismiss"
+    const val IMAGE_REMOVE_FAILED: String = "image_remove_failed"
+    const val IMAGE_REMOVE_FAILED_DISMISS: String = "image_remove_failed_dismiss"
     const val EDITOR: String = "editor"
     const val EDITOR_SCROLL: String = "editor_scroll"
     const val ENABLE_WINDOWS_ACCOUNT: String = "enable_windows_account"

@@ -1,6 +1,7 @@
 package app.privatediary.desktop.ui.main
 
 import app.privatediary.desktop.outbox.ImageNormalizer
+import app.privatediary.desktop.outbox.PendingDestroy
 import app.privatediary.desktop.randomPasswordText
 import app.privatediary.desktop.ui.TestDesktop
 import java.nio.file.Files
@@ -31,7 +32,11 @@ class AttachmentsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val scope = TestScope(dispatcher)
     private val editor = EditorViewModel(desktop.session, scope, dispatcher, desktop.env.zone, desktop.env.today) {}
-    private val attachments = AttachmentsViewModel(desktop.session, ImageNormalizer(), editor, scope, dispatcher)
+    private val attachments = AttachmentsViewModel(
+        desktop.session, ImageNormalizer(), editor, scope, dispatcher,
+        onRemove = { step -> desktop.session.withOutbox { step.carryOut(it) } },
+        visible = { it },
+    )
 
     @AfterTest
     fun cleanUp() = desktop.close()
@@ -116,4 +121,25 @@ class AttachmentsViewModelTest {
         assertTrue(attachments.thumbnails.value.isEmpty())
         assertTrue(vault.windowsAccount.isAvailable)
     }
+
+    @Test
+    fun `a removed image leaves the editor and the thumbnails at once and its removal is handed on`() =
+        runTest(dispatcher) {
+            val handed = mutableListOf<PendingDestroy.Attachment>()
+            val later = AttachmentsViewModel(
+                desktop.session, ImageNormalizer(), editor, scope, dispatcher, { handed += it }, { it },
+            )
+            val file = desktop.base.resolve("anh.png").apply { writeBytes(png(100, 100)) }
+            editor.startNew()
+            later.add(listOf(file))
+            advanceUntilIdle()
+            val itemId = checkNotNull(editor.state.value?.itemId)
+            val id = checkNotNull(editor.state.value?.attachments?.single()).id
+            later.remove(id)
+            assertEquals(emptyList(), editor.state.value?.attachments)
+            assertTrue(later.thumbnails.value.isEmpty())
+            assertEquals(listOf(PendingDestroy.Attachment(itemId, id)), handed)
+            val stored = desktop.session.withOutbox { it.load(itemId) }.attachments.map { it.id }
+            assertEquals(listOf(id), stored, "the outbox removes it later")
+        }
 }

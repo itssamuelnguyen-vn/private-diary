@@ -2,6 +2,7 @@ package app.privatediary.desktop.ui.main
 
 import androidx.compose.ui.text.input.TextFieldValue
 import app.privatediary.desktop.outbox.Draft
+import app.privatediary.desktop.outbox.DraftAttachment
 import app.privatediary.desktop.outbox.DraftState
 import app.privatediary.desktop.outbox.OutboxException
 import app.privatediary.desktop.outbox.OutboxStore
@@ -156,9 +157,9 @@ class EditorViewModel(
         }
     }
 
-    /** After attachments changed in the outbox: show them. */
-    fun setAttachments(draft: Draft) {
-        mutableState.update { s -> s?.takeIf { it.itemId == draft.itemId }?.copy(attachments = draft.attachments) }
+    /** Shows [attachments] as the images of draft [itemId] if it is open (changed in the outbox, or removed). */
+    fun setAttachments(itemId: String, attachments: List<DraftAttachment>) {
+        mutableState.update { s -> s?.takeIf { it.itemId == itemId }?.copy(attachments = attachments) }
     }
 
     /**

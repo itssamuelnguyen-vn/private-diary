@@ -1,5 +1,6 @@
 package app.privatediary.desktop.ui.main
 
+import app.privatediary.desktop.outbox.Draft
 import app.privatediary.desktop.outbox.DraftState
 import app.privatediary.desktop.outbox.DraftSummary
 import app.privatediary.desktop.outbox.OutboxException
@@ -65,7 +66,9 @@ class MainViewModel(
     val state: StateFlow<MainUiState> = mutableState.asStateFlow()
 
     val editor = EditorViewModel(env.session, scope, io, env.zone, env.today, ::refresh)
-    val attachments = AttachmentsViewModel(env.session, env.images, editor, scope, io)
+    val attachments = AttachmentsViewModel(
+        env.session, env.images, editor, scope, io, { discards.retry(listOf(it)) }, { discards.visible(it) },
+    )
     val export = ExportViewModel(
         env.session, env.exporter, scope, io, { editor.save() }, ::titleOf, ::refresh, { discards.markSent(it) },
     )
@@ -126,8 +129,9 @@ class MainViewModel(
                 // Discarded meanwhile (pending): not opened either.
                 if (discards.isPending(itemId)) return@launch
                 if (draft == null || dropped || editor.state.value != null) return@launch
-                editor.open(draft)
-                attachments.load(draft.itemId, draft.attachments)
+                val shown = discards.visible(draft)
+                editor.open(shown)
+                attachments.load(shown.itemId, shown.attachments)
                 mutableState.update { it.copy(selectedId = itemId, selectedDamaged = false) }
             }
         }
@@ -135,14 +139,16 @@ class MainViewModel(
 
     /**
      * Destructions the user confirmed and the outbox has not done yet ([PendingDestroy]: ids, a revision, a package
-     * path; never content): a discarded draft, the drafts and package of a "mark as sent". Their drafts are never
-     * listed nor opened again. The lock's save step finishes them before the outbox closes ([finishForLock]); what
-     * still fails is tried again after the unlock: a confirmed destruction is never lost to a lock (SPEC 5.3, 5.4).
+     * path; never content): a discarded draft, the drafts and package of a "mark as sent", a removed image. Their
+     * drafts are never listed nor opened again, their images never shown again. The lock's save step finishes them
+     * before the outbox closes ([finishForLock]); what still fails is tried again after the unlock: a confirmed
+     * destruction is never lost to a lock (SPEC 5.2, 5.3, 5.4).
      */
     inner class Discards {
         private val pending: MutableSet<PendingDestroy> = ConcurrentHashMap.newKeySet()
         private val mutableFailed = MutableStateFlow(false)
         private val mutablePackageFailed = MutableStateFlow(false)
+        private val mutableImageFailed = MutableStateFlow(false)
 
         /** A confirmed discard failed (the disk): the draft is listed again; stays until closed. */
         val failed: StateFlow<Boolean> = mutableFailed.asStateFlow()
@@ -154,8 +160,26 @@ class MainViewModel(
             mutableFailed.value = false
         }
 
+        /** An image the user removed could not be removed (the disk): it is shown again; stays until closed. */
+        val imageFailed: StateFlow<Boolean> = mutableImageFailed.asStateFlow()
+
         fun dismissPackageFailed() {
             mutablePackageFailed.value = false
+        }
+
+        fun dismissImageFailed() {
+            mutableImageFailed.value = false
+        }
+
+        /** [draft] without the images whose removal is pending: they are never shown again (SPEC 5.2). */
+        fun visible(draft: Draft): Draft {
+            val gone = pending.filterIsInstance<PendingDestroy.Attachment>()
+                .filter { it.itemId == draft.itemId }.map { it.attachmentId }.toSet()
+            if (gone.isEmpty()) return draft
+            return Draft(
+                draft.itemId, draft.state, draft.createdAt, draft.updatedAt, draft.revision, draft.content,
+                draft.attachments.filterNot { it.id in gone },
+            )
         }
 
         /** Whether a destruction of [itemId] is confirmed but not done yet: it is then neither listed nor opened. */
@@ -173,6 +197,7 @@ class MainViewModel(
                     pending -= failedSteps.toSet()
                     if (failedSteps.any { it is PendingDestroy.Draft }) mutableFailed.value = true
                     if (failedSteps.any { it is PendingDestroy.Package }) mutablePackageFailed.value = true
+                    showImagesAgain(failedSteps.filterIsInstance<PendingDestroy.Attachment>())
                 }
                 refresh()
             }
@@ -193,6 +218,25 @@ class MainViewModel(
                 mutableState.update { it.copy(selectedId = null, selectedDamaged = false) }
             }
             if (todo.isNotEmpty()) retry(todo)
+        }
+
+        /** Images whose removal failed are in the draft still: the editor shows them again, with a notice. */
+        private fun showImagesAgain(failed: List<PendingDestroy.Attachment>) {
+            if (failed.isEmpty()) return
+            mutableImageFailed.value = true
+            val itemId = editor.state.value?.itemId?.takeIf { id -> failed.any { it.itemId == id } } ?: return
+            background({
+                try {
+                    outbox { it.load(itemId) }
+                } catch (expected: OutboxException) {
+                    null
+                }
+            }) { draft ->
+                if (draft == null || editor.state.value?.itemId != itemId) return@background
+                val shown = visible(draft)
+                editor.setAttachments(itemId, shown.attachments)
+                attachments.load(itemId, shown.attachments)
+            }
         }
 
         /** The destructions confirmed and not done yet. */
@@ -262,8 +306,9 @@ class MainViewModel(
                 editor.clear()
                 attachments.load(null, emptyList())
             } else {
-                editor.open(draft)
-                attachments.load(draft.itemId, draft.attachments)
+                val shown = discards.visible(draft)
+                editor.open(shown)
+                attachments.load(shown.itemId, shown.attachments)
             }
             mutableState.update { it.copy(selectedId = itemId, selectedDamaged = draft == null) }
         }

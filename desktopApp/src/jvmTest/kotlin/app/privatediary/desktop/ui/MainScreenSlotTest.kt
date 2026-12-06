@@ -13,11 +13,14 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Surface
 
 /**
  * SPEC 5.2, 5.3 (review fix-discard-during-lock #2, #5): the lock's save step finishes the discards still pending and
  * always saves the editor's text, whatever the discards throw. Draft A is discarded but its discard still waits on
- * the IO queue; draft B is open with text typed after its last save; then the app locks.
+ * the IO queue; draft B is open with text typed after its last save; then the app locks. An image removed just
+ * before a lock is removed by it the same way (SPEC 5.2).
  */
 class MainScreenSlotTest {
     private val desktop = TestDesktop()
@@ -113,6 +116,79 @@ class MainScreenSlotTest {
         desktop.files.indexWriteError = null
         assertTypedDraftOpensAgain(drafts)
         assertEquals(listOf(drafts.typed), storedIds(), "discarded after the unlock")
+    }
+
+    /** A saved draft with one JPEG image, open in [m]; returns (draft id, image id). */
+    private fun openDraftWithImage(m: MainViewModel): Pair<String, String> {
+        val surface = Surface.makeRasterN32Premul(8, 8)
+        surface.canvas.clear(0xFF3366CC.toInt())
+        val jpeg = checkNotNull(surface.makeImageSnapshot().encodeToData(EncodedImageFormat.JPEG)).bytes
+        val id = newDraft("Ảnh", "có ảnh")
+        val att = desktop.session.withOutbox { it.addAttachment(id, jpeg, "image/jpeg", 8, 8) }.id
+        m.select(id)
+        io.settle()
+        assertEquals(listOf(att), m.editor.state.value?.attachments?.map { it.id })
+        return id to att
+    }
+
+    private fun storedImages(itemId: String): List<String> =
+        desktop.session.withOutbox { it.load(itemId) }.attachments.map { it.id }
+
+    @Test
+    fun `an image removed just before the lock leaves the editor at once and is removed by the lock`() {
+        val m = open()
+        io.settle()
+        val (id, att) = openDraftWithImage(m)
+        m.attachments.remove(att)
+        assertEquals(emptyList(), m.editor.state.value?.attachments, "gone from the editor at once")
+        assertFalse(att in m.attachments.thumbnails.value)
+        assertEquals(listOf(att), storedImages(id), "the outbox has not done it yet")
+        lock()
+        assertEquals(emptyList(), storedImages(id))
+        assertFalse(slot.holdsPendingDiscards)
+        val next = open()
+        io.settle()
+        assertEquals(id, next.editor.state.value?.itemId)
+        assertEquals(emptyList(), next.editor.state.value?.attachments)
+    }
+
+    @Test
+    fun `an image removal the lock could not finish is done after the unlock and the image never comes back`() {
+        val m = open()
+        io.settle()
+        val (id, att) = openDraftWithImage(m)
+        m.attachments.remove(att)
+        desktop.files.failing = true
+        lock()
+        // The dropped screen's own try (queued before the lock) runs and fails too; only the next screen goes on.
+        io.settle()
+        assertEquals(listOf(att), storedImages(id), "the disk refused")
+        assertTrue(slot.holdsPendingDiscards, "kept for the unlock")
+        desktop.files.failing = false
+        val next = open()
+        io.settle(held = 1)
+        assertEquals(listOf(att), storedImages(id), "the removal still waits")
+        assertEquals(emptyList(), next.editor.state.value?.attachments, "not shown while its removal waits")
+        io.settle()
+        assertEquals(emptyList(), storedImages(id))
+        assertEquals(emptyList(), next.editor.state.value?.attachments)
+        assertFalse(next.discards.imageFailed.value)
+    }
+
+    @Test
+    fun `an image removal still failing after the unlock shows the image again with a notice`() {
+        val m = open()
+        io.settle()
+        val (id, att) = openDraftWithImage(m)
+        m.attachments.remove(att)
+        desktop.files.failing = true
+        lock()
+        val next = open()
+        io.settle()
+        assertTrue(next.discards.imageFailed.value, "the \"could not remove the image\" notice")
+        assertEquals(listOf(att), next.editor.state.value?.attachments?.map { it.id }, "shown again")
+        assertEquals(listOf(att), storedImages(id))
+        assertFalse(next.discards.failed.value, "no draft failed")
     }
 
     private class TestError : Error("test: an Error, not an Exception")
