@@ -27,7 +27,6 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 
 /**
  * The Windows 11 file dialogs (docs/design/desktop-ui.md section 8, SPEC 5.5) against the real COM objects: the
@@ -137,8 +136,10 @@ class WindowsFileDialogTest {
             val ownerRect = rectOf(owner)
             val dialogRect = rectOf(checkNotNull(dialog))
             assertTrue(ownerRect.contains(dialogRect.location), "dialog $dialogRect is not over its owner $ownerRect")
-            User32.INSTANCE.PostMessage(dialog, WinUser.WM_CLOSE, WPARAM(0), LPARAM(0))
-            assertEquals(WindowsFileDialog.Outcome.Cancelled, withTimeout(CLOSE_TIMEOUT_MS) { shown.await() })
+            // A WM_CLOSE that comes while the dialog is still starting up can be dropped (seen on CI): post it again
+            // until Show returns.
+            assertTrue(closeUntilReturned(shown), "the dialog did not close")
+            assertEquals(WindowsFileDialog.Outcome.Cancelled, shown.await())
             assertTrue(eventually { User32.INSTANCE.IsWindowEnabled(owner) })
             onEdt { }
             assertTrue(seen.all { it === frame }, "the listener saw another window: ${seen.map { it.javaClass.name }}")
@@ -159,13 +160,15 @@ class WindowsFileDialogTest {
         return rect.toRectangle()
     }
 
-    /** Posts WM_CLOSE (as Esc does) to any dialog of the COM thread until [show] has returned, for a bounded time. */
-    private fun closeUntilReturned(show: Deferred<*>) {
+    /**
+     * Posts WM_CLOSE (as Esc does) to any dialog of the COM thread until [show] has returned, for a bounded time;
+     * true when it has.
+     */
+    private fun closeUntilReturned(show: Deferred<*>): Boolean =
         eventually(timeoutMs = CLOSE_TIMEOUT_MS) {
             if (!show.isCompleted) findDialog()?.let(::postClose)
             show.isCompleted
         }
-    }
 
     private fun postClose(dialog: HWND) {
         User32.INSTANCE.PostMessage(dialog, WinUser.WM_CLOSE, WPARAM(0), LPARAM(0))
