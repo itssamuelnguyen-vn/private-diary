@@ -1,6 +1,8 @@
 package app.privatediary.desktop.ui
 
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
@@ -53,6 +55,27 @@ class LockUxTest {
 
     private fun shown(tag: String) = rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()
 
+    /**
+     * Waits until the screen shows the result of attempt [failures] and attempts.json counts it. The file is read only
+     * once the result is shown, when the vault no longer writes it: on Windows a file open for reading cannot be
+     * replaced (AccessDeniedException), so reading it while the vault saves the count made that save fail and the
+     * unlock never end (CI, 2026-12-06).
+     */
+    private fun awaitResultOfAttempt(failures: Int) {
+        val result = { shown(UiTags.ERROR) || shown(UiTags.LOCKOUT) }
+        try {
+            app.waitUntil { result() && app.desktop.vaultFailures() == failures }
+        } catch (e: ComposeTimeoutException) {
+            val button = rule.onNodeWithTag(UiTags.UNLOCK).fetchSemanticsNode().config
+            val unlockEnabled = SemanticsProperties.Disabled !in button
+            throw AssertionError(
+                "attempt $failures: result shown=${result()}, failures on disk=${app.desktop.vaultFailures()}, " +
+                    "unlock button enabled=$unlockEnabled",
+                e,
+            )
+        }
+    }
+
     private fun SemanticsNodeInteraction.ctrl(key: Key, shift: Boolean = false) = performKeyInput {
         withKeyDown(Key.CtrlLeft) { if (shift) withKeyDown(Key.ShiftLeft) { pressKey(key) } else pressKey(key) }
     }
@@ -84,7 +107,7 @@ class LockUxTest {
         repeat(5) { n ->
             rule.onNodeWithTag(UiTags.PASSWORD).performTextInput(randomPasswordText())
             rule.onNodeWithTag(UiTags.UNLOCK).performClick()
-            app.waitUntil { app.desktop.vaultFailures() == n + 1 && (shown(UiTags.ERROR) || shown(UiTags.LOCKOUT)) }
+            awaitResultOfAttempt(n + 1)
             rule.waitForIdle()
             if (n < 4) rule.onNodeWithTag(UiTags.PASSWORD).assertIsEnabled()
         }
