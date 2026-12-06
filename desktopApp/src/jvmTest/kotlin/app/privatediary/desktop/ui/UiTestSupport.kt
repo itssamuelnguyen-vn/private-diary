@@ -25,6 +25,9 @@ import java.time.ZoneOffset
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executor
 import kotlin.io.path.deleteRecursively
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 
 /** Records what the app put on the clipboard (stands in for the Windows clipboard). */
 internal class FakeSensitiveClipboard : SensitiveClipboard {
@@ -106,6 +109,28 @@ internal class TestDesktop(oneDrive: Boolean = false, asyncCleanup: Boolean = fa
     override fun close() {
         locks.forEach { it.close() }
         base.deleteRecursively()
+    }
+}
+
+/**
+ * An IO dispatcher whose tasks run only when the test says so, in any order: a test can keep one background step (a
+ * discard) waiting while the others go on. Use with a test dispatcher on [scheduler] for the screen's own scope.
+ */
+internal class ManualIo(private val scheduler: TestCoroutineScheduler) : Executor {
+    private val tasks = ArrayList<Runnable>()
+    val dispatcher: CoroutineDispatcher = asCoroutineDispatcher()
+
+    override fun execute(command: Runnable) {
+        synchronized(tasks) { tasks += command }
+    }
+
+    /** Runs the screen and IO work until both are idle, leaving the first [held] IO tasks (oldest first) waiting. */
+    fun settle(held: Int = 0) {
+        while (true) {
+            scheduler.runCurrent()
+            val next = synchronized(tasks) { if (tasks.size > held) tasks.removeAt(held) else null } ?: return
+            next.run()
+        }
     }
 }
 
