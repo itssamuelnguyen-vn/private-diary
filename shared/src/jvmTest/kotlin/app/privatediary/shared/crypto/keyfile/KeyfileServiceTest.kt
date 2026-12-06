@@ -35,6 +35,10 @@ class KeyfileServiceTest {
 
     private fun changePassword(kf: Keyfile, old: String, new: String): Keyfile =
         Password.fromChars(old).use { o -> Password.fromChars(new).use { n -> service.changePassword(kf, o, n) } }
+            .keyfileOnly()
+
+    /** The new keyfile; the KEK copies handed out with it (SPEC 7.3) are not needed here and are wiped. */
+    private fun KeyfileService.Rewrapped.keyfileOnly(): Keyfile = use { it.keyfile }
 
     private fun Keyfile.withPass(slot: PassSlot) = Keyfile(kdf, slot, recovery, bio)
 
@@ -168,7 +172,7 @@ class KeyfileServiceTest {
         val newPassword = randomText()
         val reset = Password.fromChars(newPassword).use {
             service.resetPassword(s.created.keyfile, s.created.recoveryKey, it)
-        }
+        }.keyfileOnly()
         assertContentEquals(s.created.dek, unlockPass(reset, newPassword))
         assertFailsWith<CryptoException.WrongPassword> { unlockPass(reset, s.password) }
     }
@@ -225,7 +229,7 @@ class KeyfileServiceTest {
         val newPassword = randomText()
         val reset = Password.fromChars(newPassword).use {
             service.resetPassword(s.created.keyfile, s.created.recoveryKey, it)
-        }
+        }.keyfileOnly()
         assertContentEquals(expected, unlockPass(reset, newPassword))
     }
 

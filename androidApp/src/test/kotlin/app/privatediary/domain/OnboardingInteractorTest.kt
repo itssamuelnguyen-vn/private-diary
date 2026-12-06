@@ -14,6 +14,7 @@ import app.privatediary.shared.crypto.fromChars
 import app.privatediary.shared.crypto.keyfile.KeyfileService
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -21,6 +22,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 
 /**
@@ -33,8 +35,18 @@ class OnboardingInteractorTest {
     private val session = SessionManager()
     private val keyfiles = FakeKeyfiles().apply { keyfile = null }
     private val database = FakeDatabaseFile()
+    private val settings = FakeSecureSettings()
+    /** The KEK copies handed out by the last [FakeCrypto.create]. */
+    private var lastPass: ByteArray? = null
+    private var lastRecovery: ByteArray? = null
     private val crypto = FakeCrypto(store).apply {
-        created = { KeyfileService.Created(dummyKeyfile(), ByteArray(32) { 3 }, RecoveryKey.generate(FixtureSodium)) }
+        created = {
+            val pass = fakePassCopy().also { lastPass = it.kek }
+            KeyfileService.Created(
+                dummyKeyfile(), ByteArray(32) { 3 }, RecoveryKey.generate(FixtureSodium),
+                pass, ByteArray(32) { 4 }.also { lastRecovery = it },
+            )
+        }
     }
 
     private fun TestScope.onboarding(): OnboardingInteractor {
@@ -45,6 +57,7 @@ class OnboardingInteractorTest {
             session,
             PasswordGate(attempts, dispatcher),
             database,
+            testKeeper(settings, session, keyfiles, dispatcher),
             dispatcher,
             randomBytes = FixtureSodium::randomBytes,
             constantTimeEquals = { a, b -> a.contentEquals(b) },
@@ -144,6 +157,19 @@ class OnboardingInteractorTest {
     }
 
     @Test
+    fun `the confirmation keeps both KEK copies in the new database`() = runTest {
+        // SPEC 7.3: backups can run without asking for the password or the recovery key.
+        val onboarding = onboarding()
+        password().use { onboarding.prepare(it) }
+        val groups = onboarding.recoveryGroups()
+        val (i, j) = onboarding.confirmationIndices()
+        assertTrue(onboarding.confirm(groups[i], groups[j]))
+        advanceUntilIdle()
+        assertTrue(KekCopyKeeper.PASS_KEY in settings.values)
+        assertTrue(KekCopyKeeper.RECOVERY_KEY in settings.values)
+    }
+
+    @Test
     fun aLockDuringTheConfirmationCreatesNoDatabase() = runTest {
         val onboarding = onboarding()
         password().use { onboarding.prepare(it) }
@@ -155,6 +181,19 @@ class OnboardingInteractorTest {
         assertTrue(onboarding.confirm(groups[i], groups[j]))
         assertEquals(1, keyfiles.writes)
         assertEquals(0, database.creates)
+    }
+
+    @Test
+    fun `a database that cannot be created still wipes both KEK copies`() = runTest {
+        // Review 4b-2 #5c.
+        val onboarding = onboarding()
+        password().use { onboarding.prepare(it) }
+        val groups = onboarding.recoveryGroups()
+        val (i, j) = onboarding.confirmationIndices()
+        database.createError = java.io.IOException("test: disk full")
+        assertFailsWith<java.io.IOException> { onboarding.confirm(groups[i], groups[j]) }
+        assertTrue(checkNotNull(lastPass).all { it == 0.toByte() })
+        assertTrue(checkNotNull(lastRecovery).all { it == 0.toByte() })
     }
 }
 

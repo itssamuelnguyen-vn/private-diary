@@ -20,7 +20,10 @@ import androidx.navigation.compose.rememberNavController
 import app.privatediary.domain.BiometricInteractor
 import app.privatediary.domain.DiaryDatabaseFile
 import app.privatediary.domain.StartRoute
+import app.privatediary.domain.KekCopyKeeper
+import app.privatediary.domain.ManualBackup
 import app.privatediary.domain.StartupCheck
+import app.privatediary.domain.VerifyBackup
 import app.privatediary.domain.OnboardingInteractor
 import app.privatediary.domain.PasswordPolicy
 import app.privatediary.domain.UnlockInteractor
@@ -53,6 +56,9 @@ import app.privatediary.ui.onboarding.KeyMissingScreen
 import app.privatediary.ui.onboarding.KeyMissingViewModel
 import app.privatediary.ui.onboarding.OnboardingViewModel
 import app.privatediary.ui.onboarding.RecoveryKeyScreen
+import app.privatediary.ui.backup.BackupScreen
+import app.privatediary.ui.backup.BackupViewModel
+import app.privatediary.ui.backup.VerifyBackupViewModel
 import app.privatediary.ui.settings.ChangePasswordScreen
 import app.privatediary.ui.settings.ChangePasswordViewModel
 import app.privatediary.ui.settings.EnableBiometricScreen
@@ -75,6 +81,7 @@ import org.koin.compose.koinInject
 @Serializable internal data object DatabaseMissing
 @Serializable internal data object Home
 @Serializable internal data object ChangePassword
+@Serializable internal data object Backup
 @Serializable internal data object EnableBiometricSettings
 @Serializable internal data class EntryView(val id: String)
 
@@ -96,6 +103,9 @@ private class Deps(
     val autosave: AutosaveRegistry,
     val startup: StartupCheck,
     val database: DiaryDatabaseFile,
+    val manualBackup: ManualBackup,
+    val verifyBackup: VerifyBackup,
+    val kekCopies: KekCopyKeeper,
 )
 
 /** [nav] is a parameter only so the instrumented tests can inspect the back stack. */
@@ -104,6 +114,7 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
     val deps = Deps(
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
+        koinInject(), koinInject(), koinInject(),
     )
     // Not lifecycle-aware on purpose (finding 6): the state must be current even while the app is in the background.
     val state by deps.session.state.collectAsState()
@@ -212,6 +223,8 @@ private fun NavGraphBuilder.unlockedGraph(nav: NavHostController, deps: Deps, st
                 settings = {
                     SettingsScreen(
                         deps.bio,
+                        backupInterrupted = deps.manualBackup::hasInterrupted,
+                        onBackup = { nav.navigate(Backup) },
                         onLock = { deps.session.lock() },
                         onChangePassword = { nav.navigate(ChangePassword) },
                         onEnableBio = { nav.navigate(EnableBiometricSettings) },
@@ -271,6 +284,13 @@ private fun NavGraphBuilder.unlockedSettingsGraph(nav: NavHostController, deps: 
         Protected(state) {
             val vm = viewModel { ChangePasswordViewModel(deps.unlock) }
             ChangePasswordScreen(vm, deps.policy, onDone = { nav.popBackStack() })
+        }
+    }
+    composable<Backup> {
+        Protected(state) {
+            val vm = viewModel { BackupViewModel(deps.manualBackup, deps.unlock, deps.kekCopies) }
+            val verifyVm = viewModel { VerifyBackupViewModel(deps.verifyBackup) }
+            BackupScreen(vm, verifyVm, deps.policy)
         }
     }
     composable<EnableBiometricSettings> {

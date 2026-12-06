@@ -7,6 +7,7 @@ import app.privatediary.security.SessionManager
 import app.privatediary.security.SessionState
 import app.privatediary.shared.crypto.CryptoException
 import app.privatediary.shared.crypto.KdfParams
+import app.privatediary.shared.crypto.PassKekCopy
 import app.privatediary.shared.crypto.Password
 import app.privatediary.shared.crypto.RecoveryKey
 import app.privatediary.shared.crypto.Sealed
@@ -24,8 +25,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 
 /**
@@ -40,8 +43,11 @@ class UnlockInteractorTest {
     private val keyfiles = FakeKeyfiles()
     private val crypto = FakeCrypto(store)
 
-    private fun interactor(dispatcher: TestDispatcher) =
-        UnlockInteractor(keyfiles, crypto, attempts, session, dispatcher)
+    private val settings = FakeSecureSettings()
+
+    private fun interactor(dispatcher: TestDispatcher) = UnlockInteractor(
+        keyfiles, crypto, attempts, session, testKeeper(settings, session, keyfiles, dispatcher), dispatcher,
+    )
 
     private fun password() = Password.fromChars("x".repeat(12)) // content irrelevant: the fake KDF ignores it
 
@@ -88,6 +94,53 @@ class UnlockInteractorTest {
         assertEquals(SessionState.Unlocked, session.state.value)
         assertEquals(1, keyfiles.unlockSucceededCalls)
     }
+
+    @Test
+    fun `a password unlock keeps the copy of KEK_pass for backups`() = runTest {
+        // SPEC 7.3: sealed with the DEK in settings_secure, written only when missing or stale.
+        val unlock = interactor(StandardTestDispatcher(testScheduler))
+        assertIs<UnlockInteractor.PasswordResult.Success>(password().use { unlock.unlockWithPassword(it) })
+        advanceUntilIdle()
+        assertTrue(KekCopyKeeper.PASS_KEY in settings.values)
+        assertTrue(crypto.passCopies.single().let { c -> runCatching { c.kek }.isFailure }, "handed over, then closed")
+    }
+
+    @Test
+    fun `a password unlock interrupted by a lock keeps no copy and wipes it`() = runTest {
+        val unlock = interactor(StandardTestDispatcher(testScheduler))
+        crypto.duringKdf = { session.lock() }
+        assertIs<UnlockInteractor.PasswordResult.Interrupted>(password().use { unlock.unlockWithPassword(it) })
+        advanceUntilIdle()
+        assertTrue(settings.values.isEmpty())
+        assertTrue(runCatching { crypto.passCopies.single().kek }.isFailure, "closed")
+    }
+
+    @Test
+    fun `a password change keeps the copy of the new KEK_pass`() = runTest {
+        val unlock = interactor(StandardTestDispatcher(testScheduler))
+        check(session.open(ByteArray(32) { 9 }, session.lockGeneration()))
+        assertIs<UnlockInteractor.PasswordResult.Success>(
+            password().use { old -> password().use { new -> unlock.changePassword(old, new) } },
+        )
+        advanceUntilIdle()
+        assertTrue(KekCopyKeeper.PASS_KEY in settings.values)
+    }
+
+    @Test
+    fun `the app password typed for a backup keeps a fresh KEK_pass copy and counts like the lock screen`() =
+        runTest {
+            val unlock = interactor(StandardTestDispatcher(testScheduler))
+            check(session.open(ByteArray(32) { 9 }, session.lockGeneration()))
+            crypto.passwordCorrect = false
+            assertIs<UnlockInteractor.PasswordResult.Wrong>(password().use { unlock.keepPassCopy(it) })
+            assertEquals(1, store.stored.failures)
+            assertTrue(settings.values.isEmpty())
+            crypto.passwordCorrect = true
+            val ok = assertIs<UnlockInteractor.PasswordResult.Verified>(password().use { unlock.keepPassCopy(it) })
+            assertTrue(ok.proof.consume(), "a single-use proof for the backup (review 4b-2 #6)")
+            assertTrue(KekCopyKeeper.PASS_KEY in settings.values, "stored before it returns")
+            assertTrue(crypto.deks.last().all { it == 0.toByte() }, "the DEK is wiped")
+        }
 
     @Test
     fun wrongOldPasswordInChangePasswordCountsLikeTheLockScreen() = runTest {
@@ -242,15 +295,30 @@ internal class FakeCrypto(private val store: InMemoryAttemptStore) : KeyCrypto {
         return ByteArray(32) { 1 }.also { deks += it }
     }
 
-    override fun changePassword(keyfile: Keyfile, oldPassword: Password, newPassword: Password): Keyfile {
+    /** Every KEK_pass copy handed out, to check that the caller kept or closed it. */
+    val passCopies = mutableListOf<PassKekCopy>()
+
+    override fun openWithPassword(keyfile: Keyfile, password: Password): KeyfileService.Opened {
+        val dek = unlockWithPassword(keyfile, password)
+        return KeyfileService.Opened(dek, fakePassCopy().also { passCopies += it })
+    }
+
+    override fun changePassword(
+        keyfile: Keyfile,
+        oldPassword: Password,
+        newPassword: Password,
+    ): KeyfileService.Rewrapped {
         kdf()
-        return dummyKeyfile()
+        return KeyfileService.Rewrapped(dummyKeyfile(), fakePassCopy(), null)
     }
 
     override fun unlockWithRecoveryKey(keyfile: Keyfile, recoveryKey: RecoveryKey): ByteArray = error("unused")
 
-    override fun resetPassword(keyfile: Keyfile, recoveryKey: RecoveryKey, newPassword: Password): Keyfile =
-        error("unused")
+    override fun resetPassword(
+        keyfile: Keyfile,
+        recoveryKey: RecoveryKey,
+        newPassword: Password,
+    ): KeyfileService.Rewrapped = error("unused")
 
     override fun create(password: Password, params: KdfParams): KeyfileService.Created {
         creates++
@@ -262,3 +330,16 @@ internal class FakeCrypto(private val store: InMemoryAttemptStore) : KeyCrypto {
 
     override fun calibrate(): KdfParams = KdfParams.ANDROID_LOW
 }
+
+/** A KEK_pass copy for fakes: fixed bytes, no libsodium on the JVM (test fixture). */
+// TEST FIXTURE ONLY — not a real secret
+internal fun fakePassCopy() = PassKekCopy(ByteArray(32) { 2 }, ByteArray(16) { 3 }, KdfParams.ANDROID_LOW)
+
+/** A [KekCopyKeeper] over fakes, running on [dispatcher] (test fixture). */
+internal fun testKeeper(
+    settings: FakeSecureSettings,
+    session: SessionManager,
+    keyfiles: KeyfileGateway,
+    dispatcher: TestDispatcher,
+    sealing: FakeKekSealing = FakeKekSealing(),
+) = KekCopyKeeper(settings, sealing, session, keyfiles, CoroutineScope(dispatcher), dispatcher)

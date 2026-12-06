@@ -76,6 +76,8 @@ fun ChangePasswordScreen(vm: ChangePasswordViewModel, policy: PasswordPolicy, on
     Screen(stringResource(R.string.change_title)) {
         if (vm.done) {
             Text(stringResource(R.string.change_done), modifier = Modifier.testTag(UiTags.CHANGE_DONE))
+            // SPEC 7.3: a new password does not re-encrypt older backups.
+            Text(stringResource(R.string.change_old_backups), modifier = Modifier.testTag(UiTags.CHANGE_OLD_BACKUPS))
             Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_back)) }
         } else {
             ChangePasswordForm(vm, policy, old, password, repeat)

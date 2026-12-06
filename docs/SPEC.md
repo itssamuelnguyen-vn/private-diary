@@ -337,7 +337,7 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
 - Sai mật khẩu: sau 5 lần sai, khoá 30 giây; từ đó mỗi lần sai tiếp thì gấp đôi (tối đa 1 giờ). Bộ đếm và mốc thời gian lưu trong DataStore.
   - Bộ đếm được tăng và ghi xuống đĩa **trước** khi chạy Argon2id, và chỉ reset khi mở khoá thành công (bằng mật khẩu, vân tay hay recovery key), nên tắt app giữa chừng không lách được.
   - Thời gian khoá đo bằng `SystemClock.elapsedRealtime`, không bao giờ dùng giờ hệ thống (người dùng tự chỉnh được). Mốc lưu kèm `Settings.Global.BOOT_COUNT`; nếu máy đã khởi động lại (BOOT_COUNT khác, hoặc `elapsedRealtime` nhỏ hơn mốc) thì thời gian khoá được tính lại đủ từ đầu kể từ lúc đó: khởi động lại máy chỉ làm khoá lâu hơn.
-  - Tính vào bộ đếm: mật khẩu ở màn hình khoá, mật khẩu cũ ở màn hình đổi mật khẩu (nếu không, người cầm máy đã mở khoá dò được mật khẩu qua màn hình đổi mật khẩu), mật khẩu nhập lại khi bật vân tay (6.3), và mật khẩu nhập lại để hiện lại recovery key trong onboarding (4.1). Không tính recovery key sai (256 bit, không dò được; lỗi gõ bị phát hiện trước khi dẫn xuất khoá), và recovery key vẫn dùng được khi đang bị khoá.
+  - Tính vào bộ đếm: mật khẩu ở màn hình khoá, mật khẩu cũ ở màn hình đổi mật khẩu (nếu không, người cầm máy đã mở khoá dò được mật khẩu qua màn hình đổi mật khẩu), mật khẩu nhập lại khi bật vân tay (6.3), mật khẩu nhập lại để hiện lại recovery key trong onboarding (4.1), mật khẩu app nhập lại trước mỗi backup thủ công (7.3), và mật khẩu nhập ở "Kiểm tra file backup" khi file mang salt của mật khẩu app hiện tại (7.4). Không tính recovery key sai (256 bit, không dò được; lỗi gõ bị phát hiện trước khi dẫn xuất khoá), và recovery key vẫn dùng được khi đang bị khoá.
   - Kiểm tra khoá, tăng và ghi bộ đếm nằm trong một giao dịch DataStore duy nhất: hai lần thử song song (hai cửa sổ) đều bị tính. File bộ đếm hỏng được thay bằng trạng thái "đang bị khoá" (5 lần sai, mốc mới), không bao giờ về 0.
 - Tuỳ chọn "Xoá toàn bộ dữ liệu sau 20 lần sai": mặc định TẮT, khi bật phải cảnh báo rõ.
 - Không hiển thị bất kỳ thông tin nào về nhật ký (số bài, ngày viết gần nhất...).
@@ -841,13 +841,54 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
   bọc khoá backup: mở thử slot `pass` và `recovery` của keyfile hiện tại bằng KEK trong bản sao (mỗi slot một phép AEAD,
   không chạy Argon2id) và so `salt`, tham số Argon2id của bản sao với keyfile. Không khớp thì không backup bằng bản sao
   đó, báo người dùng, và làm mới bản sao ở lần nhập mật khẩu hoặc recovery key kế tiếp.
+- **Hiện thực 4b-2 (bản sao KEK, backup thủ công).**
+  - Bản sao nằm trong `settings_secure` (`kek_pass_copy`, `kek_rec_copy`) và được ghi ở những lúc app vốn có KEK, không
+    chạy thêm Argon2id: onboarding (cả hai, ngay khi có CSDL mới), mỗi lần mở khoá bằng mật khẩu (`KEK_pass`, chỉ ghi khi
+    bản đang giữ thiếu hoặc không khớp keyfile), đổi mật khẩu (`KEK_pass` mới), mở bằng recovery key (cả hai). Mở bằng
+    vân tay không có KEK nên không cập nhật. Việc ghi chạy nền; app khoá hay CSDL lỗi thì bỏ qua: `KEK_pass` được ghi
+    lại ở lần mở khoá bằng mật khẩu kế tiếp, `KEK_rec` được hỏi ở lần backup kế tiếp. Bản sao luôn được kiểm với keyfile
+    trước khi dùng (review 4b-1 #1), nên một lần ghi bị mất không bao giờ khiến backup bọc bằng thông tin cũ.
+  - Trước MỖI backup thủ công: nhập lại mật khẩu app (tính vào bộ đếm, mục 4.2; review 4b-2 #6: nếu không, người cầm
+    máy đang mở khoá xuất được, không cần mật khẩu, một file bọc bằng `KEK_pass` để dò mật khẩu ngoài app). Đúng thì
+    bản sao `KEK_pass` được ghi mới. Bản sao `KEK_rec` thiếu hoặc cũ thì hỏi thêm recovery key một lần (máy cài trước
+    4b; chỉ giữ `KEK_rec` nếu recovery key mở được keyfile hiện tại). Backup tự động (4b-4) không hỏi.
+  - Backup thủ công: chọn nơi lưu bằng `ACTION_CREATE_DOCUMENT`, tên `PrivateDiary-YYYYMMDD-HHmm.pdbak` hoặc tên ngẫu
+    nhiên không lộ ngày giờ. Mặc định bọc bằng bản sao (mở bằng mật khẩu app hoặc recovery key). Mật khẩu backup riêng:
+    mật khẩu app đã được nhập lại như trên (người cầm máy đang mở khoá không xuất được nhật ký dưới mật khẩu của họ),
+    mật khẩu riêng theo cùng luật với mật khẩu chính, Argon2id với salt mới và tham số của máy; `KEK_rec` vẫn bọc
+    khoá backup.
+  - Không bao giờ để lại file backup dở mà không báo: ngay khi chọn xong, `settings_secure` giữ dấu
+    `manual_backup_pending` (URI của tài liệu, không có nội dung) kèm tên hiển thị của nó (`manual_backup_pending_name`),
+    và app giữ quyền bền (`takePersistableUriPermission`) trên tài liệu để còn xoá được sau khi tiến trình chết; quyền
+    được trả lại khi backup xong hoặc tài liệu đã xoá (review 4b-2 #2). Ghi xong thì giải mã lại toàn bộ ngay từ tài
+    liệu đó (header phải mang đúng salt và tham số của `KEK_pass`, hai lớp bọc phải ra cùng một khoá, rồi kiểm cả file
+    như mục 7.4), đạt mới xoá dấu. Ghi hay kiểm lỗi, huỷ (rời màn hình), thiếu bản sao: xoá tài liệu và gỡ dấu, báo kèm
+    tên file (không xoá được thì bảo người dùng tự xoá đúng file đó; tài liệu đã mất tính là đã xoá, review 4b-2 #1).
+    App khoá giữa chừng: luồng ghi/đọc kiểm thế hệ khoá ở mỗi lần đọc/ghi nên dừng ngay, không xử lý thêm khoá hay bản
+    rõ nào (review 4b-2 #3); tài liệu bị xoá; dấu không gỡ được lúc khoá nên lần mở khoá sau báo lại. Tiến trình bị
+    giết: dấu còn, lần sau báo và xoá tài liệu. Dấu chỉ được gỡ khi vẫn là của đúng tài liệu đó, và nút "Tạo backup" chỉ
+    bật sau khi dấu cũ đã được xử lý (review 4b-2 #9). Báo ở trang Cài đặt và màn
+    "Backup & khôi phục". Với backup thủ công, tài liệu do hộp chọn tạo là file chính thức (SAF không bảo đảm đổi tên
+    được, quyết định H); việc kiểm sau khi ghi và dấu thay cho bước "ghi tạm rồi đổi tên".
+  - `settings.json` ghi rỗng cho tới khi có cài đặt hiển thị (Giai đoạn 3).
+  - **Giới hạn đã biết:** nguồn backup đọc CSDL bằng nhiều truy vấn ngắn (để lệnh khoá không phải chờ cả lần backup),
+    không có ảnh chụp nhất quán; vòng dọn thùng rác chạy đúng lúc có thể xoá bài hoặc ảnh giữa chừng. Khi đó writer hoặc
+    bước kiểm phát hiện lệch (số bài so với manifest, ảnh thiếu), backup báo lỗi và tài liệu bị xoá; người dùng chỉ cần
+    thử lại (review 4b-2 #10).
+  - **Giới hạn đã biết:** provider không cấp quyền bền thì sau khi tiến trình chết app chỉ báo (kèm tên file) mà không
+    xoá được tài liệu dở.
+  - **Ghi chú cho việc sau:** khi làm "Tạo recovery key mới", phải ghi mới bản sao `KEK_rec` (`rotateRecoveryKey` hiện
+    xoá KEK_rec mới); nếu không, backup sẽ hỏi lại recovery key (vẫn an toàn nhờ phép kiểm với keyfile).
+  - **Giới hạn đã biết:** app tự khoá trong lúc người dùng còn ở hộp chọn nơi lưu (quá thời gian tự khoá, mục 6.6) thì
+    kết quả của hộp chọn bị bỏ, và tài liệu rỗng (0 byte) hộp chọn đã tạo còn lại mà app không biết; "Kiểm tra file
+    backup" báo nó không phải backup.
 - Giữ N bản gần nhất trong thư mục (mặc định 7), xoá bản cũ hơn.
 - Ghi ra file tạm trước, kiểm tra lại bằng cách giải mã toàn bộ, rồi mới đổi tên thành file chính thức.
 - Hiển thị "Lần backup gần nhất: …" trên trang Cài đặt; nhắc nếu đã quá 14 ngày chưa backup.
 
 ### 7.4 Kiểm tra backup
 
-Nút "Kiểm tra file backup": giải mã toàn bộ, xác minh `TAG_FINAL`, đối chiếu SHA-256 của từng ảnh với manifest, báo số bài/ảnh/khoảng ngày. Không ghi gì vào CSDL.
+Nút "Kiểm tra file backup": giải mã toàn bộ, xác minh `TAG_FINAL`, đối chiếu SHA-256 của từng ảnh với manifest, báo số bài/ảnh/khoảng ngày. Không ghi gì vào CSDL. Hiện thực (4b-2): chọn file bằng `ACTION_OPEN_DOCUMENT`, nhập mật khẩu hoặc recovery key của file. Mật khẩu được tính vào bộ đếm của mục 4.2 khi salt trong header của file trùng salt của slot `pass` trong keyfile (file bọc bằng mật khẩu app hiện tại; review 4b-2 #6): khi đang bị khoá thì từ chối, đúng thì reset bộ đếm như mở khoá. Nếu mật khẩu đúng nhưng file hỏng, lần thử vẫn bị tính (nghiêng về an toàn). Các file khác (mật khẩu backup riêng, mật khẩu cũ) và recovery key không tính: đó không phải khoá hiện tại của app, và ai có file cũng thử được ngoài app; báo riêng sai mật khẩu/recovery key, file từ phiên bản app mới hơn, file hỏng (không phải backup, bị cắt cụt hoặc bị sửa) và không đọc được file.
 
 ### 7.5 Khôi phục
 

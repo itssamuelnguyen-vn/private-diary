@@ -13,6 +13,7 @@ import app.privatediary.shared.crypto.Sealed
 import app.privatediary.shared.crypto.requireLiveKey
 import app.privatediary.shared.crypto.Sodium
 import app.privatediary.shared.crypto.SodiumPrimitives
+import app.privatediary.shared.crypto.secretEquals
 import app.privatediary.shared.crypto.wipe
 import java.util.Base64
 import kotlinx.serialization.SerialName
@@ -186,5 +187,52 @@ internal fun unwrapBk(parsed: BackupHeaderCodec.Parsed, secret: BackupSecret, so
                 kek.wipe()
             }
         }
+        is BackupSecret.WithKeks -> unwrapWithBothKeks(aead, parsed, secret, sodium)
     }
+}
+
+/**
+ * The header must hold KEK_pass's own salt and parameters; then both wraps must open, to the same BK (the writer wraps
+ * one BK twice). The second copy is wiped.
+ */
+private fun unwrapWithBothKeks(
+    aead: Aead,
+    parsed: BackupHeaderCodec.Parsed,
+    secret: BackupSecret.WithKeks,
+    sodium: SodiumPrimitives,
+): ByteArray {
+    requireKdfOf(parsed, secret)
+    val fromPass = openOr(BackupException.WrongPassword()) {
+        aead.open(secret.passKek, parsed.wrapPass, BackupWrapAd.PASS.encodeToByteArray())
+    }
+    val fromRecovery = try {
+        openOr(BackupException.WrongRecoveryKey()) {
+            aead.open(secret.recoveryKek, parsed.wrapRecovery, BackupWrapAd.RECOVERY.encodeToByteArray())
+        }
+    } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) { // rethrown: wipe only
+        fromPass.wipe()
+        throw t
+    }
+    try {
+        if (!secretEquals(fromPass, fromRecovery, sodium)) {
+            fromPass.wipe()
+            throw BackupException.Corrupted("The two key wraps hold different keys")
+        }
+    } finally {
+        fromRecovery.wipe()
+    }
+    return fromPass
+}
+
+private fun requireKdfOf(parsed: BackupHeaderCodec.Parsed, secret: BackupSecret.WithKeks) {
+    if (!parsed.salt.contentEquals(secret.salt) || parsed.params != secret.params) {
+        throw BackupException.Corrupted("The header does not hold the salt and parameters of KEK_pass")
+    }
+}
+
+/** A wrap that does not open means the wrong key; a key of the wrong size stays a programming error (InvalidInput). */
+private inline fun openOr(wrong: BackupException, open: () -> ByteArray): ByteArray = try {
+    open()
+} catch (expectedWrong: CryptoException.AuthenticationFailed) {
+    throw wrong
 }

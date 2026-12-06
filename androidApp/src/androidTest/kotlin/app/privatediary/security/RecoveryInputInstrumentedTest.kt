@@ -2,6 +2,7 @@ package app.privatediary.security
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.TestApp
+import app.privatediary.domain.KekCopyKeeper
 import app.privatediary.domain.KeyCrypto
 import app.privatediary.domain.KeyfileGateway
 import app.privatediary.domain.SodiumKeyCrypto
@@ -42,7 +43,9 @@ class RecoveryInputInstrumentedTest {
     }
 
     private fun interactor(crypto: KeyCrypto) =
-        UnlockInteractor(TestApp.get<KeyfileGateway>(), crypto, TestApp.get<FailedAttempts>(), session)
+        UnlockInteractor(
+            TestApp.get<KeyfileGateway>(), crypto, TestApp.get<FailedAttempts>(), session, TestApp.get<KekCopyKeeper>(),
+        )
 
     @Before
     fun setUp() = TestApp.reset()

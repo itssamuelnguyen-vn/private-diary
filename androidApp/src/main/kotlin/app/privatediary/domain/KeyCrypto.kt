@@ -17,11 +17,16 @@ import app.privatediary.shared.crypto.keyfile.LoadedKeyfile
 interface KeyCrypto {
     fun unlockWithPassword(keyfile: Keyfile, password: Password): ByteArray
 
+    /** The DEK and the copy of KEK_pass (SPEC 7.3) from one Argon2id run; the caller owns both. */
+    fun openWithPassword(keyfile: Keyfile, password: Password): KeyfileService.Opened
+
     fun unlockWithRecoveryKey(keyfile: Keyfile, recoveryKey: RecoveryKey): ByteArray
 
-    fun resetPassword(keyfile: Keyfile, recoveryKey: RecoveryKey, newPassword: Password): Keyfile
+    /** The new keyfile and the KEK copies for backups (SPEC 7.3); the caller closes the result. */
+    fun resetPassword(keyfile: Keyfile, recoveryKey: RecoveryKey, newPassword: Password): KeyfileService.Rewrapped
 
-    fun changePassword(keyfile: Keyfile, oldPassword: Password, newPassword: Password): Keyfile
+    /** The new keyfile and the copy of the new KEK_pass (SPEC 7.3); the caller closes the result. */
+    fun changePassword(keyfile: Keyfile, oldPassword: Password, newPassword: Password): KeyfileService.Rewrapped
 
     fun create(password: Password, params: KdfParams): KeyfileService.Created
 
@@ -34,6 +39,8 @@ interface KeyCrypto {
 class SodiumKeyCrypto(private val service: KeyfileService = KeyfileService()) : KeyCrypto {
     override fun unlockWithPassword(keyfile: Keyfile, password: Password) =
         service.unlockWithPassword(keyfile, password)
+
+    override fun openWithPassword(keyfile: Keyfile, password: Password) = service.openWithPassword(keyfile, password)
 
     override fun unlockWithRecoveryKey(keyfile: Keyfile, recoveryKey: RecoveryKey) =
         service.unlockWithRecoveryKey(keyfile, recoveryKey)

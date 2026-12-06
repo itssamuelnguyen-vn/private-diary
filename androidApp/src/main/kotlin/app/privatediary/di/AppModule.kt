@@ -7,17 +7,30 @@ import androidx.datastore.preferences.preferencesDataStore
 import app.privatediary.data.DatabaseHolder
 import app.privatediary.data.EntryRepository
 import app.privatediary.data.EntryStore
+import app.privatediary.data.SecureSettings
 import app.privatediary.data.TagStore
 import app.privatediary.data.TagRepository
 import app.privatediary.data.installDataLayer
+import app.privatediary.data.backup.AndroidBackupEngine
+import app.privatediary.data.backup.AttachmentFiles
+import app.privatediary.data.backup.RoomBackupSource
+import app.privatediary.data.backup.SafBackupDocuments
+import app.privatediary.domain.BackupDocuments
+import app.privatediary.domain.BackupEngine
+import app.privatediary.domain.ManualBackup
+import app.privatediary.domain.VerifyBackup
 import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.domain.BiometricInteractor
 import app.privatediary.domain.DiaryDatabaseFile
+import app.privatediary.domain.KekCopyKeeper
+import app.privatediary.domain.KekSealing
 import app.privatediary.domain.KeyCrypto
 import app.privatediary.domain.KeyfileGateway
 import app.privatediary.domain.OnboardingInteractor
 import app.privatediary.domain.PasswordGate
 import app.privatediary.domain.PasswordPolicy
+import app.privatediary.domain.SecureSettingsStore
+import app.privatediary.domain.SodiumKekSealing
 import app.privatediary.domain.SodiumKeyCrypto
 import app.privatediary.domain.StartupCheck
 import app.privatediary.domain.StoreKeyfileGateway
@@ -33,8 +46,11 @@ import app.privatediary.security.MonotonicClock
 import app.privatediary.security.SessionManager
 import app.privatediary.shared.crypto.keyfile.KeyfileStore
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.koin.android.ext.koin.androidContext
+import org.koin.core.qualifier.named
 import org.koin.dsl.bind
 import org.koin.dsl.module
 
@@ -46,6 +62,9 @@ private val Context.unlockAttempts: DataStore<Preferences> by preferencesDataSto
     name = "unlock_attempts",
     corruptionHandler = DataStoreAttemptStore.corruptionHandler(),
 )
+
+/** Koin name of the app-wide background scope. */
+const val BACKGROUND_SCOPE = "background"
 
 val appModule = module {
     single { SessionManager() }
@@ -63,11 +82,32 @@ val appModule = module {
     single<KeyCrypto> { SodiumKeyCrypto() }
     single<BiometricKeys> { KeystoreKeys.production() }
     single { PasswordPolicy() }
-    single { UnlockInteractor(get(), get(), get(), get()) }
+    // Background work that outlives a screen (keeping the KEK copies of SPEC 7.3); never GlobalScope.
+    single(named(BACKGROUND_SCOPE)) { CoroutineScope(SupervisorJob() + Dispatchers.IO) }
+    single<SecureSettingsStore> { SecureSettings(get()) }
+    single<KekSealing> { SodiumKekSealing() }
+    single { KekCopyKeeper(get(), get(), get(), get(), get(named(BACKGROUND_SCOPE)), Dispatchers.IO) }
+    single { UnlockInteractor(get(), get(), get(), get(), get()) }
     single { PasswordGate(get(), Dispatchers.Default) }
-    single { OnboardingInteractor(get(), get(), get(), get(), get()) }
+    single { OnboardingInteractor(get(), get(), get(), get(), get(), get()) }
+    // Phase 4b-2: manual backup and "check a backup file" (SPEC 7.3, 7.4).
+    single { AttachmentFiles(File(androidContext().noBackupFilesDir, "att")) }
+    single<BackupEngine> {
+        val holder: DatabaseHolder = get()
+        val files: AttachmentFiles = get()
+        val version = appVersion(androidContext())
+        AndroidBackupEngine({ RoomBackupSource(holder, files, version, System::currentTimeMillis) })
+    }
+    single<BackupDocuments> { SafBackupDocuments(androidContext().contentResolver) }
+    single { ManualBackup(get(), get(), get(), get(), get(), get(), Dispatchers.IO) }
+    // Reads the whole file inside the gate: on the IO pool, with the lock screen's attempt count (SPEC 4.2).
+    single { VerifyBackup(get(), get(), get(), PasswordGate(get(), Dispatchers.IO), Dispatchers.IO) }
     // SPEC 3.4: attachments live in noBackupFilesDir/att/.
     single { StartupCheck(get(), get(), File(androidContext().noBackupFilesDir, "att"), get()) }
     single { BiometricInteractor(get(), get(), get(), get(), get()) }
     single { AppLock(get(), get(), get()) }
 }
+
+/** The app's version name, written into backups (`app_version`, SPEC 7.1). */
+private fun appVersion(context: Context): String =
+    context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "unknown"
