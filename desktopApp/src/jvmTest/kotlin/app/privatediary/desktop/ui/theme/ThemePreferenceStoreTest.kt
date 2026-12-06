@@ -64,6 +64,43 @@ class ThemePreferenceStoreTest {
     }
 
     @Test
+    fun `a file with another field besides version and theme reads as system`() {
+        // Review phase-5c-ui #2, first example.
+        file.writeText("""{"version":1,"theme":"dark","x":"anything"}""")
+        assertEquals(ThemeMode.SYSTEM, store.read())
+    }
+
+    @Test
+    fun `a version that is not the JSON integer 1 reads as system`() {
+        // Review phase-5c-ui #2, second example: the string "1" was read as 1.
+        for (version in listOf("\"1\"", "1.0", "1e0", "null", "true", "[1]", "{}")) {
+            file.writeText("""{"version":$version,"theme":"dark"}""")
+            assertEquals(ThemeMode.SYSTEM, store.read(), "version $version")
+        }
+    }
+
+    @Test
+    fun `a file without version or without theme reads as system`() {
+        for (text in listOf("""{"theme":"dark"}""", """{"version":1}""", "{}")) {
+            file.writeText(text)
+            assertEquals(ThemeMode.SYSTEM, store.read(), text)
+        }
+    }
+
+    @Test
+    fun `a theme in another case reads as system`() {
+        file.writeText("""{"version":1,"theme":"Dark"}""")
+        assertEquals(ThemeMode.SYSTEM, store.read())
+    }
+
+    @Test
+    fun `the exact format still reads, whatever the spacing and key order`() {
+        file.writeText("""{ "theme" : "light" ,
+ "version" : 1 }""")
+        assertEquals(ThemeMode.LIGHT, store.read())
+    }
+
+    @Test
     fun `another version reads as system`() {
         file.writeText("""{"version":2,"theme":"dark"}""")
         assertEquals(ThemeMode.SYSTEM, store.read())
