@@ -103,7 +103,13 @@ class OnboardingInteractor(
         if (session.open(created.dek, generation)) {
             // Step 5 may enable the fingerprint without a second password: it was set seconds ago (finding 2).
             biometricGrant = Reauthenticated()
-            createDatabase()
+            try {
+                createDatabase()
+            } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) { // rethrown: wipe only (review 4b-2 #5c)
+                created.passKek.close()
+                created.recoveryKek.wipe()
+                throw t
+            }
             // SPEC 7.3: the copies for backups, kept in the new database (in the background; they own the keys now).
             kekCopies.keepPass(created.passKek)
             kekCopies.keepRecovery(created.recoveryKek)

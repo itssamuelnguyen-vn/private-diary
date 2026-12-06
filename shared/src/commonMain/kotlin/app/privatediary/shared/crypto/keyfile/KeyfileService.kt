@@ -104,6 +104,9 @@ class KeyfileService(private val sodium: SodiumPrimitives = Sodium.primitives) {
         } catch (e: CryptoException.AuthenticationFailed) {
             kek.wipe()
             throw CryptoException.WrongPassword(e)
+        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) { // rethrown: wipe only (review 4b-2 #5e)
+            kek.wipe()
+            throw t
         }
         return Opened(dek, PassKekCopy(kek, keyfile.pass.salt.copyOf(), keyfile.kdf))
     }
