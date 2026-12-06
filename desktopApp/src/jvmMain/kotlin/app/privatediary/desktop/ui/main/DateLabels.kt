@@ -13,6 +13,9 @@ object DateLabels {
         date.format(DateTimeFormatter.ofPattern(S.DATE_LONG.text, Strings.locale))
             .replaceFirstChar { it.titlecase(Strings.locale) }
 
+    /** "CN, 6/12": the date button when the long label does not fit. */
+    fun short(date: LocalDate): String = S.DATE_SHORT.format(weekdayShort(date), date.dayOfMonth, date.monthValue)
+
     /** "THÁNG 12, 2026" (group label of the list). */
     fun month(date: LocalDate): String = S.MONTH_GROUP.format(date.monthValue, date.year).uppercase(Strings.locale)
 

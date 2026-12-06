@@ -92,7 +92,7 @@ Ba cột ngang: thanh điều hướng 232 px · danh sách 320 px · vùng vi�
 - Thẻ đang mở: nền `selected`. Rê chuột: nền `selected` nhạt hơn (gợi ý: độ mờ 60%).
 
 **Thanh trên của vùng viết** (cao ~64 px, viền dưới `border`, đệm ngang 28):
-- Nút ngày có biểu tượng lịch: "Thứ Bảy, 5 tháng 12, 2026" → mở hộp chọn ngày (SecureDatePickerDialog).
+- Nút ngày có biểu tượng lịch: "Thứ Bảy, 5 tháng 12, 2026" → mở hộp chọn ngày (SecureDatePickerDialog). Nút ngày và nhóm "Nháp | Sẵn sàng gửi" chiếm hết phần trống bên trái; khi chỗ đó không đủ cho ngày dài thì nút hiện dạng ngắn "T7, 5/12", chỉ cắt "…" khi cả dạng ngắn cũng không vừa.
 - Nhóm nút chia đoạn "Nháp | Sẵn sàng gửi" (nền `side`, nút đang chọn nền `surface` có bóng nhẹ). Thay cho nút bấm chuyển trạng thái hiện tại; Ctrl+Enter vẫn chuyển qua lại.
 - Bên phải: "✓ Đã lưu · 248 từ" (`muted`, 12 px), nút sao yêu thích (màu `gold` khi bật), nút xem trước (con mắt), nút "…" mở menu chứa "Huỷ bản nháp" (thay cho liên kết chữ hiện tại; vẫn hỏi xác nhận).
 
