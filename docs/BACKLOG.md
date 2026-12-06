@@ -4,6 +4,22 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 định) và cách biết là xong. Khi làm xong: đánh dấu `[x]`, ghi ngày và commit/PR. Việc kiểm trên máy thật vẫn ghi ở
 `docs/PENDING-DEVICE.md`; ở đây chỉ ghi việc đã dời khỏi đó hoặc việc không thuộc giai đoạn nào.
 
+## Làm trước khi dùng desktop với nhật ký thật
+
+- [ ] **Màn hình khoá kẹt ở "Đang mở khoá" khi chương trình khác đang mở `attempts.json`.** Trên Windows không ghi đè
+  được file đang có handle khác đọc (`AccessDeniedException`; thử 2000 lần với một luồng đọc: 1195 lần lỗi). Lúc mở
+  khoá, vault ghi lại bộ đếm lần sai; nếu phần mềm diệt virus, bộ lập chỉ mục hay OneDrive đang mở file thì lần ghi
+  lỗi, `vault.unlock` ném lỗi, `LockViewModel.unlock` không bắt nên nút ở mãi trạng thái "Đang mở khoá" tới khi khởi
+  động lại app. Yêu cầu khi sửa: có thời hạn và thử lại; hết số lần thử thì báo rõ cho người dùng (đóng chương trình
+  đang mở tệp rồi thử lại); **tuyệt đối không bỏ qua bộ đếm lần sai** (fail-closed: không đếm được thì không chạy
+  KDF, như `FailedAttempts.beforeAttempt` hiện nay). Thuộc nhóm mật khẩu/khoá: **review độc lập đầy đủ** theo
+  CONVENTION §5. Xong khi: có test giả lập file bị giữ (ghi lỗi tạm thời rồi được, và lỗi mãi), màn hình không bao
+  giờ kẹt, bộ đếm không bao giờ bị bỏ qua, và báo cáo review không còn mục Cao/Trung bình. Nguồn: PR #41 (sửa
+  `LockUxTest`), quyết định của chủ dự án ngày 2026-12-06.
+- [ ] **Kiểm tay K16, K16b, K16c, K16d** (khoá app ngay sau khi huỷ bài, khi hộp "Huỷ bản nháp?" đang mở, sau "Đánh dấu
+  đã gửi", sau khi bỏ ảnh) theo `docs/PENDING-DEVICE.md`; ghi kết quả, ngày và máy ở đó. Xong khi cả bốn mục đạt trên
+  laptop. Nguồn: PR #36, #40, #42, chủ dự án ngày 2026-12-06.
+
 ## Giai đoạn 7: gia cố và phát hành
 
 - [ ] **Narrator đọc tên 5 pha trăng (desktop).** Bật Narrator, dùng Tab đi tới từng nút tâm trạng: Narrator đọc
