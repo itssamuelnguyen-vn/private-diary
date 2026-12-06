@@ -61,6 +61,8 @@ class BackupSourceInstrumentedTest {
 
     private fun keys() = BackupWrapKeys.FromKeks(passKek, salt, TestApp.FAST_KDF, recoveryKek)
 
+    private fun check() = BackupSecret.WithKeks(passKek, salt, TestApp.FAST_KDF, recoveryKek)
+
     @Before
     fun setUp() {
         attDir.mkdirs()
@@ -92,13 +94,13 @@ class BackupSourceInstrumentedTest {
         addImage(withImage.id, attachmentId, image)
 
         val file = ByteArrayOutputStream().also { engine().write(it, keys()) }.toByteArray()
-        val summary = engine().verify(ByteArrayInputStream(file), BackupSecret.WithKeks(passKek, recoveryKek))
+        val summary = engine().verify(ByteArrayInputStream(file), check())
         assertEquals(2, summary.entries)
         assertEquals(1, summary.attachments)
         assertEquals(1, summary.tags)
 
         val sink = CollectingSink()
-        BackupReader().verify(ByteArrayInputStream(file), BackupSecret.WithKeks(passKek, recoveryKek)).use {
+        BackupReader().verify(ByteArrayInputStream(file), check()).use {
             BackupReader().read(ByteArrayInputStream(file), it.key, sink)
         }
         assertEquals(setOf(withImage.id, plain.id), sink.entries.map { it.id }.toSet())

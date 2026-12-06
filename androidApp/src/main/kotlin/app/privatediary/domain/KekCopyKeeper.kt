@@ -163,19 +163,19 @@ class KekCopyKeeper(
         val pass = openPass()?.let { copy ->
             copy.takeIf { sealing.passMatches(keyfile, it) } ?: run { copy.close(); null }
         }
-        val recovery = openRecovery()?.let { kek ->
-            kek.takeIf { sealing.recoveryMatches(keyfile, it) } ?: run { kek.wipe(); null }
+        // Review 4b-2 #5a: whatever happens below, the opened KEK_pass copy is not left unwiped.
+        val recovery = try {
+            openRecovery()?.let { kek ->
+                kek.takeIf { sealing.recoveryMatches(keyfile, it) } ?: run { kek.wipe(); null }
+            }
+        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) { // rethrown: wipe only
+            pass?.close()
+            throw t
         }
         if (pass != null && recovery != null) return BackupKeks.Ready(pass, recovery)
         pass?.close()
         recovery?.wipe()
         return BackupKeks.Missing(needPassword = pass == null, needRecoveryKey = recovery == null)
-    }
-
-    /** Drops both copies (the diary is deleted or replaced). */
-    suspend fun forget() {
-        store.remove(PASS_KEY)
-        store.remove(RECOVERY_KEY)
     }
 
     private suspend fun keptPassMatches(keyfile: Keyfile): Boolean =

@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.privatediary.domain.BackupKeks
 import app.privatediary.domain.KekCopyKeeper
 import app.privatediary.domain.ManualBackup
 import app.privatediary.domain.Reauthenticated
@@ -18,6 +17,7 @@ import app.privatediary.shared.crypto.Password
 import app.privatediary.shared.crypto.RecoveryKey
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** Where the "create a backup" flow is (SPEC 7.3). No password or key is ever held here (SPEC 6.6). */
@@ -26,22 +26,30 @@ sealed interface CreateStep {
 
     data object Checking : CreateStep
 
-    /** Type these first: the kept copies are missing or stale. [error] after a wrong or mistyped entry. */
-    data class NeedKeys(val password: Boolean, val recoveryKey: Boolean, val error: KeyError? = null) : CreateStep
+    /** The app password, typed again before every backup (review 4b-2 #6). [error] after a wrong entry. */
+    data class AskPassword(val error: KeyError? = null) : CreateStep
+
+    /** The recovery key, once (no matching copy of KEK_rec). [proof]: the app password was just typed. */
+    data class NeedRecoveryKey(val proof: Reauthenticated, val error: KeyError? = null) : CreateStep
 
     /** The keys are ready: the user picks where to save. */
-    data object Pick : CreateStep
+    data class Pick(val proof: Reauthenticated) : CreateStep
 
-    /** Separate backup password: the document [uri] is picked; the app password and the new one are asked. */
-    data class SeparatePassword(val uri: String, val error: KeyError? = null) : CreateStep
+    /** Separate backup password: the document [uri] ([name]) is picked; the new password is asked. */
+    data class SeparatePassword(val uri: String, val name: String?, val proof: Reauthenticated) : CreateStep
 
     data object Running : CreateStep
 
     class Done(val summary: BackupSummary) : CreateStep
 
-    data class Failed(val deleted: Boolean) : CreateStep
+    /** The backup into [name] failed; its document was deleted unless [deleted] is false. */
+    data class Failed(val name: String?, val deleted: Boolean) : CreateStep
 
-    data object Interrupted : CreateStep
+    /** The app locked during the backup into [name]. */
+    data class Interrupted(val name: String?, val deleted: Boolean) : CreateStep
+
+    /** Something failed before any document was picked. */
+    data object Error : CreateStep
 }
 
 enum class KeyError { WRONG_PASSWORD, LOCKED_OUT, RECOVERY_TYPO, RECOVERY_WRONG }
@@ -71,29 +79,39 @@ class BackupViewModel(
     var interruptedEarlier by mutableStateOf<ManualBackup.Interrupted?>(null)
         private set
 
+    /** False until the earlier backup (if any) is handled: a new one must not start before (review 4b-2 #9). */
+    var ready by mutableStateOf(false)
+        private set
+
     var separate by mutableStateOf(false)
     var randomName by mutableStateOf(false)
 
     init {
-        viewModelScope.launch { interruptedEarlier = manual.takeInterrupted() }
-    }
-
-    /** Checks the kept KEKs, then lets the user pick a document. */
-    fun start() {
-        create = CreateStep.Checking
-        viewModelScope.launch {
-            create = manual.keysNeeded()?.let { CreateStep.NeedKeys(it.needPassword, it.needRecoveryKey) }
-                ?: CreateStep.Pick
+        launchGuarded {
+            interruptedEarlier = manual.takeInterrupted()
+            ready = true
         }
     }
 
-    /** The app password, typed because the copy of KEK_pass is missing or stale (counted, SPEC 4.2). */
+    /** Every backup starts with the app password (counted, SPEC 4.2). */
+    fun start() {
+        if (ready) create = CreateStep.AskPassword()
+    }
+
+    /** Back to the start; nothing was picked yet, so nothing is left behind. */
+    fun cancel() {
+        if (create is CreateStep.AskPassword || create is CreateStep.NeedRecoveryKey || create is CreateStep.Pick) {
+            create = CreateStep.Idle
+        }
+    }
+
+    /** The app password typed again: counted; on success a fresh copy of KEK_pass is kept (SPEC 7.3). */
     fun submitAppPassword(password: Password) {
-        val asked = create as? CreateStep.NeedKeys ?: return password.close()
+        val asked = create as? CreateStep.AskPassword ?: return password.close()
         create = CreateStep.Checking
-        viewModelScope.launch {
+        launchGuarded {
             when (val r = password.use { unlock.keepPassCopy(it) }) {
-                UnlockInteractor.PasswordResult.Success -> start()
+                is UnlockInteractor.PasswordResult.Verified -> afterPassword(r.proof)
                 else -> create = asked.copy(error = passwordErrorOf(r))
             }
         }
@@ -101,7 +119,7 @@ class BackupViewModel(
 
     /** The recovery key, typed once on a device set up before phase 4b (SPEC 7.3). */
     fun submitRecoveryKey(typed: CharSequence) {
-        val asked = create as? CreateStep.NeedKeys ?: return
+        val asked = create as? CreateStep.NeedRecoveryKey ?: return
         val key = try {
             RecoveryKey.parse(typed)
         } catch (expected: CryptoException.RecoveryKeyTypo) {
@@ -109,49 +127,45 @@ class BackupViewModel(
             return
         }
         create = CreateStep.Checking
-        viewModelScope.launch {
+        launchGuarded {
             val ok = key.use { keeper.keepRecoveryFrom(it) }
-            if (ok) start() else create = asked.copy(error = KeyError.RECOVERY_WRONG)
+            if (ok) afterPassword(asked.proof) else create = asked.copy(error = KeyError.RECOVERY_WRONG)
         }
     }
 
     /** The picker returned [uri] (null: cancelled; the picker created nothing). */
     fun picked(uri: String?) {
+        val asked = create as? CreateStep.Pick ?: return
         if (uri == null) {
             create = CreateStep.Idle
             return
         }
-        if (separate) {
-            create = CreateStep.SeparatePassword(uri)
-            viewModelScope.launch { manual.claim(uri) }
-        } else {
-            startBackup(uri)
+        create = CreateStep.Running
+        launchGuarded(uri) {
+            val name = manual.claim(uri)
+            if (separate) {
+                create = CreateStep.SeparatePassword(uri, name, asked.proof)
+            } else {
+                backUp(uri, asked.proof, null)
+            }
         }
     }
 
-    /** Separate backup password: the app password first (counted), then the backup runs with [backupPassword]. */
-    fun submitSeparate(appPassword: Password, backupPassword: Password) {
-        val asked = create as? CreateStep.SeparatePassword ?: run {
-            appPassword.close()
-            backupPassword.close()
-            return
-        }
+    /** Separate backup password: the backup runs with [backupPassword] (and the recovery key). */
+    fun submitSeparate(backupPassword: Password) {
+        val asked = create as? CreateStep.SeparatePassword ?: return backupPassword.close()
         create = CreateStep.Running
-        viewModelScope.launch {
-            backupPassword.use { backup ->
-                when (val r = appPassword.use { unlock.reauthenticate(it) }) {
-                    is UnlockInteractor.PasswordResult.Verified -> backUp(asked.uri, backup, r.proof)
-                    else -> create = asked.copy(error = passwordErrorOf(r))
-                }
-            }
-        }
+        launchGuarded(asked.uri) { backupPassword.use { backUp(asked.uri, asked.proof, it) } }
     }
 
     /** The user gave up after picking: the document is deleted. */
     fun cancelSeparate() {
         val asked = create as? CreateStep.SeparatePassword ?: return
-        create = CreateStep.Idle
-        viewModelScope.launch { manual.abandon(asked.uri) }
+        create = CreateStep.Running
+        launchGuarded(asked.uri) {
+            manual.abandon(asked.uri)
+            create = CreateStep.Idle
+        }
     }
 
     /** SPEC 7.2: `PrivateDiary-YYYYMMDD-HHmm.pdbak`, or a random name that leaks no date. */
@@ -162,20 +176,40 @@ class BackupViewModel(
             "PrivateDiary-" + now.format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")) + ".pdbak"
         }
 
-    private fun startBackup(uri: String) {
-        create = CreateStep.Running
-        viewModelScope.launch { backUp(uri, null, null) }
+    private suspend fun afterPassword(proof: Reauthenticated) {
+        val missing = manual.keysNeeded()
+        create = when {
+            missing == null -> CreateStep.Pick(proof)
+            missing.needRecoveryKey && !missing.needPassword -> CreateStep.NeedRecoveryKey(proof)
+            else -> CreateStep.Error // the copy just kept does not match: nothing more to ask
+        }
     }
 
     /** Runs the backup in the caller's coroutine, so [backupPassword] stays open until it is done. */
-    private suspend fun backUp(uri: String, backupPassword: Password?, proof: Reauthenticated?) {
+    private suspend fun backUp(uri: String, proof: Reauthenticated, backupPassword: Password?) {
         create = CreateStep.Running
-        create = when (val result = manual.run(uri, backupPassword, proof)) {
+        create = when (val result = manual.run(uri, proof, backupPassword)) {
             is ManualBackup.Result.Done -> CreateStep.Done(result.summary)
+            // A copy went stale meanwhile: the document is deleted; start again from the password.
             is ManualBackup.Result.NeedsKeys ->
-                CreateStep.NeedKeys(result.missing.needPassword, result.missing.needRecoveryKey)
-            is ManualBackup.Result.Failed -> CreateStep.Failed(result.deleted)
-            ManualBackup.Result.Interrupted -> CreateStep.Interrupted
+                if (result.deleted) CreateStep.AskPassword() else CreateStep.Failed(null, deleted = false)
+            is ManualBackup.Result.Failed -> CreateStep.Failed(result.name, result.deleted)
+            is ManualBackup.Result.Interrupted -> CreateStep.Interrupted(result.name, result.deleted)
+        }
+    }
+
+    /**
+     * Boundary of a UI action (review 4b-2 #4): an unexpected error is reported, never a crash, and a document already
+     * picked ([uri]) is deleted.
+     */
+    private fun launchGuarded(uri: String? = null, block: suspend () -> Unit) = viewModelScope.launch {
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
+            create = if (uri == null) CreateStep.Error else CreateStep.Failed(null, manual.abandon(uri))
+            ready = true
         }
     }
 
@@ -200,7 +234,11 @@ class VerifyBackupViewModel(private val verify: VerifyBackup) : ViewModel() {
         checkFile = if (uri == null) VerifyStep.Idle else VerifyStep.AskSecret(uri)
     }
 
-    /** Checks the file with its own password (not counted: it is not the app's lock). */
+    fun cancel() {
+        if (checkFile is VerifyStep.AskSecret) checkFile = VerifyStep.Idle
+    }
+
+    /** Checks the file with a password; counted when the file carries the app password's salt (SPEC 4.2). */
     fun verifyWithPassword(password: Password) = runVerify(BackupSecret.WithPassword(password)) { password.close() }
 
     fun verifyWithRecoveryKey(typed: CharSequence) {
@@ -219,6 +257,11 @@ class VerifyBackupViewModel(private val verify: VerifyBackup) : ViewModel() {
         viewModelScope.launch {
             try {
                 checkFile = VerifyStep.Result(verify.check(asked.uri, secret))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
+                // Boundary of a UI action (review 4b-2 #4): the provider or the database failed; nothing was written.
+                checkFile = VerifyStep.Result(VerifyBackup.Result.Unreadable)
             } finally {
                 release()
             }

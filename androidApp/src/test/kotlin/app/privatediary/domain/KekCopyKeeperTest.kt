@@ -2,6 +2,7 @@ package app.privatediary.domain
 
 import app.privatediary.security.SessionLockedException
 import app.privatediary.security.SessionManager
+import app.privatediary.security.SessionState
 import app.privatediary.shared.crypto.CryptoException
 import app.privatediary.shared.crypto.KdfParams
 import app.privatediary.shared.crypto.PassKekCopy
@@ -12,7 +13,6 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -121,14 +121,20 @@ class KekCopyKeeperTest {
     }
 
     @Test
-    fun `forgetting removes both copies`() = runTest(dispatcher) {
+    fun `an opened KEK_pass copy is wiped when opening the KEK_rec copy fails`() = runTest(dispatcher) {
+        // Review 4b-2 #5a.
         unlock()
-        keeper.keepPass(matchingPassCopy())
-        keeper.keepRecovery(sealing.validRecoveryKek.copyOf())
-        advanceUntilIdle()
-        keeper.forget()
-        assertNull(settings.values[KekCopyKeeper.PASS_KEY])
-        assertNull(settings.values[KekCopyKeeper.RECOVERY_KEY])
+        keeper.keepPassNow(matchingPassCopy())
+        // Opens with this DEK, but the "KEK" is not hex: the fake throws while opening it.
+        settings.values[KekCopyKeeper.RECOVERY_KEY] = sealing.sealRecovery(ByteArray(32) { 9 }, ByteArray(0)) + "zz"
+        val opened = mutableListOf<ByteArray>()
+        val spy = object : KekSealing by sealing {
+            override fun openPass(dek: ByteArray, stored: String) =
+                sealing.openPass(dek, stored).also { opened += it.kek }
+        }
+        val keeper2 = KekCopyKeeper(settings, spy, session, keyfiles, scope, dispatcher)
+        assertFailsWith<NumberFormatException> { keeper2.forBackup() }
+        assertTrue(opened.single().all { it == 0.toByte() })
     }
 
     private fun staleCopy() = PassKekCopy(sealing.validPassKek.copyOf(), ByteArray(16) { 7 }, PARAMS)
@@ -138,18 +144,28 @@ class KekCopyKeeperTest {
     }
 }
 
-internal class FakeSecureSettings : SecureSettingsStore {
+/** Like settings_secure: with a [session], unreadable and unwritable while it is locked. */
+internal class FakeSecureSettings(private val session: SessionManager? = null) : SecureSettingsStore {
     val values = mutableMapOf<String, String>()
     var puts = 0
 
-    override suspend fun get(key: String): String? = values[key]
+    private fun requireUnlocked() {
+        if (session != null && session.state.value != SessionState.Unlocked) throw SessionLockedException()
+    }
+
+    override suspend fun get(key: String): String? {
+        requireUnlocked()
+        return values[key]
+    }
 
     override suspend fun put(key: String, value: String) {
+        requireUnlocked()
         puts++
         values[key] = value
     }
 
     override suspend fun remove(key: String) {
+        requireUnlocked()
         values.remove(key)
     }
 }

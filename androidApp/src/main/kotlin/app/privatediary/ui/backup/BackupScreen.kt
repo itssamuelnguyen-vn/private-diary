@@ -45,7 +45,7 @@ fun BackupScreen(vm: BackupViewModel, verifyVm: VerifyBackupViewModel, policy: P
     Screen(stringResource(R.string.backup_title), tag = UiTags.BACKUP_SCREEN) {
         vm.interruptedEarlier?.let {
             val text = if (it.deleted) R.string.backup_interrupted_deleted else R.string.backup_interrupted_kept
-            ErrorText(stringResource(text), UiTags.BACKUP_INTERRUPTED)
+            ErrorText(stringResource(text, fileName(it.name)), UiTags.BACKUP_INTERRUPTED)
         }
         Text(stringResource(R.string.backup_advice))
         CreateSection(vm, policy, onPick = { create.launch(vm.suggestedName()) })
@@ -58,25 +58,39 @@ fun BackupScreen(vm: BackupViewModel, verifyVm: VerifyBackupViewModel, policy: P
 private fun CreateSection(vm: BackupViewModel, policy: PasswordPolicy, onPick: () -> Unit) {
     Text(stringResource(R.string.backup_create_title))
     when (val step = vm.create) {
-        CreateStep.Idle, is CreateStep.Done, is CreateStep.Failed, CreateStep.Interrupted -> {
+        CreateStep.Idle, is CreateStep.Done, is CreateStep.Failed, is CreateStep.Interrupted, CreateStep.Error -> {
             CreateResult(step)
             CheckRow(vm.separate, { vm.separate = it }, R.string.backup_separate_password, UiTags.BACKUP_SEPARATE)
             CheckRow(vm.randomName, { vm.randomName = it }, R.string.backup_random_name, UiTags.BACKUP_RANDOM_NAME)
-            Button(onClick = vm::start, modifier = Modifier.fillMaxWidth().testTag(UiTags.BACKUP_CREATE)) {
-                Text(stringResource(R.string.backup_create))
-            }
+            Button(
+                onClick = vm::start,
+                enabled = vm.ready,
+                modifier = Modifier.fillMaxWidth().testTag(UiTags.BACKUP_CREATE),
+            ) { Text(stringResource(R.string.backup_create)) }
         }
         CreateStep.Checking, CreateStep.Running -> CircularProgressIndicator(Modifier.testTag(UiTags.BACKUP_BUSY))
-        is CreateStep.NeedKeys -> NeedKeys(vm, step)
-        CreateStep.Pick -> {
+        is CreateStep.AskPassword -> AskPassword(vm, step)
+        is CreateStep.NeedRecoveryKey -> NeedRecoveryKey(vm, step)
+        is CreateStep.Pick -> {
             Text(stringResource(R.string.backup_pick_hint))
             Button(onClick = onPick, modifier = Modifier.fillMaxWidth().testTag(UiTags.BACKUP_PICK)) {
                 Text(stringResource(R.string.backup_pick))
             }
+            CancelButton(vm::cancel)
         }
-        is CreateStep.SeparatePassword -> SeparatePassword(vm, policy, step)
+        is CreateStep.SeparatePassword -> SeparatePassword(vm, policy)
     }
 }
+
+@Composable
+internal fun CancelButton(onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.action_cancel))
+    }
+}
+
+@Composable
+private fun fileName(name: String?): String = name ?: stringResource(R.string.backup_unknown_name)
 
 @Composable
 private fun CreateResult(step: CreateStep) {
@@ -84,70 +98,77 @@ private fun CreateResult(step: CreateStep) {
         is CreateStep.Done ->
             Text(summaryText(step.summary, R.string.backup_done), Modifier.testTag(UiTags.BACKUP_DONE))
         is CreateStep.Failed -> ErrorText(
-            stringResource(if (step.deleted) R.string.backup_failed_deleted else R.string.backup_failed_kept),
+            stringResource(
+                if (step.deleted) R.string.backup_failed_deleted else R.string.backup_failed_kept,
+                fileName(step.name),
+            ),
             UiTags.BACKUP_ERROR,
         )
-        CreateStep.Interrupted -> ErrorText(stringResource(R.string.backup_interrupted_now), UiTags.BACKUP_ERROR)
+        is CreateStep.Interrupted -> ErrorText(
+            stringResource(
+                if (step.deleted) R.string.backup_interrupted_now else R.string.backup_interrupted_now_kept,
+                fileName(step.name),
+            ),
+            UiTags.BACKUP_ERROR,
+        )
+        CreateStep.Error -> ErrorText(stringResource(R.string.backup_failed_nofile), UiTags.BACKUP_ERROR)
         else -> Unit
     }
 }
 
 @Composable
-private fun NeedKeys(vm: BackupViewModel, step: CreateStep.NeedKeys) {
+private fun AskPassword(vm: BackupViewModel, step: CreateStep.AskPassword) {
     val password = remember { TextFieldState() }
-    val recovery = remember { TextFieldState() }
     step.error?.let { ErrorText(stringResource(keyErrorText(it)), UiTags.BACKUP_KEY_ERROR) }
-    if (step.password) {
-        Text(stringResource(R.string.backup_need_password))
-        PasswordField(password, stringResource(R.string.change_old), UiTags.BACKUP_APP_PASSWORD)
-        Button(
-            onClick = {
-                val secret = Password.fromChars(password.text)
-                password.clearSecret()
-                vm.submitAppPassword(secret)
-            },
-            enabled = password.text.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth().testTag(UiTags.BACKUP_APP_PASSWORD_SUBMIT),
-        ) { Text(stringResource(R.string.action_continue)) }
-    } else if (step.recoveryKey) {
-        Text(stringResource(R.string.backup_need_recovery_key))
-        RecoveryKeyField(recovery, stringResource(R.string.recovery_key), UiTags.BACKUP_RECOVERY_KEY)
-        Button(
-            onClick = {
-                val typed = recovery.text.toString()
-                recovery.clearSecret()
-                vm.submitRecoveryKey(typed)
-            },
-            enabled = recovery.text.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth().testTag(UiTags.BACKUP_RECOVERY_SUBMIT),
-        ) { Text(stringResource(R.string.action_continue)) }
-    }
+    Text(stringResource(R.string.backup_need_password))
+    PasswordField(password, stringResource(R.string.change_old), UiTags.BACKUP_APP_PASSWORD)
+    Button(
+        onClick = {
+            val secret = Password.fromChars(password.text)
+            password.clearSecret()
+            vm.submitAppPassword(secret)
+        },
+        enabled = password.text.isNotEmpty(),
+        modifier = Modifier.fillMaxWidth().testTag(UiTags.BACKUP_APP_PASSWORD_SUBMIT),
+    ) { Text(stringResource(R.string.action_continue)) }
+    CancelButton(vm::cancel)
 }
 
 @Composable
-private fun SeparatePassword(vm: BackupViewModel, policy: PasswordPolicy, step: CreateStep.SeparatePassword) {
-    val app = remember { TextFieldState() }
+private fun NeedRecoveryKey(vm: BackupViewModel, step: CreateStep.NeedRecoveryKey) {
+    val recovery = remember { TextFieldState() }
+    step.error?.let { ErrorText(stringResource(keyErrorText(it)), UiTags.BACKUP_KEY_ERROR) }
+    Text(stringResource(R.string.backup_need_recovery_key))
+    RecoveryKeyField(recovery, stringResource(R.string.recovery_key), UiTags.BACKUP_RECOVERY_KEY)
+    Button(
+        onClick = {
+            val typed = recovery.text.toString()
+            recovery.clearSecret()
+            vm.submitRecoveryKey(typed)
+        },
+        enabled = recovery.text.isNotEmpty(),
+        modifier = Modifier.fillMaxWidth().testTag(UiTags.BACKUP_RECOVERY_SUBMIT),
+    ) { Text(stringResource(R.string.action_continue)) }
+    CancelButton(vm::cancel)
+}
+
+@Composable
+private fun SeparatePassword(vm: BackupViewModel, policy: PasswordPolicy) {
     val password = remember { TextFieldState() }
     val repeat = remember { TextFieldState() }
     Text(stringResource(R.string.backup_separate_hint))
-    step.error?.let { ErrorText(stringResource(keyErrorText(it)), UiTags.BACKUP_KEY_ERROR) }
-    PasswordField(app, stringResource(R.string.change_old), UiTags.BACKUP_APP_PASSWORD)
     val valid = newPasswordForm(password, repeat, policy, enabled = true)
     Button(
         onClick = {
-            val appSecret = Password.fromChars(app.text)
             val backupSecret = Password.fromChars(password.text)
-            app.clearSecret()
             password.clearSecret()
             repeat.clearSecret()
-            vm.submitSeparate(appSecret, backupSecret)
+            vm.submitSeparate(backupSecret)
         },
-        enabled = valid && app.text.isNotEmpty(),
+        enabled = valid,
         modifier = Modifier.fillMaxWidth().testTag(UiTags.BACKUP_SEPARATE_SUBMIT),
     ) { Text(stringResource(R.string.backup_create)) }
-    OutlinedButton(onClick = vm::cancelSeparate, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.action_cancel))
-    }
+    CancelButton(vm::cancelSeparate)
 }
 
 @Composable

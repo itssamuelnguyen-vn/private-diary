@@ -3,6 +3,7 @@ package app.privatediary.domain
 import app.privatediary.security.FailedAttempts
 import app.privatediary.security.SessionManager
 import app.privatediary.shared.crypto.CryptoException
+import app.privatediary.shared.crypto.PassKekCopy
 import app.privatediary.shared.crypto.Password
 import app.privatediary.shared.crypto.RecoveryKey
 import app.privatediary.shared.crypto.keyfile.KeyfileService
@@ -68,7 +69,11 @@ class UnlockInteractor(
                 opened.discardOnFailure(::discardOpened) {
                     withContext(NonCancellable + kdfDispatcher) { keyfiles.onUnlockSucceeded(loaded) }
                 }
-                if (session.open(opened.dek, generation)) {
+                // Review 4b-2 #5d: the copy is closed whatever session.open does.
+                val current = opened.passKek.discardOnFailure(PassKekCopy::close) {
+                    session.open(opened.dek, generation)
+                }
+                if (current) {
                     // SPEC 7.3: the copy of KEK_pass is written again only if the kept one is missing or stale.
                     kekCopies.keepPass(opened.passKek, refreshFor = loaded.keyfile)
                     PasswordResult.Success
@@ -96,8 +101,9 @@ class UnlockInteractor(
     }
 
     /**
-     * SPEC 7.3: the app password typed for a backup because the kept copy of KEK_pass is missing or stale. Counted
-     * like the lock screen (SPEC 4.2); on success the new copy is stored before this returns and the DEK is wiped.
+     * SPEC 7.3: the app password typed again before every manual backup (review 4b-2 #6). Counted like the lock screen
+     * (SPEC 4.2); on success a fresh copy of KEK_pass is stored before this returns, the DEK is wiped, and the result
+     * is [PasswordResult.Verified] with the single-use proof the backup needs.
      */
     suspend fun keepPassCopy(password: Password): PasswordResult {
         val loaded = withContext(kdfDispatcher) { keyfiles.read() }
@@ -105,7 +111,7 @@ class UnlockInteractor(
             is PasswordGate.Outcome.Ok -> {
                 r.value.dek.wipe()
                 kekCopies.keepPassNow(r.value.passKek)
-                PasswordResult.Success
+                PasswordResult.Verified(Reauthenticated())
             }
             is PasswordGate.Outcome.Wrong -> PasswordResult.Wrong(r.lockoutMs)
             is PasswordGate.Outcome.LockedOut -> PasswordResult.LockedOut(r.remainingMs)

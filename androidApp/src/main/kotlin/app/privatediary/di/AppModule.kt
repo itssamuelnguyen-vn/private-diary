@@ -99,8 +99,9 @@ val appModule = module {
         AndroidBackupEngine({ RoomBackupSource(holder, files, version, System::currentTimeMillis) })
     }
     single<BackupDocuments> { SafBackupDocuments(androidContext().contentResolver) }
-    single { ManualBackup(get(), get(), get(), get(), get(), Dispatchers.IO) }
-    single { VerifyBackup(get(), get(), Dispatchers.IO) }
+    single { ManualBackup(get(), get(), get(), get(), get(), get(), Dispatchers.IO) }
+    // Reads the whole file inside the gate: on the IO pool, with the lock screen's attempt count (SPEC 4.2).
+    single { VerifyBackup(get(), get(), get(), PasswordGate(get(), Dispatchers.IO), Dispatchers.IO) }
     // SPEC 3.4: attachments live in noBackupFilesDir/att/.
     single { StartupCheck(get(), get(), File(androidContext().noBackupFilesDir, "att"), get()) }
     single { BiometricInteractor(get(), get(), get(), get(), get()) }

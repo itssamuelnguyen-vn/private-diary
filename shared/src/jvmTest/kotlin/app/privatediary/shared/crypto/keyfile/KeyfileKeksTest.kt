@@ -7,7 +7,9 @@ import app.privatediary.shared.crypto.KdfParams
 import app.privatediary.shared.crypto.PassKekCopy
 import app.privatediary.shared.crypto.Password
 import app.privatediary.shared.crypto.RecoveryKey
+import app.privatediary.shared.crypto.Sealed
 import app.privatediary.shared.crypto.TEST_KDF
+import app.privatediary.shared.crypto.withBitFlipped
 import app.privatediary.shared.crypto.fromChars
 import app.privatediary.shared.crypto.randomText
 import app.privatediary.shared.crypto.sodium
@@ -113,6 +115,20 @@ class KeyfileKeksTest {
         assertFalse(keks.passCopyMatches(kf, PassKekCopy(sodium.randomBytes(32), copy.salt, copy.params)))
         assertFalse(keks.recoveryKekMatches(kf, sodium.randomBytes(32)))
         assertFalse(keks.passCopyMatches(setup().created.keyfile, copy), "copy of another keyfile")
+    }
+
+    @Test
+    fun `a keyfile slot changed by one bit is not matched by the right copy`() {
+        // Review 4b-2 #7: the check opens the slot itself, so a damaged slot is never "matched".
+        val s = setup()
+        val kf = s.created.keyfile
+        val pass = kf.pass.wrapped
+        val flipped = Sealed(pass.nonce, pass.ciphertext.withBitFlipped(3))
+        val badPass = Keyfile(kf.kdf, PassSlot(kf.pass.salt, flipped), kf.recovery, kf.bio)
+        assertFalse(keks.passCopyMatches(badPass, s.created.passKek))
+        val rec = kf.recovery.wrapped
+        val badRec = Keyfile(kf.kdf, kf.pass, RecoverySlot(Sealed(rec.nonce.withBitFlipped(0), rec.ciphertext)), kf.bio)
+        assertFalse(keks.recoveryKekMatches(badRec, s.created.recoveryKek))
     }
 
     @Test

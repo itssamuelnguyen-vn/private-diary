@@ -40,7 +40,10 @@ internal fun VerifySection(vm: VerifyBackupViewModel, onPick: () -> Unit) {
             }
         }
         VerifyStep.Running -> CircularProgressIndicator()
-        is VerifyStep.AskSecret -> VerifySecret(vm)
+        is VerifyStep.AskSecret -> {
+            VerifySecret(vm)
+            CancelButton(vm::cancel)
+        }
     }
 }
 
@@ -78,6 +81,7 @@ private fun VerifyResult(result: VerifyBackup.Result) {
         is VerifyBackup.Result.Ok ->
             Text(summaryText(result.summary, R.string.backup_verify_ok), Modifier.testTag(UiTags.BACKUP_VERIFY_OK))
         VerifyBackup.Result.WrongSecret -> VerifyError(R.string.backup_verify_wrong)
+        is VerifyBackup.Result.LockedOut -> VerifyError(R.string.backup_locked_out)
         VerifyBackup.Result.NewerVersion -> VerifyError(R.string.backup_verify_newer)
         VerifyBackup.Result.Damaged -> VerifyError(R.string.backup_verify_damaged)
         VerifyBackup.Result.Unreadable -> VerifyError(R.string.backup_verify_unreadable)
