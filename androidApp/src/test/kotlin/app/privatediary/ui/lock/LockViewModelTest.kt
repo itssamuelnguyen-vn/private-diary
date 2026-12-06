@@ -3,8 +3,10 @@ package app.privatediary.ui.lock
 import app.privatediary.domain.BiometricInteractor
 import app.privatediary.domain.FakeCrypto
 import app.privatediary.domain.FakeKeyfiles
+import app.privatediary.domain.FakeSecureSettings
 import app.privatediary.domain.UnlockInteractor
 import app.privatediary.domain.dummyKeyfile
+import app.privatediary.domain.testKeeper
 import app.privatediary.security.BiometricUnlock
 import app.privatediary.security.FailedAttempts
 import app.privatediary.security.FakeBiometricKeys
@@ -45,7 +47,10 @@ class LockViewModelTest {
     private val keys = FakeBiometricKeys()
     private val crypto = FakeCrypto(store)
     private val bio = BiometricInteractor(keyfiles, crypto, keys, session, attempts)
-    private val unlock = UnlockInteractor(keyfiles, crypto, attempts, session, dispatcher)
+    private val unlock = UnlockInteractor(
+        keyfiles, crypto, attempts, session,
+        testKeeper(FakeSecureSettings(), session, keyfiles, dispatcher), dispatcher,
+    )
 
     private fun viewModel() = LockViewModel(unlock, bio, clock, io = dispatcher)
 

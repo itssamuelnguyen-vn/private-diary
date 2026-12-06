@@ -171,3 +171,16 @@ interface TagDao {
     )
     suspend fun copyLinks(from: String, into: String)
 }
+
+/** `settings_secure` (SPEC 3.2): settings readable only once unlocked, such as the KEK copies of SPEC 7.3. */
+@Dao
+interface SecureSettingDao {
+    @Query("SELECT value FROM settings_secure WHERE `key` = :key")
+    suspend fun get(key: String): String?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun put(setting: SecureSettingEntity)
+
+    @Query("DELETE FROM settings_secure WHERE `key` = :key")
+    suspend fun remove(key: String)
+}

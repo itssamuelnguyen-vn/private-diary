@@ -32,6 +32,8 @@ abstract class DiaryDatabase : RoomDatabase() {
 
     abstract fun searchDao(): SearchDao
 
+    abstract fun secureSettingDao(): SecureSettingDao
+
     /**
      * SPEC 3.3: FTS5 with external content (entries, by rowid) and diacritics removed, kept in sync by 3 triggers.
      * Room cannot declare FTS5, so it is created here (and in every migration that touches entries). The exported

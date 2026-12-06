@@ -28,6 +28,7 @@ class UnlockInteractor(
     private val crypto: KeyCrypto,
     private val attempts: FailedAttempts,
     private val session: SessionManager,
+    private val kekCopies: KekCopyKeeper,
     private val kdfDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val gate = PasswordGate(attempts, kdfDispatcher)
@@ -61,13 +62,20 @@ class UnlockInteractor(
     suspend fun unlockWithPassword(password: Password): PasswordResult {
         val generation = session.lockGeneration()
         val loaded = withContext(kdfDispatcher) { keyfiles.read() }
-        return when (val r = gate.run(ByteArray::wipe) { crypto.unlockWithPassword(loaded.keyfile, password) }) {
+        return when (val r = gate.run(::discardOpened) { crypto.openWithPassword(loaded.keyfile, password) }) {
             is PasswordGate.Outcome.Ok -> {
-                val dek = r.value
-                dek.discardOnFailure(ByteArray::wipe) {
+                val opened = r.value
+                opened.discardOnFailure(::discardOpened) {
                     withContext(NonCancellable + kdfDispatcher) { keyfiles.onUnlockSucceeded(loaded) }
                 }
-                if (session.open(dek, generation)) PasswordResult.Success else PasswordResult.Interrupted
+                if (session.open(opened.dek, generation)) {
+                    // SPEC 7.3: the copy of KEK_pass is written again only if the kept one is missing or stale.
+                    kekCopies.keepPass(opened.passKek, refreshFor = loaded.keyfile)
+                    PasswordResult.Success
+                } else {
+                    opened.passKek.close()
+                    PasswordResult.Interrupted
+                }
             }
             is PasswordGate.Outcome.Wrong -> PasswordResult.Wrong(r.lockoutMs)
             is PasswordGate.Outcome.LockedOut -> PasswordResult.LockedOut(r.remainingMs)
@@ -91,6 +99,7 @@ class UnlockInteractor(
     suspend fun unlockWithRecoveryKey(recoveryKey: RecoveryKey, newPassword: Password): RecoveryResult {
         val generation = session.lockGeneration()
         var produced: ByteArray? = null
+        var reset: KeyfileService.Rewrapped? = null
         val dek = try {
             withContext(kdfDispatcher) {
                 val keyfile = keyfiles.read().keyfile
@@ -100,16 +109,27 @@ class UnlockInteractor(
                     return@withContext null // reported to the user as "wrong recovery key"
                 }
                 produced = dek
-                crypto.resetPassword(keyfile, recoveryKey, newPassword).use { keyfiles.write(it.keyfile) }
+                reset = crypto.resetPassword(keyfile, recoveryKey, newPassword)
+                keyfiles.write(checkNotNull(reset).keyfile)
                 dek
             } ?: return RecoveryResult.WrongKey
         } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) { // rethrown: cleanup only (finding 10)
             produced?.wipe()
+            reset?.close()
             throw t
         }
         // The keyfile is already written: a counter that cannot be reset must not undo the unlock (finding 9).
         resetCounterAfterSuccess(attempts)
-        return if (session.open(dek, generation)) RecoveryResult.Success else RecoveryResult.Interrupted
+        val copies = checkNotNull(reset)
+        return if (session.open(dek, generation)) {
+            // SPEC 7.3: both copies are new (new password; the recovery key was just typed).
+            kekCopies.keepPass(copies.passKek)
+            copies.recoveryKek?.let(kekCopies::keepRecovery)
+            RecoveryResult.Success
+        } else {
+            copies.close()
+            RecoveryResult.Interrupted
+        }
     }
 
     /** SPEC 6.3: needs the old password, which counts like the lock screen (SPEC 4.2). */
@@ -120,13 +140,22 @@ class UnlockInteractor(
         }
         return when (val r = changed) {
             is PasswordGate.Outcome.Ok -> {
-                r.value.use { rewrapped ->
+                val rewrapped = r.value
+                rewrapped.discardOnFailure(KeyfileService.Rewrapped::close) {
                     withContext(NonCancellable + kdfDispatcher) { keyfiles.write(rewrapped.keyfile) }
                 }
+                // SPEC 7.3: the copy of the new KEK_pass; old backups keep opening with the old password.
+                kekCopies.keepPass(rewrapped.passKek)
                 PasswordResult.Success
             }
             is PasswordGate.Outcome.Wrong -> PasswordResult.Wrong(r.lockoutMs)
             is PasswordGate.Outcome.LockedOut -> PasswordResult.LockedOut(r.remainingMs)
         }
     }
+}
+
+/** A password unlock that is not used: the DEK and the copy of KEK_pass are wiped. */
+private fun discardOpened(opened: KeyfileService.Opened) {
+    opened.dek.wipe()
+    opened.passKek.close()
 }

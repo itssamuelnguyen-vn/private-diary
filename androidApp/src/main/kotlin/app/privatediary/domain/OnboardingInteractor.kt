@@ -29,6 +29,7 @@ class OnboardingInteractor(
     private val session: SessionManager,
     private val gate: PasswordGate,
     private val database: DiaryDatabaseFile,
+    private val kekCopies: KekCopyKeeper,
     private val kdfDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val randomBytes: (Int) -> ByteArray = { Sodium.primitives.randomBytes(it) },
     private val constantTimeEquals: (ByteArray, ByteArray) -> Boolean = { a, b -> secretEquals(a, b) },
@@ -96,8 +97,6 @@ class OnboardingInteractor(
         if (!ok) return false
         keyfiles.write(created.keyfile)
         created.recoveryKey.close()
-        created.passKek.close()
-        created.recoveryKek.wipe()
         pending = null
         confirmIndices = null
         hidden.value = false
@@ -105,6 +104,12 @@ class OnboardingInteractor(
             // Step 5 may enable the fingerprint without a second password: it was set seconds ago (finding 2).
             biometricGrant = Reauthenticated()
             createDatabase()
+            // SPEC 7.3: the copies for backups, kept in the new database (in the background; they own the keys now).
+            kekCopies.keepPass(created.passKek)
+            kekCopies.keepRecovery(created.recoveryKek)
+        } else {
+            created.passKek.close()
+            created.recoveryKek.wipe()
         }
         return true
     }

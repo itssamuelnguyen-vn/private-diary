@@ -21,6 +21,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 
 /**
@@ -33,6 +34,7 @@ class OnboardingInteractorTest {
     private val session = SessionManager()
     private val keyfiles = FakeKeyfiles().apply { keyfile = null }
     private val database = FakeDatabaseFile()
+    private val settings = FakeSecureSettings()
     private val crypto = FakeCrypto(store).apply {
         created = {
             KeyfileService.Created(
@@ -50,6 +52,7 @@ class OnboardingInteractorTest {
             session,
             PasswordGate(attempts, dispatcher),
             database,
+            testKeeper(settings, session, keyfiles, dispatcher),
             dispatcher,
             randomBytes = FixtureSodium::randomBytes,
             constantTimeEquals = { a, b -> a.contentEquals(b) },
@@ -146,6 +149,19 @@ class OnboardingInteractorTest {
         assertEquals(1, database.creates)
         assertTrue(keyfileWrittenFirst, "the keyfile is written before the database is created")
         assertTrue(sessionOpenFirst, "the database is created with the new session's key")
+    }
+
+    @Test
+    fun `the confirmation keeps both KEK copies in the new database`() = runTest {
+        // SPEC 7.3: backups can run without asking for the password or the recovery key.
+        val onboarding = onboarding()
+        password().use { onboarding.prepare(it) }
+        val groups = onboarding.recoveryGroups()
+        val (i, j) = onboarding.confirmationIndices()
+        assertTrue(onboarding.confirm(groups[i], groups[j]))
+        advanceUntilIdle()
+        assertTrue(KekCopyKeeper.PASS_KEY in settings.values)
+        assertTrue(KekCopyKeeper.RECOVERY_KEY in settings.values)
     }
 
     @Test
