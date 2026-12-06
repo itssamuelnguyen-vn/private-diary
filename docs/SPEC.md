@@ -841,13 +841,38 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
   bọc khoá backup: mở thử slot `pass` và `recovery` của keyfile hiện tại bằng KEK trong bản sao (mỗi slot một phép AEAD,
   không chạy Argon2id) và so `salt`, tham số Argon2id của bản sao với keyfile. Không khớp thì không backup bằng bản sao
   đó, báo người dùng, và làm mới bản sao ở lần nhập mật khẩu hoặc recovery key kế tiếp.
+- **Hiện thực 4b-2 (bản sao KEK, backup thủ công).**
+  - Bản sao nằm trong `settings_secure` (`kek_pass_copy`, `kek_rec_copy`) và được ghi ở những lúc app vốn có KEK, không
+    chạy thêm Argon2id: onboarding (cả hai, ngay khi có CSDL mới), mỗi lần mở khoá bằng mật khẩu (`KEK_pass`, chỉ ghi khi
+    bản đang giữ thiếu hoặc không khớp keyfile), đổi mật khẩu (`KEK_pass` mới), mở bằng recovery key (cả hai). Mở bằng
+    vân tay không có KEK nên không cập nhật. Việc ghi chạy nền; app khoá hay CSDL lỗi thì bỏ qua: `KEK_pass` được ghi
+    lại ở lần mở khoá bằng mật khẩu kế tiếp, `KEK_rec` được hỏi ở lần backup kế tiếp. Bản sao luôn được kiểm với keyfile
+    trước khi dùng (review 4b-1 #1), nên một lần ghi bị mất không bao giờ khiến backup bọc bằng thông tin cũ.
+  - Trước khi backup: bản sao thiếu hoặc cũ thì hỏi mật khẩu app (tính vào bộ đếm, mục 4.2) và/hoặc recovery key một lần
+    (máy cài trước 4b; chỉ giữ `KEK_rec` nếu recovery key mở được keyfile hiện tại).
+  - Backup thủ công: chọn nơi lưu bằng `ACTION_CREATE_DOCUMENT`, tên `PrivateDiary-YYYYMMDD-HHmm.pdbak` hoặc tên ngẫu
+    nhiên không lộ ngày giờ. Mặc định bọc bằng bản sao (mở bằng mật khẩu app hoặc recovery key). Mật khẩu backup riêng:
+    phải nhập lại mật khẩu app trước (tính vào bộ đếm; người cầm máy đang mở khoá không xuất được nhật ký dưới mật khẩu
+    của họ), mật khẩu riêng theo cùng luật với mật khẩu chính, Argon2id với salt mới và tham số của máy; `KEK_rec` vẫn bọc
+    khoá backup.
+  - Không bao giờ để lại file backup dở mà không báo: suốt lúc chạy, `settings_secure` giữ dấu `manual_backup_pending`
+    (URI của tài liệu, không có nội dung). Ghi xong thì giải mã lại toàn bộ ngay từ tài liệu đó (hai lớp bọc phải ra cùng
+    một khoá, rồi kiểm cả file như mục 7.4), đạt mới xoá dấu. Ghi hay kiểm lỗi: xoá tài liệu và báo (không xoá được thì
+    bảo người dùng tự xoá). App khoá giữa chừng: CSDL đóng, backup dừng, tài liệu bị xoá; dấu không xoá được lúc khoá nên
+    lần mở khoá sau báo lại. Tiến trình bị giết: dấu còn, lần sau báo và xoá tài liệu. Báo ở trang Cài đặt và màn
+    "Backup & khôi phục". Với backup thủ công, tài liệu do hộp chọn tạo là file chính thức (SAF không bảo đảm đổi tên
+    được, quyết định H); việc kiểm sau khi ghi và dấu thay cho bước "ghi tạm rồi đổi tên".
+  - `settings.json` ghi rỗng cho tới khi có cài đặt hiển thị (Giai đoạn 3).
+  - **Giới hạn đã biết:** app tự khoá trong lúc người dùng còn ở hộp chọn nơi lưu (quá thời gian tự khoá, mục 6.6) thì
+    kết quả của hộp chọn bị bỏ, và tài liệu rỗng (0 byte) hộp chọn đã tạo còn lại mà app không biết; "Kiểm tra file
+    backup" báo nó không phải backup.
 - Giữ N bản gần nhất trong thư mục (mặc định 7), xoá bản cũ hơn.
 - Ghi ra file tạm trước, kiểm tra lại bằng cách giải mã toàn bộ, rồi mới đổi tên thành file chính thức.
 - Hiển thị "Lần backup gần nhất: …" trên trang Cài đặt; nhắc nếu đã quá 14 ngày chưa backup.
 
 ### 7.4 Kiểm tra backup
 
-Nút "Kiểm tra file backup": giải mã toàn bộ, xác minh `TAG_FINAL`, đối chiếu SHA-256 của từng ảnh với manifest, báo số bài/ảnh/khoảng ngày. Không ghi gì vào CSDL.
+Nút "Kiểm tra file backup": giải mã toàn bộ, xác minh `TAG_FINAL`, đối chiếu SHA-256 của từng ảnh với manifest, báo số bài/ảnh/khoảng ngày. Không ghi gì vào CSDL. Hiện thực (4b-2): chọn file bằng `ACTION_OPEN_DOCUMENT`, nhập mật khẩu hoặc recovery key của file (không tính vào bộ đếm của mục 4.2: đó không phải khoá của app, và ai có file cũng thử được ngoài app); báo riêng sai mật khẩu/recovery key, file từ phiên bản app mới hơn, file hỏng (không phải backup, bị cắt cụt hoặc bị sửa) và không đọc được file.
 
 ### 7.5 Khôi phục
 
