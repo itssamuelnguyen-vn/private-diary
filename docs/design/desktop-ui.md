@@ -82,7 +82,7 @@ Ba cột ngang: thanh điều hướng 232 px · danh sách 320 px · vùng vi�
 2. Nút chính toàn chiều ngang "+ Bài mới", bên phải ghi mờ "Ctrl N".
 3. Nhãn nhóm "HỘP THƯ ĐI"; mục "Tất cả bản nháp" (số lượng bên phải), "Sẵn sàng gửi" (số lượng). Hai mục là hai bộ lọc của danh sách (mọi bài / chỉ bài Sẵn sàng); tiêu đề danh sách đổi theo bộ lọc. Mục đang chọn nền `selected`.
 4. Khoảng trống co giãn.
-5. Nút viền "Xuất gói sang điện thoại" có biểu tượng điện thoại và huy hiệu số bài sẵn sàng (nền `goldSoft`, chữ `goldInk`). Mờ đi khi số = 0. Ngay dưới: nút viền "Đánh dấu đã gửi", chỉ hiện khi phiên đang có biên nhận của lần xuất gói (SPEC 5.4).
+5. Nút viền "Xuất gói" có biểu tượng điện thoại và huy hiệu số bài sẵn sàng (nền `goldSoft`, chữ `goldInk`); tên đầy đủ "Xuất gói sang điện thoại (N)" ở chú thích khi rê chuột và cho trình đọc màn hình (nhãn dài không vừa cột 232 px). Mờ đi khi số = 0. Ngay dưới: nút viền "Đánh dấu đã gửi", chỉ hiện khi phiên đang có biên nhận của lần xuất gói (SPEC 5.4).
 6. Đường kẻ; "Cài đặt"; "Khoá" (ghi mờ "Ctrl L").
 
 **Danh sách** (viền phải `border`, đệm 24/14 px):

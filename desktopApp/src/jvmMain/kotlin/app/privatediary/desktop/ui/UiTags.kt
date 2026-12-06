@@ -30,6 +30,7 @@ object UiTags {
     const val ERROR: String = "error"
     const val EXPORT: String = "export"
     const val EXPORT_CONFIRM: String = "export_confirm"
+    const val EXPORT_LABEL: String = "export_label"
     const val EXPORT_DIALOG: String = "export_dialog"
     const val EXPORT_DONE: String = "export_done"
     const val EXPORT_DONE_HINT: String = "export_done_hint"

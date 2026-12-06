@@ -230,8 +230,8 @@ private fun NavItem(
 }
 
 /**
- * "Xuất gói sang điện thoại" with the number of Ready drafts on a gold badge; faded and disabled when there is
- * none. Its accessible name says the number too ([S.EXPORT_BUTTON]).
+ * "Xuất gói" with the number of Ready drafts on a gold badge; faded and disabled when there is none. Its tooltip and
+ * accessible name give the full "Xuất gói sang điện thoại (N)" ([S.EXPORT_BUTTON]).
  */
 @Composable
 private fun ExportButton(rail: Boolean, readyCount: Int, onExport: () -> Unit) {
@@ -266,20 +266,26 @@ private fun ExportButton(rail: Boolean, readyCount: Int, onExport: () -> Unit) {
                     }
                 }
             } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(AppIcons.Phone, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        S.EXPORT_TO_PHONE.text,
-                        style = AppTheme.type.small,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Badge(readyCount)
-                }
+                SecureTooltip(side = TooltipSide.END, text = name) { ExportLabel(readyCount) }
             }
         }
+    }
+}
+
+/** The export button in the full-width column: phone icon, "Xuất gói", the badge (the full name is in the tooltip). */
+@Composable
+internal fun ExportLabel(readyCount: Int) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(AppIcons.Phone, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            S.EXPORT_TO_PHONE.text,
+            style = AppTheme.type.small,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).testTag(UiTags.EXPORT_LABEL),
+        )
+        Badge(readyCount)
     }
 }
 
