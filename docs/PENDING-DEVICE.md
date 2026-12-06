@@ -398,6 +398,40 @@ triển (JBR) và bản portable (Temurin), ở tỉ lệ màn hình 100 % và 1
 - [ ] Dải thông báo: chọn một file không phải ảnh → dải ở đáy vùng viết (trên thanh định dạng), tự ẩn sau 6 giây; rê
   chuột lên thì không ẩn; nút × đóng ngay.
 
+### Lần kiểm thử giao diện desktop 2026-12-06
+
+Anh kiểm giao diện phase 5c trên **bản phát triển** (`gradlew run`, JBR), `main` sau PR #33. Bản portable (Temurin) và
+tỉ lệ 150 %/200 % chưa kiểm, nên các ô ở mục "Giao diện mới" phía trên chưa đánh dấu xong.
+
+**ĐẠT:**
+- Màn hình khoá và màn hình chính, cả sáng lẫn tối.
+- Đổi chủ đề trong Cài đặt có hiệu lực ngay, và giữ nguyên sau khi khoá.
+- Thanh tiêu đề Windows tối khi app tối.
+- Giữ Enter ở hộp thoại không hoàn tác được ("Huỷ bản nháp", "Đánh dấu đã gửi" khi bật xoá file gói): không xác nhận.
+- Khoá giữa lúc gõ: chữ gõ dở được giữ, mở khoá thì đúng bài đó mở lại.
+- Thu cửa sổ hẹp: cột điều hướng thành dải icon; không kéo nhỏ hơn cửa sổ tối thiểu.
+- Hộp xuất gói.
+- Hộp chọn file kiểu Windows 11.
+
+**CHƯA KIỂM:**
+- "Theo Windows" tự đổi khi đổi chế độ sáng/tối trong Windows (không mở lại app).
+- F11 chế độ tập trung.
+- Các nút H, danh sách, trích dẫn của thanh định dạng.
+- Dải thông báo lỗi.
+
+**Lỗi tìm thấy, đã sửa trên nhánh `fix/desktop-ui-polish` — cần kiểm lại sau khi merge:**
+- [ ] Thanh trên của vùng viết: nhãn ngày hiện đủ ("Chủ Nhật, 6 tháng 12, 2026") khi còn chỗ; cửa sổ hẹp thì "CN, 6/12";
+  chỉ bị cắt "…" khi cả dạng ngắn cũng không vừa.
+- [ ] Ctrl+N: gõ ngay tiêu đề bài mới mà không cần bấm chuột vào ô. Giới hạn đã chấp nhận: Ctrl+N lưu bài đang mở trước
+  (vài ms); phím gõ trong khoảng đó có thể mất.
+- [ ] Đổi bài hoặc tạo bài mới khi đang cuộn xuống giữa một bài dài: bài mới mở ở đầu.
+- [ ] Nút xuất ở cột điều hướng ghi "Xuất gói" không bị cắt; rê chuột hiện "Xuất gói sang điện thoại (N)".
+- [ ] Hộp chọn file: hộp mở ở **góc trên-trái của cửa sổ app** (ngay dưới thanh tiêu đề), app bị khoá thao tác trong lúc
+  hộp mở. Test `WindowsFileDialogTest` đo trên `ComposeWindow` thật: Windows đặt Common Item Dialog ở góc đó của cửa sổ
+  chủ, không canh giữa; khi app phóng to, góc đó là góc màn hình. Canh giữa cần thêm mã Win32 (chờ chủ repo quyết định).
+- [ ] Nút xác nhận "Huỷ bản nháp" và "Đánh dấu đã gửi" (khi bật xoá file gói) màu đỏ `danger`, chữ đọc rõ, cả sáng lẫn
+  tối; bỏ chọn xoá file gói thì nút "Đánh dấu đã gửi" về màu tím.
+
 ### Chặn chụp màn hình (SPEC 5.5, 9.2)
 
 - [ ] Snipping Tool (`Win+Shift+S`) và `PrtScn`: cửa sổ app ra vùng trống/đen trong ảnh chụp, ở mọi màn hình (thiết
