@@ -241,18 +241,27 @@ ScreenOff riêng; rồi `fiveThousandEntriesListQuickly` trên bản `benchmark`
   `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.BackupSourceInstrumentedTest"`
 - [ ] Kiểm tay, máy cài từ trước 4b (cài APK mới đè lên): Cài đặt → "Backup & khôi phục" → "Tạo backup": app hỏi mật
   khẩu app (nhập sai một lần: báo sai và bộ đếm tăng), rồi hỏi recovery key một lần; chọn nơi lưu (Tải xuống hoặc app
-  Google Drive); kết quả "Đã tạo và kiểm tra backup: N bài…". Tạo backup lần hai: không hỏi gì nữa.
+  Google Drive); kết quả "Đã tạo và kiểm tra backup: N bài…". Tạo backup lần hai: chỉ hỏi lại mật khẩu app (review
+  4b-2 #6), không hỏi recovery key nữa. Nút "Huỷ" ở bước nhập mật khẩu và bước chọn nơi lưu đưa về đầu.
 - [ ] "Kiểm tra file backup" với file vừa tạo: đúng mật khẩu app → báo số bài/ảnh/khoảng ngày; recovery key → như
-  trên; mật khẩu sai → "Sai mật khẩu…"; chọn một file khác (ảnh, PDF) → "không phải backup…".
-- [ ] Mật khẩu backup riêng: tick ô, "Tạo backup", chọn nơi lưu, nhập mật khẩu app sai → báo sai (bộ đếm tăng), file
-  chưa bị xoá; nhập đúng cùng mật khẩu mới → backup xong; "Kiểm tra file": mật khẩu riêng mở được, mật khẩu app không
-  mở được, recovery key mở được. Bấm "Huỷ" ở bước nhập mật khẩu riêng: file rỗng vừa tạo biến mất khỏi nơi lưu.
+  trên; mật khẩu sai → "Sai mật khẩu…" và bộ đếm của màn hình khoá tăng (sai 5 lần → "Nhập sai nhiều lần"; màn hình
+  khoá cũng đang bị khoá); chọn một file khác (ảnh, PDF) → "không phải backup…". Nút "Huỷ" ở bước nhập.
+- [ ] Mật khẩu backup riêng: tick ô, "Tạo backup", nhập mật khẩu app sai → báo sai (bộ đếm tăng); đúng → chọn nơi lưu,
+  nhập mật khẩu mới → backup xong; "Kiểm tra file": mật khẩu riêng mở được (sai mật khẩu riêng thì bộ đếm KHÔNG tăng),
+  mật khẩu app không mở được, recovery key mở được. Bấm "Huỷ" ở bước nhập mật khẩu riêng: file rỗng vừa tạo biến mất
+  khỏi nơi lưu.
 - [ ] Khoá giữa lúc backup (cần nhật ký thử vài trăm bài để backup chạy vài giây): bấm nút nguồn khi đang "Tạo
-  backup". Mở khoá, vào lại "Backup & khôi phục": báo backup bị dừng, file dở không còn ở nơi lưu.
-- [ ] Tắt app giữa lúc backup: `adb shell am force-stop app.privatediary` khi đang tạo backup. Mở app, mở khoá: trang
-  Cài đặt báo "Một lần backup trước chưa xong"; vào "Backup & khôi phục": báo file dở đã được xoá; file không còn.
-- [ ] Đổi mật khẩu: màn "Đã đổi mật khẩu" có dòng "Các backup cũ vẫn mở bằng mật khẩu cũ…". Backup mới sau đó không hỏi
-  lại mật khẩu và mở được bằng mật khẩu mới; backup cũ vẫn mở bằng mật khẩu cũ.
+  backup". Mở khoá, vào lại "Backup & khôi phục": báo backup bị dừng và file dở (đúng tên) "đã được xoá", không phải
+  "hãy tự xoá"; file không còn ở nơi lưu (review 4b-2 #1).
+- [ ] Tắt app giữa lúc backup: `adb shell am force-stop app.privatediary` khi đang tạo backup (thử cả nơi lưu Tải xuống
+  và app Google Drive). Mở app, mở khoá: trang Cài đặt báo "Một lần backup trước chưa xong"; vào "Backup & khôi phục":
+  báo file dở (đúng tên) đã được xoá; file không còn (quyền bền, review 4b-2 #2). Provider nào không xoá được thì ghi
+  lại tên provider: thông báo phải nêu đúng tên file để tự xoá.
+- [ ] Sau một backup xong: `adb shell dumpsys activity permissions` (hoặc Cài đặt → app) không còn quyền bền nào của
+  app trên tài liệu backup.
+- [ ] Rời màn "Backup & khôi phục" (nút Back) khi đang tạo backup: file dở bị xoá, không có thông báo sai ở lần sau.
+- [ ] Đổi mật khẩu: màn "Đã đổi mật khẩu" có dòng "Các backup cũ vẫn mở bằng mật khẩu cũ…". Backup mới sau đó (nhập
+  mật khẩu mới) mở được bằng mật khẩu mới; backup cũ vẫn mở bằng mật khẩu cũ.
 - [ ] Tên file ngẫu nhiên: tick ô, tên gợi ý dạng `PrivateDiary-<12 ký tự>.pdbak`, không có ngày giờ.
 - [ ] `adb logcat` trong lúc tạo và kiểm tra backup: không có nội dung, tiêu đề, tag, mật khẩu hay recovery key nào
   (SPEC 10.3).

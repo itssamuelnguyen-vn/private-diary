@@ -22,6 +22,9 @@ interface BackupEngine {
 
     /** KEK_pass for a separate backup password (SPEC 7.3): Argon2id with a new salt and [params]. Caller closes it. */
     fun passKekFor(password: Password, params: KdfParams): PassKekCopy
+
+    /** The salt of the password wrap, from the header only (review 4b-2 #6); throws `BackupException`. */
+    fun passwordSalt(input: InputStream): ByteArray
 }
 
 /** The user's documents (Storage Access Framework, SPEC 7.3), by URI string. Blocking: call on an IO thread. */
@@ -30,6 +33,15 @@ interface BackupDocuments {
 
     fun openInput(uri: String): InputStream
 
-    /** Deletes the document; false if it could not (already gone, no permission, provider error). */
-    fun delete(uri: String): Boolean
+    /** Deletes the document: [DeleteResult.GONE] when it was already gone; never throws. */
+    fun delete(uri: String): DeleteResult
+
+    /** Keeps the access to [uri] across a process death (persistable permission, review 4b-2 #2); best effort. */
+    fun keep(uri: String)
+
+    /** Gives that access back once the backup is done or the document deleted; best effort. */
+    fun release(uri: String)
+
+    /** The name the provider shows for [uri], or null. */
+    fun displayName(uri: String): String?
 }

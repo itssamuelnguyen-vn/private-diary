@@ -136,7 +136,8 @@ class UnlockInteractorTest {
             assertEquals(1, store.stored.failures)
             assertTrue(settings.values.isEmpty())
             crypto.passwordCorrect = true
-            assertIs<UnlockInteractor.PasswordResult.Success>(password().use { unlock.keepPassCopy(it) })
+            val ok = assertIs<UnlockInteractor.PasswordResult.Verified>(password().use { unlock.keepPassCopy(it) })
+            assertTrue(ok.proof.consume(), "a single-use proof for the backup (review 4b-2 #6)")
             assertTrue(KekCopyKeeper.PASS_KEY in settings.values, "stored before it returns")
             assertTrue(crypto.deks.last().all { it == 0.toByte() }, "the DEK is wiped")
         }

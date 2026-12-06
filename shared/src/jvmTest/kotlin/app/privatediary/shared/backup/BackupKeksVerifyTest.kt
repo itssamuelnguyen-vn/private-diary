@@ -143,6 +143,17 @@ class BackupKeksVerifyTest {
         }
     }
 
+    @Test
+    fun `the password salt is read from the header alone`() {
+        // Review 4b-2 #6: lets the app count tries of its own password on a file wrapped with it.
+        val k = keks()
+        val file = write(k)
+        assertContentEquals(k.salt, BackupReader().passwordSaltOf(ByteArrayInputStream(file)))
+        assertFailsWith<BackupException.NotABackup> {
+            BackupReader().passwordSaltOf(ByteArrayInputStream("not a backup".encodeToByteArray()))
+        }
+    }
+
     /** [file] with the `wrap_recovery` object of [other]'s header. */
     private fun withRecoveryWrapOf(file: ByteArray, other: ByteArray): ByteArray {
         val key = "\"wrap_recovery\":"

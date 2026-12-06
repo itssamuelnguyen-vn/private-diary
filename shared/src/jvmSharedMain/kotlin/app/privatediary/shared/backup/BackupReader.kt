@@ -78,6 +78,16 @@ class BackupReader(
     }
 
     /**
+     * The Argon2id salt of the password wrap, read from the header only (nothing is decrypted): the app counts tries of
+     * its own password against the attempt limit when a file carries its keyfile's salt (review 4b-2 #6, SPEC 7.4).
+     * Throws [BackupException] (NotABackup, NewerVersion, HeaderTooLarge, MalformedHeader, UnsafeKdfParams).
+     */
+    fun passwordSaltOf(input: InputStream): ByteArray {
+        val prefix = ContainerCodec.readPrefix(input, ContainerFormat.PDBAK, limits.maxHeaderBytes, BackupErrors)
+        return BackupHeaderCodec.decode(prefix.headerJson).salt.copyOf()
+    }
+
+    /**
      * Second pass over the SAME file (SPEC 7.5): the same checks, handing the data to [sink]; `commit` only at the
      * very end, `abort` (then rethrow) on any error. Throws [BackupException.ChangedBetweenPasses] if the prefix
      * differs from the verified one, and every error of [verify]. Does not close [key].

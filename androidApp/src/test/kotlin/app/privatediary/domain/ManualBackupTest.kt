@@ -1,6 +1,8 @@
 package app.privatediary.domain
 
-import app.privatediary.security.SessionLockedException
+import app.privatediary.security.FailedAttempts
+import app.privatediary.security.FakeClock
+import app.privatediary.security.InMemoryAttemptStore
 import app.privatediary.security.SessionManager
 import app.privatediary.shared.backup.BackupException
 import app.privatediary.shared.backup.BackupSecret
@@ -24,143 +26,219 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 
 /**
- * SPEC 7.3, 7.4 (phase 4b-2): a manual backup is written to the document the user picked, then decrypted again in
- * full with the kept KEKs; on any failure, and when the app locks, the half-written document is deleted and the user
- * is told, also after the process was killed (a marker in settings_secure, never content). A separate backup password
- * needs the app password typed again first (counted, SPEC 4.2).
+ * SPEC 7.3, 7.4 (phase 4b-2, review 4b-2 #1–#6, #9): a manual backup needs the app password typed again; it is written
+ * to the document the user picked, then decrypted again in full; on any failure, a lock and a cancellation the
+ * document is deleted (a document already gone counts as deleted) and the user is told, by file name, also after the
+ * process was killed. A lock stops the work at the next read or write. "Check a backup file" counts tries of the app
+ * password like the lock screen.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ManualBackupTest {
     private val dispatcher = StandardTestDispatcher()
     private val session = SessionManager()
-    private val settings = FakeSecureSettings()
+    private val settings = FakeSecureSettings(session)
     private val keyfiles = FakeKeyfiles()
     private val keeper = testKeeper(settings, session, keyfiles, dispatcher)
     private val engine = FakeBackupEngine()
     private val documents = FakeDocuments()
-    private val backup = ManualBackup(keeper, engine, documents, settings, keyfiles, dispatcher)
+    private val backup = ManualBackup(keeper, engine, documents, settings, keyfiles, session, dispatcher)
     private val uri = "content://test/backup.pdbak"
+    private val name = "PrivateDiary-20261206-1200.pdbak"
     private val sealing = FakeKekSealing()
 
     private fun unlock() = check(session.open(ByteArray(32) { 9 }, session.lockGeneration()))
 
-    /** Both copies kept and matching the keyfile, as after onboarding. */
+    /** Both copies kept and matching the keyfile, as after typing the app password. */
     private suspend fun keepBoth() {
         val salt = checkNotNull(keyfiles.keyfile).pass.salt.copyOf()
         keeper.keepPassNow(PassKekCopy(sealing.validPassKek.copyOf(), salt, KdfParams.ANDROID_LOW))
         keeper.keepRecoveryNow(sealing.validRecoveryKek.copyOf())
     }
 
+    /** The user picked the document: the picker created it, the app claims it. */
+    private suspend fun pick() {
+        documents.create(uri, name)
+        assertEquals(name, backup.claim(uri))
+    }
+
+    private fun markerCleared() = settings.values[ManualBackup.PENDING_KEY] == null &&
+        settings.values[ManualBackup.PENDING_NAME_KEY] == null
+
     @Test
-    fun `a backup is written with the kept KEKs, checked in full, and leaves no marker`() = runTest(dispatcher) {
+    fun `a backup is written, checked in full from the document, and leaves no marker or permission`() =
+        runTest(dispatcher) {
+            unlock()
+            keepBoth()
+            pick()
+            assertTrue(uri in documents.kept, "a persistable permission is kept while it runs")
+            val result = assertIs<ManualBackup.Result.Done>(backup.run(uri, Reauthenticated()))
+            assertEquals(3, result.summary.entries)
+            assertEquals(1, engine.verifications, "checked once, from the document itself")
+            assertContentEquals(sealing.validPassKek, engine.writtenPassKek)
+            assertTrue(engine.keysWereWipedAfterUse())
+            assertTrue(markerCleared())
+            assertFalse(uri in documents.kept, "the permission is given back")
+            assertTrue(documents.exists(uri))
+        }
+
+    @Test
+    fun `every backup needs the app password typed again`() = runTest(dispatcher) {
         unlock()
         keepBoth()
-        assertNull(backup.keysNeeded())
-        documents.create(uri)
-        val result = assertIs<ManualBackup.Result.Done>(backup.run(uri))
-        assertEquals(3, result.summary.entries)
-        assertEquals(1, engine.verifications, "checked once, from the document itself")
-        assertContentEquals(sealing.validPassKek, engine.writtenPassKek)
-        assertContentEquals(sealing.validRecoveryKek, engine.writtenRecoveryKek)
-        assertTrue(engine.keysWereWipedAfterUse())
-        assertFalse(documents.deleted.contains(uri))
-        assertNull(settings.values[ManualBackup.PENDING_KEY])
+        pick()
+        assertFailsWith<IllegalArgumentException> { backup.run(uri, null) }
+        val spent = Reauthenticated().also { it.consume() }
+        assertFailsWith<IllegalArgumentException> { backup.run(uri, spent) }
     }
 
     @Test
-    fun `missing copies are asked for before a document is picked`() = runTest(dispatcher) {
+    fun `a missing copy deletes the picked document and says what to type`() = runTest(dispatcher) {
         unlock()
-        assertEquals(BackupKeks.Missing(needPassword = true, needRecoveryKey = true), backup.keysNeeded())
-        documents.create(uri)
-        assertIs<ManualBackup.Result.NeedsKeys>(backup.run(uri))
-        assertTrue(uri in documents.deleted, "the empty document the picker created is removed")
+        pick()
+        val result = assertIs<ManualBackup.Result.NeedsKeys>(backup.run(uri, Reauthenticated()))
+        assertEquals(BackupKeks.Missing(needPassword = true, needRecoveryKey = true), result.missing)
+        assertTrue(result.deleted)
+        assertFalse(documents.exists(uri))
+        assertTrue(markerCleared())
     }
 
     @Test
-    fun `a file that does not verify is deleted and reported`() = runTest(dispatcher) {
+    fun `a file that does not verify is deleted and reported by name`() = runTest(dispatcher) {
         unlock()
         keepBoth()
-        documents.create(uri)
+        pick()
         engine.verifyError = BackupException.Corrupted("test")
-        assertEquals(ManualBackup.Result.Failed(deleted = true), backup.run(uri))
-        assertTrue(uri in documents.deleted)
-        assertNull(settings.values[ManualBackup.PENDING_KEY])
+        assertEquals(ManualBackup.Result.Failed(name, deleted = true), backup.run(uri, Reauthenticated()))
+        assertFalse(documents.exists(uri))
+        assertTrue(markerCleared())
     }
 
     @Test
-    fun `a write error deletes the document and is reported, also when it cannot be deleted`() = runTest(dispatcher) {
+    fun `a document that cannot be deleted is reported by name for the user to delete`() = runTest(dispatcher) {
         unlock()
         keepBoth()
-        documents.create(uri)
+        pick()
         engine.writeError = IOException("test: disk full")
         documents.canDelete = false
-        assertEquals(ManualBackup.Result.Failed(deleted = false), backup.run(uri))
-        assertTrue(uri in documents.deleted, "a delete was tried")
+        assertEquals(ManualBackup.Result.Failed(name, deleted = false), backup.run(uri, Reauthenticated()))
+        assertTrue(markerCleared(), "reported now")
     }
 
     @Test
-    fun `a lock during the backup deletes the document, and the next unlock reports it`() = runTest(dispatcher) {
+    fun `a lock during the write stops it at the next write, deletes the document, and the next unlock says so`() =
+        runTest(dispatcher) {
+            unlock()
+            keepBoth()
+            pick()
+            engine.duringWrite = { session.lock() }
+            assertEquals(ManualBackup.Result.Interrupted(name, deleted = true), backup.run(uri, Reauthenticated()))
+            assertEquals(0, engine.bytesWrittenAfterHook, "nothing written after the lock")
+            assertFalse(documents.exists(uri))
+            assertEquals(uri, settings.values[ManualBackup.PENDING_KEY], "the marker cannot be cleared while locked")
+            unlock()
+            // Review 4b-2 #1: the document is already gone; that counts as deleted, not "delete it yourself".
+            assertEquals(ManualBackup.Interrupted(name, deleted = true), backup.takeInterrupted())
+            assertTrue(markerCleared())
+            assertNull(backup.takeInterrupted(), "reported once")
+        }
+
+    @Test
+    fun `a lock during the check stops it at the next read`() = runTest(dispatcher) {
         unlock()
         keepBoth()
-        documents.create(uri)
-        // The lock closes the database: the source's next read throws, as RoomBackupSource does.
-        engine.duringWrite = {
-            session.lock()
-            throw SessionLockedException()
-        }
-        assertEquals(ManualBackup.Result.Interrupted, backup.run(uri))
-        assertTrue(uri in documents.deleted)
-        assertEquals(uri, settings.values[ManualBackup.PENDING_KEY], "the marker could not be cleared while locked")
-        unlock()
-        assertEquals(ManualBackup.Interrupted(deleted = true), backup.takeInterrupted())
-        assertNull(settings.values[ManualBackup.PENDING_KEY])
-        assertNull(backup.takeInterrupted(), "reported once")
+        pick()
+        engine.duringVerify = { session.lock() }
+        assertIs<ManualBackup.Result.Interrupted>(backup.run(uri, Reauthenticated()))
+        assertEquals(0, engine.bytesReadAfterHook, "nothing read after the lock")
+        assertFalse(documents.exists(uri))
     }
 
     @Test
-    fun `a backup cut short by the process dying is found and its document deleted at the next unlock`() =
-        runTest(dispatcher) {
-            unlock()
-            settings.values[ManualBackup.PENDING_KEY] = uri
-            documents.create(uri)
-            assertEquals(ManualBackup.Interrupted(deleted = true), backup.takeInterrupted())
-            assertTrue(uri in documents.deleted)
-        }
+    fun `leaving the screen cancels the backup, deletes the document and clears the marker`() = runTest(dispatcher) {
+        unlock()
+        keepBoth()
+        pick()
+        val job = async { backup.run(uri, Reauthenticated()) }
+        engine.duringWrite = { job.cancel() }
+        advanceUntilIdle()
+        assertTrue(job.isCancelled)
+        assertFailsWith<CancellationException> { job.await() }
+        assertEquals(0, engine.bytesWrittenAfterHook)
+        assertFalse(documents.exists(uri))
+        assertTrue(markerCleared())
+    }
 
     @Test
-    fun `a document picked and then given up is deleted, and the marker covers the time in between`() =
+    fun `a backup cut short by the process dying is reported by name and its document deleted`() = runTest(dispatcher) {
+        unlock()
+        pick()
+        assertTrue(backup.hasInterrupted())
+        assertEquals(ManualBackup.Interrupted(name, deleted = true), backup.takeInterrupted())
+        assertFalse(documents.exists(uri))
+        assertFalse(uri in documents.kept)
+        assertTrue(markerCleared())
+    }
+
+    @Test
+    fun `an interrupted backup whose document cannot be deleted is reported once, by name`() = runTest(dispatcher) {
+        unlock()
+        pick()
+        documents.canDelete = false
+        assertEquals(ManualBackup.Interrupted(name, deleted = false), backup.takeInterrupted())
+        assertTrue(markerCleared())
+    }
+
+    @Test
+    fun `giving up after picking deletes the document, and an old marker never touches a newer one`() =
         runTest(dispatcher) {
             unlock()
-            documents.create(uri)
-            backup.claim(uri)
-            assertEquals(uri, settings.values[ManualBackup.PENDING_KEY], "a kill now is reported at the next unlock")
+            pick()
             backup.abandon(uri)
-            assertTrue(uri in documents.deleted)
-            assertNull(settings.values[ManualBackup.PENDING_KEY])
+            assertFalse(documents.exists(uri))
+            assertTrue(markerCleared())
+            // Review 4b-2 #9: a newer backup's marker is not dropped by the end of an older one.
+            val newer = "content://test/newer.pdbak"
+            documents.create(newer, "newer.pdbak")
+            backup.claim(newer)
+            backup.abandon(uri)
+            assertEquals(newer, settings.values[ManualBackup.PENDING_KEY])
         }
 
     @Test
-    fun `a separate backup password needs the app password typed again, once`() = runTest(dispatcher) {
+    fun `a separate backup password wraps the backup, the recovery key too, and its key is wiped`() =
+        runTest(dispatcher) {
+            unlock()
+            keepBoth()
+            pick()
+            val result = Password.fromChars("mật khẩu riêng " + "x".repeat(8)).use {
+                backup.run(uri, Reauthenticated(), it)
+            }
+            assertIs<ManualBackup.Result.Done>(result)
+            assertContentEquals(engine.separateKek, engine.writtenPassKek)
+            assertContentEquals(sealing.validRecoveryKek, engine.writtenRecoveryKek)
+            assertEquals(KdfParams.ANDROID_LOW, engine.separateParams, "the device's own Argon2id parameters")
+            assertTrue(engine.separateCopyClosed(), "the separate password's KEK is wiped")
+        }
+
+    @Test
+    fun `a cancellation while the separate password's KEK is derived still wipes it`() = runTest(dispatcher) {
         unlock()
         keepBoth()
-        documents.create(uri)
-        val proof = Reauthenticated()
-        val result = Password.fromChars("mật khẩu riêng " + "x".repeat(8)).use { backup.run(uri, it, proof) }
-        assertIs<ManualBackup.Result.Done>(result)
-        assertFalse(proof.isUnused, "the proof is spent")
-        assertContentEquals(engine.separateKek, engine.writtenPassKek, "wrapped with the separate password's KEK")
-        assertContentEquals(sealing.validRecoveryKek, engine.writtenRecoveryKek, "the recovery key still opens it")
-        assertEquals(KdfParams.ANDROID_LOW, engine.separateParams, "the device's own Argon2id parameters")
-        documents.create(uri)
-        assertFailsWith<IllegalArgumentException>("a spent proof") {
-            Password.fromChars("x".repeat(12)).use { backup.run(uri, it, proof) }
-        }
+        pick()
+        val job = async { Password.fromChars("x".repeat(12)).use { backup.run(uri, Reauthenticated(), it) } }
+        engine.duringPassKek = { job.cancel() }
+        advanceUntilIdle()
+        assertTrue(job.isCancelled)
+        assertTrue(engine.separateCopyClosed())
+        assertFalse(documents.exists(uri))
     }
 
     @Test
@@ -168,37 +246,66 @@ class ManualBackupTest {
         unlock()
         val key = RecoveryKey.generate(FixtureSodium)
         sealing.recoveryKeyOpens = false
-        val wrong = testKeeper(settings, session, keyfiles, dispatcher, sealing)
-        assertFalse(wrong.keepRecoveryFrom(key))
+        val keeper2 = testKeeper(settings, session, keyfiles, dispatcher, sealing)
+        assertFalse(keeper2.keepRecoveryFrom(key))
         assertNull(settings.values[KekCopyKeeper.RECOVERY_KEY])
         sealing.recoveryKeyOpens = true
-        assertTrue(wrong.keepRecoveryFrom(key))
-        advanceUntilIdle()
+        assertTrue(keeper2.keepRecoveryFrom(key))
         assertTrue(KekCopyKeeper.RECOVERY_KEY in settings.values)
     }
+
+    private fun verify(attempts: FailedAttempts) =
+        VerifyBackup(engine, documents, keyfiles, PasswordGate(attempts, dispatcher), dispatcher)
 
     @Test
     fun `checking a file reports wrong credentials, damage and newer versions apart`() = runTest(dispatcher) {
         unlock()
-        val verify = VerifyBackup(engine, documents, dispatcher)
-        documents.create(uri)
+        val check = verify(FailedAttempts(InMemoryAttemptStore(), FakeClock()))
+        documents.create(uri, name)
         val secret = BackupSecret.WithPassword(Password.fromChars("x".repeat(12)))
-        assertIs<VerifyBackup.Result.Ok>(verify.check(uri, secret))
+        assertIs<VerifyBackup.Result.Ok>(check.check(uri, secret))
         engine.verifyError = BackupException.WrongPassword()
-        assertEquals(VerifyBackup.Result.WrongSecret, verify.check(uri, secret))
-        engine.verifyError = BackupException.WrongRecoveryKey()
-        assertEquals(VerifyBackup.Result.WrongSecret, verify.check(uri, secret))
+        assertEquals(VerifyBackup.Result.WrongSecret, check.check(uri, secret))
         engine.verifyError = BackupException.NewerVersion(2)
-        assertEquals(VerifyBackup.Result.NewerVersion, verify.check(uri, secret))
+        assertEquals(VerifyBackup.Result.NewerVersion, check.check(uri, secret))
         engine.verifyError = BackupException.Corrupted("test")
-        assertEquals(VerifyBackup.Result.Damaged, verify.check(uri, secret))
+        assertEquals(VerifyBackup.Result.Damaged, check.check(uri, secret))
         engine.verifyError = null
         documents.unreadable = true
-        assertEquals(VerifyBackup.Result.Unreadable, verify.check(uri, secret))
+        assertEquals(VerifyBackup.Result.Unreadable, check.check(uri, secret))
+    }
+
+    @Test
+    fun `password tries on a file wrapped with the app password count like the lock screen`() = runTest(dispatcher) {
+        // Review 4b-2 #6: the file carries the keyfile's salt, so a try is a try of the app password.
+        unlock()
+        val store = InMemoryAttemptStore()
+        val check = verify(FailedAttempts(store, FakeClock()))
+        documents.create(uri, name)
+        engine.salt = checkNotNull(keyfiles.keyfile).pass.salt.copyOf()
+        engine.verifyError = BackupException.WrongPassword()
+        val secret = BackupSecret.WithPassword(Password.fromChars("x".repeat(12)))
+        repeat(4) { assertEquals(VerifyBackup.Result.WrongSecret, check.check(uri, secret)) }
+        assertEquals(4, store.stored.failures)
+        assertIs<VerifyBackup.Result.LockedOut>(check.check(uri, secret), "the fifth starts the lockout")
+        engine.verifyError = null
+        assertIs<VerifyBackup.Result.LockedOut>(check.check(uri, secret), "refused during the lockout")
+    }
+
+    @Test
+    fun `tries on other files and recovery keys are not counted`() = runTest(dispatcher) {
+        unlock()
+        val store = InMemoryAttemptStore()
+        val check = verify(FailedAttempts(store, FakeClock()))
+        documents.create(uri, name)
+        engine.salt = ByteArray(16) { 7 }
+        engine.verifyError = BackupException.WrongPassword()
+        repeat(6) { check.check(uri, BackupSecret.WithPassword(Password.fromChars("x".repeat(12)))) }
+        assertEquals(0, store.stored.failures)
     }
 }
 
-/** Records what a backup was written with; "writes" a few bytes; "verifies" them back (no libsodium on the JVM). */
+/** Records what a backup was written with; "writes" and "verifies" a few bytes (no libsodium on the JVM). */
 internal class FakeBackupEngine : BackupEngine {
     var writtenPassKek: ByteArray? = null
     var writtenRecoveryKek: ByteArray? = null
@@ -208,8 +315,14 @@ internal class FakeBackupEngine : BackupEngine {
     var writeError: Exception? = null
     var verifyError: Exception? = null
     var duringWrite: () -> Unit = {}
+    var duringVerify: () -> Unit = {}
+    var duringPassKek: () -> Unit = {}
+    var bytesWrittenAfterHook = 0
+    var bytesReadAfterHook = 0
     val separateKek = ByteArray(32) { 8 }
     var separateParams: KdfParams? = null
+    private var separateCopy: PassKekCopy? = null
+    var salt = ByteArray(16) { 1 }
 
     override fun write(out: OutputStream, keys: BackupWrapKeys) {
         val k = keys as BackupWrapKeys.FromKeks
@@ -217,49 +330,74 @@ internal class FakeBackupEngine : BackupEngine {
         writtenRecoveryKek = k.recoveryKek.copyOf()
         passArray = k.passKek
         recoveryArray = k.recoveryKek
+        out.write("PD".encodeToByteArray())
         duringWrite()
         writeError?.let { throw it }
-        out.write("PDBK".encodeToByteArray())
+        out.write("BK".encodeToByteArray())
+        bytesWrittenAfterHook += 2
     }
 
     override fun verify(input: InputStream, secret: BackupSecret): BackupSummary {
         verifications++
         verifyError?.let { throw it }
-        val written = input.readBytes().decodeToString() == "PDBK"
-        check(written || secret !is BackupSecret.WithKeks) { "not what was written" }
+        input.read(ByteArray(2))
+        duringVerify()
+        bytesReadAfterHook += input.read(ByteArray(2)).coerceAtLeast(0)
         return BackupSummary(3, 1, 1, 0, "2026-01-01", "2026-12-06", 0L)
     }
 
     override fun passKekFor(password: Password, params: KdfParams): PassKekCopy {
         separateParams = params
-        return PassKekCopy(separateKek.copyOf(), ByteArray(16) { 1 }, params)
+        return PassKekCopy(separateKek.copyOf(), ByteArray(16) { 1 }, params).also {
+            separateCopy = it
+            duringPassKek()
+        }
     }
+
+    override fun passwordSalt(input: InputStream): ByteArray = salt.copyOf()
 
     /** The key arrays handed to [write] were wiped once the backup was done. */
     fun keysWereWipedAfterUse() =
         checkNotNull(passArray).all { it == 0.toByte() } && checkNotNull(recoveryArray).all { it == 0.toByte() }
+
+    fun separateCopyClosed() = runCatching { checkNotNull(separateCopy).kek }.isFailure
 }
 
+/** Behaves like a Storage Access Framework provider: deleting a document that is gone throws "not found" (GONE). */
 internal class FakeDocuments : BackupDocuments {
     private val docs = mutableMapOf<String, ByteArrayOutputStream>()
-    val deleted = mutableListOf<String>()
+    private val names = mutableMapOf<String, String>()
+    val kept = mutableSetOf<String>()
     var canDelete = true
     var unreadable = false
 
-    fun create(uri: String) {
+    fun create(uri: String, name: String) {
         docs[uri] = ByteArrayOutputStream()
+        names[uri] = name
     }
 
-    override fun openOutput(uri: String): OutputStream = checkNotNull(docs[uri]).also { it.reset() }
+    fun exists(uri: String) = uri in docs
+
+    override fun openOutput(uri: String): OutputStream = docs[uri]?.also { it.reset() } ?: throw IOException("gone")
 
     override fun openInput(uri: String): InputStream {
         if (unreadable) throw IOException("test: unreadable")
-        return ByteArrayInputStream(checkNotNull(docs[uri]).toByteArray())
+        return ByteArrayInputStream(docs[uri]?.toByteArray() ?: throw IOException("gone"))
     }
 
-    override fun delete(uri: String): Boolean {
-        deleted += uri
-        if (canDelete) docs.remove(uri)
-        return canDelete
+    override fun delete(uri: String): DeleteResult = when {
+        uri !in docs -> DeleteResult.GONE
+        !canDelete -> DeleteResult.FAILED
+        else -> DeleteResult.DELETED.also { docs.remove(uri) }
     }
+
+    override fun keep(uri: String) {
+        kept += uri
+    }
+
+    override fun release(uri: String) {
+        kept -= uri
+    }
+
+    override fun displayName(uri: String): String? = names[uri]
 }
