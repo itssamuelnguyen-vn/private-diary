@@ -167,6 +167,29 @@ class KekCopiesTest {
     }
 
     @Test
+    fun `only the exact text that was written is accepted, not another spelling of it`() {
+        // Review 4b-1 #6: duplicate keys, quoted or padded numbers and extra spaces all parse to the same values.
+        val stored = copies.sealPass(dek, passCopy())
+        val ops = Regex(""""ops":3""").find(stored)!!.value
+        val v1 = """{"v":1,"""
+        val variants = listOf(
+            stored.replaceFirst(v1, """{"v":2,"v":1,"""),
+            stored.replaceFirst(ops, """"ops":"3""""),
+            stored.replaceFirst(ops, """"ops":03"""),
+            stored.replaceFirst(ops, """"ops":3e0"""),
+            stored.replaceFirst(v1, """{"v":01,"""),
+            stored.replaceFirst(",", ", "),
+            " $stored",
+        )
+        for ((i, text) in variants.withIndex()) {
+            assertNotEquals(stored, text, "variant $i must differ")
+            assertFailsWith<CryptoException.MalformedKekCopy>("variant $i") { copies.openPass(dek, text) }
+        }
+        val rec = copies.sealRecovery(dek, sodium.randomBytes(KekCopies.KEK_BYTES))
+        assertFailsWith<CryptoException.MalformedKekCopy> { copies.openRecovery(dek, rec.replaceFirst(",", " ,")) }
+    }
+
+    @Test
     fun `Argon2id parameters outside the SPEC limits are rejected`() {
         val stored = copies.sealPass(dek, passCopy())
         val tooBig = edit(stored) {

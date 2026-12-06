@@ -816,7 +816,9 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
   `"pd-kekcopy-v1|recovery"` cho `KEK_rec`; `"pd-kekcopy-v1|pass|argon2id13|<ops>|<mem>|"` nối với 16 byte `salt` cho
   `KEK_pass`, nên không đổi chỗ được hai bản sao, không sửa được `salt` hay tham số Argon2id. Đọc: tối đa 4 KiB, `v`
   kiểm trước, trường lạ bị từ chối, kiểm từng độ dài (`salt` 16 B, `nonce` 24 B, `ct` 48 B) và tham số Argon2id theo
-  mục 6.1 trước khi giải mã. Golden file bất biến `fixtures/kekcopy-v1-pass.json`, `fixtures/kekcopy-v1-recovery.json`.
+  mục 6.1 trước khi giải mã. Chỉ nhận đúng dạng chuẩn mà app ghi ra (thứ tự trường như trên, không khoảng trắng, số
+  thập phân ASCII không có số 0 đứng đầu, Base64 chuẩn có padding; không khoá trùng): `<ops>`, `<mem>` trong AD cũng ở
+  dạng số thập phân đó. Golden file bất biến `fixtures/kekcopy-v1-pass.json`, `fixtures/kekcopy-v1-recovery.json`.
 - Giữ N bản gần nhất trong thư mục (mặc định 7), xoá bản cũ hơn.
 - Ghi ra file tạm trước, kiểm tra lại bằng cách giải mã toàn bộ, rồi mới đổi tên thành file chính thức.
 - Hiển thị "Lần backup gần nhất: …" trên trang Cài đặt; nhắc nếu đã quá 14 ngày chưa backup.

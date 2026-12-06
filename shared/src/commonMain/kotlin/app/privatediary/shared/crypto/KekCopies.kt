@@ -107,17 +107,23 @@ class KekCopies(private val sodium: SodiumPrimitives = Sodium.primitives) {
     private fun sealedOf(nonce: String, ct: String) =
         Sealed(unb64(nonce, Aead.NONCE_BYTES), unb64(ct, KEK_BYTES + Aead.TAG_BYTES))
 
-    /** Checks the size and `v` before decoding the rest, so a future or hostile format is never misread. */
+    /**
+     * Checks the size and `v` before decoding the rest, so a future or hostile format is never misread; then accepts
+     * only the exact text [sealPass]/[sealRecovery] write for these values (no duplicate keys, quoted or padded
+     * numbers, extra spaces), so there is one spelling per copy (review 4b-1 #6).
+     */
     private fun <T> decode(stored: String, serializer: kotlinx.serialization.KSerializer<T>): T {
         if (stored.length > MAX_STORED_CHARS) throw CryptoException.MalformedKekCopy("KEK copy too large")
         val root = parseVersion1(stored)
-        return try {
+        val dto = try {
             json.decodeFromJsonElement(serializer, root)
         } catch (e: IllegalArgumentException) {
             // kotlinx.serialization.SerializationException is an IllegalArgumentException.
             throw CryptoException.MalformedKekCopy("Malformed KEK copy", e)
         }
+        return dto.also { requireCanonical(json.encodeToString(serializer, it), stored) }
     }
+
 
     private fun parseVersion1(stored: String): JsonObject {
         val root = try {
@@ -169,3 +175,8 @@ private class RecoveryCopyDto(val v: Int, val nonce: String, val ct: String)
 
 @Serializable
 private class KdfDto(val alg: String, val ops: Long, val mem: Long)
+
+/** The stored text must be exactly what this format writes for its values (review 4b-1 #6). */
+private fun requireCanonical(written: String, stored: String) {
+    if (written != stored) throw CryptoException.MalformedKekCopy("KEK copy not in its canonical form")
+}
