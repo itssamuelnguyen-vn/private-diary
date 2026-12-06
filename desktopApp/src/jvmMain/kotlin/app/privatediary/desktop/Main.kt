@@ -7,9 +7,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.LocalWindowExceptionHandlerFactory
 import androidx.compose.ui.window.WindowPlacement
@@ -18,6 +15,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import app.privatediary.desktop.security.DevCapture
 import app.privatediary.desktop.ui.AppController
+import app.privatediary.desktop.ui.AppIconImage
 import app.privatediary.desktop.ui.AppRoot
 import app.privatediary.desktop.ui.FileDialogs
 import app.privatediary.desktop.ui.S
@@ -31,9 +29,11 @@ import app.privatediary.desktop.ui.main.MainViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
-import org.jetbrains.skia.Image
+import java.awt.Dimension
 
-private const val ICON_RESOURCE = "icon.png"
+/** Smallest window (docs/design/desktop-ui.md section 5); AWT sizes are in scaled units, like dp. */
+private const val MIN_WIDTH_DP = 960
+private const val MIN_HEIGHT_DP = 600
 
 /** Starts the desktop app (SPEC 5): platform services first ([AppServices]), then the screens of [AppController]. */
 @OptIn(ExperimentalComposeUiApi::class) // LocalWindowExceptionHandlerFactory
@@ -43,13 +43,16 @@ fun main() {
     errors.installAsDefault()
     val services = AppServices.start()
     val scope = MainScope()
-    val controller = AppController(services.environment(), scope, Dispatchers.IO)
+    val env = services.environment()
+    val controller = AppController(env, scope, Dispatchers.IO)
     controller.start()
-    val icon = loadIcon()
+    val icon = AppIconImage.painter
 
     application {
         val windowState = rememberWindowState(width = 1200.dp, height = 800.dp)
         val screen by controller.screen.collectAsState()
+        val themeMode by env.theme.mode.collectAsState()
+        val systemDark by env.theme.system.dark.collectAsState()
         val quit = {
             controller.shutDown()
             services.close()
@@ -62,8 +65,10 @@ fun main() {
                 state = windowState,
                 icon = icon,
                 onCloseRequest = quit,
+                darkTitleBar = themeMode.isDark(systemDark),
                 onPreviewKeyEvent = { handleShortcut(controller, it) },
             ) {
+                LaunchedEffect(window) { window.minimumSize = Dimension(MIN_WIDTH_DP, MIN_HEIGHT_DP) }
                 (screen as? Screen.Main)?.let { FocusModeFullscreen(it.model, windowState) }
                 val clipboard = remember { SecureClipboard(services.clipboard, Dispatchers.IO) }
                 val platform = remember {
@@ -92,13 +97,4 @@ private fun FocusModeFullscreen(model: MainViewModel, windowState: WindowState) 
     LaunchedEffect(state.focusMode) {
         windowState.placement = if (state.focusMode) WindowPlacement.Fullscreen else WindowPlacement.Floating
     }
-}
-
-/** Reads icon.png from the classpath and decodes it with Skia (no Compose resources library needed). */
-private fun loadIcon(): Painter? {
-    val bytes = Thread.currentThread().contextClassLoader
-        ?.getResourceAsStream(ICON_RESOURCE)
-        ?.use { it.readBytes() }
-        ?: return null
-    return BitmapPainter(Image.makeFromEncoded(bytes).toComposeImageBitmap())
 }

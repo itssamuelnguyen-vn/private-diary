@@ -73,9 +73,9 @@ object WindowsDisplayAffinity {
      * Windows dialog, with no drawing surface: JAWT throws java.lang.Error ("Can't get drawing surface lock") for it.
      * That error came out of the global listener inside FileDialog.addNotify and closed the app (2026-12-05); it must
      * never reach AWT's event dispatch. The file dialog is therefore not excluded from capture (it shows file names
-     * only, SPEC 9.2).
+     * only, SPEC 9.2). Also used for the title bar colour ([WindowsTheme]).
      */
-    private fun hwndOf(window: Window): HWND? {
+    internal fun hwndOf(window: Window): HWND? {
         if (!DesktopPlatform.isWindows || !window.isDisplayable || window is FileDialog) return null
         return try {
             Native.getWindowPointer(window)?.let(::HWND)

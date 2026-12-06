@@ -20,6 +20,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** The two lists of the navigation column (docs/design/desktop-ui.md section 5). */
+enum class OutboxFilter { ALL, READY }
+
 /** The outbox column and what is selected (SPEC 5.2, 5.3). */
 data class MainUiState(
     val drafts: List<DraftSummary> = emptyList(),
@@ -29,18 +32,30 @@ data class MainUiState(
     val focusMode: Boolean = false,
     val confirmDiscard: Boolean = false,
 ) {
-    val readyCount: Int get() = drafts.count { it.state == DraftState.READY && !it.damaged }
+    val readyCount: Int get() = drafts.count { it.isReady() }
 }
+
+/** A Ready draft that can be exported (not damaged). */
+fun DraftSummary.isReady(): Boolean = state == DraftState.READY && !damaged
+
+/** The drafts the list shows for [filter]. */
+fun List<DraftSummary>.shownFor(filter: OutboxFilter): List<DraftSummary> =
+    if (filter == OutboxFilter.ALL) this else filter { it.isReady() }
 
 /**
  * The main screen (SPEC 5.2): outbox list on the left, editor on the right, export and settings dialogs. Lives from
- * one unlock to the next lock; after [onLocked] it is dropped and nothing it held is shown again.
+ * one unlock to the next lock; [onLocked] drops the list and the dialogs at once, the lock's save step
+ * ([saveForLock]) then the editor's text, and nothing it held is shown again. After an unlock it opens [reopenId]
+ * again (the draft open when the app locked, read back from the outbox), or shows [unsaved], text the last lock could
+ * not save, and saves it.
  */
 class MainViewModel(
     private val env: AppEnvironment,
     vault: DesktopVault,
     scope: CoroutineScope,
     io: CoroutineDispatcher,
+    reopenId: String? = null,
+    unsaved: EditorState? = null,
 ) : ScreenModel(scope, io) {
     private val mutableState = MutableStateFlow(MainUiState())
     val state: StateFlow<MainUiState> = mutableState.asStateFlow()
@@ -48,10 +63,59 @@ class MainViewModel(
     val editor = EditorViewModel(env.session, scope, io, env.zone, env.today, ::refresh)
     val attachments = AttachmentsViewModel(env.session, env.images, editor, scope, io)
     val export = ExportViewModel(env.session, env.exporter, scope, io, { editor.save() }, ::titleOf, ::refresh)
-    val settings = SettingsViewModel(vault, env.session, scope, io)
+    val settings = SettingsViewModel(vault, env.session, env.theme, scope, io)
+
+    /** What the last lock passed on: the draft to open again, or text it could not save. */
+    val afterUnlock = AfterUnlock()
 
     init {
         refresh()
+        when {
+            unsaved != null -> afterUnlock.restore(unsaved)
+            reopenId != null -> afterUnlock.reopen(reopenId)
+        }
+    }
+
+    /** The draft open at the last lock, read back from the outbox, or text that lock could not save (SPEC 5.2). */
+    inner class AfterUnlock {
+        private val mutableRestoreFailed = MutableStateFlow(false)
+
+        /** Text the last lock could not save could not be saved after the unlock either: it stays in the editor. */
+        val restoreFailed: StateFlow<Boolean> = mutableRestoreFailed.asStateFlow()
+
+        fun dismiss() {
+            mutableRestoreFailed.value = false
+        }
+
+        /** Shows [state] (text a lock could not save) in the editor and saves it; see [restoreFailed]. */
+        fun restore(state: EditorState) {
+            scope.launch {
+                val saved = editor.restoreUnsaved(state)
+                if (dropped) return@launch
+                val id = editor.state.value?.itemId
+                attachments.load(id, state.attachments)
+                mutableState.update { it.copy(selectedId = id, selectedDamaged = false) }
+                mutableRestoreFailed.value = !saved
+                refresh()
+            }
+        }
+
+        /** Opens [itemId] again, read from the outbox; if it is gone (discarded, sent), nothing is open. */
+        fun reopen(itemId: String) {
+            scope.launch {
+                val draft = withContext(io) {
+                    try {
+                        outbox { it.load(itemId) }
+                    } catch (expected: OutboxException) {
+                        null
+                    }
+                }
+                if (draft == null || dropped || editor.state.value != null) return@launch
+                editor.open(draft)
+                attachments.load(draft.itemId, draft.attachments)
+                mutableState.update { it.copy(selectedId = itemId, selectedDamaged = false) }
+            }
+        }
     }
 
     fun refresh() {
@@ -137,10 +201,21 @@ class MainViewModel(
         return true
     }
 
-    /** The lock's save step (SPEC 5.5): the editor's unsaved text, written before the outbox closes. */
-    fun saveForLock(store: OutboxStore) = editor.saveForLock(store)
+    /** The lock's save step (SPEC 5.5): the editor's unsaved text, written before the outbox closes, then dropped. */
+    fun saveForLock(store: OutboxStore): LockSave = editor.saveForLock(store)
 
-    fun onLocked() = editor.onLocked()
+    /**
+     * The app locked (any thread): the list (titles, excerpts, tags), the export and "mark as sent" dialogs and the
+     * thumbnails are dropped now (SPEC 5.2); the editor keeps its text only until the lock's save step has run.
+     */
+    fun onLocked() {
+        markDropped()
+        editor.onLocked()
+        attachments.onLocked()
+        export.onLocked()
+        mutableState.value = MainUiState()
+        afterUnlock.dismiss()
+    }
 
     private fun titleOf(itemId: String): String =
         state.value.drafts.firstOrNull { it.itemId == itemId }?.title.orEmpty()

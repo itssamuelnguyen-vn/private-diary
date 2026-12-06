@@ -4,14 +4,17 @@ import app.privatediary.desktop.FakeClock
 import app.privatediary.desktop.FakeWindowsAccountKey
 import app.privatediary.desktop.TEST_KDF
 import app.privatediary.desktop.outbox.OutboxOptions
+import app.privatediary.desktop.outbox.OutboxStore
 import app.privatediary.desktop.security.DataDirectory
 import app.privatediary.desktop.security.DesktopSession
 import app.privatediary.desktop.security.DesktopVault
 import app.privatediary.desktop.security.FailedAttempts
+import app.privatediary.desktop.security.FileOps
 import app.privatediary.desktop.security.InstanceLock
 import app.privatediary.desktop.security.SensitiveClipboard
 import app.privatediary.desktop.sodium
 import app.privatediary.desktop.tempDir
+import java.io.IOException
 import java.nio.file.Path
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -34,19 +37,38 @@ internal class FakeSensitiveClipboard : SensitiveClipboard {
     }
 }
 
+/** The real file steps, except that writes into the outbox folder fail with `IOException` while [failing]. */
+internal class FlakyOutboxFiles : FileOps {
+    @Volatile
+    var failing = false
+
+    override fun writeSynced(file: Path, bytes: ByteArray) {
+        if (failing && file.any { it.toString() == OutboxStore.DIR_NAME }) throw IOException("test: disk full")
+        FileOps.SYSTEM.writeSynced(file, bytes)
+    }
+
+    override fun moveReplacing(from: Path, to: Path) = FileOps.SYSTEM.moveReplacing(from, to)
+
+    override fun delete(file: Path) = FileOps.SYSTEM.delete(file)
+
+    override fun syncDirectory(dir: Path) = FileOps.SYSTEM.syncDirectory(dir)
+}
+
 /**
  * A desktop app on a temporary data directory with the minimum KDF parameters: the real vault, outbox and session
- * (cleanup run on the locking thread), a fake clock, clipboard and Windows account.
+ * (cleanup run on the locking thread, or on the session's own cleanup thread with [asyncCleanup], as in the app),
+ * a fake clock, clipboard and Windows account. [files] can make outbox writes fail.
  */
 @OptIn(kotlin.io.path.ExperimentalPathApi::class)
-internal class TestDesktop(oneDrive: Boolean = false) : AutoCloseable {
+internal class TestDesktop(oneDrive: Boolean = false, asyncCleanup: Boolean = false) : AutoCloseable {
     val base: Path = tempDir("pd-ui-test")
     private val variables = buildMap {
         put("LOCALAPPDATA", base.toString())
         if (oneDrive) put("OneDrive", base.toString())
     }
     val dataDirectory: DataDirectory = DataDirectory.locate(variables)
-    val session = DesktopSession(cleanupExecutor = Executor { it.run() })
+    val session = if (asyncCleanup) DesktopSession() else DesktopSession(cleanupExecutor = Executor { it.run() })
+    val files = FlakyOutboxFiles()
     val clock = FakeClock()
     val clipboard = FakeSensitiveClipboard()
     val account = FakeWindowsAccountKey()
@@ -57,7 +79,8 @@ internal class TestDesktop(oneDrive: Boolean = false) : AutoCloseable {
         session = session,
         vaultFactory = { lock ->
             locks += lock
-            DesktopVault(lock, session, clock, TEST_KDF, OutboxOptions(sodium = sodium), accountKey = account)
+            val options = OutboxOptions(sodium = sodium, files = files)
+            DesktopVault(lock, session, clock, TEST_KDF, options, accountKey = account)
         },
         clipboard = clipboard,
         clock = clock,

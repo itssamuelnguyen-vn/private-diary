@@ -136,6 +136,7 @@ Required, except for `docs` and `ci`. Use only the scopes below. If a new scope 
 | `container` | Shared container used by `.pdbak` / `.pdpkg` |
 | `sync` | Pairing, LAN protocol |
 | `desktop` | Desktop app |
+| `outbox` | Desktop outbox: `OutboxStore`, drafts, `index.bin`, the outbox list, `.pdpkg` export on the desktop |
 | `ui` | Shared UI, theme, navigation |
 | `security` | Platform measures from SPEC §9 (FLAG_SECURE, autofill, IME, …) |
 | `deps` | Adding, removing or upgrading libraries |

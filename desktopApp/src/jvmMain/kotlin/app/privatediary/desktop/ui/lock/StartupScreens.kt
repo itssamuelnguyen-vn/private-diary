@@ -1,28 +1,28 @@
 package app.privatediary.desktop.ui.lock
 
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import app.privatediary.desktop.security.DesktopVault.UnlockResult
+import app.privatediary.desktop.ui.AppTextField
+import app.privatediary.desktop.ui.ButtonRow
 import app.privatediary.desktop.ui.CenteredPanel
 import app.privatediary.desktop.ui.ErrorLine
+import app.privatediary.desktop.ui.FieldLabel
 import app.privatediary.desktop.ui.Heading
+import app.privatediary.desktop.ui.Paragraph
 import app.privatediary.desktop.ui.PasswordInput
+import app.privatediary.desktop.ui.PrimaryButton
 import app.privatediary.desktop.ui.S
+import app.privatediary.desktop.ui.SecondaryButton
 import app.privatediary.desktop.ui.UiTags
 import app.privatediary.desktop.ui.Warning
 import app.privatediary.desktop.ui.wipe
@@ -33,10 +33,9 @@ fun OneDriveWarningScreen(folder: String, onContinue: () -> Unit, onQuit: () -> 
     CenteredPanel(UiTags.ONEDRIVE_WARNING) {
         Heading(S.ONEDRIVE_TITLE.text)
         Warning(S.ONEDRIVE_BODY.format(folder), UiTags.ONEDRIVE_TEXT)
-        Row {
-            OutlinedButton(onClick = onQuit, modifier = Modifier.testTag(UiTags.QUIT)) { Text(S.QUIT.text) }
-            Spacer(Modifier.width(12.dp))
-            Button(onClick = onContinue, modifier = Modifier.testTag(UiTags.CONTINUE)) { Text(S.CONTINUE_ANYWAY.text) }
+        ButtonRow(Modifier.fillMaxWidth()) {
+            SecondaryButton(S.QUIT.text, onQuit, UiTags.QUIT)
+            PrimaryButton(S.CONTINUE_ANYWAY.text, onContinue, UiTags.CONTINUE)
         }
     }
 }
@@ -46,8 +45,8 @@ fun OneDriveWarningScreen(folder: String, onContinue: () -> Unit, onQuit: () -> 
 fun StartupMessageScreen(title: String, message: String, onQuit: () -> Unit) {
     CenteredPanel(UiTags.STARTUP_MESSAGE) {
         Heading(title)
-        Text(message)
-        Button(onClick = onQuit, modifier = Modifier.testTag(UiTags.QUIT)) { Text(S.QUIT.text) }
+        Paragraph(message)
+        ButtonRow(Modifier.fillMaxWidth()) { PrimaryButton(S.QUIT.text, onQuit, UiTags.QUIT) }
     }
 }
 
@@ -58,22 +57,19 @@ fun KeyMissingScreen(failed: Boolean, onDelete: (String) -> Unit, onQuit: () -> 
     CenteredPanel(UiTags.KEY_MISSING) {
         Heading(S.KEY_MISSING_TITLE.text)
         Warning(S.KEY_MISSING_BODY.text, UiTags.KEY_MISSING_TEXT)
-        OutlinedTextField(
-            value = typed,
-            onValueChange = { typed = it },
-            label = { Text(S.TYPE_DELETE_TO_CONFIRM.text) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag(UiTags.DELETE_CONFIRMATION),
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FieldLabel(S.TYPE_DELETE_TO_CONFIRM.text)
+            AppTextField(typed, { typed = it }, UiTags.DELETE_CONFIRMATION)
+        }
         if (failed) ErrorLine(S.DELETE_FAILED.text)
-        Row {
-            OutlinedButton(onClick = onQuit, modifier = Modifier.testTag(UiTags.QUIT)) { Text(S.QUIT.text) }
-            Spacer(Modifier.width(12.dp))
-            Button(
-                onClick = { onDelete(typed) },
+        ButtonRow(Modifier.fillMaxWidth()) {
+            SecondaryButton(S.QUIT.text, onQuit, UiTags.QUIT)
+            PrimaryButton(
+                S.DELETE_AND_START_OVER.text,
+                { onDelete(typed) },
+                UiTags.DELETE_AND_START_OVER,
                 enabled = KeyMissingViewModel.isConfirmation(typed),
-                modifier = Modifier.testTag(UiTags.DELETE_AND_START_OVER),
-            ) { Text(S.DELETE_AND_START_OVER.text) }
+            )
         }
     }
 }
@@ -100,13 +96,10 @@ fun OutboxProblemScreen(
         }
         Warning(body.text, UiTags.OUTBOX_PROBLEM_TEXT)
         if (state.canCreate) {
-            OutlinedTextField(
-                value = state.deviceName,
-                onValueChange = onDeviceName,
-                label = { Text(S.DEVICE_NAME.text) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().testTag(UiTags.DEVICE_NAME),
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                FieldLabel(S.DEVICE_NAME.text)
+                AppTextField(state.deviceName, onDeviceName, UiTags.DEVICE_NAME, enabled = !state.busy)
+            }
             PasswordInput(password, S.PASSWORD.text, UiTags.PASSWORD, submit, enabled = !state.busy)
         }
         when (state.message) {
@@ -115,17 +108,10 @@ fun OutboxProblemScreen(
             LockMessage.Cancelled -> ErrorLine(S.UNLOCK_CANCELLED.text)
             else -> Unit
         }
-        Row {
-            OutlinedButton(onClick = onLockAgain, modifier = Modifier.testTag(UiTags.LOCK_AGAIN)) {
-                Text(S.LOCK_AGAIN.text)
-            }
+        ButtonRow(Modifier.fillMaxWidth()) {
+            SecondaryButton(S.LOCK_AGAIN.text, onLockAgain, UiTags.LOCK_AGAIN)
             if (state.canCreate) {
-                Spacer(Modifier.width(12.dp))
-                Button(
-                    onClick = submit,
-                    enabled = !state.busy,
-                    modifier = Modifier.testTag(UiTags.CREATE_EMPTY_OUTBOX),
-                ) { Text(S.CREATE_EMPTY_OUTBOX.text) }
+                PrimaryButton(S.CREATE_EMPTY_OUTBOX.text, submit, UiTags.CREATE_EMPTY_OUTBOX, enabled = !state.busy)
             }
         }
     }

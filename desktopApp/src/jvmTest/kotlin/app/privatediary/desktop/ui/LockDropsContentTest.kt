@@ -1,0 +1,146 @@
+package app.privatediary.desktop.ui
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import app.privatediary.desktop.randomPasswordText
+import app.privatediary.desktop.security.LockReason
+import app.privatediary.desktop.ui.main.MainViewModel
+import app.privatediary.desktop.ui.main.SaveStatus
+import app.privatediary.desktop.ui.main.Shortcut
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.cancel
+import org.junit.Rule
+
+/**
+ * SPEC 5.2, 5.5 (review phase-5c-ui #1): a lock drops every reference to the drafts (list, excerpts, tags, the open
+ * draft), after the lock's save step wrote what was typed; the unlock reads the open draft back from the outbox.
+ * Text the lock could not save stays in RAM, is saved at the next unlock, and stays in the editor if that fails too.
+ * The session cleans up on its own thread, as in the app.
+ */
+class LockDropsContentTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val app = ComposeApp(rule, TestDesktop(asyncCleanup = true))
+    private val pw = randomPasswordText()
+
+    @AfterTest
+    fun cleanUp() {
+        app.scope.cancel()
+        app.desktop.session.awaitCleanup(CLEANUP_WAIT_MS)
+        app.desktop.close()
+    }
+
+    private val main: MainViewModel get() = checkNotNull(app.controller.mainScreenModel)
+
+    private fun setUp() {
+        app.start()
+        app.waitFor(UiTags.SETUP_SCREEN)
+        rule.onNodeWithTag(UiTags.NEW_PASSWORD).performTextInput(pw)
+        rule.onNodeWithTag(UiTags.CONFIRM_PASSWORD).performTextInput(pw)
+        rule.onNodeWithTag(UiTags.CREATE).performClick()
+        app.waitFor(UiTags.MAIN_SCREEN)
+    }
+
+    /** A new draft with [title] and [body], typed and not saved yet (the autosave waits 2 s after the last key). */
+    private fun type(title: String, body: String) {
+        rule.onNodeWithTag(UiTags.NEW_DRAFT).performClick()
+        app.waitFor(UiTags.EDITOR)
+        rule.onNodeWithTag(UiTags.TITLE).performTextInput(title)
+        rule.onNodeWithTag(UiTags.BODY).performTextInput(body)
+    }
+
+    private fun lockAndWait() {
+        app.desktop.session.lock(LockReason.IDLE)
+        app.waitFor(UiTags.LOCK_SCREEN)
+        assertTrue(app.desktop.session.awaitCleanup(CLEANUP_WAIT_MS), "the lock's cleanup finished")
+    }
+
+    private fun unlock() {
+        rule.onNodeWithTag(UiTags.PASSWORD).performTextInput(pw)
+        rule.onNodeWithTag(UiTags.UNLOCK).performClick()
+        app.waitFor(UiTags.MAIN_SCREEN)
+    }
+
+    private fun storedTitles(): List<String> = app.desktop.session.withOutbox { it.list() }.map { it.title }
+
+    @Test
+    fun `after a lock the controller holds nothing of the drafts`() {
+        setUp()
+        type("Bí mật", "nội dung riêng")
+        app.waitUntil { main.state.value.drafts.any { it.title == "Bí mật" } } // autosaved, listed with its excerpt
+        val old = main
+        old.export.open(old.state.value.drafts)
+        lockAndWait()
+        assertNull(app.controller.mainScreenModel, "no main screen while locked")
+        assertFalse(app.controller.holdsUnsavedText, "the lock saved the text: nothing kept for the next unlock")
+        assertTrue(old.state.value.drafts.isEmpty(), "list (titles, excerpts, tags) dropped")
+        assertNull(old.editor.state.value, "open draft dropped")
+        assertTrue(old.export.state.value.ready.isEmpty(), "export dialog dropped")
+        assertTrue(old.attachments.thumbnails.value.isEmpty(), "thumbnails dropped")
+    }
+
+    @Test
+    fun `text typed just before the auto-lock is there after the unlock, read from the outbox`() {
+        setUp()
+        type("Gõ dở", "chưa kịp tự lưu")
+        lockAndWait()
+        assertNull(app.controller.mainScreenModel)
+        unlock()
+        app.waitUntil { main.editor.state.value?.title == "Gõ dở" }
+        assertEquals("chưa kịp tự lưu", main.editor.state.value?.body?.text)
+        assertEquals(SaveStatus.SAVED, main.editor.state.value?.saveStatus)
+        assertEquals(listOf("Gõ dở"), storedTitles(), "written by the lock's save step")
+    }
+
+    @Test
+    fun `text the lock could not save is kept, saved at the unlock, or kept in the editor with a notice`() {
+        setUp()
+        type("Đĩa đầy", "chữ không được mất")
+        app.desktop.files.failing = true
+        lockAndWait()
+        assertTrue(app.controller.holdsUnsavedText, "kept in RAM for the next unlock")
+
+        // Still failing at the unlock: the text is back in the editor, unsaved, with a notice that stays.
+        unlock()
+        app.waitFor(UiTags.RESTORE_FAILED)
+        assertEquals("Đĩa đầy", main.editor.state.value?.title)
+        assertEquals("chữ không được mất", main.editor.state.value?.body?.text)
+        assertEquals(SaveStatus.FAILED, main.editor.state.value?.saveStatus)
+        assertFalse(app.controller.holdsUnsavedText, "handed to the editor")
+        rule.onNodeWithTag(UiTags.RESTORE_FAILED).assertIsDisplayed()
+
+        // The disk works again: the next save writes it.
+        app.desktop.files.failing = false
+        rule.runOnIdle { main.onShortcut(Shortcut.SAVE) }
+        app.waitUntil { main.editor.state.value?.saveStatus == SaveStatus.SAVED }
+        assertEquals(listOf("Đĩa đầy"), storedTitles())
+    }
+
+    @Test
+    fun `text the lock could not save is saved at the next unlock when the disk works again`() {
+        setUp()
+        type("Lần sau", "lưu khi mở khoá")
+        app.desktop.files.failing = true
+        lockAndWait()
+        app.desktop.files.failing = false
+        unlock()
+        app.waitUntil { main.editor.state.value?.saveStatus == SaveStatus.SAVED }
+        assertEquals("lưu khi mở khoá", main.editor.state.value?.body?.text)
+        assertEquals(listOf("Lần sau"), storedTitles())
+        assertTrue(rule.onAllNodes(hasTestTag(UiTags.RESTORE_FAILED)).fetchSemanticsNodes().isEmpty())
+    }
+
+    private companion object {
+        const val CLEANUP_WAIT_MS = 10_000L
+    }
+}

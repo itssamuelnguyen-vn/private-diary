@@ -1,83 +1,163 @@
 package app.privatediary.desktop.ui.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import app.privatediary.desktop.ui.AppTextField
 import app.privatediary.desktop.ui.ErrorLine
+import app.privatediary.desktop.ui.FieldLabel
+import app.privatediary.desktop.ui.LinkButton
 import app.privatediary.desktop.ui.NewPasswordForm
 import app.privatediary.desktop.ui.PasswordInput
+import app.privatediary.desktop.ui.PrimaryButton
 import app.privatediary.desktop.ui.S
-import app.privatediary.desktop.ui.SecureAlertDialog
+import app.privatediary.desktop.ui.SecondaryButton
+import app.privatediary.desktop.ui.SecureDialog
 import app.privatediary.desktop.ui.UiTags
 import app.privatediary.desktop.ui.Warning
 import app.privatediary.desktop.ui.checkNewPassword
+import app.privatediary.desktop.ui.focusOutline
+import app.privatediary.desktop.ui.icons.AppIcons
+import app.privatediary.desktop.ui.theme.AppTheme
+import app.privatediary.desktop.ui.theme.ThemeMode
 import app.privatediary.desktop.ui.wipe
 
-
-/** Settings of the unlocked desktop app: device name, password, Windows account (SPEC 5.1, 6.5). */
+/**
+ * Settings of the unlocked desktop app (SPEC 5.1, 6.5; docs/design/desktop-ui.md sections 1, 7): device name,
+ * password, Windows account, light/dark. One dialog frame; the forms for a new password or for turning the Windows
+ * account on replace the main page, with "Quay lại" and their own main button.
+ */
 @Composable
 fun SettingsDialog(state: SettingsUiState, actions: SettingsActions) {
-    SecureAlertDialog(
-        onDismissRequest = { if (!state.busy) actions.onClose() },
-        modifier = Modifier.testTag(UiTags.SETTINGS_DIALOG),
-        title = { Text(S.SETTINGS.text) },
-        text = {
-            Column {
-                when (state.page) {
-                    SettingsPage.MAIN -> MainPage(state, actions)
-                    SettingsPage.CHANGE_PASSWORD -> ChangePasswordPage(state, actions)
-                    SettingsPage.ENABLE_WINDOWS_ACCOUNT -> EnableWindowsPage(state, actions)
-                }
-                MessageLine(state.message)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = actions.onClose, enabled = !state.busy, modifier = Modifier.testTag(UiTags.CLOSE)) {
-                Text(S.CLOSE.text)
-            }
-        },
-    )
+    when (state.page) {
+        SettingsPage.MAIN -> SettingsFrame(state, actions, footer = {
+            SecondaryButton(S.CLOSE.text, actions.onClose, UiTags.CLOSE, enabled = !state.busy)
+        }) { MainPage(state, actions) }
+        SettingsPage.CHANGE_PASSWORD -> ChangePasswordPage(state, actions)
+        SettingsPage.ENABLE_WINDOWS_ACCOUNT -> EnableWindowsPage(state, actions)
+    }
+}
+
+@Composable
+private fun SettingsFrame(
+    state: SettingsUiState,
+    actions: SettingsActions,
+    onConfirm: (() -> Unit)? = null,
+    confirmEnabled: Boolean = false,
+    footer: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+    content: @Composable () -> Unit,
+) {
+    SecureDialog(
+        tag = UiTags.SETTINGS_DIALOG,
+        icon = AppIcons.Settings,
+        title = S.SETTINGS.text,
+        onCancel = actions.onClose,
+        cancelEnabled = !state.busy,
+        onConfirm = onConfirm,
+        confirmEnabled = confirmEnabled,
+        footer = footer,
+    ) {
+        content()
+        MessageLine(state.message)
+    }
 }
 
 @Composable
 private fun MainPage(state: SettingsUiState, actions: SettingsActions) {
-    OutlinedTextField(
-        value = state.deviceName,
-        onValueChange = actions.onDeviceName,
-        label = { Text(S.DEVICE_NAME.text) },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth().testTag(UiTags.DEVICE_NAME),
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FieldLabel(S.DEVICE_NAME.text)
+        AppTextField(state.deviceName, actions.onDeviceName, UiTags.DEVICE_NAME, onSubmit = actions.onSaveDeviceName)
+        LinkButton(S.SAVE_DEVICE_NAME.text, actions.onSaveDeviceName, UiTags.SAVE_DEVICE_NAME, enabled = !state.busy)
+    }
+    ThemeChoice(state.theme, actions.onTheme)
+    SecondaryButton(
+        S.CHANGE_PASSWORD.text,
+        { actions.onPage(SettingsPage.CHANGE_PASSWORD) },
+        UiTags.CHANGE_PASSWORD,
+        icon = AppIcons.Lock,
     )
-    TextButton(onClick = actions.onSaveDeviceName, enabled = !state.busy) { Text(S.SAVE_DEVICE_NAME.text) }
-    OutlinedButton(
-        onClick = { actions.onPage(SettingsPage.CHANGE_PASSWORD) },
-        modifier = Modifier.testTag(UiTags.CHANGE_PASSWORD),
-    ) { Text(S.CHANGE_PASSWORD.text) }
     if (state.windowsAccountAvailable) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Switch(
                 checked = state.windowsAccountEnabled,
                 enabled = !state.busy,
                 onCheckedChange = { on ->
                     if (on) actions.onPage(SettingsPage.ENABLE_WINDOWS_ACCOUNT) else actions.onDisableWindowsAccount()
                 },
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = AppTheme.colors.accent,
+                    checkedThumbColor = AppTheme.colors.onAccent,
+                ),
                 modifier = Modifier.testTag(UiTags.REMEMBER_ON_WINDOWS),
             )
-            Text(S.REMEMBER_ON_WINDOWS.text)
+            Text(S.REMEMBER_ON_WINDOWS.text, style = AppTheme.type.body, color = AppTheme.colors.text)
         }
         Warning(S.REMEMBER_ON_WINDOWS_WARNING.text, UiTags.REMEMBER_WARNING)
     }
+}
+
+/** Follow Windows (default), light or dark (docs/design/desktop-ui.md section 1), as three buttons in a group. */
+@Composable
+private fun ThemeChoice(current: ThemeMode, onTheme: (ThemeMode) -> Unit) {
+    val c = AppTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FieldLabel(S.THEME.text)
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(c.side).padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            for (mode in ThemeMode.entries) {
+                val selected = current == mode
+                val interaction = remember { MutableInteractionSource() }
+                val shape = RoundedCornerShape(8.dp)
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .focusOutline(interaction, shape)
+                        .clip(shape)
+                        .background(if (selected) c.surface else Color.Transparent)
+                        .selectable(
+                            selected = selected,
+                            interactionSource = interaction,
+                            indication = null,
+                            role = Role.RadioButton,
+                            onClick = { onTheme(mode) },
+                        )
+                        .padding(vertical = 7.dp)
+                        .testTag(UiTags.theme(mode.key)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(themeLabel(mode), style = AppTheme.type.label, color = if (selected) c.text else c.muted)
+                }
+            }
+        }
+    }
+}
+
+private fun themeLabel(mode: ThemeMode): String = when (mode) {
+    ThemeMode.SYSTEM -> S.THEME_SYSTEM.text
+    ThemeMode.LIGHT -> S.THEME_LIGHT.text
+    ThemeMode.DARK -> S.THEME_DARK.text
 }
 
 @Composable
@@ -87,49 +167,52 @@ private fun ChangePasswordPage(state: SettingsUiState, actions: SettingsActions)
     val confirm = rememberTextFieldState()
     val words = listOf(state.deviceName)
     val acceptable = checkNewPassword(new.text, confirm.text, words).acceptable
+    val canSubmit = acceptable && old.text.isNotEmpty() && !state.busy
     val submit = {
-        if (acceptable && old.text.isNotEmpty() && !state.busy) {
+        if (canSubmit) {
             actions.onChangePassword(old.text, new.text)
             old.wipe()
             new.wipe()
             confirm.wipe()
         }
     }
-    PasswordInput(old, S.OLD_PASSWORD.text, UiTags.OLD_PASSWORD, submit, enabled = !state.busy)
-    NewPasswordForm(new, confirm, words, submit, enabled = !state.busy)
-    Row {
-        TextButton(onClick = { actions.onPage(SettingsPage.MAIN) }) { Text(S.BACK.text) }
-        Button(
-            onClick = submit,
-            enabled = acceptable && old.text.isNotEmpty() && !state.busy,
-            modifier = Modifier.testTag(UiTags.CHANGE_PASSWORD_CONFIRM),
-        ) { Text(S.CHANGE_PASSWORD.text) }
+    SettingsFrame(state, actions, onConfirm = submit, confirmEnabled = canSubmit, footer = {
+        SecondaryButton(S.BACK.text, { actions.onPage(SettingsPage.MAIN) }, UiTags.BACK, enabled = !state.busy)
+        PrimaryButton(S.CHANGE_PASSWORD.text, submit, UiTags.CHANGE_PASSWORD_CONFIRM, enabled = canSubmit)
+    }) {
+        PasswordInput(old, S.OLD_PASSWORD.text, UiTags.OLD_PASSWORD, submit, enabled = !state.busy)
+        NewPasswordForm(new, confirm, words, submit, enabled = !state.busy)
     }
 }
 
 @Composable
 private fun EnableWindowsPage(state: SettingsUiState, actions: SettingsActions) {
     val password = rememberTextFieldState()
+    val canSubmit = password.text.isNotEmpty() && !state.busy
     val submit = {
-        if (password.text.isNotEmpty() && !state.busy) {
+        if (canSubmit) {
             actions.onEnableWindowsAccount(password.text)
             password.wipe()
         }
     }
-    Warning(S.REMEMBER_ON_WINDOWS_WARNING.text, UiTags.REMEMBER_WARNING)
-    PasswordInput(password, S.CURRENT_PASSWORD.text, UiTags.PASSWORD, submit, enabled = !state.busy)
-    Row {
-        TextButton(onClick = { actions.onPage(SettingsPage.MAIN) }) { Text(S.BACK.text) }
-        Button(onClick = submit, enabled = !state.busy, modifier = Modifier.testTag(UiTags.ENABLE_WINDOWS_ACCOUNT)) {
-            Text(S.ENABLE.text)
-        }
+    SettingsFrame(state, actions, onConfirm = submit, confirmEnabled = canSubmit, footer = {
+        SecondaryButton(S.BACK.text, { actions.onPage(SettingsPage.MAIN) }, UiTags.BACK, enabled = !state.busy)
+        PrimaryButton(S.ENABLE.text, submit, UiTags.ENABLE_WINDOWS_ACCOUNT, enabled = canSubmit)
+    }) {
+        Warning(S.REMEMBER_ON_WINDOWS_WARNING.text, UiTags.REMEMBER_WARNING)
+        PasswordInput(password, S.CURRENT_PASSWORD.text, UiTags.PASSWORD, submit, enabled = !state.busy)
     }
 }
 
 @Composable
 private fun MessageLine(message: SettingsMessage?) {
     when (message) {
-        SettingsMessage.Saved -> Text(S.SAVED.text, Modifier.testTag(UiTags.SETTINGS_SAVED))
+        SettingsMessage.Saved -> Text(
+            S.SAVED.text,
+            style = AppTheme.type.small,
+            color = AppTheme.colors.goodInk,
+            modifier = Modifier.testTag(UiTags.SETTINGS_SAVED),
+        )
         SettingsMessage.WrongPassword -> ErrorLine(S.WRONG_PASSWORD.text)
         SettingsMessage.LockedOut -> ErrorLine(S.LOCKED_OUT_SHORT.text)
         SettingsMessage.WeakPassword -> ErrorLine(S.PASSWORD_NOT_ACCEPTED.text)
