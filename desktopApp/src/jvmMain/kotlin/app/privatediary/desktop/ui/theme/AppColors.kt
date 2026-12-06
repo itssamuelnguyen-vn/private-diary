@@ -48,6 +48,8 @@ data class AppColors(
     /** Behind dialogs. */
     val scrim: Color,
     val danger: Color,
+    /** Text on a `danger` button: the confirm button of a dialog that cannot be undone. */
+    val onDanger: Color,
     /** Background of warning boxes and of the "damaged" label. */
     val dangerSoft: Color,
     /** "BẢN PHÁT TRIỂN" strip, development runs only. */
@@ -92,6 +94,7 @@ data class AppColors(
             noteInk = Color(0xFF3D3366),
             scrim = Color(0x61221E2B), // rgba(34,30,43,.38)
             danger = RED,
+            onDanger = Color(0xFFFFFFFF),
             dangerSoft = Color(0xFFF9EEED),
             devBanner = RED,
             onDevBanner = Color(0xFFFFFFFF),
@@ -129,6 +132,7 @@ data class AppColors(
             noteInk = Color(0xFFE4DCF5),
             scrim = Color(0x9E08060E), // rgba(8,6,14,.62)
             danger = Color(0xFFF2B8B5),
+            onDanger = Color(0xFF17141F),
             dangerSoft = Color(0xFF413443),
             devBanner = RED,
             onDevBanner = Color(0xFFFFFFFF),

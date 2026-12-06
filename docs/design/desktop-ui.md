@@ -39,11 +39,12 @@ File này là nguồn sự thật cho giao diện desktop. Mọi giá trị dư�
 | `good` / `goodInk` / `track` | `#2E8B57` / `#1E6A39` / `#E6DFD3` | `#7FCF98` / `#93D9A9` / `#352E45` | Thanh độ mạnh mật khẩu |
 | `noteBg` / `noteInk` | `#F3EFFA` / `#3D3366` | `#2B2540` / `#E4DCF5` | Khung lưu ý trong hộp thoại |
 | `scrim` | `rgba(34,30,43,.38)` | `rgba(8,6,14,.62)` | Lớp phủ sau hộp thoại |
-| `danger` | `#B3261E` | `#F2B8B5` | Thông báo lỗi (sai mật khẩu, đếm ngược khoá) |
+| `danger` | `#B3261E` | `#F2B8B5` | Thông báo lỗi (sai mật khẩu, đếm ngược khoá); nền nút xác nhận của hộp thoại không hoàn tác được (mục 7) |
+| `onDanger` | `#FFFFFF` | `#17141F` | Chữ trên nút `danger`; đạt 6,54:1 (sáng) và 10,64:1 (tối) |
 | `dangerSoft` | `#F9EEED` | `#413443` | Nền khung cảnh báo (không có recovery key), nhãn "Bị hỏng"; chữ `danger` trên nền này đạt 5,8:1 (sáng) và 6,8:1 (tối) |
 | `devBanner` | `#B3261E` nền, chữ trắng | giống bên sáng | Dải "BẢN PHÁT TRIỂN" — CHỈ có ở bản phát triển |
 
-Mọi cặp chữ/nền chính (`text`, `muted`, `accentInk`, `goldInk`, `chipDraftInk`, `chipReadyInk`, `noteInk`, `onAccent`, `danger` trên nền của chúng) phải đạt tương phản ≥ 4,5:1; có test kiểm.
+Mọi cặp chữ/nền chính (`text`, `muted`, `accentInk`, `goldInk`, `chipDraftInk`, `chipReadyInk`, `noteInk`, `onAccent`, `onDanger`, `danger` trên nền của chúng) phải đạt tương phản ≥ 4,5:1; có test kiểm.
 
 Bóng đổ: thanh định dạng nổi `0 1px 2px` + `0 10px 30px` (sáng: màu `#221E2B` 6% và 10%; tối: đen 40% và 35%). Hộp thoại `0 24px 60px` (sáng 22%, tối 55%). Không dùng gradient.
 
@@ -82,7 +83,7 @@ Ba cột ngang: thanh điều hướng 232 px · danh sách 320 px · vùng vi�
 2. Nút chính toàn chiều ngang "+ Bài mới", bên phải ghi mờ "Ctrl N".
 3. Nhãn nhóm "HỘP THƯ ĐI"; mục "Tất cả bản nháp" (số lượng bên phải), "Sẵn sàng gửi" (số lượng). Hai mục là hai bộ lọc của danh sách (mọi bài / chỉ bài Sẵn sàng); tiêu đề danh sách đổi theo bộ lọc. Mục đang chọn nền `selected`.
 4. Khoảng trống co giãn.
-5. Nút viền "Xuất gói sang điện thoại" có biểu tượng điện thoại và huy hiệu số bài sẵn sàng (nền `goldSoft`, chữ `goldInk`). Mờ đi khi số = 0. Ngay dưới: nút viền "Đánh dấu đã gửi", chỉ hiện khi phiên đang có biên nhận của lần xuất gói (SPEC 5.4).
+5. Nút viền "Xuất gói" có biểu tượng điện thoại và huy hiệu số bài sẵn sàng (nền `goldSoft`, chữ `goldInk`); tên đầy đủ "Xuất gói sang điện thoại (N)" ở chú thích khi rê chuột và cho trình đọc màn hình (nhãn dài không vừa cột 232 px). Mờ đi khi số = 0. Ngay dưới: nút viền "Đánh dấu đã gửi", chỉ hiện khi phiên đang có biên nhận của lần xuất gói (SPEC 5.4).
 6. Đường kẻ; "Cài đặt"; "Khoá" (ghi mờ "Ctrl L").
 
 **Danh sách** (viền phải `border`, đệm 24/14 px):
@@ -92,7 +93,7 @@ Ba cột ngang: thanh điều hướng 232 px · danh sách 320 px · vùng vi�
 - Thẻ đang mở: nền `selected`. Rê chuột: nền `selected` nhạt hơn (gợi ý: độ mờ 60%).
 
 **Thanh trên của vùng viết** (cao ~64 px, viền dưới `border`, đệm ngang 28):
-- Nút ngày có biểu tượng lịch: "Thứ Bảy, 5 tháng 12, 2026" → mở hộp chọn ngày (SecureDatePickerDialog).
+- Nút ngày có biểu tượng lịch: "Thứ Bảy, 5 tháng 12, 2026" → mở hộp chọn ngày (SecureDatePickerDialog). Nút ngày và nhóm "Nháp | Sẵn sàng gửi" chiếm hết phần trống bên trái; khi chỗ đó không đủ cho ngày dài thì nút hiện dạng ngắn "T7, 5/12", chỉ cắt "…" khi cả dạng ngắn cũng không vừa.
 - Nhóm nút chia đoạn "Nháp | Sẵn sàng gửi" (nền `side`, nút đang chọn nền `surface` có bóng nhẹ). Thay cho nút bấm chuyển trạng thái hiện tại; Ctrl+Enter vẫn chuyển qua lại.
 - Bên phải: "✓ Đã lưu · 248 từ" (`muted`, 12 px), nút sao yêu thích (màu `gold` khi bật), nút xem trước (con mắt), nút "…" mở menu chứa "Huỷ bản nháp" (thay cho liên kết chữ hiện tại; vẫn hỏi xác nhận).
 
@@ -135,7 +136,7 @@ Ba cột ngang: thanh điều hướng 232 px · danh sách 320 px · vùng vi�
   5. Chân hộp thoại căn phải: "Huỷ" (nút viền) · "Chọn nơi lưu…" (nút chính, biểu tượng tải xuống). Nút chính vô hiệu cho tới khi mật khẩu đạt yêu cầu và khớp.
 - Mọi hộp thoại khác (Cài đặt, Đánh dấu đã gửi, xác nhận huỷ bản nháp, kết quả xuất gói, lỗi) dùng đúng khung này. Esc = Huỷ.
 - Enter (và Enter của bàn phím số) = nút chính khi được phép, nhưng chỉ chạy khi **nhả** phím, và chỉ cho lần nhấn bắt đầu bên trong chính hộp thoại đó: phím lặp khi giữ và phím đang giữ từ màn hình trước khi hộp thoại hiện không bao giờ xác nhận. Nút đang có tiêu điểm giữ phím Enter cho nó (Tab tới "Huỷ" rồi Enter là huỷ).
-- Hộp thoại có hành động không hoàn tác được ("Huỷ bản nháp"; "Đánh dấu đã gửi" khi bật xoá file gói): Enter **không** xác nhận, tiêu điểm mặc định ở nút "Huỷ". Chỉ bấm chuột (hoặc Tab tới nút xác nhận rồi Enter/Space) mới xác nhận.
+- Hộp thoại có hành động không hoàn tác được ("Huỷ bản nháp"; "Đánh dấu đã gửi" khi bật xoá file gói): Enter **không** xác nhận, tiêu điểm mặc định ở nút "Huỷ". Chỉ bấm chuột (hoặc Tab tới nút xác nhận rồi Enter/Space) mới xác nhận. Nút xác nhận của các hộp này tô nền `danger`, chữ `onDanger` (thay cho `accent`/`onAccent`), ở cả hai chủ đề; "Đánh dấu đã gửi" đổi màu nút theo ô xoá file gói.
 
 ## 8. Cửa sổ hệ thống và thông báo lỗi
 

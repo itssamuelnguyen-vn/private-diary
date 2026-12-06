@@ -55,7 +55,10 @@ private val BUTTON_PADDING = PaddingValues(horizontal = 18.dp)
 /** Opacity of a disabled control. */
 const val DISABLED_ALPHA: Float = 0.45f
 
-/** Filled accent button: the main action of a screen or dialog. */
+/**
+ * Filled accent button: the main action of a screen or dialog. A [danger] one (`danger` / `onDanger`) confirms what
+ * cannot be undone (docs/design/desktop-ui.md section 7).
+ */
 @Composable
 fun PrimaryButton(
     text: String,
@@ -64,17 +67,20 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     icon: ImageVector? = null,
+    danger: Boolean = false,
 ) {
     val c = AppTheme.colors
+    val container = if (danger) c.danger else c.accent
+    val content = if (danger) c.onDanger else c.onAccent
     Button(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(CONTROL_RADIUS),
         colors = ButtonDefaults.buttonColors(
-            containerColor = c.accent,
-            contentColor = c.onAccent,
-            disabledContainerColor = c.accent.copy(alpha = DISABLED_ALPHA),
-            disabledContentColor = c.onAccent,
+            containerColor = container,
+            contentColor = content,
+            disabledContainerColor = container.copy(alpha = DISABLED_ALPHA),
+            disabledContentColor = content,
         ),
         contentPadding = BUTTON_PADDING,
         modifier = modifier.height(BUTTON_HEIGHT).testTag(tag),

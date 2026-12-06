@@ -90,7 +90,7 @@ private fun AppColors.toMaterial(): ColorScheme {
         inverseSurface = text,
         inverseOnSurface = bg,
         error = danger,
-        onError = if (isDark) bg else onAccent,
+        onError = onDanger,
         errorContainer = dangerSoft,
         onErrorContainer = danger,
         outline = border,

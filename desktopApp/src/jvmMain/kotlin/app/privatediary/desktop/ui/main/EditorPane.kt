@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,16 +43,32 @@ fun EditorPane(
     focusMode: Boolean,
     actions: EditorActions,
 ) {
+    // Each opened draft (and each new one) starts fresh: scrolled to the top, nothing kept from the one before.
+    key(state.opening) { EditorPaneContent(state, thumbnails, focusMode, actions) }
+}
+
+@Composable
+private fun EditorPaneContent(
+    state: EditorState,
+    thumbnails: Map<String, ImageBitmap>,
+    focusMode: Boolean,
+    actions: EditorActions,
+) {
+    val titleFocus = remember { FocusRequester() }
     val bodyFocus = remember { FocusRequester() }
     // Focus mode (F11) is for writing: the text keeps or gets the keyboard focus.
     LaunchedEffect(focusMode, state.preview) {
         if (focusMode && !state.preview) bodyFocus.requestFocus()
     }
+    // A new draft (Ctrl+N, "Bài mới"): what the user types next is its title.
+    LaunchedEffect(Unit) {
+        if (state.itemId == null) titleFocus.requestFocus()
+    }
     Column(Modifier.fillMaxSize().testTag(UiTags.EDITOR)) {
         if (!focusMode) EditorTopBar(state, actions)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag(UiTags.EDITOR_SCROLL),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Column(
@@ -62,7 +79,7 @@ fun EditorPane(
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
                     if (!focusMode) MoodPicker(state.mood, { actions.onChange(EditorChange.Mood(it)) })
-                    TitleField(state.title) { actions.onChange(EditorChange.Title(it)) }
+                    TitleField(state.title, titleFocus) { actions.onChange(EditorChange.Title(it)) }
                     if (state.preview) {
                         MarkdownPreview(state.body.text, Modifier.fillMaxWidth())
                     } else {
@@ -90,7 +107,7 @@ fun EditorPane(
 }
 
 @Composable
-private fun TitleField(title: String, onTitle: (String) -> Unit) {
+private fun TitleField(title: String, focus: FocusRequester, onTitle: (String) -> Unit) {
     val c = AppTheme.colors
     BasicTextField(
         value = title,
@@ -98,7 +115,7 @@ private fun TitleField(title: String, onTitle: (String) -> Unit) {
         singleLine = true,
         textStyle = AppTheme.type.entryTitle.copy(color = c.text),
         cursorBrush = SolidColor(c.accent),
-        modifier = Modifier.fillMaxWidth().testTag(UiTags.TITLE),
+        modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag(UiTags.TITLE),
         decorationBox = { inner ->
             Box {
                 if (title.isEmpty()) Text(S.TITLE.text, style = AppTheme.type.entryTitle, color = c.muted)

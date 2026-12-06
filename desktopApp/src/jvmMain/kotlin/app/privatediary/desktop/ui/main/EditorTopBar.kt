@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,10 +33,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -71,10 +74,17 @@ fun EditorTopBar(state: EditorState, actions: EditorActions) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        DateButton(state.entryDate, Modifier.weight(1f, fill = false)) { picking = true }
-        StateSegments(state.draftState, actions.onSetReady)
-        Spacer(Modifier.weight(1f))
-        SaveInfo(state, Modifier.weight(1f, fill = false))
+        // The date and the Draft | Ready buttons take all the room the right side leaves; the date label shortens
+        // only when the long one does not fit there.
+        Row(
+            Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            DateButton(state.entryDate, Modifier.weight(1f, fill = false)) { picking = true }
+            StateSegments(state.draftState, actions.onSetReady)
+        }
+        SaveInfo(state, Modifier)
         AppIconButton(
             icon = if (state.favorite) AppIcons.StarFilled else AppIcons.Star,
             description = S.FAVORITE.text,
@@ -96,27 +106,43 @@ fun EditorTopBar(state: EditorState, actions: EditorActions) {
     if (picking) DatePickerFor(state.entryDate, { actions.onChange(EditorChange.Date(it)) }) { picking = false }
 }
 
+/**
+ * The date button: "Chủ Nhật, 6 tháng 12, 2026" when it fits in the room it is given, else "CN, 6/12"; only when even
+ * that does not fit is it cut with "…".
+ */
 @Composable
 private fun DateButton(date: LocalDate, modifier: Modifier, onClick: () -> Unit) {
+    val style = AppTheme.type.label
+    val measurer = rememberTextMeasurer()
+    val long = DateLabels.long(date)
+    BoxWithConstraints(modifier) {
+        val longWidth = with(LocalDensity.current) { measurer.measure(long, style, maxLines = 1).size.width.toDp() }
+        val label = if (longWidth + DATE_BUTTON_CHROME <= maxWidth) long else DateLabels.short(date)
+        DateButtonContent(label, onClick)
+    }
+}
+
+@Composable
+private fun DateButtonContent(label: String, onClick: () -> Unit) {
     val c = AppTheme.colors
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val shape = RoundedCornerShape(10.dp)
     Row(
-        modifier
+        Modifier
             .focusOutline(interaction, shape)
             .clip(shape)
             .background(if (hovered) c.selected else Color.Transparent)
             .hoverable(interaction)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .padding(horizontal = DATE_PADDING, vertical = 8.dp)
             .testTag(UiTags.DATE),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(AppIcons.Calendar, contentDescription = null, tint = c.muted, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
+        Icon(AppIcons.Calendar, contentDescription = null, tint = c.muted, modifier = Modifier.size(DATE_ICON))
+        Spacer(Modifier.width(DATE_GAP))
         Text(
-            DateLabels.long(date),
+            label,
             style = AppTheme.type.label,
             color = c.text,
             maxLines = 1,
@@ -240,3 +266,9 @@ private fun DatePickerFor(current: LocalDate, onPick: (LocalDate) -> Unit, onClo
 }
 
 private val BAR_HEIGHT = 64.dp
+private val DATE_ICON = 18.dp
+private val DATE_GAP = 8.dp
+private val DATE_PADDING = 10.dp
+
+/** Everything of the date button around its label: padding on both sides, the calendar icon and the gap after it. */
+private val DATE_BUTTON_CHROME = DATE_PADDING * 2 + DATE_ICON + DATE_GAP

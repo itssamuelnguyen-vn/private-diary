@@ -1,11 +1,14 @@
 package app.privatediary.desktop.security.windows
 
+import androidx.compose.ui.awt.ComposeWindow
 import com.sun.jna.Native
 import com.sun.jna.platform.win32.User32
+import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinDef.HWND
 import com.sun.jna.platform.win32.WinDef.LPARAM
 import com.sun.jna.platform.win32.WinDef.WPARAM
 import com.sun.jna.platform.win32.WinUser
+import java.awt.Rectangle
 import java.awt.Window
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.swing.JFrame
@@ -15,8 +18,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 
 /**
  * The Windows 11 file dialogs (docs/design/desktop-ui.md section 8, SPEC 5.5) against the real COM objects: the
@@ -73,41 +78,73 @@ class WindowsFileDialogTest {
 
     @Test
     fun `an open dialog is modal to the app window and Esc-like closing cancels it`() =
-        showThenClose { owner -> WindowsFileDialog.pickFiles(owner, "pd-test", "Ảnh", "*.png") }
+        showThenClose(::plainFrame) { owner -> WindowsFileDialog.pickFiles(owner, "pd-test", "Ảnh", "*.png") }
 
     @Test
     fun `a save dialog is modal to the app window and Esc-like closing cancels it`() =
-        showThenClose { owner -> WindowsFileDialog.chooseSaveTarget(owner, "pd-test", "a.pdpkg", "Gói", "pdpkg") }
+        showThenClose(::plainFrame) { owner ->
+            WindowsFileDialog.chooseSaveTarget(owner, "pd-test", "a.pdpkg", "Gói", "pdpkg")
+        }
+
+    @Test
+    fun `a dialog owned by the app's Compose window is modal to it and opens over it`() =
+        showThenClose(::composeWindow) { owner -> WindowsFileDialog.pickFiles(owner, "pd-test", "Ảnh", "*.png") }
+
+    private fun plainFrame(): Window = JFrame("pd-file-dialog-test").apply {
+        setBounds(OWNER_X, OWNER_Y, OWNER_WIDTH, OWNER_HEIGHT)
+        isVisible = true
+    }
+
+    /** The app's kind of window (Main.kt), away from the screen's top-left corner. */
+    private fun composeWindow(): Window = ComposeWindow().apply {
+        setBounds(OWNER_X, OWNER_Y, OWNER_WIDTH, OWNER_HEIGHT)
+        isVisible = true
+    }
 
     /**
      * Shows a dialog owned by a real AWT window with the app's global capture listener installed, waits for it on
-     * the COM thread, checks the owner is disabled while it is open, closes it (WM_CLOSE, as Esc does), and checks:
-     * cancelled, owner enabled again, the listener saw no other window, no uncaught error.
+     * the COM thread, checks the owner is disabled while it is open and the dialog opens over it, closes it (WM_CLOSE,
+     * as Esc does), and checks: cancelled, owner enabled again, the listener saw no other window, no uncaught error.
+     * Every wait is bounded: if the dialog does not close, the test closes it itself and fails instead of hanging.
      */
-    private fun showThenClose(show: suspend (HWND?) -> WindowsFileDialog.Outcome) = runBlocking {
+    private fun showThenClose(window: () -> Window, show: suspend (HWND?) -> WindowsFileDialog.Outcome) = runBlocking {
         val seen = CopyOnWriteArrayList<Window>()
         val uncaught = CopyOnWriteArrayList<Throwable>()
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { _, e -> uncaught += e }
         val listener = onEdt { WindowsDisplayAffinity.installForAllWindows { w, _ -> seen += w } }
-        val frame = onEdt { JFrame("pd-file-dialog-test").apply { setSize(300, 200) ; isVisible = true } }
+        val frame = onEdt { window() }
+        var dialog: HWND? = null
         try {
-            val owner = checkNotNull(onEdt { WindowsDisplayAffinity.hwndOf(frame) })
-            val result = async(kotlinx.coroutines.Dispatchers.IO) { show(owner) }
-            var dialog: HWND? = null
+            val owner = checkNotNull(onEdt { WindowsDisplayAffinity.hwndOf(frame) }) { "no handle for the owner" }
+            assertEquals(owner, User32.INSTANCE.GetAncestor(owner, WinUser.GA_ROOT), "the owner is a top-level window")
+            val result = async(Dispatchers.IO) { show(owner) }
             assertTrue(eventually(timeoutMs = 15_000) { findDialog().also { dialog = it } != null }, "no dialog")
-            assertFalse(User32.INSTANCE.IsWindowEnabled(owner), "the app window must be disabled while it is open")
+            assertTrue(eventually { !User32.INSTANCE.IsWindowEnabled(owner) }, "the app window must be disabled")
+            // Windows places the dialog at the owner's top-left corner, under its title bar (measured 2026-12-06).
+            val ownerRect = rectOf(owner)
+            val dialogRect = rectOf(checkNotNull(dialog))
+            assertTrue(ownerRect.contains(dialogRect.location), "dialog $dialogRect is not over its owner $ownerRect")
             User32.INSTANCE.PostMessage(dialog, WinUser.WM_CLOSE, WPARAM(0), LPARAM(0))
-            assertEquals(WindowsFileDialog.Outcome.Cancelled, result.await())
+            assertEquals(WindowsFileDialog.Outcome.Cancelled, withTimeout(CLOSE_TIMEOUT_MS) { result.await() })
+            dialog = null
             assertTrue(eventually { User32.INSTANCE.IsWindowEnabled(owner) })
             onEdt { }
             assertTrue(seen.all { it === frame }, "the listener saw another window: ${seen.map { it.javaClass.name }}")
             assertTrue(uncaught.isEmpty(), "uncaught: ${uncaught.map { it.javaClass.name }}")
         } finally {
+            // A dialog still open would block the COM thread for every later test: close it whatever happened.
+            dialog?.let { User32.INSTANCE.PostMessage(it, WinUser.WM_CLOSE, WPARAM(0), LPARAM(0)) }
             onEdt { frame.dispose() }
             listener.close()
             Thread.setDefaultUncaughtExceptionHandler(previous)
         }
+    }
+
+    private fun rectOf(hwnd: HWND): Rectangle {
+        val rect = WinDef.RECT()
+        check(User32.INSTANCE.GetWindowRect(hwnd, rect)) { "GetWindowRect failed" }
+        return rect.toRectangle()
     }
 
     /** The visible dialog window (class #32770) of the COM thread, if any. */
@@ -130,5 +167,10 @@ class WindowsFileDialogTest {
 
     private companion object {
         const val GC_ROUNDS = 3
+        const val CLOSE_TIMEOUT_MS = 15_000L
+        const val OWNER_X = 300
+        const val OWNER_Y = 200
+        const val OWNER_WIDTH = 1000
+        const val OWNER_HEIGHT = 700
     }
 }
