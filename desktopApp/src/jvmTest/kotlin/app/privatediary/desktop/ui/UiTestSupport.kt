@@ -45,12 +45,15 @@ internal class FakeSensitiveClipboard : SensitiveClipboard {
 }
 
 /**
- * The real file steps, except: writes into the outbox folder fail with `IOException` while [failing]; writes of
- * `index.bin` throw what [indexWriteError] makes, if set.
+ * The real file steps, except: writes into the outbox folder fail with `IOException` while [failing]; deletes there
+ * fail with `IOException` while [failingDeletes]; writes of `index.bin` throw what [indexWriteError] makes, if set.
  */
 internal class FlakyOutboxFiles : FileOps {
     @Volatile
     var failing = false
+
+    @Volatile
+    var failingDeletes = false
 
     @Volatile
     var indexWriteError: (() -> Throwable)? = null
@@ -65,7 +68,10 @@ internal class FlakyOutboxFiles : FileOps {
 
     override fun moveReplacing(from: Path, to: Path) = FileOps.SYSTEM.moveReplacing(from, to)
 
-    override fun delete(file: Path) = FileOps.SYSTEM.delete(file)
+    override fun delete(file: Path) {
+        if (failingDeletes && inOutbox(file)) throw IOException("test: file in use")
+        FileOps.SYSTEM.delete(file)
+    }
 
     override fun syncDirectory(dir: Path) = FileOps.SYSTEM.syncDirectory(dir)
 }

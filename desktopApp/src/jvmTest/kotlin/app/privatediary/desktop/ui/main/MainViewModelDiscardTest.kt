@@ -14,8 +14,9 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 
 /**
- * SPEC 5.3 "Huỷ và khoá app" (review fix-discard-during-lock #1): a draft whose confirmed discard is not done in the
- * outbox yet is never listed and never opened again. The IO queue is run by hand so the discard can be kept waiting.
+ * SPEC 5.3 "Huỷ và khoá app" (review fix-discard-during-lock #1, #3): a draft whose confirmed discard is not done in
+ * the outbox yet is never listed and never opened again; a discard is done once the draft's key left `index.bin`,
+ * even when its files could not be deleted. The IO queue is run by hand so the discard can be kept waiting.
  */
 class MainViewModelDiscardTest {
     private val desktop = TestDesktop()
@@ -97,5 +98,19 @@ class MainViewModelDiscardTest {
         io.settle()
         m.assertNothingOpen()
         assertEquals(emptyList(), storedIds())
+    }
+
+    @Test
+    fun `a discard whose files cannot be deleted is done, with no notice`() {
+        val gone = newDraft("Huỷ")
+        val kept = newDraft("Giữ")
+        val m = main()
+        io.settle()
+        desktop.files.failingDeletes = true
+        m.confirmDiscardOf(gone)
+        io.settle()
+        assertFalse(m.discards.failed.value, "no \"could not discard\" notice")
+        assertEquals(listOf(kept), storedIds())
+        assertEquals(listOf(kept), m.listedIds())
     }
 }

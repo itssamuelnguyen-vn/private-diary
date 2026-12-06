@@ -6,6 +6,8 @@ import app.privatediary.shared.crypto.wipe
 import app.privatediary.shared.model.OutboxItem
 import app.privatediary.shared.transfer.PackageException
 import app.privatediary.shared.transfer.PackageWriter
+import java.io.IOException
+import java.io.UncheckedIOException
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -34,6 +36,9 @@ class OutboxStore private constructor(
     private val disk = OutboxDisk(directory, options)
     private val writer = PackageWriter(options.sodium)
     private var closed = false
+
+    /** Drafts already discarded (their key is gone) whose files a delete failed to remove: ids only. */
+    private val leftovers = LinkedHashSet<String>()
 
     /** The device identity (public part only). */
     val identity: DeviceIdentity
@@ -150,14 +155,17 @@ class OutboxStore private constructor(
 
     /**
      * Destroys a draft (SPEC 5.3): its key leaves `index.bin` (atomic rewrite) and is wiped, then its files are
-     * deleted. Copies of the files that survive anywhere (SSD remnants) can no longer be decrypted.
+     * deleted. Copies of the files that survive anywhere (SSD remnants) can no longer be decrypted. Once the index is
+     * written the draft is destroyed: files a delete fails to remove are not an error, they are deleted again at the
+     * next discard, at [close], or at the next open. Throws (the draft kept) only when the index cannot be written.
      */
     @Synchronized
     fun discard(itemId: String) {
         val item = item(itemId)
         writeIndex(index.withItems(index.items.filter { it.itemId != itemId }))
         item.key.wipe()
-        disk.deleteDraftFiles(itemId)
+        leftovers += itemId
+        deleteLeftovers()
     }
 
     /** Throws [OutboxException.InvalidDeviceName]. */
@@ -168,13 +176,17 @@ class OutboxStore private constructor(
         writeIndex(index.withName(normalized))
     }
 
-    /** Wipes the draft keys and the device secret key (not the borrowed DEK). Idempotent. */
+    /** Deletes the files leftover drafts still have, if possible; wipes the keys (not the borrowed DEK). Idempotent. */
     @Synchronized
     override fun close() {
         if (closed) return
         closed = true
-        index.items.forEach { it.key.wipe() }
-        index.secretKey.wipe()
+        try {
+            deleteLeftovers()
+        } finally {
+            index.items.forEach { it.key.wipe() }
+            index.secretKey.wipe()
+        }
     }
 
     override fun toString(): String = "OutboxStore(***)"
@@ -217,6 +229,20 @@ class OutboxStore private constructor(
         val item = item(itemId)
         if (item.state == state) return
         writeIndex(index.withItems(index.items.map { if (it.itemId == itemId) it.withState(state) else it }))
+    }
+
+    /** Deletes the files of every discarded draft that still has some; what fails stays for a later try. */
+    private fun deleteLeftovers() {
+        for (itemId in leftovers.toList()) {
+            try {
+                disk.deleteDraftFiles(itemId)
+                leftovers -= itemId
+            } catch (ignored: IOException) {
+                // Kept in leftovers, tried again later; the files hold no key and are unreadable (SPEC 5.3).
+            } catch (ignored: UncheckedIOException) {
+                // Listing the folder failed: same as above.
+            }
+        }
     }
 
     private fun writeIndex(newIndex: OutboxIndex) {
