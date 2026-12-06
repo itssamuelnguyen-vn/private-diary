@@ -1,7 +1,9 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import java.security.MessageDigest
+import java.time.Duration
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -42,6 +44,16 @@ kotlin {
 // Desktop golden files (phase 5b), only on purpose:
 // gradlew :desktopApp:jvmTest -PregenerateDesktopGolden --tests *DesktopGoldenTest*
 tasks.named<Test>("jvmTest") {
+    // A stuck test fails the run instead of waiting for CI's 45-minute job timeout (CI hang of 2026-12-06); the
+    // whole desktop suite takes a few minutes.
+    timeout.set(Duration.ofMinutes(25))
+    // On CI, name each test as it starts, so a hang shows which test it was.
+    if (System.getenv("CI") != null) {
+        testLogging {
+            events("started", "failed", "skipped")
+            exceptionFormat = TestExceptionFormat.FULL
+        }
+    }
     if (project.hasProperty("regenerateDesktopGolden")) {
         systemProperty("desktop.golden.dir", file("src/jvmTest/resources/fixtures").absolutePath)
     }
