@@ -9,7 +9,8 @@ import kotlin.io.encoding.Base64
 
 /**
  * KEK_pass as kept for backups (SPEC 7.3): the key derived from the password with [salt] and [params], which a backup
- * header needs to be opened with that password. Security: [kek] is secret; [close] wipes it. [salt] is not secret.
+ * header needs to be opened with that password. Security: [kek] is secret. The copy takes the given array itself (no
+ * copy): [close] wipes it, so the caller must not use or wipe that array afterwards. [salt] is not secret.
  */
 class PassKekCopy(kek: ByteArray, val salt: ByteArray, val params: KdfParams) : AutoCloseable {
     private val key = kek
@@ -49,6 +50,11 @@ class KekCopies(private val sodium: SodiumPrimitives = Sodium.primitives) {
     private val aead = Aead(sodium)
     private val kdf = Kdf(sodium)
 
+    /**
+     * The stored text of [copy], sealed under [dek]'s backup subkey. Neither [dek] nor [copy] is wiped: the caller
+     * still owns both. Throws [CryptoException.InvalidInput] for a key or salt of the wrong size or an all-zero key,
+     * [IllegalStateException] if [copy] is closed.
+     */
     fun sealPass(dek: ByteArray, copy: PassKekCopy): String {
         requireLiveKey(copy.kek, KEK_BYTES, "KEK_pass")
         requireSize(copy.salt, SALT_BYTES, "KEK_pass salt")
@@ -74,6 +80,10 @@ class KekCopies(private val sodium: SodiumPrimitives = Sodium.primitives) {
         return PassKekCopy(kek, salt, params)
     }
 
+    /**
+     * The stored text of KEK_rec [kek], sealed under [dek]'s backup subkey. Neither array is wiped: the caller still
+     * owns both. Throws [CryptoException.InvalidInput] for a key of the wrong size or an all-zero key.
+     */
     fun sealRecovery(dek: ByteArray, kek: ByteArray): String {
         requireLiveKey(kek, KEK_BYTES, "KEK_rec")
         val sealed = withSubkey(dek) { aead.seal(it, kek, RECOVERY_AD) }

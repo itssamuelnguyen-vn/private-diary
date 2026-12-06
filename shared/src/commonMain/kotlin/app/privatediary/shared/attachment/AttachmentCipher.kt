@@ -20,7 +20,11 @@ import app.privatediary.shared.crypto.SodiumPrimitives
 class AttachmentCipher(sodium: SodiumPrimitives = Sodium.primitives) {
     private val stream = SecretStreamCipher(sodium)
 
-    /** The file for [plaintext] of attachment [attachmentId], with a new random stream header. */
+    /**
+     * The file for [plaintext] of attachment [attachmentId], with a new random stream header. [fileKey] and
+     * [plaintext] are not wiped: the caller owns them. Throws [CryptoException.InvalidInput] for an image larger than
+     * [MAX_PLAINTEXT_BYTES], a key that is not 32 bytes or an empty id.
+     */
     fun encrypt(fileKey: ByteArray, attachmentId: String, plaintext: ByteArray): ByteArray {
         if (plaintext.size > MAX_PLAINTEXT_BYTES) throw CryptoException.InvalidInput("Attachment larger than 32 MiB")
         val body = stream.encrypt(fileKey, plaintext, ad(attachmentId))
@@ -30,7 +34,9 @@ class AttachmentCipher(sodium: SodiumPrimitives = Sodium.primitives) {
     /**
      * The plaintext of [file]. Throws [CryptoException.StreamFormat] for a file that is not attachment file version 1
      * or is too large, [CryptoException.TruncatedStream] without TAG_FINAL, [CryptoException.AuthenticationFailed]
-     * for a wrong key, a wrong id or any changed byte.
+     * for a wrong key, a wrong id or any changed byte; [CryptoException.InvalidInput] for a key that is not 32 bytes
+     * or an empty id. The caller should check the file's length against [maxFileBytes] BEFORE reading it into memory
+     * (the check here only runs once it is read). The returned plaintext belongs to the caller, who wipes it.
      */
     fun decrypt(fileKey: ByteArray, attachmentId: String, file: ByteArray): ByteArray {
         val ad = ad(attachmentId)
