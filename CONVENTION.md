@@ -299,7 +299,22 @@ These add to the banned list in `docs/SPEC.md` §6.7; they do not replace it.
 
 ---
 
-## 5. Checklist before every commit
+## 5. Review policy
+
+An independent review is done by a separate Claude Code session that has not seen the code being written (`docs/SPEC.md` §11, Prompt C). The level depends on what the change touches; when a PR touches several areas, the strictest level applies.
+
+| What the change touches | Review |
+|---|---|
+| Cryptography; file formats (`.pdbak`, `.pdpkg`); keys and passwords | **Mandatory full independent review**, with a report in `docs/reviews/` (section 4) |
+| Data deletion and discard; database migrations; native / COM code | **Independent review, batched across PRs**: one review may cover several PRs and may run in parallel with other work; it need not re-run the tests (CI covers them) |
+| Fixes for Low / Info review findings; UI-only changes; documentation; test-only changes | **No independent review**: tests and CI suffice |
+
+- Re-checks after review fixes: a short answer in chat, no report file.
+- The overall security review in Phase 7 still takes place.
+
+---
+
+## 6. Checklist before every commit
 
 - [ ] One logical change; tests and code travel together
 - [ ] `quickCheck` passes (every commit); the full `check` passes before push / PR
