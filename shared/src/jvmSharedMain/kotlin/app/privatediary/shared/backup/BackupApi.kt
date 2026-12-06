@@ -102,11 +102,18 @@ sealed interface BackupSecret {
     }
 
     /**
-     * The check right after the app wrote a backup from the kept KEKs (SPEC 7.3): KEK_pass and KEK_rec, 32 bytes
-     * each. Both wraps must open, to the same BK, or [BackupReader.verify] throws (WrongPassword, WrongRecoveryKey,
-     * Corrupted). No Argon2id runs.
+     * The check right after the app wrote a backup from the kept KEKs (SPEC 7.3): KEK_pass with the [salt] (16 bytes)
+     * and [params] it was derived with, and KEK_rec, 32 bytes each. The header must carry that salt and those
+     * parameters (or the password would not open the file: review 4b-2 #8), and both wraps must open, to the same BK;
+     * otherwise [BackupReader.verify] throws (Corrupted, WrongPassword, WrongRecoveryKey). No Argon2id runs. A key of
+     * the wrong size is a programming error (`CryptoException.InvalidInput`).
      */
-    class WithKeks(val passKek: ByteArray, val recoveryKek: ByteArray) : BackupSecret {
+    class WithKeks(
+        val passKek: ByteArray,
+        val salt: ByteArray,
+        val params: KdfParams,
+        val recoveryKek: ByteArray,
+    ) : BackupSecret {
         override fun toString() = "BackupSecret.WithKeks(***)"
     }
 }

@@ -102,7 +102,8 @@ class ManualBackup(
             val summary = withContext(io) {
                 val keys = BackupWrapKeys.FromKeks(pass.kek, pass.salt, pass.params, keks.recoveryKek)
                 documents.openOutput(uri).use { engine.write(it, keys) }
-                documents.openInput(uri).use { engine.verify(it, BackupSecret.WithKeks(pass.kek, keks.recoveryKek)) }
+                val check = BackupSecret.WithKeks(pass.kek, pass.salt, pass.params, keks.recoveryKek)
+                documents.openInput(uri).use { engine.verify(it, check) }
             }
             settings.remove(PENDING_KEY)
             Result.Done(summary)

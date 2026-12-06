@@ -191,13 +191,17 @@ internal fun unwrapBk(parsed: BackupHeaderCodec.Parsed, secret: BackupSecret, so
     }
 }
 
-/** Both wraps must open, to the same BK (the writer wraps one BK twice); the second copy is wiped. */
+/**
+ * The header must hold KEK_pass's own salt and parameters; then both wraps must open, to the same BK (the writer wraps
+ * one BK twice). The second copy is wiped.
+ */
 private fun unwrapWithBothKeks(
     aead: Aead,
     parsed: BackupHeaderCodec.Parsed,
     secret: BackupSecret.WithKeks,
     sodium: SodiumPrimitives,
 ): ByteArray {
+    requireKdfOf(parsed, secret)
     val fromPass = openOr(BackupException.WrongPassword()) {
         aead.open(secret.passKek, parsed.wrapPass, BackupWrapAd.PASS.encodeToByteArray())
     }
@@ -220,10 +224,15 @@ private fun unwrapWithBothKeks(
     return fromPass
 }
 
+private fun requireKdfOf(parsed: BackupHeaderCodec.Parsed, secret: BackupSecret.WithKeks) {
+    if (!parsed.salt.contentEquals(secret.salt) || parsed.params != secret.params) {
+        throw BackupException.Corrupted("The header does not hold the salt and parameters of KEK_pass")
+    }
+}
+
+/** A wrap that does not open means the wrong key; a key of the wrong size stays a programming error (InvalidInput). */
 private inline fun openOr(wrong: BackupException, open: () -> ByteArray): ByteArray = try {
     open()
 } catch (expectedWrong: CryptoException.AuthenticationFailed) {
-    throw wrong
-} catch (expectedWrong: CryptoException.InvalidInput) {
     throw wrong
 }

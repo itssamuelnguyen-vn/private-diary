@@ -1,6 +1,7 @@
 package app.privatediary.shared.backup
 
 import app.privatediary.shared.crypto.Argon2id
+import app.privatediary.shared.crypto.KdfParams
 import app.privatediary.shared.crypto.Password
 import app.privatediary.shared.crypto.RecoveryKey
 import app.privatediary.shared.crypto.Sodium
@@ -21,6 +22,8 @@ class BackupKeksVerifyTest {
 
     private class Keks(val pass: ByteArray, val salt: ByteArray, val recovery: ByteArray, val password: String)
 
+    /** Random keys of each test, derived from a random password: not real secrets. */
+    // TEST FIXTURE ONLY — not a real secret
     private fun keks(): Keks {
         val password = randomPasswordText()
         val salt = sodium.randomBytes(16)
@@ -28,11 +31,20 @@ class BackupKeksVerifyTest {
         return Keks(pass, salt, recoveryKek(RecoveryKey.generate()), password)
     }
 
-    private fun write(k: Keks, source: MemorySource = sampleSource()) =
-        writeBackup(source, BackupWrapKeys.FromKeks(k.pass, k.salt, TEST_KDF, k.recovery))
+    private fun write(k: Keks, source: MemorySource = sampleSource()): ByteArray {
+        lastSalt = k.salt
+        return writeBackup(source, BackupWrapKeys.FromKeks(k.pass, k.salt, TEST_KDF, k.recovery))
+    }
 
-    private fun verifyWithKeks(file: ByteArray, pass: ByteArray, recovery: ByteArray) =
-        BackupReader().verify(ByteArrayInputStream(file), BackupSecret.WithKeks(pass, recovery))
+    private fun verifyWithKeks(
+        file: ByteArray,
+        pass: ByteArray,
+        recovery: ByteArray,
+        salt: ByteArray = lastSalt,
+        params: KdfParams = TEST_KDF,
+    ) = BackupReader().verify(ByteArrayInputStream(file), BackupSecret.WithKeks(pass, salt, params, recovery))
+
+    private var lastSalt = ByteArray(16)
 
     @Test
     fun `a backup written from the KEKs verifies with the same KEKs and reads back`() {
@@ -78,7 +90,57 @@ class BackupKeksVerifyTest {
         verifyWithKeks(file, k.pass, k.recovery).close()
         assertContentEquals(pass, k.pass)
         assertContentEquals(recovery, k.recovery)
-        assertEquals("BackupSecret.WithKeks(***)", BackupSecret.WithKeks(k.pass, k.recovery).toString())
+        val secret = BackupSecret.WithKeks(k.pass, k.salt, TEST_KDF, k.recovery)
+        assertEquals("BackupSecret.WithKeks(***)", secret.toString())
+    }
+
+    @Test
+    fun `a header whose salt or Argon2id parameters are not those of KEK_pass is refused`() {
+        // Review 4b-2 #8: the password opens a backup only through Argon2id(password, the header's salt and params).
+        val k = keks()
+        val file = write(k)
+        val otherSalt = ByteArray(16) { 1 }
+        assertFailsWith<BackupException.Corrupted> { verifyWithKeks(file, k.pass, k.recovery, salt = otherSalt) }
+        val other = KdfParams.of(TEST_KDF.opsLimit + 1, TEST_KDF.memLimitBytes)
+        assertFailsWith<BackupException.Corrupted> { verifyWithKeks(file, k.pass, k.recovery, params = other) }
+    }
+
+    @Test
+    fun `a flipped bit in either wrap or in the body is refused`() {
+        val k = keks()
+        val file = write(k)
+        val header = String(file, 0, streamStart(file), Charsets.ISO_8859_1)
+        for ((field, error) in listOf(
+            "wrap_pass" to BackupException.WrongPassword::class,
+            "wrap_recovery" to BackupException.WrongRecoveryKey::class,
+        )) {
+            val ct = header.indexOf(CT_KEY, header.indexOf("$Q$field$Q")) + CT_KEY.length
+            val tampered = file.copyOf().also { it[ct] = (if (it[ct] == 'A'.code.toByte()) 'B' else 'A').code.toByte() }
+            val thrown = runCatching { verifyWithKeks(tampered, k.pass, k.recovery) }.exceptionOrNull()
+            assertEquals(error, thrown?.let { it::class }, field)
+        }
+        val body = file.copyOf().also { it[it.size - 5] = (it[it.size - 5].toInt() xor 1).toByte() }
+        assertFailsWith<BackupException.Corrupted> { verifyWithKeks(body, k.pass, k.recovery) }
+    }
+
+    @Test
+    fun `a truncated file is refused`() {
+        val k = keks()
+        val file = write(k)
+        assertFailsWith<BackupException> { verifyWithKeks(file.copyOf(file.size - 20), k.pass, k.recovery) }
+        val chunks = chunksOf(file)
+        val withoutLast = withChunks(file, chunks.dropLast(1))
+        assertFailsWith<BackupException.Corrupted> { verifyWithKeks(withoutLast, k.pass, k.recovery) }
+    }
+
+    @Test
+    fun `a KEK of the wrong size is a programming error, not a wrong password`() {
+        // Review 4b-2 #11e.
+        val k = keks()
+        val file = write(k)
+        assertFailsWith<app.privatediary.shared.crypto.CryptoException.InvalidInput> {
+            verifyWithKeks(file, ByteArray(31) { 1 }, k.recovery)
+        }
     }
 
     /** [file] with the `wrap_recovery` object of [other]'s header. */
@@ -94,5 +156,10 @@ class BackupKeksVerifyTest {
         val replaced = mine.replace(wrap(mine), wrap(theirs))
         check(replaced.length == mine.length && replaced != mine)
         return replaced.toByteArray(Charsets.ISO_8859_1) + file.copyOfRange(mine.length, file.size)
+    }
+
+    private companion object {
+        const val Q = '"'
+        const val CT_KEY = """"ct":""""
     }
 }
