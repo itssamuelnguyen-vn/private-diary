@@ -1096,6 +1096,16 @@ Dự án chia thành 8 giai đoạn (0–7). Mỗi giai đoạn có sản phẩm
 - Tạo, kiểm tra, khôi phục (Gộp / Thay thế) theo mục 7; backup tự động trước khi khoá; xoay vòng N bản.
 - Golden file `backup-v1.pdbak` nằm trong repo và test đọc nó xanh. Mọi test nhóm Backup ở 10.1 xanh.
 - **Đã làm sớm (4a, 2026-12-03):** định dạng `.pdbak` trong module `shared` (JVM thuần, test được trên máy tính): mô hình dữ liệu `shared/model`, writer/reader theo luồng, header và bọc khoá, kiểm tra ZIP và giới hạn zip bomb (mục 7.1), golden file `shared/src/jvmTest/resources/fixtures/backup-v1.pdbak`. Lớp vỏ mã hoá (magic, version, header, secretstream) tách riêng để `.pdpkg` (mục 5.4) dùng lại. **Còn lại cho 4b:** đọc/ghi CSDL Room (nguồn và đích), Storage Access Framework, WorkManager, giao diện, backup tự động và xoay vòng.
+- **Kế hoạch 4b (chủ dự án duyệt 2026-12-06).** Bốn PR tuần tự, mỗi phần một nhánh từ `main` sau khi phần trước merge:
+  4b-1 file ảnh `PDAT` (6.4) và bản sao KEK (7.3), có golden file (review đầy đủ); 4b-2 `SecureSettings`, lưu/cập nhật
+  bản sao KEK (onboarding, mở khoá, đổi mật khẩu; máy cài trước 4b nhập recovery key một lần), backup thủ công và kiểm
+  tra file (review đầy đủ); 4b-3 khôi phục Gộp/Thay thế, từ onboarding và từ màn mất khoá (review gộp); 4b-4 backup tự
+  động, xoay vòng, "lần backup gần nhất" và nhắc 14 ngày (review gộp). **Ngoại lệ thứ tự** (so với dòng "Thứ tự" ở
+  Giai đoạn 5): code 4b viết trước; các mục điện thoại còn mở trong `docs/PENDING-DEVICE.md` chạy ở buổi cắm máy, trước
+  khi kiểm 4b trên máy. Giai đoạn 3 chưa làm trên Android: 4b chỉ làm phần mã hoá/giải mã file ảnh (không chụp, không
+  chọn ảnh); `settings.json` ghi rỗng cho tới khi có cài đặt hiển thị, khi khôi phục thì bỏ qua và đếm. Các quyết định
+  chi tiết (Gộp/Thay thế, thứ tự khôi phục trên máy mới, SAF, xoay vòng, dấu thao tác dở, DEK tạm của backup tự động có
+  hạn chót cứng, dọn file ảnh mồ côi, backup schema 1 khôi phục vào schema 2) ghi vào mục 7 cùng PR làm chúng.
 
 **Giai đoạn 5**
 
