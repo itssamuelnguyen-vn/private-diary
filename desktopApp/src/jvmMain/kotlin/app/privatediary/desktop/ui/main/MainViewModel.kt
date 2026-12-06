@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.withContext
 
@@ -107,8 +106,12 @@ class MainViewModel(
             }
         }
 
-        /** Opens [itemId] again, read from the outbox; if it is gone (discarded, sent), nothing is open. */
+        /**
+         * Opens [itemId] again, read from the outbox; if it is gone (discarded, sent) or its discard is pending,
+         * nothing is open.
+         */
         fun reopen(itemId: String) {
+            if (discards.isPending(itemId)) return
             scope.launch {
                 val draft = withContext(io) {
                     try {
@@ -117,6 +120,8 @@ class MainViewModel(
                         null
                     }
                 }
+                // Discarded meanwhile (pending): not opened either.
+                if (discards.isPending(itemId)) return@launch
                 if (draft == null || dropped || editor.state.value != null) return@launch
                 editor.open(draft)
                 attachments.load(draft.itemId, draft.attachments)
@@ -126,9 +131,9 @@ class MainViewModel(
     }
 
     /**
-     * Drafts whose discard was confirmed but is not done in the outbox yet (ids only, never content). The lock's save
-     * step finishes them before the outbox closes ([finishForLock]); what still fails is tried again after the
-     * unlock: a confirmed discard is never lost to a lock (SPEC 5.3).
+     * Drafts whose discard was confirmed but is not done in the outbox yet (ids only, never content). They are never
+     * listed nor opened again. The lock's save step finishes them before the outbox closes ([finishForLock]); what
+     * still fails is tried again after the unlock: a confirmed discard is never lost to a lock (SPEC 5.3).
      */
     inner class Discards {
         private val pending: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -141,10 +146,14 @@ class MainViewModel(
             mutableFailed.value = false
         }
 
+        /** Whether the discard of [itemId] is confirmed but not done yet: it is then neither listed nor opened. */
+        fun isPending(itemId: String): Boolean = itemId in pending
+
         /** Discards [ids] now, in the background: a confirmed discard, or one a lock could not finish. */
         fun retry(ids: Collection<String>) {
             pending += ids
             val todo = ids.toList()
+            mutableState.update { s -> s.copy(drafts = s.drafts.filterNot { it.itemId in todo }) }
             // Locked meanwhile (null): they stay pending, for the lock's save step. Failed: listed again, a notice.
             background({ outbox { store -> todo.filterNot { discardNow(store, it) } } }) { failedIds ->
                 if (failedIds != null) {
@@ -155,20 +164,27 @@ class MainViewModel(
             }
         }
 
-        /** The lock's save step, before the outbox closes: the ids it could not discard (the disk failed). */
+        /** The discards confirmed and not done yet (ids only). */
+        fun pendingIds(): Set<String> = pending.toSet()
+
+        /** The lock's save step, before the outbox closes: the ids it could not discard (kept for the unlock). */
         fun finishForLock(store: OutboxStore): Set<String> =
             pending.toList().filterNot { discardNow(store, it) }.toSet()
 
-        /** True when [itemId] is gone from [store] (discarded now, or already); false when the disk failed. */
+        /**
+         * True when [itemId] is gone from [store] (discarded now, or already); false when the discard failed, for
+         * any reason (the disk, or an error of any other kind): its id is then kept, so the lock's save step always
+         * goes on to the editor's text. Errors (`Error`) are not caught.
+         */
         private fun discardNow(store: OutboxStore, itemId: String): Boolean {
             val gone = try {
                 store.discard(itemId)
                 true
             } catch (expected: OutboxException.NotFound) {
                 true
-            } catch (expected: OutboxException) {
-                false
-            } catch (expected: IOException) {
+            } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
+                // Boundary of the lock's save step (SPEC 5.3): any failure keeps the id for a later try; the editor's
+                // text must still be saved after this, so nothing may escape. It is shown as a failed discard.
                 false
             }
             if (gone) pending -= itemId
@@ -177,7 +193,9 @@ class MainViewModel(
     }
 
     fun refresh() {
-        background({ outbox { it.list() } ?: emptyList() }) { drafts ->
+        background({ outbox { it.list() } ?: emptyList() }) { all ->
+            // Read before a pending discard was done, the list may still hold its draft: never shown.
+            val drafts = all.filterNot { discards.isPending(it.itemId) }
             mutableState.update { s ->
                 val selected = drafts.firstOrNull { it.itemId == (editor.state.value?.itemId ?: s.selectedId) }
                 val selectedId = selected?.itemId ?: s.selectedId.takeIf { editor.state.value != null }
@@ -196,9 +214,9 @@ class MainViewModel(
         }
     }
 
-    /** Saves the current draft, then opens [itemId] (or marks it damaged). */
+    /** Saves the current draft, then opens [itemId] (or marks it damaged); never a draft whose discard is pending. */
     fun select(itemId: String) {
-        if (itemId == editor.state.value?.itemId) return
+        if (itemId == editor.state.value?.itemId || discards.isPending(itemId)) return
         scope.launch {
             editor.save()
             val draft = withContext(io) {
@@ -210,6 +228,7 @@ class MainViewModel(
                     null
                 }
             }
+            if (discards.isPending(itemId)) return@launch
             if (draft == null) {
                 editor.clear()
                 attachments.load(null, emptyList())

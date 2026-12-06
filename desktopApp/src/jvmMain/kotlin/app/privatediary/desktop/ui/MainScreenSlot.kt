@@ -60,12 +60,21 @@ class MainScreenSlot {
 
     /**
      * The lock's save step, before the outbox closes: finishes the dropped screen's confirmed discards, writes its
-     * text, and keeps what [open] needs.
+     * text, and keeps what [open] needs. The text is written whatever the discards threw (an Error still goes up
+     * afterwards); a discard not done keeps its id for the next unlock.
      */
     fun saveStep(store: OutboxStore) {
         val m = leaving.getAndSet(null) ?: return
-        val failed = m.discards.finishForLock(store)
-        val result = m.saveForLock(store)
+        var failed = m.discards.pendingIds()
+        try {
+            failed = m.discards.finishForLock(store)
+        } finally {
+            handOn(m.saveForLock(store), failed)
+        }
+    }
+
+    /** Keeps for [open] what the save step gives: the text or the id of the open draft, and discards not done. */
+    private fun handOn(result: LockSave, failed: Set<String>) {
         val late = synchronized(this) {
             when (result) {
                 is LockSave.Saved -> reopenId = result.itemId

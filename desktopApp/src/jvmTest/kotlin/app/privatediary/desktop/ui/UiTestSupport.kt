@@ -25,6 +25,9 @@ import java.time.ZoneOffset
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executor
 import kotlin.io.path.deleteRecursively
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 
 /** Records what the app put on the clipboard (stands in for the Windows clipboard). */
 internal class FakeSensitiveClipboard : SensitiveClipboard {
@@ -41,19 +44,34 @@ internal class FakeSensitiveClipboard : SensitiveClipboard {
     }
 }
 
-/** The real file steps, except that writes into the outbox folder fail with `IOException` while [failing]. */
+/**
+ * The real file steps, except: writes into the outbox folder fail with `IOException` while [failing]; deletes there
+ * fail with `IOException` while [failingDeletes]; writes of `index.bin` throw what [indexWriteError] makes, if set.
+ */
 internal class FlakyOutboxFiles : FileOps {
     @Volatile
     var failing = false
 
+    @Volatile
+    var failingDeletes = false
+
+    @Volatile
+    var indexWriteError: (() -> Throwable)? = null
+
+    private fun inOutbox(file: Path) = file.any { it.toString() == OutboxStore.DIR_NAME }
+
     override fun writeSynced(file: Path, bytes: ByteArray) {
-        if (failing && file.any { it.toString() == OutboxStore.DIR_NAME }) throw IOException("test: disk full")
+        if (failing && inOutbox(file)) throw IOException("test: disk full")
+        indexWriteError?.takeIf { file.fileName.toString().startsWith("index.bin") }?.let { throw it() }
         FileOps.SYSTEM.writeSynced(file, bytes)
     }
 
     override fun moveReplacing(from: Path, to: Path) = FileOps.SYSTEM.moveReplacing(from, to)
 
-    override fun delete(file: Path) = FileOps.SYSTEM.delete(file)
+    override fun delete(file: Path) {
+        if (failingDeletes && inOutbox(file)) throw IOException("test: file in use")
+        FileOps.SYSTEM.delete(file)
+    }
 
     override fun syncDirectory(dir: Path) = FileOps.SYSTEM.syncDirectory(dir)
 }
@@ -106,6 +124,28 @@ internal class TestDesktop(oneDrive: Boolean = false, asyncCleanup: Boolean = fa
     override fun close() {
         locks.forEach { it.close() }
         base.deleteRecursively()
+    }
+}
+
+/**
+ * An IO dispatcher whose tasks run only when the test says so, in any order: a test can keep one background step (a
+ * discard) waiting while the others go on. Use with a test dispatcher on [scheduler] for the screen's own scope.
+ */
+internal class ManualIo(private val scheduler: TestCoroutineScheduler) : Executor {
+    private val tasks = ArrayList<Runnable>()
+    val dispatcher: CoroutineDispatcher = asCoroutineDispatcher()
+
+    override fun execute(command: Runnable) {
+        synchronized(tasks) { tasks += command }
+    }
+
+    /** Runs the screen and IO work until both are idle, leaving the first [held] IO tasks (oldest first) waiting. */
+    fun settle(held: Int = 0) {
+        while (true) {
+            scheduler.runCurrent()
+            val next = synchronized(tasks) { if (tasks.size > held) tasks.removeAt(held) else null } ?: return
+            next.run()
+        }
     }
 }
 
