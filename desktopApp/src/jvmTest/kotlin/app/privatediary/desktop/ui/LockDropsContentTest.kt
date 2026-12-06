@@ -11,6 +11,8 @@ import app.privatediary.desktop.security.LockReason
 import app.privatediary.desktop.ui.main.MainViewModel
 import app.privatediary.desktop.ui.main.SaveStatus
 import app.privatediary.desktop.ui.main.Shortcut
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.swing.SwingUtilities
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -155,6 +157,123 @@ class LockDropsContentTest {
         app.waitFor(UiTags.DISCARD_DIALOG)
     }
 
+    /** After the unlock: nothing open, no error shown, and [title] neither listed nor in the outbox. */
+    private fun assertDiscardedForGood(title: String) {
+        assertNull(main.editor.state.value, "no draft open")
+        assertNull(main.state.value.selectedId)
+        assertFalse(main.state.value.selectedDamaged, "not shown as damaged")
+        assertFalse(app.controller.holdsUnsavedText, "no text kept for a later save")
+        assertTrue(rule.onAllNodes(hasTestTag(UiTags.RESTORE_FAILED)).fetchSemanticsNodes().isEmpty(), "no error")
+        assertFalse(title in storedTitles(), "the discarded draft is not in the outbox")
+        assertTrue(main.state.value.drafts.none { it.title == title }, "the discarded draft is not listed")
+    }
+
+    @Test
+    fun `a draft discarded just before the lock stays discarded when the lock comes first`() {
+        setUp()
+        savedDraftWithUnsavedText("Huỷ rồi khoá")
+        openDiscardQuestion()
+        // Confirm, then Ctrl+L in the same event: the lock runs before the discard reaches the outbox.
+        rule.runOnIdle {
+            main.confirmDiscard()
+            app.desktop.session.lock(LockReason.USER)
+        }
+        app.waitFor(UiTags.LOCK_SCREEN)
+        assertTrue(app.desktop.session.awaitCleanup(CLEANUP_WAIT_MS))
+        unlock()
+        rule.waitForIdle()
+        assertDiscardedForGood("Huỷ rồi khoá")
+        lockAndWait()
+        unlock()
+        rule.waitForIdle()
+        assertDiscardedForGood("Huỷ rồi khoá")
+    }
+
+    @Test
+    fun `a draft discarded just before the lock is not written back by the lock's save step`() {
+        setUp()
+        savedDraftWithUnsavedText("Huỷ xong mới khoá")
+        openDiscardQuestion()
+        // Confirm; the discard starts on the UI thread and moves to the IO thread. The next UI event then holds the
+        // UI thread until the discard is done in the outbox, and locks: the screen has not been cleared yet, so the
+        // editor still holds the unsaved text when the lock's save step runs.
+        val discardedBeforeLock = AtomicBoolean(false)
+        rule.runOnIdle {
+            main.confirmDiscard()
+            SwingUtilities.invokeLater {
+                val deadline = System.currentTimeMillis() + CLEANUP_WAIT_MS
+                while ("Huỷ xong mới khoá" in storedTitles() && System.currentTimeMillis() < deadline) {
+                    Thread.sleep(POLL_MS)
+                }
+                discardedBeforeLock.set("Huỷ xong mới khoá" !in storedTitles())
+                app.desktop.session.lock(LockReason.USER)
+            }
+        }
+        app.waitFor(UiTags.LOCK_SCREEN)
+        assertTrue(discardedBeforeLock.get(), "discarded in the outbox before the lock")
+        assertTrue(app.desktop.session.awaitCleanup(CLEANUP_WAIT_MS))
+        unlock()
+        rule.waitForIdle()
+        assertDiscardedForGood("Huỷ xong mới khoá")
+        lockAndWait()
+        unlock()
+        rule.waitForIdle()
+        assertDiscardedForGood("Huỷ xong mới khoá")
+    }
+
+    /** Confirms the discard of the open draft with the disk failing, and locks in the same event (lock first). */
+    private fun discardThenLockWithTheDiskFailing() {
+        rule.runOnIdle {
+            app.desktop.files.failing = true
+            main.confirmDiscard()
+            app.desktop.session.lock(LockReason.USER)
+        }
+        app.waitFor(UiTags.LOCK_SCREEN)
+        assertTrue(app.desktop.session.awaitCleanup(CLEANUP_WAIT_MS))
+        assertTrue(app.controller.holdsPendingDiscards, "the id waits for the next unlock")
+    }
+
+    @Test
+    fun `a discard the lock could not finish is done at the next unlock`() {
+        setUp()
+        savedDraftWithUnsavedText("Thử lại")
+        openDiscardQuestion()
+        discardThenLockWithTheDiskFailing()
+        app.desktop.files.failing = false
+        unlock()
+        app.waitUntil { "Thử lại" !in storedTitles() }
+        rule.waitForIdle()
+        assertFalse(app.controller.holdsPendingDiscards)
+        assertDiscardedForGood("Thử lại")
+        assertTrue(rule.onAllNodes(hasTestTag(UiTags.DISCARD_FAILED)).fetchSemanticsNodes().isEmpty(), "no notice")
+    }
+
+    @Test
+    fun `a discard still failing after the unlock lists the draft again with a notice`() {
+        setUp()
+        savedDraftWithUnsavedText("Vẫn lỗi")
+        openDiscardQuestion()
+        discardThenLockWithTheDiskFailing()
+        unlock()
+        app.waitFor(UiTags.DISCARD_FAILED)
+        app.waitUntil { main.state.value.drafts.any { it.title == "Vẫn lỗi" } }
+        assertFalse(app.controller.holdsPendingDiscards, "handed to the screen")
+        assertNull(main.editor.state.value, "listed, not opened")
+        assertEquals(listOf("Vẫn lỗi"), storedTitles(), "not destroyed: still in the outbox")
+
+        // The disk works again: the notice closes, and the draft can be discarded from the list.
+        app.desktop.files.failing = false
+        rule.onNodeWithTag(UiTags.DISCARD_FAILED_DISMISS).performClick()
+        rule.waitForIdle()
+        assertTrue(rule.onAllNodes(hasTestTag(UiTags.DISCARD_FAILED)).fetchSemanticsNodes().isEmpty())
+        val id = main.state.value.drafts.single { it.title == "Vẫn lỗi" }.itemId
+        rule.runOnIdle { main.select(id) }
+        app.waitUntil { main.editor.state.value?.title == "Vẫn lỗi" }
+        openDiscardQuestion()
+        rule.onNodeWithTag(UiTags.DISCARD_CONFIRM).performClick()
+        app.waitUntil { "Vẫn lỗi" !in storedTitles() }
+    }
+
     @Test
     fun `a lock while the discard question is open drops the question and keeps the draft`() {
         setUp()
@@ -172,5 +291,6 @@ class LockDropsContentTest {
 
     private companion object {
         const val CLEANUP_WAIT_MS = 10_000L
+        const val POLL_MS = 10L
     }
 }

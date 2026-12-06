@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.withContext
 
 /** The two lists of the navigation column (docs/design/desktop-ui.md section 5). */
@@ -47,7 +49,8 @@ fun List<DraftSummary>.shownFor(filter: OutboxFilter): List<DraftSummary> =
  * one unlock to the next lock; [onLocked] drops the list and the dialogs at once, the lock's save step
  * ([saveForLock]) then the editor's text, and nothing it held is shown again. After an unlock it opens [reopenId]
  * again (the draft open when the app locked, read back from the outbox), or shows [unsaved], text the last lock could
- * not save, and saves it.
+ * not save, and saves it. [unfinishedDiscards]: drafts whose confirmed discard the last lock could not finish (ids
+ * only), tried again now (SPEC 5.3).
  */
 class MainViewModel(
     private val env: AppEnvironment,
@@ -56,6 +59,7 @@ class MainViewModel(
     io: CoroutineDispatcher,
     reopenId: String? = null,
     unsaved: EditorState? = null,
+    unfinishedDiscards: Set<String> = emptySet(),
 ) : ScreenModel(scope, io) {
     private val mutableState = MutableStateFlow(MainUiState())
     val state: StateFlow<MainUiState> = mutableState.asStateFlow()
@@ -68,8 +72,11 @@ class MainViewModel(
     /** What the last lock passed on: the draft to open again, or text it could not save. */
     val afterUnlock = AfterUnlock()
 
+    /** Confirmed discards until the outbox has done them (SPEC 5.3). */
+    val discards = Discards()
+
     init {
-        refresh()
+        if (unfinishedDiscards.isEmpty()) refresh() else discards.retry(unfinishedDiscards)
         when {
             unsaved != null -> afterUnlock.restore(unsaved)
             reopenId != null -> afterUnlock.reopen(reopenId)
@@ -115,6 +122,57 @@ class MainViewModel(
                 attachments.load(draft.itemId, draft.attachments)
                 mutableState.update { it.copy(selectedId = itemId, selectedDamaged = false) }
             }
+        }
+    }
+
+    /**
+     * Drafts whose discard was confirmed but is not done in the outbox yet (ids only, never content). The lock's save
+     * step finishes them before the outbox closes ([finishForLock]); what still fails is tried again after the
+     * unlock: a confirmed discard is never lost to a lock (SPEC 5.3).
+     */
+    inner class Discards {
+        private val pending: MutableSet<String> = ConcurrentHashMap.newKeySet()
+        private val mutableFailed = MutableStateFlow(false)
+
+        /** A confirmed discard failed (the disk): the draft is listed again; stays until closed. */
+        val failed: StateFlow<Boolean> = mutableFailed.asStateFlow()
+
+        fun dismissFailed() {
+            mutableFailed.value = false
+        }
+
+        /** Discards [ids] now, in the background: a confirmed discard, or one a lock could not finish. */
+        fun retry(ids: Collection<String>) {
+            pending += ids
+            val todo = ids.toList()
+            // Locked meanwhile (null): they stay pending, for the lock's save step. Failed: listed again, a notice.
+            background({ outbox { store -> todo.filterNot { discardNow(store, it) } } }) { failedIds ->
+                if (failedIds != null) {
+                    pending -= failedIds.toSet()
+                    if (failedIds.isNotEmpty()) mutableFailed.value = true
+                }
+                refresh()
+            }
+        }
+
+        /** The lock's save step, before the outbox closes: the ids it could not discard (the disk failed). */
+        fun finishForLock(store: OutboxStore): Set<String> =
+            pending.toList().filterNot { discardNow(store, it) }.toSet()
+
+        /** True when [itemId] is gone from [store] (discarded now, or already); false when the disk failed. */
+        private fun discardNow(store: OutboxStore, itemId: String): Boolean {
+            val gone = try {
+                store.discard(itemId)
+                true
+            } catch (expected: OutboxException.NotFound) {
+                true
+            } catch (expected: OutboxException) {
+                false
+            } catch (expected: IOException) {
+                false
+            }
+            if (gone) pending -= itemId
+            return gone
         }
     }
 
@@ -167,20 +225,17 @@ class MainViewModel(
 
     fun cancelDiscard() = mutableState.update { it.copy(confirmDiscard = false) }
 
-    /** After the user confirmed: the selected draft is destroyed (key removed first, SPEC 5.3). */
+    /**
+     * After the user confirmed: the selected draft is destroyed (key removed first, SPEC 5.3). The editor lets go of
+     * it at once, on this thread, so a lock coming before the outbox is done has no text of it to save and nothing to
+     * open again; the discard itself stays pending until the outbox has done it ([Discards]).
+     */
     fun confirmDiscard() {
         val id = state.value.selectedId ?: editor.state.value?.itemId
-        mutableState.update { it.copy(confirmDiscard = false) }
-        if (id == null) {
-            editor.clear()
-            return
-        }
-        background({ outbox { it.discard(id) } }) {
-            editor.clear()
-            attachments.load(null, emptyList())
-            mutableState.update { s -> s.copy(selectedId = null, selectedDamaged = false) }
-            refresh()
-        }
+        editor.clear()
+        attachments.load(null, emptyList())
+        mutableState.update { it.copy(confirmDiscard = false, selectedId = null, selectedDamaged = false) }
+        if (id != null) discards.retry(listOf(id))
     }
 
     /** Runs a keyboard shortcut; true when it was one (SPEC 5.2). */

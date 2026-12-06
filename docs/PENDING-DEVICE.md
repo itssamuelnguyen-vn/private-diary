@@ -414,6 +414,10 @@ tay (K2).
   không có dòng "bị hỏng". Tự động đã đạt: `LockDropsContentTest`, `MainViewModelReopenTest`.
   **2026-12-06, một phần:** đạt (chủ dự án): chữ gõ dở được giữ, mở khoá thì đúng bài đó mở lại (bản phát triển);
   Win+L khi đang soạn (bản portable). Còn lại: huỷ bài rồi khoá ngay (K16); khoá khi hộp "Huỷ bản nháp?" đang mở (K16b).
+  Tự động (nhánh `fix/discard-during-lock`, 2026-12-06), `LockDropsContentTest`: huỷ rồi khoá ngay, cả khi khoá tới
+  trước lúc outbox huỷ xong lẫn khi outbox đã huỷ mà màn hình chưa dọn (trước bản sửa: bài đã huỷ mở lại, hoặc chữ của
+  nó quay lại editor kèm báo lỗi); huỷ gặp lỗi đĩa lúc khoá thì thử lại sau khi mở khoá, vẫn lỗi thì báo "Chưa huỷ
+  được bài" và bài hiện lại trong danh sách; khoá khi hộp "Huỷ bản nháp?" đang mở (K16b). K16 và K16b vẫn kiểm tay.
 - [ ] Giữ Enter (review phase-5c-ui #3), bàn phím thật, cả Enter chính lẫn Enter bàn phím số: (a) xuất gói xong, giữ
   Enter 3 giây: hộp "Đánh dấu đã gửi" chỉ hiện khi nhả phím; (b) trong hộp đó (ô xoá file gói bật), giữ rồi nhả Enter:
   không bài nào bị huỷ, file gói còn, tiêu điểm ở "Huỷ" (viền tiêu điểm thấy rõ); (c) "…" → "Huỷ bản nháp": Enter
