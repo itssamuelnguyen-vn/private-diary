@@ -69,6 +69,11 @@ tasks.named<Test>("jvmTest") {
     if (project.hasProperty("regeneratePackageGolden")) {
         systemProperty("pdpkg.golden.dir", file("src/jvmTest/resources/fixtures").absolutePath)
     }
+    // Attachment file (SPEC 6.4) and KEK copy (SPEC 7.3) golden files (phase 4b-1), only on purpose:
+    // gradlew :shared:jvmTest -PregenerateCryptoGolden --tests *AttachmentGoldenTest* --tests *KekCopyGoldenTest*
+    if (project.hasProperty("regenerateCryptoGolden")) {
+        systemProperty("crypto.golden.dir", file("src/jvmTest/resources/fixtures").absolutePath)
+    }
 }
 
 val jvmBackupMemoryTest by tasks.registering(Test::class) {

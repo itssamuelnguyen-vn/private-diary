@@ -596,7 +596,7 @@ Keystore AES-256-GCM (cần vân tay) = KEK_bio ─┘
                     ▼
             DEK (32 B ngẫu nhiên, sinh 1 lần khi cài đặt)
                     ├─ kdf(id 1, "pdsqlcph") ─► khoá SQLCipher
-                    └─ kdf(id 2, "pdbackup") ─► (dự phòng, chưa dùng ở 1.0)
+                    └─ kdf(id 2, "pdbackup") ─► khoá bọc bản sao KEK_pass, KEK_rec trong settings_secure (mục 7.3)
             Trong CSDL (đã mã hoá):
                     ├─ attachments.file_key: khoá ngẫu nhiên riêng từng ảnh
                     └─ settings_secure: cặp khoá X25519 của điện thoại (dùng cho đồng bộ)
@@ -620,7 +620,9 @@ File `keyfile.json` ở `noBackupFilesDir`, không chứa bí mật nào ở d�
 - Ghi file kiểu atomic: ghi `keyfile.json.tmp` → `fsync` → đổi tên `keyfile.json` cũ thành `keyfile.json.prev` → đổi tên `.tmp` thành `keyfile.json` → `fsync` thư mục.
 - `keyfile.json.prev` chỉ được dùng khi `keyfile.json` bị mất hoặc không đọc/parse được (kể cả tham số KDF ngoài giới hạn). **Không bao giờ** thử `.prev` khi sai mật khẩu hay sai recovery key (nếu thử, mật khẩu cũ sẽ còn mở được app sau khi đã đổi).
 - Xoá `.prev` ngay sau lần mở khoá thành công bằng bản mới. Khi app tự ghi keyfile (đổi mật khẩu, tạo recovery key mới, bật/tắt vân tay), bản mới đã được mở thử bằng chính KEK mới trong RAM trước khi ghi; sau khi ghi, app đọc lại `keyfile.json`, so khớp từng byte với bản vừa ghi rồi xoá `.prev` ngay. Nếu tiến trình chết trước bước đó, `.prev` bị xoá ở lần mở khoá thành công kế tiếp bằng `keyfile.json`. Nếu phải dùng `.prev` và mở khoá thành công, `.prev` được đổi tên lại thành `keyfile.json`.
-- **Recovery key** không bao giờ được lưu (kể cả dạng mã hoá); chỉ hiển thị một lần. Định dạng hiển thị: Base32 RFC 4648 (chữ `A–Z`, `2–7`, không padding) của 32 byte key = 52 ký tự = 13 nhóm × 4, cộng **1 nhóm kiểm tra** = 4 ký tự đầu của Base32(BLAKE2b-256(key)) (`crypto_generichash`, không khoá, 32 B); tổng 14 nhóm. Khi nhập: bỏ mọi khoảng trắng và dấu `-`, không phân biệt hoa thường, tự đổi `0→O`, `1→I`, `8→B`; sai độ dài, ký tự lạ, bit thừa cuối khác 0 hoặc sai nhóm kiểm tra thì báo "recovery key gõ sai" trước khi dẫn xuất khoá.
+- **Recovery key** không bao giờ được lưu (kể cả dạng mã hoá); chỉ hiển thị một lần. Chỉ `KEK_rec` dẫn xuất từ nó
+  được giữ, bọc bằng khoá con của DEK, để backup tự động bọc được khoá backup (mục 7.3; chủ dự án quyết định
+  2026-12-06, review 4b-1 #3). Định dạng hiển thị: Base32 RFC 4648 (chữ `A–Z`, `2–7`, không padding) của 32 byte key = 52 ký tự = 13 nhóm × 4, cộng **1 nhóm kiểm tra** = 4 ký tự đầu của Base32(BLAKE2b-256(key)) (`crypto_generichash`, không khoá, 32 B); tổng 14 nhóm. Khi nhập: bỏ mọi khoảng trắng và dấu `-`, không phân biệt hoa thường, tự đổi `0→O`, `1→I`, `8→B`; sai độ dài, ký tự lạ, bit thừa cuối khác 0 hoặc sai nhóm kiểm tra thì báo "recovery key gõ sai" trước khi dẫn xuất khoá.
 - **Keyfile và CSDL phải đi cùng nhau** (bảng ở mục 4.1). Mất keyfile (cả `keyfile.json` lẫn `.prev`) thì DEK mất theo: không mật khẩu hay recovery key nào mở được CSDL cũ, nên app không đi vào onboarding đè lên CSDL đó, mà hỏi người dùng (xoá sau khi gõ `XOÁ`/`XÓA`, hoặc khôi phục từ backup từ giai đoạn 4b). Mất CSDL mà còn keyfile: tầng dữ liệu không bao giờ tự tạo CSDL mới khi mở (`DatabaseMissingException`); chỉ onboarding (ngay sau khi ghi keyfile) và lựa chọn "Tạo nhật ký trống" của người dùng mới tạo CSDL.
 - SQLCipher: truyền khoá thô dạng chuỗi `x'<64 ký tự hex>'` để bỏ bước PBKDF2 nội bộ (khoá đã đủ ngẫu nhiên). Giữ cấu hình mặc định của SQLCipher 4, bật `PRAGMA cipher_memory_security = ON`.
 
@@ -644,6 +646,19 @@ AD của chunk đầu tiên = attachment id (UTF-8)
 ```
 
 Đọc file mà không gặp `TAG_FINAL` = file bị cắt cụt → báo lỗi, không hiển thị phần đã giải mã.
+
+**Hiện thực (4b-1, `shared/.../attachment/AttachmentCipher`).** `file_key` 32 B. Đọc: file lớn hơn kích thước của một
+ảnh 32 MiB (mục 7.1), `magic` khác `PDAT` hoặc `version` khác 1 bị từ chối trước khi giải mã; `magic` và `version`
+không nằm trong AD (chỉ `id` ảnh), đổi chúng chỉ làm file bị từ chối. Ảnh chỉ được trả về sau `TAG_FINAL`, khi không
+còn byte nào phía sau; sai khoá, sai `id` (file của ảnh khác), sửa bất kỳ byte nào, cắt cụt hay thêm byte đều báo lỗi.
+Ghi: ảnh tối đa 32 MiB; header secretstream mới, ngẫu nhiên mỗi lần. Golden file bất biến
+`shared/src/jvmTest/resources/fixtures/attachment-v1.pdat` (SHA-256 ghim trong test): mọi phiên bản app sau phải đọc
+được.
+
+**Luật cho các phiên bản sau và cho `file_key` (review 4b-1 #7).** Version 1 không xác thực byte `version`. Mọi phiên
+bản sau (2 trở đi) dùng AD chunk đầu `"PDAT|<version>|<id>"`, để không hạ hay nâng phiên bản được bằng cách sửa một
+byte. `file_key` luôn là khoá mới, ngẫu nhiên, riêng cho mỗi file ghi ra (kể cả khi khôi phục từ backup và khi nhận
+ảnh qua đồng bộ), không bao giờ dùng lại hay dùng cho việc khác.
 
 ### 6.5 Khoá trên desktop
 
@@ -802,6 +817,30 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
 - Mặc định dùng mật khẩu app; có tuỳ chọn đặt mật khẩu backup riêng.
 - **Tự động:** người dùng cấp quyền một thư mục (`ACTION_OPEN_DOCUMENT_TREE`, giữ quyền lâu dài). Vì khi app đang khoá thì không có DEK để đọc CSDL, backup tự động chạy **ngay trước khi khoá app** nếu lần backup gần nhất đã quá chu kỳ (hằng ngày hoặc hằng tuần), chạy bằng WorkManager expedited với một bản DEK tạm, xoá ngay khi xong.
 - Backup tự động không hỏi lại mật khẩu, nên cần sẵn `KEK_pass` và `KEK_rec`. Mỗi khi đặt/đổi mật khẩu hoặc tạo recovery key, lưu vào `settings_secure` bản `KEK_pass` (kèm `salt_pass` và tham số KDF) và bản `KEK_rec`, cả hai được bọc bằng DEK. Backup tự động dùng chúng để bọc BK và ghi `salt_pass` vào header, nên vẫn mở được bằng mật khẩu hoặc recovery key, dù phiên được mở bằng vân tay. Đổi mật khẩu không ảnh hưởng backup cũ: chúng vẫn mở bằng mật khẩu cũ (phải hiện thông báo này khi đổi mật khẩu).
+- **Định dạng bản sao KEK (4b-1, `shared/.../crypto/KekCopies`).** Mỗi bản sao là một chuỗi JSON (giá trị trong
+  `settings_secure`): `KEK_pass` = `{"v":1,"kdf":{"alg":"argon2id13","ops":…,"mem":…},"salt":"<b64>","nonce":"<b64>","ct":"<b64>"}`,
+  `KEK_rec` = `{"v":1,"nonce":"<b64>","ct":"<b64>"}`. `ct` là XChaCha20-Poly1305 của KEK 32 B (48 B) với nonce ngẫu
+  nhiên mới mỗi lần ghi, khoá `kdf(DEK, id 2, "pdbackup")` (mục 6.2), không bao giờ dùng thẳng DEK. AD:
+  `"pd-kekcopy-v1|recovery"` cho `KEK_rec`; `"pd-kekcopy-v1|pass|argon2id13|<ops>|<mem>|"` nối với 16 byte `salt` cho
+  `KEK_pass`, nên không đổi chỗ được hai bản sao, không sửa được `salt` hay tham số Argon2id. Đọc: tối đa 4 KiB, `v`
+  kiểm trước, trường lạ bị từ chối, kiểm từng độ dài (`salt` 16 B, `nonce` 24 B, `ct` 48 B) và tham số Argon2id theo
+  mục 6.1 trước khi giải mã. Chỉ nhận đúng dạng chuẩn mà app ghi ra (thứ tự trường như trên, không khoảng trắng, số
+  thập phân ASCII không có số 0 đứng đầu, Base64 chuẩn có padding; không khoá trùng): `<ops>`, `<mem>` trong AD cũng ở
+  dạng số thập phân đó. Golden file bất biến `fixtures/kekcopy-v1-pass.json`, `fixtures/kekcopy-v1-recovery.json`
+  (SHA-256 ghim trong test).
+- **Hệ quả đã chấp nhận của bản sao KEK (review 4b-1 #3, #5; chủ dự án quyết định 2026-12-06).** Bản sao `KEK_rec` có
+  đúng quyền của recovery key, bản sao `KEK_pass` có quyền ngang mật khẩu đối với keyfile và mọi backup tự động. Vì vậy
+  lộ DEK kéo theo lộ mọi backup bọc bằng `KEK_rec` hiện tại (kể cả bài đã xoá khỏi máy nhưng còn trong backup cũ, và
+  backup thủ công đặt mật khẩu riêng), không chỉ dữ liệu đang có trên máy. Chỉ T8 (ngoài phạm vi) lấy được DEK mà không
+  có mật khẩu hay vân tay; đổi lại, backup tự động chạy được mà không hỏi mật khẩu. Có một vòng khoá (DEK → khoá con
+  `pdbackup` bọc `KEK_pass`/`KEK_rec`, còn `KEK_pass`/`KEK_rec` bọc DEK trong keyfile), nằm ngoài các chứng minh an toàn
+  thông thường của AEAD (mã hoá phụ thuộc khoá); được chấp nhận vì khoá bọc là khoá con qua KDF chứ không phải DEK, bản
+  sao còn nằm trong trang SQLCipher (khoá cũng từ DEK), và chưa có tấn công đã biết với XChaCha20-Poly1305.
+- **Bản sao phải khớp keyfile hiện tại (review 4b-1 #1, làm ở 4b-2).** Keyfile và CSDL không cập nhật cùng lúc được,
+  nên bản sao có thể cũ (app chết giữa lúc đổi mật khẩu/recovery key, hạ phiên bản app). Trước mỗi lần dùng bản sao để
+  bọc khoá backup: mở thử slot `pass` và `recovery` của keyfile hiện tại bằng KEK trong bản sao (mỗi slot một phép AEAD,
+  không chạy Argon2id) và so `salt`, tham số Argon2id của bản sao với keyfile. Không khớp thì không backup bằng bản sao
+  đó, báo người dùng, và làm mới bản sao ở lần nhập mật khẩu hoặc recovery key kế tiếp.
 - Giữ N bản gần nhất trong thư mục (mặc định 7), xoá bản cũ hơn.
 - Ghi ra file tạm trước, kiểm tra lại bằng cách giải mã toàn bộ, rồi mới đổi tên thành file chính thức.
 - Hiển thị "Lần backup gần nhất: …" trên trang Cài đặt; nhắc nếu đã quá 14 ngày chưa backup.
@@ -1081,6 +1120,16 @@ Dự án chia thành 8 giai đoạn (0–7). Mỗi giai đoạn có sản phẩm
 - Tạo, kiểm tra, khôi phục (Gộp / Thay thế) theo mục 7; backup tự động trước khi khoá; xoay vòng N bản.
 - Golden file `backup-v1.pdbak` nằm trong repo và test đọc nó xanh. Mọi test nhóm Backup ở 10.1 xanh.
 - **Đã làm sớm (4a, 2026-12-03):** định dạng `.pdbak` trong module `shared` (JVM thuần, test được trên máy tính): mô hình dữ liệu `shared/model`, writer/reader theo luồng, header và bọc khoá, kiểm tra ZIP và giới hạn zip bomb (mục 7.1), golden file `shared/src/jvmTest/resources/fixtures/backup-v1.pdbak`. Lớp vỏ mã hoá (magic, version, header, secretstream) tách riêng để `.pdpkg` (mục 5.4) dùng lại. **Còn lại cho 4b:** đọc/ghi CSDL Room (nguồn và đích), Storage Access Framework, WorkManager, giao diện, backup tự động và xoay vòng.
+- **Kế hoạch 4b (chủ dự án duyệt 2026-12-06).** Bốn PR tuần tự, mỗi phần một nhánh từ `main` sau khi phần trước merge:
+  4b-1 file ảnh `PDAT` (6.4) và bản sao KEK (7.3), có golden file (review đầy đủ); 4b-2 `SecureSettings`, lưu/cập nhật
+  bản sao KEK (onboarding, mở khoá, đổi mật khẩu; máy cài trước 4b nhập recovery key một lần), backup thủ công và kiểm
+  tra file (review đầy đủ); 4b-3 khôi phục Gộp/Thay thế, từ onboarding và từ màn mất khoá (review gộp); 4b-4 backup tự
+  động, xoay vòng, "lần backup gần nhất" và nhắc 14 ngày (review gộp). **Ngoại lệ thứ tự** (so với dòng "Thứ tự" ở
+  Giai đoạn 5): code 4b viết trước; các mục điện thoại còn mở trong `docs/PENDING-DEVICE.md` chạy ở buổi cắm máy, trước
+  khi kiểm 4b trên máy. Giai đoạn 3 chưa làm trên Android: 4b chỉ làm phần mã hoá/giải mã file ảnh (không chụp, không
+  chọn ảnh); `settings.json` ghi rỗng cho tới khi có cài đặt hiển thị, khi khôi phục thì bỏ qua và đếm. Các quyết định
+  chi tiết (Gộp/Thay thế, thứ tự khôi phục trên máy mới, SAF, xoay vòng, dấu thao tác dở, DEK tạm của backup tự động có
+  hạn chót cứng, dọn file ảnh mồ côi, backup schema 1 khôi phục vào schema 2) ghi vào mục 7 cùng PR làm chúng.
 
 **Giai đoạn 5**
 

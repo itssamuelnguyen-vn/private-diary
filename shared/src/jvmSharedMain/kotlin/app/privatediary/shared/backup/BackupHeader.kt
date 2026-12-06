@@ -10,6 +10,7 @@ import app.privatediary.shared.crypto.KdfContext
 import app.privatediary.shared.crypto.KdfParams
 import app.privatediary.shared.crypto.RecoveryKey
 import app.privatediary.shared.crypto.Sealed
+import app.privatediary.shared.crypto.requireLiveKey
 import app.privatediary.shared.crypto.Sodium
 import app.privatediary.shared.crypto.SodiumPrimitives
 import app.privatediary.shared.crypto.wipe
@@ -145,6 +146,9 @@ internal fun buildHeader(keys: BackupWrapKeys, bk: ByteArray, createdAt: Long, s
         is BackupWrapKeys.FromKeks -> keys.recoveryKek
     }
     try {
+        // A wiped (all-zero) KEK would wrap BK so that anyone holding the file opens it (review 4b-1 #2).
+        requireLiveKey(passKek, Argon2id.KEY_BYTES, "KEK_pass")
+        requireLiveKey(recoveryKek, Argon2id.KEY_BYTES, "KEK_rec")
         return PdbakHeader(
             createdAt = createdAt,
             kdf = BackupHeaderCodec.kdfJson(params, salt),
