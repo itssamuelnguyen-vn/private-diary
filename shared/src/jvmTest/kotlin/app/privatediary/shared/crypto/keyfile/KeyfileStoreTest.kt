@@ -40,6 +40,7 @@ class KeyfileStoreTest {
 
     private fun changePassword(kf: Keyfile, old: String, new: String): Keyfile =
         Password.fromChars(old).use { o -> Password.fromChars(new).use { n -> service.changePassword(kf, o, n) } }
+            .use { it.keyfile }
 
     @Test
     fun noFileMeansNotFound() {

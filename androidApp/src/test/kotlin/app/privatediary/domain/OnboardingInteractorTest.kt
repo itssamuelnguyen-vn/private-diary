@@ -34,7 +34,12 @@ class OnboardingInteractorTest {
     private val keyfiles = FakeKeyfiles().apply { keyfile = null }
     private val database = FakeDatabaseFile()
     private val crypto = FakeCrypto(store).apply {
-        created = { KeyfileService.Created(dummyKeyfile(), ByteArray(32) { 3 }, RecoveryKey.generate(FixtureSodium)) }
+        created = {
+            KeyfileService.Created(
+                dummyKeyfile(), ByteArray(32) { 3 }, RecoveryKey.generate(FixtureSodium),
+                fakePassCopy(), ByteArray(32) { 4 },
+            )
+        }
     }
 
     private fun TestScope.onboarding(): OnboardingInteractor {

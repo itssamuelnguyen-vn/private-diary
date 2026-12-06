@@ -5,6 +5,7 @@ import app.privatediary.security.SessionManager
 import app.privatediary.shared.crypto.CryptoException
 import app.privatediary.shared.crypto.Password
 import app.privatediary.shared.crypto.RecoveryKey
+import app.privatediary.shared.crypto.keyfile.KeyfileService
 import app.privatediary.shared.crypto.wipe
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -99,7 +100,7 @@ class UnlockInteractor(
                     return@withContext null // reported to the user as "wrong recovery key"
                 }
                 produced = dek
-                keyfiles.write(crypto.resetPassword(keyfile, recoveryKey, newPassword))
+                crypto.resetPassword(keyfile, recoveryKey, newPassword).use { keyfiles.write(it.keyfile) }
                 dek
             } ?: return RecoveryResult.WrongKey
         } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) { // rethrown: cleanup only (finding 10)
@@ -114,9 +115,14 @@ class UnlockInteractor(
     /** SPEC 6.3: needs the old password, which counts like the lock screen (SPEC 4.2). */
     suspend fun changePassword(oldPassword: Password, newPassword: Password): PasswordResult {
         val loaded = withContext(kdfDispatcher) { keyfiles.read() }
-        return when (val r = gate.run { crypto.changePassword(loaded.keyfile, oldPassword, newPassword) }) {
+        val changed = gate.run(KeyfileService.Rewrapped::close) {
+            crypto.changePassword(loaded.keyfile, oldPassword, newPassword)
+        }
+        return when (val r = changed) {
             is PasswordGate.Outcome.Ok -> {
-                withContext(NonCancellable + kdfDispatcher) { keyfiles.write(r.value) }
+                r.value.use { rewrapped ->
+                    withContext(NonCancellable + kdfDispatcher) { keyfiles.write(rewrapped.keyfile) }
+                }
                 PasswordResult.Success
             }
             is PasswordGate.Outcome.Wrong -> PasswordResult.Wrong(r.lockoutMs)

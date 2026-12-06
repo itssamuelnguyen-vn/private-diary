@@ -96,6 +96,8 @@ class OnboardingInteractor(
         if (!ok) return false
         keyfiles.write(created.keyfile)
         created.recoveryKey.close()
+        created.passKek.close()
+        created.recoveryKek.wipe()
         pending = null
         confirmIndices = null
         hidden.value = false
@@ -127,6 +129,8 @@ class OnboardingInteractor(
         pending?.let {
             it.dek.wipe()
             it.recoveryKey.close()
+            it.passKek.close()
+            it.recoveryKek.wipe()
         }
         pending = null
         confirmIndices = null

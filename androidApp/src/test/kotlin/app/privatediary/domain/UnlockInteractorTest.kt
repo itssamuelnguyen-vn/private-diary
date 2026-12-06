@@ -7,6 +7,7 @@ import app.privatediary.security.SessionManager
 import app.privatediary.security.SessionState
 import app.privatediary.shared.crypto.CryptoException
 import app.privatediary.shared.crypto.KdfParams
+import app.privatediary.shared.crypto.PassKekCopy
 import app.privatediary.shared.crypto.Password
 import app.privatediary.shared.crypto.RecoveryKey
 import app.privatediary.shared.crypto.Sealed
@@ -242,15 +243,22 @@ internal class FakeCrypto(private val store: InMemoryAttemptStore) : KeyCrypto {
         return ByteArray(32) { 1 }.also { deks += it }
     }
 
-    override fun changePassword(keyfile: Keyfile, oldPassword: Password, newPassword: Password): Keyfile {
+    override fun changePassword(
+        keyfile: Keyfile,
+        oldPassword: Password,
+        newPassword: Password,
+    ): KeyfileService.Rewrapped {
         kdf()
-        return dummyKeyfile()
+        return KeyfileService.Rewrapped(dummyKeyfile(), fakePassCopy(), null)
     }
 
     override fun unlockWithRecoveryKey(keyfile: Keyfile, recoveryKey: RecoveryKey): ByteArray = error("unused")
 
-    override fun resetPassword(keyfile: Keyfile, recoveryKey: RecoveryKey, newPassword: Password): Keyfile =
-        error("unused")
+    override fun resetPassword(
+        keyfile: Keyfile,
+        recoveryKey: RecoveryKey,
+        newPassword: Password,
+    ): KeyfileService.Rewrapped = error("unused")
 
     override fun create(password: Password, params: KdfParams): KeyfileService.Created {
         creates++
@@ -262,3 +270,7 @@ internal class FakeCrypto(private val store: InMemoryAttemptStore) : KeyCrypto {
 
     override fun calibrate(): KdfParams = KdfParams.ANDROID_LOW
 }
+
+/** A KEK_pass copy for fakes: fixed bytes, no libsodium on the JVM (test fixture). */
+// TEST FIXTURE ONLY — not a real secret
+internal fun fakePassCopy() = PassKekCopy(ByteArray(32) { 2 }, ByteArray(16) { 3 }, KdfParams.ANDROID_LOW)

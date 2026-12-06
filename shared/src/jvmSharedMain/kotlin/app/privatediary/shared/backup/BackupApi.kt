@@ -100,6 +100,15 @@ sealed interface BackupSecret {
     class WithRecoveryKey(val key: RecoveryKey) : BackupSecret {
         override fun toString() = "BackupSecret.WithRecoveryKey(***)"
     }
+
+    /**
+     * The check right after the app wrote a backup from the kept KEKs (SPEC 7.3): KEK_pass and KEK_rec, 32 bytes
+     * each. Both wraps must open, to the same BK, or [BackupReader.verify] throws (WrongPassword, WrongRecoveryKey,
+     * Corrupted). No Argon2id runs.
+     */
+    class WithKeks(val passKek: ByteArray, val recoveryKek: ByteArray) : BackupSecret {
+        override fun toString() = "BackupSecret.WithKeks(***)"
+    }
 }
 
 /**
