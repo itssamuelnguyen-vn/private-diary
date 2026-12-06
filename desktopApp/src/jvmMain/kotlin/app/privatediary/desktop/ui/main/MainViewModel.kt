@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.withContext
 
@@ -165,20 +164,27 @@ class MainViewModel(
             }
         }
 
-        /** The lock's save step, before the outbox closes: the ids it could not discard (the disk failed). */
+        /** The discards confirmed and not done yet (ids only). */
+        fun pendingIds(): Set<String> = pending.toSet()
+
+        /** The lock's save step, before the outbox closes: the ids it could not discard (kept for the unlock). */
         fun finishForLock(store: OutboxStore): Set<String> =
             pending.toList().filterNot { discardNow(store, it) }.toSet()
 
-        /** True when [itemId] is gone from [store] (discarded now, or already); false when the disk failed. */
+        /**
+         * True when [itemId] is gone from [store] (discarded now, or already); false when the discard failed, for
+         * any reason (the disk, or an error of any other kind): its id is then kept, so the lock's save step always
+         * goes on to the editor's text. Errors (`Error`) are not caught.
+         */
         private fun discardNow(store: OutboxStore, itemId: String): Boolean {
             val gone = try {
                 store.discard(itemId)
                 true
             } catch (expected: OutboxException.NotFound) {
                 true
-            } catch (expected: OutboxException) {
-                false
-            } catch (expected: IOException) {
+            } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
+                // Boundary of the lock's save step (SPEC 5.3): any failure keeps the id for a later try; the editor's
+                // text must still be saved after this, so nothing may escape. It is shown as a failed discard.
                 false
             }
             if (gone) pending -= itemId

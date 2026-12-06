@@ -44,13 +44,22 @@ internal class FakeSensitiveClipboard : SensitiveClipboard {
     }
 }
 
-/** The real file steps, except that writes into the outbox folder fail with `IOException` while [failing]. */
+/**
+ * The real file steps, except: writes into the outbox folder fail with `IOException` while [failing]; writes of
+ * `index.bin` throw what [indexWriteError] makes, if set.
+ */
 internal class FlakyOutboxFiles : FileOps {
     @Volatile
     var failing = false
 
+    @Volatile
+    var indexWriteError: (() -> Throwable)? = null
+
+    private fun inOutbox(file: Path) = file.any { it.toString() == OutboxStore.DIR_NAME }
+
     override fun writeSynced(file: Path, bytes: ByteArray) {
-        if (failing && file.any { it.toString() == OutboxStore.DIR_NAME }) throw IOException("test: disk full")
+        if (failing && inOutbox(file)) throw IOException("test: disk full")
+        indexWriteError?.takeIf { file.fileName.toString().startsWith("index.bin") }?.let { throw it() }
         FileOps.SYSTEM.writeSynced(file, bytes)
     }
 
