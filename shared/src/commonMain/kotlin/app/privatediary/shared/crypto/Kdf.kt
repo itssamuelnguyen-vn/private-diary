@@ -8,7 +8,7 @@ enum class KdfContext(val label: String, val subkeyId: Long) {
     /** SQLCipher key = kdf(id 1, "pdsqlcph") from the DEK. */
     SQLCIPHER("pdsqlcph", 1),
 
-    /** Reserved, unused in 1.0: kdf(id 2, "pdbackup") from the DEK. */
+    /** kdf(id 2, "pdbackup") from the DEK: seals the KEK copies kept for backups (SPEC 6.2, 7.3, [KekCopies]). */
     BACKUP("pdbackup", 2),
 }
 

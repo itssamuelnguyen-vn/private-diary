@@ -36,4 +36,7 @@ sealed class CryptoException(message: String, cause: Throwable? = null) : Except
     class KeyfileNotFound : CryptoException("No keyfile yet")
 
     class KeyfileWriteFailed(reason: String, cause: Throwable? = null) : CryptoException(reason, cause)
+
+    /** A stored KEK copy (SPEC 7.3) that is not copy format version 1: rejected before anything is decrypted. */
+    class MalformedKekCopy(reason: String, cause: Throwable? = null) : CryptoException(reason, cause)
 }

@@ -596,7 +596,7 @@ Keystore AES-256-GCM (cần vân tay) = KEK_bio ─┘
                     ▼
             DEK (32 B ngẫu nhiên, sinh 1 lần khi cài đặt)
                     ├─ kdf(id 1, "pdsqlcph") ─► khoá SQLCipher
-                    └─ kdf(id 2, "pdbackup") ─► (dự phòng, chưa dùng ở 1.0)
+                    └─ kdf(id 2, "pdbackup") ─► khoá bọc bản sao KEK_pass, KEK_rec trong settings_secure (mục 7.3)
             Trong CSDL (đã mã hoá):
                     ├─ attachments.file_key: khoá ngẫu nhiên riêng từng ảnh
                     └─ settings_secure: cặp khoá X25519 của điện thoại (dùng cho đồng bộ)
@@ -809,6 +809,14 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
 - Mặc định dùng mật khẩu app; có tuỳ chọn đặt mật khẩu backup riêng.
 - **Tự động:** người dùng cấp quyền một thư mục (`ACTION_OPEN_DOCUMENT_TREE`, giữ quyền lâu dài). Vì khi app đang khoá thì không có DEK để đọc CSDL, backup tự động chạy **ngay trước khi khoá app** nếu lần backup gần nhất đã quá chu kỳ (hằng ngày hoặc hằng tuần), chạy bằng WorkManager expedited với một bản DEK tạm, xoá ngay khi xong.
 - Backup tự động không hỏi lại mật khẩu, nên cần sẵn `KEK_pass` và `KEK_rec`. Mỗi khi đặt/đổi mật khẩu hoặc tạo recovery key, lưu vào `settings_secure` bản `KEK_pass` (kèm `salt_pass` và tham số KDF) và bản `KEK_rec`, cả hai được bọc bằng DEK. Backup tự động dùng chúng để bọc BK và ghi `salt_pass` vào header, nên vẫn mở được bằng mật khẩu hoặc recovery key, dù phiên được mở bằng vân tay. Đổi mật khẩu không ảnh hưởng backup cũ: chúng vẫn mở bằng mật khẩu cũ (phải hiện thông báo này khi đổi mật khẩu).
+- **Định dạng bản sao KEK (4b-1, `shared/.../crypto/KekCopies`).** Mỗi bản sao là một chuỗi JSON (giá trị trong
+  `settings_secure`): `KEK_pass` = `{"v":1,"kdf":{"alg":"argon2id13","ops":…,"mem":…},"salt":"<b64>","nonce":"<b64>","ct":"<b64>"}`,
+  `KEK_rec` = `{"v":1,"nonce":"<b64>","ct":"<b64>"}`. `ct` là XChaCha20-Poly1305 của KEK 32 B (48 B) với nonce ngẫu
+  nhiên mới mỗi lần ghi, khoá `kdf(DEK, id 2, "pdbackup")` (mục 6.2), không bao giờ dùng thẳng DEK. AD:
+  `"pd-kekcopy-v1|recovery"` cho `KEK_rec`; `"pd-kekcopy-v1|pass|argon2id13|<ops>|<mem>|"` nối với 16 byte `salt` cho
+  `KEK_pass`, nên không đổi chỗ được hai bản sao, không sửa được `salt` hay tham số Argon2id. Đọc: tối đa 4 KiB, `v`
+  kiểm trước, trường lạ bị từ chối, kiểm từng độ dài (`salt` 16 B, `nonce` 24 B, `ct` 48 B) và tham số Argon2id theo
+  mục 6.1 trước khi giải mã. Golden file bất biến `fixtures/kekcopy-v1-pass.json`, `fixtures/kekcopy-v1-recovery.json`.
 - Giữ N bản gần nhất trong thư mục (mặc định 7), xoá bản cũ hơn.
 - Ghi ra file tạm trước, kiểm tra lại bằng cách giải mã toàn bộ, rồi mới đổi tên thành file chính thức.
 - Hiển thị "Lần backup gần nhất: …" trên trang Cài đặt; nhắc nếu đã quá 14 ngày chưa backup.
