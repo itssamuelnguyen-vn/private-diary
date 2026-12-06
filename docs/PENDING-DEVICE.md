@@ -379,8 +379,13 @@ triển (JBR) và bản portable (Temurin), ở tỉ lệ màn hình 100 % và 1
   tag thì hiện ra kèm viền tiêu điểm rõ. Tag: viên thuốc tím nhạt, "+ Thêm tag" viền đứt.
 - [ ] F11: chỉ còn tiêu đề và nội dung, cột viết vẫn tối đa 720; Esc hoặc F11 để thoát.
 - [ ] Hộp thoại (Xuất gói, Đánh dấu đã gửi, Huỷ bản nháp, Cài đặt): lớp phủ toàn cửa sổ, khung bo 18 có bóng, ô biểu
-  tượng 44; Esc = Huỷ, Enter = nút chính khi được phép. Xuất gói: danh sách bài (ngày Lora, tiêu đề, "N từ · N ảnh"),
+  tượng 44; Esc = Huỷ, Enter = nút chính khi được phép, chạy khi **nhả** phím. Xuất gói: danh sách bài (ngày Lora, tiêu đề, "N từ · N ảnh"),
   khung lưu ý nền tím nhạt có khiên, nút "Chọn nơi lưu…" có biểu tượng tải xuống.
+- [ ] Giữ Enter (review phase-5c-ui #3), bàn phím thật, cả Enter chính lẫn Enter bàn phím số: (a) xuất gói xong, giữ
+  Enter 3 giây: hộp "Đánh dấu đã gửi" chỉ hiện khi nhả phím; (b) trong hộp đó (ô xoá file gói bật), giữ rồi nhả Enter:
+  không bài nào bị huỷ, file gói còn, tiêu điểm ở "Huỷ" (viền tiêu điểm thấy rõ); (c) "…" → "Huỷ bản nháp": Enter
+  không huỷ; (d) giữ Enter trong ô nội dung rồi bấm chuột mở hộp xuất gói (đã gõ mật khẩu đạt): nhả Enter không mở hộp
+  chọn nơi lưu. Tự động đã đạt: `DialogFrameTest`, `EnterGateTest`, `ExportFlowTest` (sự kiện phím giả lập).
 - [ ] Hộp chọn file là hộp thoại **kiểu Windows 11** (thanh địa chỉ, ô tìm kiếm, khung Home/Gallery…), không phải
   kiểu cũ, trên **cả** bản phát triển (JBR) **và** bản portable (Temurin): "Thêm ảnh" (chọn nhiều ảnh, lọc "Ảnh") và
   "Chọn nơi lưu…" (tên mặc định `PrivateDiary-YYYYMMDD-HHmm.pdpkg`, hỏi trước khi ghi đè). Không có hộp thoại lỗi Java,

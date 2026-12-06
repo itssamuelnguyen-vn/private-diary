@@ -133,7 +133,9 @@ Ba cột ngang: thanh điều hướng 232 px · danh sách 320 px · vùng vi�
   3. "Nhập lại mật khẩu".
   4. Khung lưu ý (nền `noteBg`, biểu tượng khiên): "Gói gửi qua USB, Drive hay Telegram đều an toàn khi mật khẩu đủ mạnh. Đừng gửi mật khẩu cùng chỗ với gói."
   5. Chân hộp thoại căn phải: "Huỷ" (nút viền) · "Chọn nơi lưu…" (nút chính, biểu tượng tải xuống). Nút chính vô hiệu cho tới khi mật khẩu đạt yêu cầu và khớp.
-- Mọi hộp thoại khác (Cài đặt, Đánh dấu đã gửi, xác nhận huỷ bản nháp, kết quả xuất gói, lỗi) dùng đúng khung này. Esc = Huỷ; Enter = nút chính khi được phép.
+- Mọi hộp thoại khác (Cài đặt, Đánh dấu đã gửi, xác nhận huỷ bản nháp, kết quả xuất gói, lỗi) dùng đúng khung này. Esc = Huỷ.
+- Enter (và Enter của bàn phím số) = nút chính khi được phép, nhưng chỉ chạy khi **nhả** phím, và chỉ cho lần nhấn bắt đầu bên trong chính hộp thoại đó: phím lặp khi giữ và phím đang giữ từ màn hình trước khi hộp thoại hiện không bao giờ xác nhận. Nút đang có tiêu điểm giữ phím Enter cho nó (Tab tới "Huỷ" rồi Enter là huỷ).
+- Hộp thoại có hành động không hoàn tác được ("Huỷ bản nháp"; "Đánh dấu đã gửi" khi bật xoá file gói): Enter **không** xác nhận, tiêu điểm mặc định ở nút "Huỷ". Chỉ bấm chuột (hoặc Tab tới nút xác nhận rồi Enter/Space) mới xác nhận.
 
 ## 8. Cửa sổ hệ thống và thông báo lỗi
 

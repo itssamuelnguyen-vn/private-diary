@@ -23,6 +23,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -217,6 +219,9 @@ fun MarkSentDialog(
     onCancel: () -> Unit,
 ) {
     val canConfirm = !state.busy && state.toDestroyTitles.isNotEmpty()
+    // With the package deleted too nothing is left to bring the drafts back: Enter never confirms, focus on "Huỷ".
+    val irreversible = state.deletePackage && state.packageName != null
+    val cancelFocus = remember { FocusRequester() }
     SecureDialog(
         tag = UiTags.MARK_SENT_DIALOG,
         icon = AppIcons.Check,
@@ -226,8 +231,16 @@ fun MarkSentDialog(
         cancelEnabled = !state.busy,
         onConfirm = onConfirm,
         confirmEnabled = canConfirm,
+        irreversible = irreversible,
+        cancelFocus = cancelFocus,
         footer = {
-            SecondaryButton(S.CANCEL.text, onCancel, UiTags.CANCEL, enabled = !state.busy)
+            SecondaryButton(
+                S.CANCEL.text,
+                onCancel,
+                UiTags.CANCEL,
+                enabled = !state.busy,
+                modifier = Modifier.focusRequester(cancelFocus),
+            )
             PrimaryButton(S.MARK_SENT_CONFIRM.text, onConfirm, UiTags.MARK_SENT_CONFIRM, enabled = canConfirm)
         },
     ) {

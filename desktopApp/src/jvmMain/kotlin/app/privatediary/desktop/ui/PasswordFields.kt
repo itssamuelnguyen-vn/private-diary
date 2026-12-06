@@ -58,9 +58,10 @@ fun TextFieldState.wipe() {
 /**
  * A password field with its label above (docs/design/desktop-ui.md section 6): obscured, no copy or cut (secure
  * text field, also while shown), an eye button to show or hide what is typed (hidden again once the field is
- * emptied); Enter runs [onSubmit]. No undo and no redo at all (SPEC 6.6): Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z are
- * swallowed, and any undo history is dropped as soon as it appears, so nothing deleted, by the user or by the app,
- * ever comes back. [focusRequester] lets a screen put the focus here when it opens.
+ * emptied); Enter runs [onSubmit] (inside a [SecureDialog], Enter is left to the dialog, which confirms on its
+ * release only: docs/design/desktop-ui.md section 7). No undo and no redo at all (SPEC 6.6): Ctrl+Z, Ctrl+Y and
+ * Ctrl+Shift+Z are swallowed, and any undo history is dropped as soon as it appears, so nothing deleted, by the user
+ * or by the app, ever comes back. [focusRequester] lets a screen put the focus here when it opens.
  */
 @Composable
 fun PasswordInput(
@@ -73,6 +74,7 @@ fun PasswordInput(
     focusRequester: FocusRequester? = null,
 ) {
     var revealed by remember { mutableStateOf(false) }
+    val inDialog = LocalInDialog.current
     LaunchedEffect(state) {
         // Watches only whether there is history, never the text (no extra String copy of the password).
         snapshotFlow { state.undoState.canUndo || state.undoState.canRedo }
@@ -102,7 +104,7 @@ fun PasswordInput(
                 .testTag(tag)
                 .onPreviewKeyEvent {
                     val down = it.type == KeyEventType.KeyDown
-                    val enter = down && (it.key == Key.Enter || it.key == Key.NumPadEnter)
+                    val enter = !inDialog && down && isConfirmKey(it.key)
                     if (enter) onSubmit()
                     enter || isUndoOrRedo(it)
                 },
