@@ -140,6 +140,36 @@ class LockDropsContentTest {
         assertTrue(rule.onAllNodes(hasTestTag(UiTags.RESTORE_FAILED)).fetchSemanticsNodes().isEmpty())
     }
 
+    /** A draft already in the outbox, with more text typed since its last save (the lock's save step writes it). */
+    private fun savedDraftWithUnsavedText(title: String) {
+        type(title, "đã lưu")
+        app.waitUntil { main.editor.state.value?.saveStatus == SaveStatus.SAVED }
+        rule.onNodeWithTag(UiTags.BODY).performTextInput(" và gõ thêm")
+        app.waitUntil { main.editor.state.value?.saveStatus == SaveStatus.UNSAVED }
+    }
+
+    private fun openDiscardQuestion() {
+        rule.onNodeWithTag(UiTags.MORE_MENU).performClick()
+        app.waitFor(UiTags.DISCARD)
+        rule.onNodeWithTag(UiTags.DISCARD).performClick()
+        app.waitFor(UiTags.DISCARD_DIALOG)
+    }
+
+    @Test
+    fun `a lock while the discard question is open drops the question and keeps the draft`() {
+        setUp()
+        savedDraftWithUnsavedText("Còn nguyên")
+        openDiscardQuestion()
+        lockAndWait()
+        assertTrue(rule.onAllNodes(hasTestTag(UiTags.DISCARD_DIALOG)).fetchSemanticsNodes().isEmpty())
+        unlock()
+        app.waitUntil { main.editor.state.value?.title == "Còn nguyên" }
+        assertTrue(rule.onAllNodes(hasTestTag(UiTags.DISCARD_DIALOG)).fetchSemanticsNodes().isEmpty(), "no question")
+        assertFalse(main.state.value.confirmDiscard)
+        assertEquals("đã lưu và gõ thêm", main.editor.state.value?.body?.text)
+        assertEquals(listOf("Còn nguyên"), storedTitles())
+    }
+
     private companion object {
         const val CLEANUP_WAIT_MS = 10_000L
     }
