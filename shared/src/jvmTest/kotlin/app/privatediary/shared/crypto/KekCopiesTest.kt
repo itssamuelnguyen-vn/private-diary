@@ -100,6 +100,62 @@ class KekCopiesTest {
     }
 
     @Test
+    fun `a flipped bit in a KEK_rec copy is rejected`() {
+        val stored = copies.sealRecovery(dek, sodium.randomBytes(KekCopies.KEK_BYTES))
+        for (field in listOf("nonce", "ct")) {
+            for (index in listOf(0, 23)) {
+                val tampered = edit(stored) { it.setBytes(field, it.bytes(field).withBitFlipped(index)) }
+                assertFailsWith<CryptoException.AuthenticationFailed>("$field[$index]") {
+                    copies.openRecovery(dek, tampered)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `a KEK_rec copy with a short ciphertext or a malformed field is rejected before decrypting`() {
+        val stored = copies.sealRecovery(dek, sodium.randomBytes(KekCopies.KEK_BYTES))
+        val bad = listOf(
+            edit(stored) { it.setBytes("ct", it.bytes("ct").copyOf(KekCopies.KEK_BYTES + Aead.TAG_BYTES - 1)) },
+            edit(stored) { it.setBytes("nonce", it.bytes("nonce").copyOf(Aead.NONCE_BYTES - 1)) },
+            edit(stored) { it["extra"] = JsonPrimitive(1) },
+            edit(stored) { it["v"] = JsonPrimitive(2) },
+            edit(stored) { it.remove("ct") },
+            edit(stored) { it["kdf"] = Json.parseToJsonElement("""{"alg":"argon2id13","ops":3,"mem":67108864}""") },
+        )
+        for ((i, text) in bad.withIndex()) {
+            assertFailsWith<CryptoException.MalformedKekCopy>("case $i") { copies.openRecovery(dek, text) }
+        }
+    }
+
+    @Test
+    fun `Argon2id parameters below the SPEC limits are rejected before decrypting`() {
+        val stored = copies.sealPass(dek, passCopy())
+        for ((ops, mem) in listOf(1L to 64L * MIB, 3L to 16L * MIB)) {
+            val weaker = edit(stored) {
+                it["kdf"] = Json.parseToJsonElement("""{"alg":"argon2id13","ops":$ops,"mem":$mem}""")
+            }
+            assertFailsWith<CryptoException.KdfParamsOutOfRange>("ops $ops mem $mem") { copies.openPass(dek, weaker) }
+        }
+    }
+
+    @Test
+    fun `Base64 without padding or with non-zero pad bits is rejected`() {
+        val stored = copies.sealPass(dek, passCopy())
+        val salt = Json.parseToJsonElement(stored).jsonObject.getValue("salt").jsonPrimitive.content
+        assertTrue(salt.endsWith("=="), "a 16-byte salt ends with two pad characters")
+        // The last data character carries 2 data bits and 4 pad bits; flip the lowest pad bit.
+        val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+        val lastData = alphabet.indexOf(salt[salt.length - 3])
+        val padBitSet = alphabet[lastData xor 1]
+        val variants = listOf(salt.dropLast(2), salt.dropLast(3) + padBitSet + "==")
+        for ((i, text) in variants.withIndex()) {
+            val changed = edit(stored) { it["salt"] = JsonPrimitive(text) }
+            assertFailsWith<CryptoException.MalformedKekCopy>("variant $i") { copies.openPass(dek, changed) }
+        }
+    }
+
+    @Test
     fun `a changed salt or Argon2id parameter is rejected, since both are in the AD`() {
         val stored = copies.sealPass(dek, passCopy())
         val newSalt = edit(stored) { it.setBytes("salt", sodium.randomBytes(KekCopies.SALT_BYTES)) }
@@ -167,6 +223,29 @@ class KekCopiesTest {
     }
 
     @Test
+    fun `only the exact text that was written is accepted, not another spelling of it`() {
+        // Review 4b-1 #6: duplicate keys, quoted or padded numbers and extra spaces all parse to the same values.
+        val stored = copies.sealPass(dek, passCopy())
+        val ops = Regex(""""ops":3""").find(stored)!!.value
+        val v1 = """{"v":1,"""
+        val variants = listOf(
+            stored.replaceFirst(v1, """{"v":2,"v":1,"""),
+            stored.replaceFirst(ops, """"ops":"3""""),
+            stored.replaceFirst(ops, """"ops":03"""),
+            stored.replaceFirst(ops, """"ops":3e0"""),
+            stored.replaceFirst(v1, """{"v":01,"""),
+            stored.replaceFirst(",", ", "),
+            " $stored",
+        )
+        for ((i, text) in variants.withIndex()) {
+            assertNotEquals(stored, text, "variant $i must differ")
+            assertFailsWith<CryptoException.MalformedKekCopy>("variant $i") { copies.openPass(dek, text) }
+        }
+        val rec = copies.sealRecovery(dek, sodium.randomBytes(KekCopies.KEK_BYTES))
+        assertFailsWith<CryptoException.MalformedKekCopy> { copies.openRecovery(dek, rec.replaceFirst(",", " ,")) }
+    }
+
+    @Test
     fun `Argon2id parameters outside the SPEC limits are rejected`() {
         val stored = copies.sealPass(dek, passCopy())
         val tooBig = edit(stored) {
@@ -186,6 +265,28 @@ class KekCopiesTest {
             copies.sealPass(dek, PassKekCopy(good.kek, ByteArray(15), good.params))
         }
         assertFailsWith<CryptoException.InvalidInput> { copies.sealRecovery(dek, ByteArray(33)) }
+    }
+
+    @Test
+    fun `a wiped (all-zero) KEK or DEK is never sealed`() {
+        val good = passCopy()
+        assertFailsWith<CryptoException.InvalidInput> {
+            copies.sealPass(dek, PassKekCopy(ByteArray(KekCopies.KEK_BYTES), good.salt, good.params))
+        }
+        assertFailsWith<CryptoException.InvalidInput> { copies.sealRecovery(dek, ByteArray(KekCopies.KEK_BYTES)) }
+        assertFailsWith<CryptoException.InvalidInput> { copies.sealPass(ByteArray(Dek.SIZE_BYTES), good) }
+        assertFailsWith<CryptoException.InvalidInput> {
+            copies.sealRecovery(ByteArray(Dek.SIZE_BYTES), sodium.randomBytes(KekCopies.KEK_BYTES))
+        }
+    }
+
+    @Test
+    fun `a closed KEK_pass copy can be neither read nor sealed`() {
+        val copy = passCopy()
+        copy.close()
+        assertFailsWith<IllegalStateException> { copy.kek }
+        assertFailsWith<IllegalStateException> { copies.sealPass(dek, copy) }
+        copy.close()
     }
 
     @Test

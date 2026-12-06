@@ -9,10 +9,25 @@ import kotlin.io.encoding.Base64
 
 /**
  * KEK_pass as kept for backups (SPEC 7.3): the key derived from the password with [salt] and [params], which a backup
- * header needs to be opened with that password. Security: [kek] is secret; [close] wipes it. [salt] is not secret.
+ * header needs to be opened with that password. Security: [kek] is secret. The copy takes the given array itself (no
+ * copy): [close] wipes it, so the caller must not use or wipe that array afterwards. [salt] is not secret.
  */
-class PassKekCopy(val kek: ByteArray, val salt: ByteArray, val params: KdfParams) : AutoCloseable {
-    override fun close() = kek.wipe()
+class PassKekCopy(kek: ByteArray, val salt: ByteArray, val params: KdfParams) : AutoCloseable {
+    private val key = kek
+    private var closed = false
+
+    /** The key itself (the constructor's array, not a copy). Throws [IllegalStateException] after [close]. */
+    val kek: ByteArray
+        get() {
+            check(!closed) { "PassKekCopy already closed" }
+            return key
+        }
+
+    /** Wipes [kek] (the caller's array too, since it is the same array). Idempotent. */
+    override fun close() {
+        closed = true
+        key.wipe()
+    }
 
     override fun toString(): String = "PassKekCopy(***)"
 }
@@ -35,8 +50,13 @@ class KekCopies(private val sodium: SodiumPrimitives = Sodium.primitives) {
     private val aead = Aead(sodium)
     private val kdf = Kdf(sodium)
 
+    /**
+     * The stored text of [copy], sealed under [dek]'s backup subkey. Neither [dek] nor [copy] is wiped: the caller
+     * still owns both. Throws [CryptoException.InvalidInput] for a key or salt of the wrong size or an all-zero key,
+     * [IllegalStateException] if [copy] is closed.
+     */
     fun sealPass(dek: ByteArray, copy: PassKekCopy): String {
-        requireSize(copy.kek, KEK_BYTES, "KEK_pass")
+        requireLiveKey(copy.kek, KEK_BYTES, "KEK_pass")
         requireSize(copy.salt, SALT_BYTES, "KEK_pass salt")
         val sealed = withSubkey(dek) { aead.seal(it, copy.kek, passAd(copy.salt, copy.params)) }
         val dto = PassCopyDto(
@@ -60,8 +80,12 @@ class KekCopies(private val sodium: SodiumPrimitives = Sodium.primitives) {
         return PassKekCopy(kek, salt, params)
     }
 
+    /**
+     * The stored text of KEK_rec [kek], sealed under [dek]'s backup subkey. Neither array is wiped: the caller still
+     * owns both. Throws [CryptoException.InvalidInput] for a key of the wrong size or an all-zero key.
+     */
     fun sealRecovery(dek: ByteArray, kek: ByteArray): String {
-        requireSize(kek, KEK_BYTES, "KEK_rec")
+        requireLiveKey(kek, KEK_BYTES, "KEK_rec")
         val sealed = withSubkey(dek) { aead.seal(it, kek, RECOVERY_AD) }
         val dto = RecoveryCopyDto(VERSION, b64(sealed.nonce), b64(sealed.ciphertext))
         return json.encodeToString(RecoveryCopyDto.serializer(), dto)
@@ -78,7 +102,7 @@ class KekCopies(private val sodium: SodiumPrimitives = Sodium.primitives) {
     }
 
     private inline fun <T> withSubkey(dek: ByteArray, block: (ByteArray) -> T): T {
-        requireSize(dek, Dek.SIZE_BYTES, "DEK")
+        requireLiveKey(dek, Dek.SIZE_BYTES, "DEK")
         val subkey = kdf.derive(dek, KdfContext.BACKUP)
         try {
             return block(subkey)
@@ -93,17 +117,23 @@ class KekCopies(private val sodium: SodiumPrimitives = Sodium.primitives) {
     private fun sealedOf(nonce: String, ct: String) =
         Sealed(unb64(nonce, Aead.NONCE_BYTES), unb64(ct, KEK_BYTES + Aead.TAG_BYTES))
 
-    /** Checks the size and `v` before decoding the rest, so a future or hostile format is never misread. */
+    /**
+     * Checks the size and `v` before decoding the rest, so a future or hostile format is never misread; then accepts
+     * only the exact text [sealPass]/[sealRecovery] write for these values (no duplicate keys, quoted or padded
+     * numbers, extra spaces), so there is one spelling per copy (review 4b-1 #6).
+     */
     private fun <T> decode(stored: String, serializer: kotlinx.serialization.KSerializer<T>): T {
         if (stored.length > MAX_STORED_CHARS) throw CryptoException.MalformedKekCopy("KEK copy too large")
         val root = parseVersion1(stored)
-        return try {
+        val dto = try {
             json.decodeFromJsonElement(serializer, root)
         } catch (e: IllegalArgumentException) {
             // kotlinx.serialization.SerializationException is an IllegalArgumentException.
             throw CryptoException.MalformedKekCopy("Malformed KEK copy", e)
         }
+        return dto.also { requireCanonical(json.encodeToString(serializer, it), stored) }
     }
+
 
     private fun parseVersion1(stored: String): JsonObject {
         val root = try {
@@ -155,3 +185,8 @@ private class RecoveryCopyDto(val v: Int, val nonce: String, val ct: String)
 
 @Serializable
 private class KdfDto(val alg: String, val ops: Long, val mem: Long)
+
+/** The stored text must be exactly what this format writes for its values (review 4b-1 #6). */
+private fun requireCanonical(written: String, stored: String) {
+    if (written != stored) throw CryptoException.MalformedKekCopy("KEK copy not in its canonical form")
+}

@@ -107,11 +107,18 @@ class AttachmentCipherTest {
     fun `a file cut inside a chunk or shorter than its prefix is rejected`() {
         val key = key()
         val (_, encrypted) = file(key = key)
-        assertFailsWith<CryptoException>("cut inside the last chunk") {
+        assertFailsWith<CryptoException.AuthenticationFailed>("cut inside the last chunk") {
             cipher.decrypt(key, id, encrypted.copyOf(encrypted.size - 5))
         }
-        for (size in listOf(0, 3, 5, 20)) {
-            assertFailsWith<CryptoException>("$size bytes") { cipher.decrypt(key, id, encrypted.copyOf(size)) }
+        for (size in listOf(0, 3)) {
+            assertFailsWith<CryptoException.StreamFormat>("$size bytes") {
+                cipher.decrypt(key, id, encrypted.copyOf(size))
+            }
+        }
+        for (size in listOf(5, 20)) {
+            assertFailsWith<CryptoException.TruncatedStream>("$size bytes") {
+                cipher.decrypt(key, id, encrypted.copyOf(size))
+            }
         }
     }
 
@@ -119,9 +126,10 @@ class AttachmentCipherTest {
     fun `bytes after the final chunk are rejected`() {
         val key = key()
         val (_, encrypted) = file(key = key)
-        assertFailsWith<CryptoException> { cipher.decrypt(key, id, encrypted + byteArrayOf(0)) }
+        // The extra bytes join the last frame, which then no longer authenticates.
+        assertFailsWith<CryptoException.AuthenticationFailed> { cipher.decrypt(key, id, encrypted + byteArrayOf(0)) }
         val lastBytes = encrypted.copyOfRange(encrypted.size - 40, encrypted.size)
-        assertFailsWith<CryptoException> { cipher.decrypt(key, id, encrypted + lastBytes) }
+        assertFailsWith<CryptoException.AuthenticationFailed> { cipher.decrypt(key, id, encrypted + lastBytes) }
     }
 
     @Test

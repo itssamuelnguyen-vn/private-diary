@@ -36,3 +36,12 @@ class Aead(private val sodium: SodiumPrimitives = Sodium.primitives) {
 internal fun requireSize(bytes: ByteArray, expected: Int, what: String) {
     if (bytes.size != expected) throw CryptoException.InvalidInput("Wrong size: $what")
 }
+
+/**
+ * [key] has [expected] bytes and is not all zero: a key that was already wiped (used after `close`, or wiped twice)
+ * must never encrypt anything, since everyone could open the result. Reveals nothing about a real key.
+ */
+internal fun requireLiveKey(key: ByteArray, expected: Int, what: String) {
+    requireSize(key, expected, what)
+    if (key.fold(0) { acc, b -> acc or b.toInt() } == 0) throw CryptoException.InvalidInput("All-zero key: $what")
+}
