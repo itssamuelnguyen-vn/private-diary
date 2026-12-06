@@ -1,6 +1,7 @@
 package app.privatediary.shared.backup
 
 import app.privatediary.shared.crypto.Argon2id
+import app.privatediary.shared.crypto.CryptoException
 import app.privatediary.shared.crypto.Password
 import app.privatediary.shared.crypto.RecoveryKey
 import app.privatediary.shared.crypto.Sodium
@@ -10,6 +11,7 @@ import java.text.Normalizer
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -71,6 +73,20 @@ class BackupRoundTripTest {
         val file = writeBackup(sampleSource(), BackupWrapKeys.FromKeks(passKek, salt, TEST_KDF, recoveryKek(recovery)))
         verifyWith(file, pw).key.close()
         verifyWith(file, recovery).key.close()
+    }
+
+    @Test
+    fun `a wiped (all-zero) KEK never wraps a backup key`() {
+        // Review 4b-1 #2: a KEK used after it was wiped would let anyone holding the file open it.
+        val salt = Sodium.primitives.randomBytes(16)
+        val live = Sodium.primitives.randomBytes(32)
+        for (keys in listOf(
+            BackupWrapKeys.FromKeks(ByteArray(32), salt, TEST_KDF, live),
+            BackupWrapKeys.FromKeks(live, salt, TEST_KDF, ByteArray(32)),
+            BackupWrapKeys.FromPassword(Password.fromChars(randomPasswordText()), TEST_KDF, ByteArray(32)),
+        )) {
+            assertFailsWith<CryptoException.InvalidInput>(keys.toString()) { writeBackup(sampleSource(1), keys) }
+        }
     }
 
     @Test

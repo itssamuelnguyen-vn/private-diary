@@ -189,6 +189,28 @@ class KekCopiesTest {
     }
 
     @Test
+    fun `a wiped (all-zero) KEK or DEK is never sealed`() {
+        val good = passCopy()
+        assertFailsWith<CryptoException.InvalidInput> {
+            copies.sealPass(dek, PassKekCopy(ByteArray(KekCopies.KEK_BYTES), good.salt, good.params))
+        }
+        assertFailsWith<CryptoException.InvalidInput> { copies.sealRecovery(dek, ByteArray(KekCopies.KEK_BYTES)) }
+        assertFailsWith<CryptoException.InvalidInput> { copies.sealPass(ByteArray(Dek.SIZE_BYTES), good) }
+        assertFailsWith<CryptoException.InvalidInput> {
+            copies.sealRecovery(ByteArray(Dek.SIZE_BYTES), sodium.randomBytes(KekCopies.KEK_BYTES))
+        }
+    }
+
+    @Test
+    fun `a closed KEK_pass copy can be neither read nor sealed`() {
+        val copy = passCopy()
+        copy.close()
+        assertFailsWith<IllegalStateException> { copy.kek }
+        assertFailsWith<IllegalStateException> { copies.sealPass(dek, copy) }
+        copy.close()
+    }
+
+    @Test
     fun `a KEK_pass copy prints no secret and is wiped when closed`() {
         val copy = passCopy()
         val kek = copy.kek

@@ -11,8 +11,22 @@ import kotlin.io.encoding.Base64
  * KEK_pass as kept for backups (SPEC 7.3): the key derived from the password with [salt] and [params], which a backup
  * header needs to be opened with that password. Security: [kek] is secret; [close] wipes it. [salt] is not secret.
  */
-class PassKekCopy(val kek: ByteArray, val salt: ByteArray, val params: KdfParams) : AutoCloseable {
-    override fun close() = kek.wipe()
+class PassKekCopy(kek: ByteArray, val salt: ByteArray, val params: KdfParams) : AutoCloseable {
+    private val key = kek
+    private var closed = false
+
+    /** The key itself (the constructor's array, not a copy). Throws [IllegalStateException] after [close]. */
+    val kek: ByteArray
+        get() {
+            check(!closed) { "PassKekCopy already closed" }
+            return key
+        }
+
+    /** Wipes [kek] (the caller's array too, since it is the same array). Idempotent. */
+    override fun close() {
+        closed = true
+        key.wipe()
+    }
 
     override fun toString(): String = "PassKekCopy(***)"
 }
@@ -36,7 +50,7 @@ class KekCopies(private val sodium: SodiumPrimitives = Sodium.primitives) {
     private val kdf = Kdf(sodium)
 
     fun sealPass(dek: ByteArray, copy: PassKekCopy): String {
-        requireSize(copy.kek, KEK_BYTES, "KEK_pass")
+        requireLiveKey(copy.kek, KEK_BYTES, "KEK_pass")
         requireSize(copy.salt, SALT_BYTES, "KEK_pass salt")
         val sealed = withSubkey(dek) { aead.seal(it, copy.kek, passAd(copy.salt, copy.params)) }
         val dto = PassCopyDto(
@@ -61,7 +75,7 @@ class KekCopies(private val sodium: SodiumPrimitives = Sodium.primitives) {
     }
 
     fun sealRecovery(dek: ByteArray, kek: ByteArray): String {
-        requireSize(kek, KEK_BYTES, "KEK_rec")
+        requireLiveKey(kek, KEK_BYTES, "KEK_rec")
         val sealed = withSubkey(dek) { aead.seal(it, kek, RECOVERY_AD) }
         val dto = RecoveryCopyDto(VERSION, b64(sealed.nonce), b64(sealed.ciphertext))
         return json.encodeToString(RecoveryCopyDto.serializer(), dto)
@@ -78,7 +92,7 @@ class KekCopies(private val sodium: SodiumPrimitives = Sodium.primitives) {
     }
 
     private inline fun <T> withSubkey(dek: ByteArray, block: (ByteArray) -> T): T {
-        requireSize(dek, Dek.SIZE_BYTES, "DEK")
+        requireLiveKey(dek, Dek.SIZE_BYTES, "DEK")
         val subkey = kdf.derive(dek, KdfContext.BACKUP)
         try {
             return block(subkey)
