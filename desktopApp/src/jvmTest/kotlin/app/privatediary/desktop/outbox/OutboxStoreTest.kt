@@ -371,6 +371,23 @@ class OutboxStoreTest {
     }
 
     @Test
+    fun `an image whose file cannot be deleted is removed once the draft no longer lists it, and goes later`() {
+        val files = FlakyOutboxFiles()
+        OutboxStore.initialize(dir, dek, "Laptop", options(clock, files = files)).use { store ->
+            val id = store.newDraft(content()).itemId
+            val att = store.addAttachment(id, imageBytes(), "image/jpeg", 10, 10).id
+            files.failingDeletes = true
+            store.removeAttachment(id, att)
+            assertEquals(emptyList(), store.load(id).attachments)
+            assertTrue(outboxFiles(dir).contains("$id.$att.bin"), "the file is still on disk")
+            assertFailsWith<OutboxException.NotFound> { store.removeAttachment(id, att) }
+            files.failingDeletes = false
+            store.discard(store.newDraft(content(title = "khác")).itemId)
+            assertFalse(outboxFiles(dir).contains("$id.$att.bin"))
+        }
+    }
+
+    @Test
     fun `close wipes every key it held and refuses further use`() {
         val store = initialize()
         val id = store.newDraft(content()).itemId

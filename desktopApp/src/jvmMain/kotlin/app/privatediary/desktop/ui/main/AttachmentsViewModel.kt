@@ -8,6 +8,7 @@ import app.privatediary.desktop.outbox.ImageNormalizer
 import app.privatediary.desktop.outbox.NormalizedImage
 import app.privatediary.desktop.outbox.OutboxException
 import app.privatediary.desktop.outbox.OutboxStore
+import app.privatediary.desktop.outbox.PendingDestroy
 import app.privatediary.desktop.security.DesktopSession
 import app.privatediary.desktop.security.SessionLockedException
 import app.privatediary.desktop.ui.ScreenModel
@@ -38,6 +39,10 @@ class AttachmentsViewModel(
     private val editor: EditorViewModel,
     scope: CoroutineScope,
     io: CoroutineDispatcher,
+    /** Removes an image later, as a confirmed destruction (SPEC 5.2, 5.3: never lost to a lock). */
+    private val onRemove: (PendingDestroy.Attachment) -> Unit,
+    /** [Draft] without the images whose removal is pending. */
+    private val visible: (Draft) -> Draft,
 ) : ScreenModel(scope, io) {
     private val mutableThumbnails = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
     private val mutableProblem = MutableStateFlow<AttachmentProblem?>(null)
@@ -100,26 +105,23 @@ class AttachmentsViewModel(
                 }
             }
             mutableProblem.value = problem
-            latest?.let {
-                editor.setAttachments(it)
+            latest?.let(visible)?.let {
+                editor.setAttachments(it.itemId, it.attachments)
                 load(it.itemId, it.attachments)
             }
         }
     }
 
+    /**
+     * "Bỏ": the image leaves the editor and the thumbnails at once; the outbox removes it later ([onRemove]), so a
+     * lock coming first never brings it back (SPEC 5.2).
+     */
     fun remove(attachmentId: String) {
-        val itemId = editor.state.value?.itemId ?: return
-        background({
-            outbox { store ->
-                store.removeAttachment(itemId, attachmentId)
-                store.load(itemId)
-            }
-        }) { draft ->
-            if (draft != null) {
-                editor.setAttachments(draft)
-                mutableThumbnails.update { it - attachmentId }
-            }
-        }
+        val open = editor.state.value ?: return
+        val itemId = open.itemId ?: return
+        editor.setAttachments(itemId, open.attachments.filter { it.id != attachmentId })
+        mutableThumbnails.update { it - attachmentId }
+        onRemove(PendingDestroy.Attachment(itemId, attachmentId))
     }
 
     fun dismissProblem() {

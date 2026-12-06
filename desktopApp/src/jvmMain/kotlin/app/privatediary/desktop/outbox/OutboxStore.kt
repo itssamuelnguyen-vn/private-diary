@@ -40,6 +40,9 @@ class OutboxStore private constructor(
     /** Drafts already discarded (their key is gone) whose files a delete failed to remove: ids only. */
     private val leftovers = LinkedHashSet<String>()
 
+    /** Images already removed from their draft whose file a delete failed to remove: (item id, attachment id). */
+    private val leftoverImages = LinkedHashSet<Pair<String, String>>()
+
     /** The device identity (public part only). */
     val identity: DeviceIdentity
         @Synchronized get() {
@@ -135,6 +138,11 @@ class OutboxStore private constructor(
         return disk.readAttachment(item, attachmentId)
     }
 
+    /**
+     * Removes an image: the draft file without it, then its file. Once the draft file is written the image is
+     * removed: a file a delete fails to remove is deleted again at the next discard, at [close], or at the next open.
+     * Throws [OutboxException.NotFound] if the draft or the image is not there.
+     */
     @Synchronized
     fun removeAttachment(itemId: String, attachmentId: String) {
         val item = item(itemId)
@@ -142,7 +150,8 @@ class OutboxStore private constructor(
         if (old.attachments.none { it.id == attachmentId }) throw OutboxException.NotFound()
         val now = maxOf(options.nowMillis(), old.updatedAt + 1)
         disk.writeDraft(old.changed(now, old.attachments.filter { it.id != attachmentId }), item.key)
-        disk.deleteAttachment(itemId, attachmentId)
+        leftoverImages += itemId to attachmentId
+        deleteLeftovers()
     }
 
     /** Draft → Ready (SPEC 5.3: will be sent; still editable). */
@@ -231,8 +240,16 @@ class OutboxStore private constructor(
         writeIndex(index.withItems(index.items.map { if (it.itemId == itemId) it.withState(state) else it }))
     }
 
-    /** Deletes the files of every discarded draft that still has some; what fails stays for a later try. */
+    /** Deletes the files of discarded drafts and removed images still on disk; what fails stays for a later try. */
     private fun deleteLeftovers() {
+        for (image in leftoverImages.toList()) {
+            try {
+                disk.deleteAttachment(image.first, image.second)
+                leftoverImages -= image
+            } catch (ignored: IOException) {
+                // Kept, tried again later; the draft no longer lists it and the next open deletes it (SPEC 5.3).
+            }
+        }
         for (itemId in leftovers.toList()) {
             try {
                 disk.deleteDraftFiles(itemId)

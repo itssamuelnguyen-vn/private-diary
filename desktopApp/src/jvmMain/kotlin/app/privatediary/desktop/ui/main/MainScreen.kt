@@ -204,6 +204,7 @@ private fun EditorNotices(model: MainViewModel, errors: UnexpectedErrors?, modif
     val restoreFailed by model.afterUnlock.restoreFailed.collectAsState()
     val discardFailed by model.discards.failed.collectAsState()
     val packageFailed by model.discards.packageFailed.collectAsState()
+    val imageFailed by model.discards.imageFailed.collectAsState()
     Column(
         modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -237,6 +238,16 @@ private fun EditorNotices(model: MainViewModel, errors: UnexpectedErrors?, modif
                 textTag = UiTags.PACKAGE_DELETE_FAILED,
                 closeTag = UiTags.PACKAGE_DELETE_FAILED_DISMISS,
                 onClose = model.discards::dismissPackageFailed,
+                autoHide = false,
+            )
+        }
+        if (imageFailed) {
+            // A removed image could not be removed (SPEC 5.2): it is shown again; stays until closed.
+            NoticeBar(
+                text = S.IMAGE_REMOVE_FAILED.text,
+                textTag = UiTags.IMAGE_REMOVE_FAILED,
+                closeTag = UiTags.IMAGE_REMOVE_FAILED_DISMISS,
+                onClose = model.discards::dismissImageFailed,
                 autoHide = false,
             )
         }
