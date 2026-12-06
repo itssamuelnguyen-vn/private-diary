@@ -1,14 +1,14 @@
 package app.privatediary.desktop.security.windows
 
+import com.sun.jna.Memory
+import com.sun.jna.Native
 import com.sun.jna.Pointer
-import com.sun.jna.Structure
-import com.sun.jna.WString
 import com.sun.jna.platform.win32.Guid
 import com.sun.jna.platform.win32.Kernel32
 import com.sun.jna.platform.win32.Ole32
 import com.sun.jna.platform.win32.WinDef.HWND
-import com.sun.jna.ptr.IntByReference
 import com.sun.jna.ptr.PointerByReference
+import java.lang.ref.Reference
 import java.nio.file.Path
 import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -62,7 +62,7 @@ object WindowsFileDialog {
      * [FileDialogException] if the dialog fails after it was created.
      */
     suspend fun pickFiles(owner: HWND?, title: String, filterName: String, patterns: String): Outcome =
-        withContext(comThread) { open(owner, title, FilterSpec.of(filterName, patterns)) }
+        withContext(comThread) { open(owner, title, Filter(filterName, patterns)) }
 
     /** Asks where to save a file named [defaultName] by default, with [extension] added when missing. */
     suspend fun chooseSaveTarget(
@@ -72,22 +72,29 @@ object WindowsFileDialog {
         filterName: String,
         extension: String,
     ): Outcome = withContext(comThread) {
-        save(owner, title, defaultName, FilterSpec.of(filterName, "*.$extension"), extension)
+        save(owner, title, defaultName, Filter(filterName, "*.$extension"), extension)
     }
 
-    private fun open(owner: HWND?, title: String, filter: Array<FilterSpec>): Outcome {
-        val created = PointerByReference()
-        val hr = create(CLSID_FILE_OPEN_DIALOG, IID_IFILE_OPEN_DIALOG, created)
-        if (!ComObject.succeeded(hr)) return Outcome.Unavailable(hr)
-        return ComObject(created.value).use { dialog ->
-            val setup = setUp(dialog, title, filter, OPEN_OPTIONS)
-            if (!ComObject.succeeded(setup)) return@use Outcome.Unavailable(setup)
-            val shown = dialog.call(IMODALWINDOW_SHOW, owner)
-            if (shown == HRESULT_CANCELLED) return@use Outcome.Cancelled
-            ComObject.requireOk(shown)
-            val results = PointerByReference()
-            ComObject.requireOk(dialog.call(IFILEOPENDIALOG_GET_RESULTS, results))
-            ComObject(results.value).use { items -> Outcome.Picked(paths(items)) }
+    private fun open(owner: HWND?, title: String, filter: Filter): Outcome {
+        val args = NativeArgs()
+        try {
+            val created = args.pointerOut()
+            val hr = create(CLSID_FILE_OPEN_DIALOG, IID_IFILE_OPEN_DIALOG, created)
+            if (!ComObject.succeeded(hr)) return Outcome.Unavailable(hr)
+            return ComObject(created.getPointer(0)).use { dialog ->
+                val setup = setUp(dialog, args, title, filter, OPEN_OPTIONS)
+                if (!ComObject.succeeded(setup)) return@use Outcome.Unavailable(setup)
+                val shown = dialog.call(IMODALWINDOW_SHOW, owner)
+                if (shown == HRESULT_CANCELLED) return@use Outcome.Cancelled
+                ComObject.requireOk(shown)
+                val results = args.pointerOut()
+                ComObject.requireOk(dialog.call(IFILEOPENDIALOG_GET_RESULTS, results))
+                ComObject(results.getPointer(0)).use { items -> Outcome.Picked(paths(items, args)) }
+            }
+        } finally {
+            // The dialog is released by now; what it was given stays valid until here, then is freed at once.
+            Reference.reachabilityFence(args)
+            args.free()
         }
     }
 
@@ -95,68 +102,84 @@ object WindowsFileDialog {
         owner: HWND?,
         title: String,
         defaultName: String,
-        filter: Array<FilterSpec>,
+        filter: Filter,
         extension: String,
     ): Outcome {
-        val created = PointerByReference()
-        val hr = create(CLSID_FILE_SAVE_DIALOG, IID_IFILE_SAVE_DIALOG, created)
-        if (!ComObject.succeeded(hr)) return Outcome.Unavailable(hr)
-        return ComObject(created.value).use { dialog ->
-            var setup = setUp(dialog, title, filter, SAVE_OPTIONS)
-            if (ComObject.succeeded(setup)) setup = dialog.call(IFILEDIALOG_SET_FILE_NAME, WString(defaultName))
-            if (ComObject.succeeded(setup)) setup = dialog.call(IFILEDIALOG_SET_DEFAULT_EXTENSION, WString(extension))
-            if (!ComObject.succeeded(setup)) return@use Outcome.Unavailable(setup)
-            val shown = dialog.call(IMODALWINDOW_SHOW, owner)
-            if (shown == HRESULT_CANCELLED) return@use Outcome.Cancelled
-            ComObject.requireOk(shown)
-            val result = PointerByReference()
-            ComObject.requireOk(dialog.call(IFILEDIALOG_GET_RESULT, result))
-            ComObject(result.value).use { item -> Outcome.Picked(listOf(path(item))) }
+        val args = NativeArgs()
+        try {
+            val created = args.pointerOut()
+            val hr = create(CLSID_FILE_SAVE_DIALOG, IID_IFILE_SAVE_DIALOG, created)
+            if (!ComObject.succeeded(hr)) return Outcome.Unavailable(hr)
+            return ComObject(created.getPointer(0)).use { dialog ->
+                var setup = setUp(dialog, args, title, filter, SAVE_OPTIONS)
+                if (ComObject.succeeded(setup)) setup = dialog.call(IFILEDIALOG_SET_FILE_NAME, args.wide(defaultName))
+                if (ComObject.succeeded(setup)) {
+                    setup = dialog.call(IFILEDIALOG_SET_DEFAULT_EXTENSION, args.wide(extension))
+                }
+                if (!ComObject.succeeded(setup)) return@use Outcome.Unavailable(setup)
+                val shown = dialog.call(IMODALWINDOW_SHOW, owner)
+                if (shown == HRESULT_CANCELLED) return@use Outcome.Cancelled
+                ComObject.requireOk(shown)
+                val result = args.pointerOut()
+                ComObject.requireOk(dialog.call(IFILEDIALOG_GET_RESULT, result))
+                ComObject(result.getPointer(0)).use { item -> Outcome.Picked(listOf(path(item, args))) }
+            }
+        } finally {
+            Reference.reachabilityFence(args)
+            args.free()
         }
     }
 
-    private fun create(clsid: String, iid: String, out: PointerByReference): Int = Ole32.INSTANCE.CoCreateInstance(
+    /** CoCreateInstance, the interface pointer written into [out] (memory of the caller's [NativeArgs]). */
+    private fun create(clsid: String, iid: String, out: Memory): Int = Ole32.INSTANCE.CoCreateInstance(
         Guid.GUID.fromString(clsid),
         null,
         CLSCTX_INPROC_SERVER,
         Guid.GUID.fromString(iid),
-        out,
+        // Backed by [out], so Windows writes into memory this object frees itself.
+        PointerByReference().apply { pointer = out },
     ).toInt()
 
     /** Title, file types and options (added to the dialog's own). Returns the first failing HRESULT, or S_OK. */
-    private fun setUp(dialog: ComObject, title: String, filter: Array<FilterSpec>, options: Int): Int {
-        val current = IntByReference()
+    private fun setUp(dialog: ComObject, args: NativeArgs, title: String, filter: Filter, options: Int): Int {
+        val current = args.intOut()
         val steps = sequence {
             yield(dialog.call(IFILEDIALOG_GET_OPTIONS, current))
-            yield(dialog.call(IFILEDIALOG_SET_OPTIONS, current.value or options))
-            yield(dialog.call(IFILEDIALOG_SET_FILE_TYPES, filter.size, filter[0].pointer))
-            yield(dialog.call(IFILEDIALOG_SET_TITLE, WString(title)))
+            yield(dialog.call(IFILEDIALOG_SET_OPTIONS, current.getInt(0) or options))
+            yield(dialog.call(IFILEDIALOG_SET_FILE_TYPES, 1, args.filterSpec(filter.name, filter.patterns)))
+            yield(dialog.call(IFILEDIALOG_SET_TITLE, args.wide(title)))
         }
         return steps.firstOrNull { !ComObject.succeeded(it) } ?: S_OK
     }
 
     /** The current options of [dialog] (tests check the flags this object sets). */
     internal fun optionsOf(dialog: ComObject): Int {
-        val out = IntByReference()
-        ComObject.requireOk(dialog.call(IFILEDIALOG_GET_OPTIONS, out))
-        return out.value
+        val args = NativeArgs()
+        try {
+            val out = args.intOut()
+            ComObject.requireOk(dialog.call(IFILEDIALOG_GET_OPTIONS, out))
+            return out.getInt(0)
+        } finally {
+            Reference.reachabilityFence(args)
+            args.free()
+        }
     }
 
-    private fun paths(items: ComObject): List<Path> {
-        val count = IntByReference()
+    private fun paths(items: ComObject, args: NativeArgs): List<Path> {
+        val count = args.intOut()
         ComObject.requireOk(items.call(ISHELLITEMARRAY_GET_COUNT, count))
-        return (0 until count.value).map { i ->
-            val item = PointerByReference()
+        return (0 until count.getInt(0)).map { i ->
+            val item = args.pointerOut()
             ComObject.requireOk(items.call(ISHELLITEMARRAY_GET_ITEM_AT, i, item))
-            ComObject(item.value).use(::path)
+            ComObject(item.getPointer(0)).use { path(it, args) }
         }
     }
 
     /** The file-system path of a shell item; the string Windows allocates is freed with CoTaskMemFree. */
-    private fun path(item: ComObject): Path {
-        val name = PointerByReference()
+    private fun path(item: ComObject, args: NativeArgs): Path {
+        val name = args.pointerOut()
         ComObject.requireOk(item.call(ISHELLITEM_GET_DISPLAY_NAME, SIGDN_FILESYSPATH, name))
-        val text: Pointer = name.value
+        val text: Pointer = name.getPointer(0)
         try {
             return Path.of(text.getWideString(0))
         } finally {
@@ -166,49 +189,85 @@ object WindowsFileDialog {
 
     /** Creates the dialog of [save] or open kind, set up as [pickFiles] / [chooseSaveTarget] would, never shown. */
     internal suspend fun <T> withConfiguredDialog(save: Boolean, block: (ComObject) -> T): T = withContext(comThread) {
-        val created = PointerByReference()
-        val hr = if (save) {
-            create(CLSID_FILE_SAVE_DIALOG, IID_IFILE_SAVE_DIALOG, created)
-        } else {
-            create(CLSID_FILE_OPEN_DIALOG, IID_IFILE_OPEN_DIALOG, created)
-        }
-        ComObject.requireOk(hr)
-        ComObject(created.value).use { dialog ->
-            val options = if (save) SAVE_OPTIONS else OPEN_OPTIONS
-            ComObject.requireOk(setUp(dialog, "test", FilterSpec.of("test", "*.test"), options))
-            if (save) ComObject.requireOk(dialog.call(IFILEDIALOG_SET_FILE_NAME, WString("name.test")))
-            block(dialog)
+        val args = NativeArgs()
+        try {
+            val created = args.pointerOut()
+            val hr = if (save) {
+                create(CLSID_FILE_SAVE_DIALOG, IID_IFILE_SAVE_DIALOG, created)
+            } else {
+                create(CLSID_FILE_OPEN_DIALOG, IID_IFILE_OPEN_DIALOG, created)
+            }
+            ComObject.requireOk(hr)
+            ComObject(created.getPointer(0)).use { dialog ->
+                val options = if (save) SAVE_OPTIONS else OPEN_OPTIONS
+                ComObject.requireOk(setUp(dialog, args, "test", Filter("test", "*.test"), options))
+                if (save) ComObject.requireOk(dialog.call(IFILEDIALOG_SET_FILE_NAME, args.wide("name.test")))
+                block(dialog)
+            }
+        } finally {
+            Reference.reachabilityFence(args)
+            args.free()
         }
     }
 
     /** The file name now in a save dialog (IFileDialog::GetFileName; freed with CoTaskMemFree). */
     internal fun fileNameOf(dialog: ComObject): String {
-        val name = PointerByReference()
-        ComObject.requireOk(dialog.call(IFILEDIALOG_GET_FILE_NAME, name))
+        val args = NativeArgs()
         try {
-            return name.value.getWideString(0)
+            val name = args.pointerOut()
+            ComObject.requireOk(dialog.call(IFILEDIALOG_GET_FILE_NAME, name))
+            val text: Pointer = name.getPointer(0)
+            try {
+                return text.getWideString(0)
+            } finally {
+                Ole32.INSTANCE.CoTaskMemFree(text)
+            }
         } finally {
-            Ole32.INSTANCE.CoTaskMemFree(name.value)
+            Reference.reachabilityFence(args)
+            args.free()
         }
     }
 
-    /** COMDLG_FILTERSPEC (ShTypes.h): a display name and a `;`-separated pattern list. */
-    @Structure.FieldOrder("pszName", "pszSpec")
-    class FilterSpec : Structure() {
-        @JvmField var pszName: WString? = null
+    /** One entry of the file-type list: a display name and a `;`-separated pattern list. */
+    private class Filter(val name: String, val patterns: String)
 
-        @JvmField var pszSpec: WString? = null
+    /**
+     * The native memory one dialog call hands to Windows (review phase-5c-ui #4): wide strings, the file-type table and
+     * the out-parameters. JNA would free a temporary buffer as soon as the garbage collector saw it unreachable, which
+     * can be while the dialog still reads it. Here every block is allocated by this object, stays reachable while the
+     * dialog lives (the caller fences it after releasing the dialog) and is freed explicitly by [free], never by GC.
+     */
+    internal class NativeArgs {
+        private val blocks = mutableListOf<Memory>()
 
-        companion object {
-            /** A one-entry array, written to native memory. */
-            fun of(name: String, spec: String): Array<FilterSpec> {
-                @Suppress("UNCHECKED_CAST") // Structure.toArray returns Array<Structure> of this class.
-                val array = FilterSpec().toArray(1) as Array<FilterSpec>
-                array[0].pszName = WString(name)
-                array[0].pszSpec = WString(spec)
-                array[0].write()
-                return array
-            }
+        private fun allocate(size: Long): Memory = Memory(size).also { blocks += it }
+
+        /** [text] as a NUL-terminated UTF-16 string (LPCWSTR). */
+        fun wide(text: String): Memory =
+            allocate((text.length + 1L) * WCHAR_BYTES).also { it.setWideString(0, text) }
+
+        /** A one-entry COMDLG_FILTERSPEC array (ShTypes.h): `{ LPCWSTR pszName; LPCWSTR pszSpec; }`. */
+        fun filterSpec(name: String, patterns: String): Memory {
+            val table = allocate(2L * Native.POINTER_SIZE)
+            table.setPointer(0, wide(name))
+            table.setPointer(Native.POINTER_SIZE.toLong(), wide(patterns))
+            return table
+        }
+
+        /** Room for one pointer written by a call (an interface or a CoTaskMem string), zeroed. */
+        fun pointerOut(): Memory = allocate(Native.POINTER_SIZE.toLong()).also { it.clear() }
+
+        /** Room for one 32-bit value written by a call, zeroed. */
+        fun intOut(): Memory = allocate(Int.SIZE_BYTES.toLong()).also { it.clear() }
+
+        /** Frees every block now. */
+        fun free() {
+            blocks.forEach(Memory::close)
+            blocks.clear()
+        }
+
+        private companion object {
+            const val WCHAR_BYTES = 2L
         }
     }
 

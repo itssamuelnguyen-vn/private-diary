@@ -1,5 +1,6 @@
 package app.privatediary.desktop.security.windows
 
+import com.sun.jna.Native
 import com.sun.jna.platform.win32.User32
 import com.sun.jna.platform.win32.WinDef.HWND
 import com.sun.jna.platform.win32.WinDef.LPARAM
@@ -43,6 +44,31 @@ class WindowsFileDialogTest {
         }
         assertTrue(has(options, WindowsFileDialog.SAVE_OPTIONS), "options 0x%08X".format(options))
         assertEquals("name.test", name)
+    }
+
+    @Test
+    fun `what the dialog was given survives garbage collection while the dialog lives`() = runBlocking {
+        // Review phase-5c-ui #4: title, file types and file name are buffers the caller owns until Release.
+        val (options, name) = WindowsFileDialog.withConfiguredDialog(save = true) {
+            repeat(GC_ROUNDS) { System.gc() }
+            WindowsFileDialog.optionsOf(it) to WindowsFileDialog.fileNameOf(it)
+        }
+        assertTrue(has(options, WindowsFileDialog.SAVE_OPTIONS))
+        assertEquals("name.test", name)
+    }
+
+    @Test
+    fun `native arguments are laid out as Windows expects and freed explicitly`() {
+        val args = WindowsFileDialog.NativeArgs()
+        val title = args.wide("Ảnh ặ")
+        assertEquals("Ảnh ặ", title.getWideString(0))
+        val table = args.filterSpec("Ảnh", "*.png;*.jpg")
+        assertEquals("Ảnh", table.getPointer(0).getWideString(0))
+        assertEquals("*.png;*.jpg", table.getPointer(Native.POINTER_SIZE.toLong()).getWideString(0))
+        val out = args.pointerOut()
+        assertEquals(null, out.getPointer(0), "out-parameters start zeroed")
+        args.free()
+        for (block in listOf(title, table, out)) assertFalse(block.valid(), "freed by free(), not left to the GC")
     }
 
     @Test
@@ -100,5 +126,9 @@ class WindowsFileDialogTest {
         var result: Result<T>? = null
         SwingUtilities.invokeAndWait { result = runCatching(block) }
         return checkNotNull(result).getOrThrow()
+    }
+
+    private companion object {
+        const val GC_ROUNDS = 3
     }
 }

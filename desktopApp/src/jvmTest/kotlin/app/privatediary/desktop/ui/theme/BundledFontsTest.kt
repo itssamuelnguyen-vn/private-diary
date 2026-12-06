@@ -25,6 +25,12 @@ class BundledFontsTest {
         "Lora-BoldItalic.ttf" to "f448e41ab0bf529ec7bd4f8aef843eb4d33b5608c7ed0a53128ead588e6ea9e5",
     )
 
+    /** SPEC 9.3 pins the licence files too (review phase-5c-ui #5). */
+    private val licenceSha256 = mapOf(
+        "OFL-BeVietnamPro.txt" to "6b7f8f73609a25ea78c891e34cf37b06f8a676b7ea986e941e43b009110f2a85",
+        "OFL-Lora.txt" to "1d9a970809ac804b582a6ce7f0ebc4e7fefcbfd7ff6299cad35ee656a21be716",
+    )
+
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
@@ -38,10 +44,11 @@ class BundledFontsTest {
     }
 
     @Test
-    fun `both OFL licence files are bundled`() {
-        for (name in listOf("OFL-BeVietnamPro.txt", "OFL-Lora.txt")) {
-            val text = assertNotNull(AppFonts.read(name), name).decodeToString()
-            assertTrue(text.contains("SIL Open Font License, Version 1.1"), name)
+    fun `both OFL licence files are bundled unmodified`() {
+        for ((name, sha) in licenceSha256) {
+            val bytes = assertNotNull(AppFonts.read(name), name)
+            assertTrue(bytes.decodeToString().contains("SIL Open Font License, Version 1.1"), name)
+            assertEquals(sha, sha256(bytes), name)
         }
     }
 

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import app.privatediary.desktop.ui.main.MainPlatform
 import java.nio.file.Path
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,6 +29,9 @@ internal class ComposeApp(
     /** When set, the image picker throws it, as the native dialog did ("Can't get drawing surface lock"). */
     var pickImagesError: Throwable? = null
 
+    /** When set, the "save as" dialog stays open until it completes (the user picks a file later). */
+    var packageTargetPending: CompletableDeferred<Path?>? = null
+
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
     val controller = AppController(desktop.env, scope, Dispatchers.IO)
     var quitCalls = 0
@@ -37,7 +41,7 @@ internal class ComposeApp(
         val clipboard = SecureClipboard(desktop.clipboard, Dispatchers.IO)
         val platform = MainPlatform(
             pickImages = { pickImagesError?.let { throw it } ?: pickedImages },
-            choosePackageTarget = { packageTarget },
+            choosePackageTarget = { packageTargetPending?.await() ?: packageTarget },
         )
         rule.setContent {
             Box(Modifier.fillMaxSize().onPreviewKeyEvent { handleShortcut(controller, it) }) {

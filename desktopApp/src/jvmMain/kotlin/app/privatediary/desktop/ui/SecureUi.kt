@@ -20,7 +20,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -30,6 +34,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
@@ -98,8 +103,13 @@ fun SecureWindow(
  * The app's dialog frame (CONVENTION 3.4; docs/design/desktop-ui.md section 7), drawn inside the protected app
  * window: a `scrim` over the whole window, a `surface` card of at most 520 dp with a border, radius 18, padding 28 and
  * 18 between parts; a header with a 44 dp icon box, the [title] (20, 600) and the [description] (14, muted); then
- * [content]; then [footer] aligned to the end. Esc or a click on the scrim runs [onCancel] (when [cancelEnabled]);
- * Enter runs [onConfirm] when [confirmEnabled].
+ * [content]; then [footer] aligned to the end. Esc or a click on the scrim runs [onCancel] (when [cancelEnabled]).
+ *
+ * Enter or the keypad's Enter runs [onConfirm] when [confirmEnabled], on the key's **release**, and only for a press
+ * that began inside this dialog ([EnterGate]): key repeats and a key still held from the screen before never confirm.
+ * A focused button or field that uses the key itself (Tab to "Huỷ", then Enter) keeps it. An [irreversible] dialog
+ * (its main button destroys something for good) never confirms from Enter, and opens with the focus on its cancel
+ * button ([cancelFocus], attached by the caller to that button).
  */
 @Composable
 fun SecureDialog(
@@ -112,13 +122,20 @@ fun SecureDialog(
     cancelEnabled: Boolean = true,
     onConfirm: (() -> Unit)? = null,
     confirmEnabled: Boolean = false,
+    irreversible: Boolean = false,
+    cancelFocus: FocusRequester? = null,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
     val c = AppTheme.colors
     val shape = RoundedCornerShape(DIALOG_RADIUS)
     val focus = remember { FocusRequester() }
+    val tracker = LocalKeyTracker.current
+    val gate = remember { EnterGate(heldAtStart = tracker.confirmKeyDown) }
+    val release = remember { ReleaseHolder() }
+    val confirm by rememberUpdatedState(onConfirm.takeIf { confirmEnabled && !irreversible })
+    val cancel by rememberUpdatedState(onCancel.takeIf { cancelEnabled })
     Dialog(
-        onDismissRequest = { if (cancelEnabled) onCancel() },
+        onDismissRequest = { cancel?.invoke() },
         properties = DialogProperties(
             dismissOnBackPress = false,
             dismissOnClickOutside = cancelEnabled,
@@ -126,34 +143,45 @@ fun SecureDialog(
             scrimColor = c.scrim,
         ),
     ) {
-        Column(
-            Modifier
-                .widthIn(max = DIALOG_WIDTH)
-                .padding(24.dp)
-                .dropShadow(shape, Shadow(radius = 60.dp, color = c.dialogShadow, offset = DpOffset(0.dp, 24.dp)))
-                .clip(shape)
-                .background(c.surface)
-                .border(1.dp, c.border, shape)
-                .onPreviewKeyEvent { dialogKey(it, cancelEnabled, onCancel, onConfirm.takeIf { confirmEnabled }) }
-                .focusRequester(focus)
-                .focusable()
-                .verticalScroll(rememberScrollState())
-                .padding(DIALOG_PADDING)
-                .testTag(tag),
-            verticalArrangement = Arrangement.spacedBy(DIALOG_GAP),
-        ) {
-            DialogHeader(icon, title, description)
-            content()
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
-                content = footer,
-            )
+        CompositionLocalProvider(LocalInDialog provides true) {
+            Column(
+                Modifier
+                    .widthIn(max = DIALOG_WIDTH)
+                    .padding(24.dp)
+                    .dropShadow(shape, Shadow(radius = 60.dp, color = c.dialogShadow, offset = DpOffset(0.dp, 24.dp)))
+                    .clip(shape)
+                    .background(c.surface)
+                    .border(1.dp, c.border, shape)
+                    .onPreviewKeyEvent { previewDialogKey(it, tracker, gate, release) { cancel?.invoke() } }
+                    .onKeyEvent { dialogConfirmKey(it, release, confirm) }
+                    .focusRequester(focus)
+                    .focusable()
+                    .verticalScroll(rememberScrollState())
+                    .padding(DIALOG_PADDING)
+                    .testTag(tag),
+                verticalArrangement = Arrangement.spacedBy(DIALOG_GAP),
+            ) {
+                DialogHeader(icon, title, description)
+                content()
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = footer,
+                )
+            }
         }
-        // Keys go to the dialog at once (Esc, Enter), not to the screen behind it.
-        LaunchedEffect(Unit) { focus.requestFocus() }
+        // Keys go to the dialog at once (Esc, Enter), not to the screen behind it; an irreversible one starts on "Huỷ".
+        LaunchedEffect(Unit) { (cancelFocus?.takeIf { irreversible } ?: focus).requestFocus() }
     }
+}
+
+/** Whether this content is inside a [SecureDialog]: fields then leave Enter to the dialog ([EnterGate]). */
+val LocalInDialog = staticCompositionLocalOf { false }
+
+/** The gate's answer for the confirm-key release in flight, from the preview pass to the bubbling pass. */
+private class ReleaseHolder {
+    var fire = false
 }
 
 @Composable
@@ -173,25 +201,36 @@ private fun DialogHeader(icon: ImageVector, title: String, description: String?)
     }
 }
 
-/** Esc cancels, Enter confirms (when allowed); both on key down. Returns whether the key was used. */
-private fun dialogKey(
+/**
+ * First pass, before the focused element: Esc cancels (key down); a confirm key is recorded in [tracker] and in
+ * [gate], which says in [release] whether this event is the release of a press begun in the dialog. Ctrl+Enter is
+ * a window shortcut, never a press of the dialog. Only Esc is consumed here.
+ */
+private fun previewDialogKey(
     event: KeyEvent,
-    cancelEnabled: Boolean,
+    tracker: KeyTracker,
+    gate: EnterGate,
+    release: ReleaseHolder,
     onCancel: () -> Unit,
-    onConfirm: (() -> Unit)?,
 ): Boolean {
-    if (event.type != KeyEventType.KeyDown) return false
-    return when {
-        event.key == Key.Escape -> {
-            if (cancelEnabled) onCancel()
-            true
+    when {
+        event.key == Key.Escape -> if (event.type == KeyEventType.KeyDown) onCancel()
+        isConfirmKey(event.key) -> {
+            tracker.onEvent(event)
+            val ctrlPress = event.type == KeyEventType.KeyDown && event.isCtrlPressed
+            release.fire = !ctrlPress && gate.onConfirmKey(event.type)
         }
-        (event.key == Key.Enter || event.key == Key.NumPadEnter) && !event.isCtrlPressed && onConfirm != null -> {
-            onConfirm()
-            true
-        }
-        else -> false
     }
+    return event.key == Key.Escape
+}
+
+/** Second pass, when nothing focused inside used the key: the release the gate allowed runs [onConfirm]. */
+private fun dialogConfirmKey(event: KeyEvent, release: ReleaseHolder, onConfirm: (() -> Unit)?): Boolean {
+    if (!isConfirmKey(event.key)) return false
+    val fire = release.fire
+    release.fire = false
+    if (fire && event.type == KeyEventType.KeyUp) onConfirm?.invoke()
+    return true
 }
 
 private val DIALOG_WIDTH = 520.dp + 48.dp

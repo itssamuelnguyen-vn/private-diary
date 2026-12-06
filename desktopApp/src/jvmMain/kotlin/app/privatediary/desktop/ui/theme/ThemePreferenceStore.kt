@@ -9,15 +9,14 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * `ui_settings.json` in the data directory (SPEC 5.5, docs/design/desktop-ui.md section 1): the theme choice, a
  * non-sensitive setting kept in plain text because the lock screen needs it before any key exists. The file holds
- * exactly two fields, `version` and `theme`, and nothing else. A missing, damaged or unknown file, version or value
- * reads as [ThemeMode.SYSTEM]. Writes are atomic ([AtomicFiles], durable rename on Windows through [ops]).
+ * exactly two fields, `version` and `theme`, and nothing else. It is read strictly: exactly those two keys,
+ * `version` the JSON integer 1 (not "1", not 1.0), `theme` one of the strings `system`, `light`, `dark`. A missing,
+ * damaged, oversized or otherwise different file reads as [ThemeMode.SYSTEM] (review phase-5c-ui #2). Writes are
+ * atomic ([AtomicFiles], durable rename on Windows through [ops]).
  * [file] is null when there is no data directory: nothing is read or written then.
  */
 class ThemePreferenceStore(private val file: Path?, private val ops: FileOps = FileOps.SYSTEM) {
@@ -28,16 +27,22 @@ class ThemePreferenceStore(private val file: Path?, private val ops: FileOps = F
         } catch (expected: IOException) {
             null
         } ?: return ThemeMode.SYSTEM
-        return try {
-            val root = Json.parseToJsonElement(bytes.decodeToString()).jsonObject
-            val version = root[VERSION_FIELD]?.jsonPrimitive?.intOrNull
-            val theme = (root[THEME_FIELD] as? JsonPrimitive)?.takeIf { it.isString }?.content
-            if (version == VERSION) ThemeMode.fromKey(theme) else ThemeMode.SYSTEM
+        val root = try {
+            Json.parseToJsonElement(bytes.decodeToString()) as? JsonObject
         } catch (expected: SerializationException) {
-            ThemeMode.SYSTEM
-        } catch (expected: IllegalArgumentException) {
-            ThemeMode.SYSTEM
+            null
         }
+        return root?.let(::strictMode) ?: ThemeMode.SYSTEM
+    }
+
+    /** The mode in [root] if the file is exactly `{"version":1,"theme":"system|light|dark"}`, else null. */
+    private fun strictMode(root: JsonObject): ThemeMode? {
+        if (root.keys != setOf(VERSION_FIELD, THEME_FIELD)) return null
+        val version = root.getValue(VERSION_FIELD) as? JsonPrimitive
+        val theme = root.getValue(THEME_FIELD) as? JsonPrimitive
+        val versionOk = version != null && !version.isString && version.content == VERSION.toString()
+        val key = theme?.takeIf { it.isString }?.content
+        return ThemeMode.entries.firstOrNull { it.key == key }?.takeIf { versionOk }
     }
 
     /** Stores [mode]. Throws `IOException`; the old file is then untouched. */

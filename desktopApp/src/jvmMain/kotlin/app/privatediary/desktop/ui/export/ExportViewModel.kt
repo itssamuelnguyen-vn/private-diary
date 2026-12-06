@@ -99,6 +99,14 @@ class ExportViewModel(
         mutableState.value = ExportUiState()
     }
 
+    /** The app locked: the dialogs, their draft titles and this session's export receipt are dropped. */
+    fun onLocked() {
+        markDropped()
+        receipt = null
+        mutableMarkSent.value = null
+        mutableState.value = ExportUiState()
+    }
+
     /** The native "save as" dialog failed: say so in the dialog (only the error, never a path). */
     fun pickerFailed() = mutableState.update { it.copy(error = ExportError.PICKER_FAILED) }
 
@@ -110,6 +118,7 @@ class ExportViewModel(
         scope.launch {
             beforeExport()
             val result = withContext(io) { runExport(target, typed) }
+            if (dropped) return@launch
             val name = result.first?.let { target.fileName.toString() }
             mutableState.update { it.copy(busy = false, error = result.second, exportedName = name) }
             if (result.first != null) receipt = result.first

@@ -19,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draganddrop.DragAndDropEvent
 import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.platform.testTag
@@ -103,6 +105,8 @@ private fun MainDialogs(model: MainViewModel, platform: MainPlatform) {
     val markSent by model.export.markSent.collectAsState()
     val settings by model.settings.state.collectAsState()
     if (state.confirmDiscard) {
+        // Irreversible (crypto-shredding, SPEC 5.3): Enter never discards, the focus starts on "Huỷ".
+        val cancelFocus = remember { FocusRequester() }
         SecureDialog(
             tag = UiTags.DISCARD_DIALOG,
             icon = AppIcons.Alert,
@@ -111,8 +115,15 @@ private fun MainDialogs(model: MainViewModel, platform: MainPlatform) {
             onCancel = model::cancelDiscard,
             onConfirm = model::confirmDiscard,
             confirmEnabled = true,
+            irreversible = true,
+            cancelFocus = cancelFocus,
             footer = {
-                SecondaryButton(S.CANCEL.text, model::cancelDiscard, UiTags.CANCEL)
+                SecondaryButton(
+                    S.CANCEL.text,
+                    model::cancelDiscard,
+                    UiTags.CANCEL,
+                    modifier = Modifier.focusRequester(cancelFocus),
+                )
                 PrimaryButton(S.DISCARD.text, model::confirmDiscard, UiTags.DISCARD_CONFIRM)
             },
         )
@@ -153,6 +164,7 @@ private fun EditorColumn(model: MainViewModel, platform: MainPlatform, state: Ma
     val editor by model.editor.state.collectAsState()
     val thumbnails by model.attachments.thumbnails.collectAsState()
     val problem by model.attachments.problem.collectAsState()
+    val restoreFailed by model.afterUnlock.restoreFailed.collectAsState()
     val current = editor
     Box(Modifier.fillMaxSize()) {
         when {
@@ -185,6 +197,16 @@ private fun EditorColumn(model: MainViewModel, platform: MainPlatform, state: Ma
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             errors?.let { UnexpectedErrorNotice(it) }
+            if (restoreFailed) {
+                // Text a lock could not save, still unsaved: stays until closed (SPEC 5.2).
+                NoticeBar(
+                    text = S.UNSAVED_AFTER_LOCK.text,
+                    textTag = UiTags.RESTORE_FAILED,
+                    closeTag = UiTags.RESTORE_FAILED_DISMISS,
+                    onClose = model.afterUnlock::dismiss,
+                    autoHide = false,
+                )
+            }
             problem?.let {
                 NoticeBar(
                     text = problemText(it),

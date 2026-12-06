@@ -13,10 +13,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,7 +40,8 @@ import app.privatediary.desktop.ui.theme.AppTheme
  * The whole UI inside the window: the theme, the app clipboard ([clipboard]: every copy is sensitive, SPEC 9.2) and
  * the current [Screen] of [controller]. An error reported to [errors] shows as a notice strip (at the bottom)
  * until it is dismissed; the app runs on. [devCaptureWarning]: a development run lets screenshots see the window
- * (DevCapture); a warning line stays above every screen.
+ * (DevCapture); a warning line stays above every screen. Every key the screens see feeds the [KeyTracker] that
+ * dialogs consult (docs/design/desktop-ui.md section 7: Enter held on a screen never confirms the dialog it opens).
  */
 @Composable
 fun AppRoot(
@@ -48,9 +53,18 @@ fun AppRoot(
     devCaptureWarning: Boolean = false,
 ) {
     val screen by controller.screen.collectAsState()
+    val keys = remember { KeyTracker() }
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    // Keys released while another window has the focus (a native file dialog) are never seen here.
+    LaunchedEffect(windowFocused) { if (!windowFocused) keys.clear() }
     AppTheme(controller.theme) {
-        CompositionLocalProvider(LocalClipboard provides clipboard) {
-            Column(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalClipboard provides clipboard, LocalKeyTracker provides keys) {
+            Column(
+                Modifier.fillMaxSize().onPreviewKeyEvent {
+                    keys.onEvent(it)
+                    false
+                },
+            ) {
                 if (devCaptureWarning) DevCaptureWarning()
                 Box(Modifier.weight(1f)) {
                     ScreenContent(screen, controller, platform, onQuit, errors)
