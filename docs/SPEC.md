@@ -645,6 +645,13 @@ AD của chunk đầu tiên = attachment id (UTF-8)
 
 Đọc file mà không gặp `TAG_FINAL` = file bị cắt cụt → báo lỗi, không hiển thị phần đã giải mã.
 
+**Hiện thực (4b-1, `shared/.../attachment/AttachmentCipher`).** `file_key` 32 B. Đọc: file lớn hơn kích thước của một
+ảnh 32 MiB (mục 7.1), `magic` khác `PDAT` hoặc `version` khác 1 bị từ chối trước khi giải mã; `magic` và `version`
+không nằm trong AD (chỉ `id` ảnh), đổi chúng chỉ làm file bị từ chối. Ảnh chỉ được trả về sau `TAG_FINAL`, khi không
+còn byte nào phía sau; sai khoá, sai `id` (file của ảnh khác), sửa bất kỳ byte nào, cắt cụt hay thêm byte đều báo lỗi.
+Ghi: ảnh tối đa 32 MiB; header secretstream mới, ngẫu nhiên mỗi lần. Golden file bất biến
+`shared/src/jvmTest/resources/fixtures/attachment-v1.pdat`: mọi phiên bản app sau phải đọc được.
+
 ### 6.5 Khoá trên desktop
 
 ```text
