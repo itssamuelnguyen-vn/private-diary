@@ -11,7 +11,8 @@ import java.util.concurrent.atomic.AtomicReference
  * [MainViewModel]. A lock ([drop]) lets go of it at once: the model drops its list and dialogs, and is held only
  * until the lock's save step ([saveStep], cleanup thread) has written the editor's text. What passes to the next
  * unlock ([open]) is only the id of the draft that was open (a UUID, no content), or, if the save failed, the text
- * itself, kept in RAM so nothing typed is lost. Thread-safe: locks come from any thread.
+ * itself, kept in RAM so nothing typed is lost; and the ids of drafts whose confirmed discard the lock could not
+ * finish (the disk failed), tried again at the unlock (SPEC 5.3). Thread-safe: locks come from any thread.
  */
 class MainScreenSlot {
     @Volatile
@@ -26,18 +27,27 @@ class MainScreenSlot {
     @Volatile
     private var unsaved: EditorState? = null
 
+    @Volatile
+    private var discards: Set<String> = emptySet()
+
     /** The main screen now; null while locked. */
     val current: MainViewModel? get() = main
 
     /** Whether text a lock could not save waits for the next unlock. */
     val holdsUnsavedText: Boolean get() = unsaved != null
 
+    /** Whether discards the last lock could not finish wait for the next unlock. */
+    val holdsPendingDiscards: Boolean get() = discards.isNotEmpty()
+
     /** After an unlock: a new main screen from [create] (given what the last lock passed on). */
     @Synchronized
-    fun open(create: (reopenId: String?, unsaved: EditorState?) -> MainViewModel): MainViewModel =
-        create(reopenId, unsaved).also {
+    fun open(
+        create: (reopenId: String?, unsaved: EditorState?, discards: Set<String>) -> MainViewModel,
+    ): MainViewModel =
+        create(reopenId, unsaved, discards).also {
             reopenId = null
             unsaved = null
+            discards = emptySet()
             main = it
         }
 
@@ -48,17 +58,38 @@ class MainScreenSlot {
         leaving.set(m)
     }
 
-    /** The lock's save step, before the outbox closes: writes the dropped screen's text and keeps what [open] needs. */
+    /**
+     * The lock's save step, before the outbox closes: finishes the dropped screen's confirmed discards, writes its
+     * text, and keeps what [open] needs. The text is written whatever the discards threw (an Error still goes up
+     * afterwards); a discard not done keeps its id for the next unlock.
+     */
     fun saveStep(store: OutboxStore) {
-        val result = leaving.getAndSet(null)?.saveForLock(store) ?: return
+        val m = leaving.getAndSet(null) ?: return
+        var failed = m.discards.pendingIds()
+        try {
+            failed = m.discards.finishForLock(store)
+        } finally {
+            handOn(m.saveForLock(store), failed)
+        }
+    }
+
+    /** Keeps for [open] what the save step gives: the text or the id of the open draft, and discards not done. */
+    private fun handOn(result: LockSave, failed: Set<String>) {
         val late = synchronized(this) {
             when (result) {
                 is LockSave.Saved -> reopenId = result.itemId
                 is LockSave.Unsaved -> unsaved = result.state
             }
-            // A save step that outlived its time limit can end after the next unlock: its text goes to that screen.
-            main?.takeIf { result is LockSave.Unsaved }?.also { unsaved = null }
+            discards = discards + failed
+            // A save step that outlived its time limit can end after the next unlock: what it hands on goes to that
+            // screen.
+            main?.also {
+                if (result is LockSave.Unsaved) unsaved = null
+                discards = emptySet()
+            }
         }
-        if (late != null && result is LockSave.Unsaved) late.afterUnlock.restore(result.state)
+        if (late == null) return
+        if (result is LockSave.Unsaved) late.afterUnlock.restore(result.state)
+        if (failed.isNotEmpty()) late.discards.retry(failed)
     }
 }

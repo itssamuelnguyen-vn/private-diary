@@ -3,6 +3,7 @@ package app.privatediary.desktop.outbox
 import app.privatediary.desktop.FakeWallClock
 import app.privatediary.desktop.sodium
 import app.privatediary.desktop.tempDir
+import app.privatediary.desktop.ui.FlakyOutboxFiles
 import app.privatediary.shared.crypto.BoxKeyPair
 import app.privatediary.shared.crypto.SealedBox
 import java.nio.file.Files
@@ -301,6 +302,72 @@ class OutboxStoreTest {
             assertTrue(keptKey.any { it != 0.toByte() })
             assertEquals("giữ", store.load(kept).content.title)
         }
+    }
+
+    /** A draft with an image, whose files then fail to delete (file in use): [files] is the outbox's file steps. */
+    private fun draftWithStuckFiles(store: OutboxStore, files: FlakyOutboxFiles): String {
+        val id = store.newDraft(content()).itemId
+        store.addAttachment(id, imageBytes(), "image/jpeg", 10, 10)
+        files.failingDeletes = true
+        return id
+    }
+
+    private fun filesOf(itemId: String) = outboxFiles(dir).filter { it.startsWith(itemId) }
+
+    @Test
+    fun `a discard whose file deletes fail is done once the key left the index`() {
+        val files = FlakyOutboxFiles()
+        OutboxStore.initialize(dir, dek, "Laptop", options(clock, files = files)).use { store ->
+            val id = draftWithStuckFiles(store, files)
+            val key = store.keyMaterial()[1]
+            store.discard(id)
+            assertTrue(key.all { it == 0.toByte() }, "the key is wiped")
+            assertTrue(indexOnDisk().items.none { it.itemId == id }, "the key left index.bin")
+            assertTrue(store.list().none { it.itemId == id })
+            assertFailsWith<OutboxException.NotFound> { store.load(id) }
+            assertEquals(2, filesOf(id).size, "the draft and image files are still on disk")
+        }
+    }
+
+    @Test
+    fun `files a failed delete left are deleted at the next discard`() {
+        val files = FlakyOutboxFiles()
+        OutboxStore.initialize(dir, dek, "Laptop", options(clock, files = files)).use { store ->
+            val stuck = draftWithStuckFiles(store, files)
+            store.discard(stuck)
+            files.failingDeletes = false
+            val other = store.newDraft(content(title = "khác")).itemId
+            store.discard(other)
+            assertEquals(emptyList(), filesOf(stuck))
+            assertEquals(listOf("index.bin"), outboxFiles(dir))
+        }
+    }
+
+    @Test
+    fun `files a failed delete left are deleted when the outbox closes`() {
+        val files = FlakyOutboxFiles()
+        val store = OutboxStore.initialize(dir, dek, "Laptop", options(clock, files = files))
+        val stuck = draftWithStuckFiles(store, files)
+        store.discard(stuck)
+        files.failingDeletes = false
+        store.close()
+        assertEquals(listOf("index.bin"), outboxFiles(dir))
+    }
+
+    @Test
+    fun `closing still wipes the keys when the leftover files cannot be deleted`() {
+        val files = FlakyOutboxFiles()
+        val store = OutboxStore.initialize(dir, dek, "Laptop", options(clock, files = files))
+        val stuck = draftWithStuckFiles(store, files)
+        store.newDraft(content(title = "giữ"))
+        store.discard(stuck)
+        val keys = store.keyMaterial()
+        store.close()
+        assertTrue(keys.all { k -> k.all { it == 0.toByte() } })
+        assertEquals(2, filesOf(stuck).size)
+        // The next open deletes files without a key (SPEC 5.3).
+        files.failingDeletes = false
+        OutboxStore.open(dir, dek, options(clock, files = files)).use { assertEquals(emptyList(), filesOf(stuck)) }
     }
 
     @Test

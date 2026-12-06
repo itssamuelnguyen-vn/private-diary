@@ -187,7 +187,9 @@ class AppController(
     }
 
     private fun mainScreen(): Screen = Screen.Main(
-        mainSlot.open { reopenId, unsaved -> MainViewModel(env, checkNotNull(vault), scope, io, reopenId, unsaved) },
+        mainSlot.open { reopenId, unsaved, discards ->
+            MainViewModel(env, checkNotNull(vault), scope, io, reopenId, unsaved, discards)
+        },
     )
 
     /** The main screen now, for tests: null while locked. */
@@ -195,6 +197,9 @@ class AppController(
 
     /** For tests: whether text a lock could not save is waiting for the next unlock. */
     internal val holdsUnsavedText: Boolean get() = mainSlot.holdsUnsavedText
+
+    /** For tests: whether discards a lock could not finish are waiting for the next unlock. */
+    internal val holdsPendingDiscards: Boolean get() = mainSlot.holdsPendingDiscards
 
     /** Session lock listener: runs on the thread that locked; the screen state is thread-safe. */
     private fun onLocked(reason: LockReason) {

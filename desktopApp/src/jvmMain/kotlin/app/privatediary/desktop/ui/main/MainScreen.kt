@@ -163,8 +163,6 @@ private fun MainDialogs(model: MainViewModel, platform: MainPlatform) {
 private fun EditorColumn(model: MainViewModel, platform: MainPlatform, state: MainUiState, errors: UnexpectedErrors?) {
     val editor by model.editor.state.collectAsState()
     val thumbnails by model.attachments.thumbnails.collectAsState()
-    val problem by model.attachments.problem.collectAsState()
-    val restoreFailed by model.afterUnlock.restoreFailed.collectAsState()
     val current = editor
     Box(Modifier.fillMaxSize()) {
         when {
@@ -188,34 +186,57 @@ private fun EditorColumn(model: MainViewModel, platform: MainPlatform, state: Ma
             }
         }
         val toolbarShown = current != null && !state.focusMode && !current.preview
-        Column(
+        EditorNotices(
+            model,
+            errors,
             Modifier
                 .align(Alignment.BottomCenter)
                 .padding(horizontal = 24.dp)
                 .padding(bottom = if (toolbarShown) NOTICE_ABOVE_TOOLBAR else NOTICE_BOTTOM),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            errors?.let { UnexpectedErrorNotice(it) }
-            if (restoreFailed) {
-                // Text a lock could not save, still unsaved: stays until closed (SPEC 5.2).
-                NoticeBar(
-                    text = S.UNSAVED_AFTER_LOCK.text,
-                    textTag = UiTags.RESTORE_FAILED,
-                    closeTag = UiTags.RESTORE_FAILED_DISMISS,
-                    onClose = model.afterUnlock::dismiss,
-                    autoHide = false,
-                )
-            }
-            problem?.let {
-                NoticeBar(
-                    text = problemText(it),
-                    textTag = UiTags.IMAGE_PROBLEM,
-                    closeTag = UiTags.IMAGE_PROBLEM_DISMISS,
-                    onClose = model.attachments::dismissProblem,
-                    autoHide = true,
-                )
-            }
+        )
+    }
+}
+
+/** The notice strips of the writing area, stacked above the format bar (docs/design/desktop-ui.md section 8). */
+@Composable
+private fun EditorNotices(model: MainViewModel, errors: UnexpectedErrors?, modifier: Modifier) {
+    val problem by model.attachments.problem.collectAsState()
+    val restoreFailed by model.afterUnlock.restoreFailed.collectAsState()
+    val discardFailed by model.discards.failed.collectAsState()
+    Column(
+        modifier,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        errors?.let { UnexpectedErrorNotice(it) }
+        if (restoreFailed) {
+            // Text a lock could not save, still unsaved: stays until closed (SPEC 5.2).
+            NoticeBar(
+                text = S.UNSAVED_AFTER_LOCK.text,
+                textTag = UiTags.RESTORE_FAILED,
+                closeTag = UiTags.RESTORE_FAILED_DISMISS,
+                onClose = model.afterUnlock::dismiss,
+                autoHide = false,
+            )
+        }
+        if (discardFailed) {
+            // The draft was not destroyed: it is listed again; stays until closed (SPEC 5.3).
+            NoticeBar(
+                text = S.DISCARD_FAILED.text,
+                textTag = UiTags.DISCARD_FAILED,
+                closeTag = UiTags.DISCARD_FAILED_DISMISS,
+                onClose = model.discards::dismissFailed,
+                autoHide = false,
+            )
+        }
+        problem?.let {
+            NoticeBar(
+                text = problemText(it),
+                textTag = UiTags.IMAGE_PROBLEM,
+                closeTag = UiTags.IMAGE_PROBLEM_DISMISS,
+                onClose = model.attachments::dismissProblem,
+                autoHide = true,
+            )
         }
     }
 }
