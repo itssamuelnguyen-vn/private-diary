@@ -4,6 +4,7 @@ import app.privatediary.desktop.outbox.DraftState
 import app.privatediary.desktop.outbox.DraftSummary
 import app.privatediary.desktop.outbox.OutboxException
 import app.privatediary.desktop.outbox.OutboxStore
+import app.privatediary.desktop.outbox.PendingDestroy
 import app.privatediary.desktop.security.DesktopVault
 import app.privatediary.desktop.security.LockReason
 import app.privatediary.desktop.security.SessionLockedException
@@ -58,14 +59,16 @@ class MainViewModel(
     io: CoroutineDispatcher,
     reopenId: String? = null,
     unsaved: EditorState? = null,
-    unfinishedDiscards: Set<String> = emptySet(),
+    unfinishedDiscards: Set<PendingDestroy> = emptySet(),
 ) : ScreenModel(scope, io) {
     private val mutableState = MutableStateFlow(MainUiState())
     val state: StateFlow<MainUiState> = mutableState.asStateFlow()
 
     val editor = EditorViewModel(env.session, scope, io, env.zone, env.today, ::refresh)
     val attachments = AttachmentsViewModel(env.session, env.images, editor, scope, io)
-    val export = ExportViewModel(env.session, env.exporter, scope, io, { editor.save() }, ::titleOf, ::refresh)
+    val export = ExportViewModel(
+        env.session, env.exporter, scope, io, { editor.save() }, ::titleOf, ::refresh, { discards.markSent(it) },
+    )
     val settings = SettingsViewModel(vault, env.session, env.theme, scope, io)
 
     /** What the last lock passed on: the draft to open again, or text it could not save. */
@@ -131,64 +134,90 @@ class MainViewModel(
     }
 
     /**
-     * Drafts whose discard was confirmed but is not done in the outbox yet (ids only, never content). They are never
+     * Destructions the user confirmed and the outbox has not done yet ([PendingDestroy]: ids, a revision, a package
+     * path; never content): a discarded draft, the drafts and package of a "mark as sent". Their drafts are never
      * listed nor opened again. The lock's save step finishes them before the outbox closes ([finishForLock]); what
-     * still fails is tried again after the unlock: a confirmed discard is never lost to a lock (SPEC 5.3).
+     * still fails is tried again after the unlock: a confirmed destruction is never lost to a lock (SPEC 5.3, 5.4).
      */
     inner class Discards {
-        private val pending: MutableSet<String> = ConcurrentHashMap.newKeySet()
+        private val pending: MutableSet<PendingDestroy> = ConcurrentHashMap.newKeySet()
         private val mutableFailed = MutableStateFlow(false)
+        private val mutablePackageFailed = MutableStateFlow(false)
 
         /** A confirmed discard failed (the disk): the draft is listed again; stays until closed. */
         val failed: StateFlow<Boolean> = mutableFailed.asStateFlow()
+
+        /** The exported package of a "mark as sent" could not be deleted; stays until closed. */
+        val packageFailed: StateFlow<Boolean> = mutablePackageFailed.asStateFlow()
 
         fun dismissFailed() {
             mutableFailed.value = false
         }
 
-        /** Whether the discard of [itemId] is confirmed but not done yet: it is then neither listed nor opened. */
-        fun isPending(itemId: String): Boolean = itemId in pending
+        fun dismissPackageFailed() {
+            mutablePackageFailed.value = false
+        }
 
-        /** Discards [ids] now, in the background: a confirmed discard, or one a lock could not finish. */
-        fun retry(ids: Collection<String>) {
-            pending += ids
-            val todo = ids.toList()
-            mutableState.update { s -> s.copy(drafts = s.drafts.filterNot { it.itemId in todo }) }
+        /** Whether a destruction of [itemId] is confirmed but not done yet: it is then neither listed nor opened. */
+        fun isPending(itemId: String): Boolean = pending.any { it is PendingDestroy.Draft && it.itemId == itemId }
+
+        /** Does [steps] now, in the background: a confirmed discard or "mark as sent", or what a lock left. */
+        fun retry(steps: Collection<PendingDestroy>) {
+            pending += steps
+            val todo = steps.toList()
+            val ids = todo.filterIsInstance<PendingDestroy.Draft>().map { it.itemId }.toSet()
+            mutableState.update { s -> s.copy(drafts = s.drafts.filterNot { it.itemId in ids }) }
             // Locked meanwhile (null): they stay pending, for the lock's save step. Failed: listed again, a notice.
-            background({ outbox { store -> todo.filterNot { discardNow(store, it) } } }) { failedIds ->
-                if (failedIds != null) {
-                    pending -= failedIds.toSet()
-                    if (failedIds.isNotEmpty()) mutableFailed.value = true
+            background({ outbox { store -> todo.filterNot { carryOut(store, it) } } }) { failedSteps ->
+                if (failedSteps != null) {
+                    pending -= failedSteps.toSet()
+                    if (failedSteps.any { it is PendingDestroy.Draft }) mutableFailed.value = true
+                    if (failedSteps.any { it is PendingDestroy.Package }) mutablePackageFailed.value = true
                 }
                 refresh()
             }
         }
 
-        /** The discards confirmed and not done yet (ids only). */
-        fun pendingIds(): Set<String> = pending.toSet()
+        /**
+         * "Mark as sent" was confirmed ([steps] from `OutboxExporter.claimMarkSent`): done like a discard (SPEC 5.4).
+         * The draft open in the editor is kept when it has text not saved yet (it changed since the export, so it
+         * would be kept anyway); otherwise, if it is to go, the editor lets go of it at once.
+         */
+        fun markSent(steps: List<PendingDestroy>) {
+            val open = editor.state.value
+            val changed = open?.itemId?.takeIf { open.saveStatus != SaveStatus.SAVED }
+            val todo = steps.filterNot { it is PendingDestroy.Draft && it.itemId == changed }
+            if (open?.itemId != null && todo.any { it is PendingDestroy.Draft && it.itemId == open.itemId }) {
+                editor.clear()
+                attachments.load(null, emptyList())
+                mutableState.update { it.copy(selectedId = null, selectedDamaged = false) }
+            }
+            if (todo.isNotEmpty()) retry(todo)
+        }
 
-        /** The lock's save step, before the outbox closes: the ids it could not discard (kept for the unlock). */
-        fun finishForLock(store: OutboxStore): Set<String> =
-            pending.toList().filterNot { discardNow(store, it) }.toSet()
+        /** The destructions confirmed and not done yet. */
+        fun pendingSteps(): Set<PendingDestroy> = pending.toSet()
+
+        /** The lock's save step, before the outbox closes: what it could not do (kept for the unlock). */
+        fun finishForLock(store: OutboxStore): Set<PendingDestroy> =
+            pending.toList().filterNot { carryOut(store, it) }.toSet()
 
         /**
-         * True when [itemId] is gone from [store] (discarded now, or already); false when the discard failed, for
-         * any reason (the disk, or an error of any other kind): its id is then kept, so the lock's save step always
-         * goes on to the editor's text. Errors (`Error`) are not caught.
+         * True when [step] is done in [store] (now, or already); false when it failed, for any reason (the disk, a
+         * file in use, an error of any other kind): it is then kept, so the lock's save step always goes on to the
+         * editor's text. Errors (`Error`) are not caught.
          */
-        private fun discardNow(store: OutboxStore, itemId: String): Boolean {
-            val gone = try {
-                store.discard(itemId)
-                true
-            } catch (expected: OutboxException.NotFound) {
+        private fun carryOut(store: OutboxStore, step: PendingDestroy): Boolean {
+            val done = try {
+                step.carryOut(store)
                 true
             } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
-                // Boundary of the lock's save step (SPEC 5.3): any failure keeps the id for a later try; the editor's
-                // text must still be saved after this, so nothing may escape. It is shown as a failed discard.
+                // Boundary of the lock's save step (SPEC 5.3): any failure keeps the step for a later try; the
+                // editor's text must still be saved after this, so nothing may escape. It is shown as a failure.
                 false
             }
-            if (gone) pending -= itemId
-            return gone
+            if (done) pending -= step
+            return done
         }
     }
 
@@ -254,7 +283,7 @@ class MainViewModel(
         editor.clear()
         attachments.load(null, emptyList())
         mutableState.update { it.copy(confirmDiscard = false, selectedId = null, selectedDamaged = false) }
-        if (id != null) discards.retry(listOf(id))
+        if (id != null) discards.retry(listOf(PendingDestroy.Draft(id)))
     }
 
     /** Runs a keyboard shortcut; true when it was one (SPEC 5.2). */

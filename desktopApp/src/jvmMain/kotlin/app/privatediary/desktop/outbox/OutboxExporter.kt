@@ -103,20 +103,31 @@ class OutboxExporter(
      * [confirmation] was used already or belongs to another outbox, `IOException` if the package cannot be deleted.
      */
     fun confirmMarkSent(store: OutboxStore, confirmation: MarkSentConfirmation, deletePackage: Boolean = false): Int {
+        if (confirmation.deviceId != store.identity.deviceId) throw OutboxException.ConfirmationMismatch()
+        val steps = claimMarkSent(confirmation, deletePackage)
+        val destroyed = steps.filterIsInstance<PendingDestroy.Draft>().count { step ->
+            store.discardIfUnchanged(step.itemId, checkNotNull(step.readyAt))
+        }
+        steps.filterIsInstance<PendingDestroy.Package>().forEach { it.carryOut(store) }
+        return destroyed
+    }
+
+    /**
+     * After the user confirmed, for an app that does it later (SPEC 5.3 "Huỷ và khoá app"): uses [confirmation] up
+     * and returns what is to be done, without touching the outbox: each draft to destroy if still Ready at its exported
+     * revision, then, with [deletePackage], the package if still unchanged. Throws
+     * [OutboxException.ConfirmationMismatch] if [confirmation] was used already.
+     */
+    fun claimMarkSent(confirmation: MarkSentConfirmation, deletePackage: Boolean): List<PendingDestroy> {
         synchronized(confirmation) {
-            if (confirmation.used || confirmation.deviceId != store.identity.deviceId) {
-                throw OutboxException.ConfirmationMismatch()
-            }
+            if (confirmation.used) throw OutboxException.ConfirmationMismatch()
             confirmation.used = true
         }
-        val destroyed = confirmation.toDestroy.count { id ->
-            store.discardIfUnchanged(id, confirmation.revisions.getValue(id))
-        }
-        val packageFile = confirmation.packageFile
-        if (deletePackage && packageFile != null && confirmation.stamp?.matches(packageFile) == true) {
-            Files.delete(packageFile)
-        }
-        return destroyed
+        val drafts = confirmation.toDestroy.map { PendingDestroy.Draft(it, confirmation.revisions.getValue(it)) }
+        val file = confirmation.packageFile
+        val stamp = confirmation.stamp
+        if (!deletePackage || file == null || stamp == null) return drafts
+        return drafts + PendingDestroy.Package(file, stamp)
     }
 
     private fun manifest(drafts: List<Draft>, deviceId: String) = PackageManifest(
