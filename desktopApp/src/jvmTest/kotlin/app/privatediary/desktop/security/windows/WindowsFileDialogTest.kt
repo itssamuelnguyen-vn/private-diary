@@ -11,6 +11,9 @@ import com.sun.jna.platform.win32.WinUser
 import java.awt.Rectangle
 import java.awt.Window
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
 import javax.swing.JFrame
 import javax.swing.SwingUtilities
 import kotlin.test.BeforeTest
@@ -19,7 +22,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
@@ -105,7 +111,9 @@ class WindowsFileDialogTest {
      * Shows a dialog owned by a real AWT window with the app's global capture listener installed, waits for it on
      * the COM thread, checks the owner is disabled while it is open and the dialog opens over it, closes it (WM_CLOSE,
      * as Esc does), and checks: cancelled, owner enabled again, the listener saw no other window, no uncaught error.
-     * Every wait is bounded: if the dialog does not close, the test closes it itself and fails instead of hanging.
+     * Every wait is bounded: [show] runs outside this runBlocking, so a dialog that never closes fails the test
+     * instead of hanging the whole run (CI, 2026-12-06); whatever happened, the test closes any dialog still open
+     * until [show] returns, so the COM thread is free for the next tests.
      */
     private fun showThenClose(window: () -> Window, show: suspend (HWND?) -> WindowsFileDialog.Outcome) = runBlocking {
         val seen = CopyOnWriteArrayList<Window>()
@@ -115,10 +123,14 @@ class WindowsFileDialogTest {
         val listener = onEdt { WindowsDisplayAffinity.installForAllWindows { w, _ -> seen += w } }
         val frame = onEdt { window() }
         var dialog: HWND? = null
+        // Not a child of runBlocking, which would wait for a Show that never returns.
+        val shows = CoroutineScope(Dispatchers.IO)
+        var result: Deferred<WindowsFileDialog.Outcome>? = null
         try {
             val owner = checkNotNull(onEdt { WindowsDisplayAffinity.hwndOf(frame) }) { "no handle for the owner" }
             assertEquals(owner, User32.INSTANCE.GetAncestor(owner, WinUser.GA_ROOT), "the owner is a top-level window")
-            val result = async(Dispatchers.IO) { show(owner) }
+            val shown = shows.async { show(owner) }
+            result = shown
             assertTrue(eventually(timeoutMs = 15_000) { findDialog().also { dialog = it } != null }, "no dialog")
             assertTrue(eventually { !User32.INSTANCE.IsWindowEnabled(owner) }, "the app window must be disabled")
             // Windows places the dialog at the owner's top-left corner, under its title bar (measured 2026-12-06).
@@ -126,15 +138,15 @@ class WindowsFileDialogTest {
             val dialogRect = rectOf(checkNotNull(dialog))
             assertTrue(ownerRect.contains(dialogRect.location), "dialog $dialogRect is not over its owner $ownerRect")
             User32.INSTANCE.PostMessage(dialog, WinUser.WM_CLOSE, WPARAM(0), LPARAM(0))
-            assertEquals(WindowsFileDialog.Outcome.Cancelled, withTimeout(CLOSE_TIMEOUT_MS) { result.await() })
-            dialog = null
+            assertEquals(WindowsFileDialog.Outcome.Cancelled, withTimeout(CLOSE_TIMEOUT_MS) { shown.await() })
             assertTrue(eventually { User32.INSTANCE.IsWindowEnabled(owner) })
             onEdt { }
             assertTrue(seen.all { it === frame }, "the listener saw another window: ${seen.map { it.javaClass.name }}")
             assertTrue(uncaught.isEmpty(), "uncaught: ${uncaught.map { it.javaClass.name }}")
         } finally {
             // A dialog still open would block the COM thread for every later test: close it whatever happened.
-            dialog?.let { User32.INSTANCE.PostMessage(it, WinUser.WM_CLOSE, WPARAM(0), LPARAM(0)) }
+            result?.let { closeUntilReturned(it) }
+            shows.cancel()
             onEdt { frame.dispose() }
             listener.close()
             Thread.setDefaultUncaughtExceptionHandler(previous)
@@ -145,6 +157,18 @@ class WindowsFileDialogTest {
         val rect = WinDef.RECT()
         check(User32.INSTANCE.GetWindowRect(hwnd, rect)) { "GetWindowRect failed" }
         return rect.toRectangle()
+    }
+
+    /** Posts WM_CLOSE (as Esc does) to any dialog of the COM thread until [show] has returned, for a bounded time. */
+    private fun closeUntilReturned(show: Deferred<*>) {
+        eventually(timeoutMs = CLOSE_TIMEOUT_MS) {
+            if (!show.isCompleted) findDialog()?.let(::postClose)
+            show.isCompleted
+        }
+    }
+
+    private fun postClose(dialog: HWND) {
+        User32.INSTANCE.PostMessage(dialog, WinUser.WM_CLOSE, WPARAM(0), LPARAM(0))
     }
 
     /** The visible dialog window (class #32770) of the COM thread, if any. */
@@ -159,10 +183,15 @@ class WindowsFileDialogTest {
         return found
     }
 
+    /** Runs [block] on the AWT event thread; fails instead of waiting forever if that thread is stuck. */
     private fun <T> onEdt(block: () -> T): T {
-        var result: Result<T>? = null
-        SwingUtilities.invokeAndWait { result = runCatching(block) }
-        return checkNotNull(result).getOrThrow()
+        val task = FutureTask(block)
+        SwingUtilities.invokeLater(task)
+        return try {
+            task.get(CLOSE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        } catch (e: ExecutionException) {
+            throw e.cause ?: e
+        }
     }
 
     private companion object {
