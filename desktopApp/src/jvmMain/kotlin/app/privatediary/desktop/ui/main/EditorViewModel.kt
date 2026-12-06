@@ -42,6 +42,9 @@ class EditorViewModel(
     @Volatile
     private var closed = false
 
+    /** Counts the openings ([EditorState.opening]); only touched on the scope's thread. */
+    private var openings = 0
+
     val state: StateFlow<EditorState?> = mutableState.asStateFlow()
 
     /** The app locked since this editor opened: nothing it gets any more (a file dialog's result) may be used. */
@@ -63,6 +66,7 @@ class EditorViewModel(
             favorite = c.isFavorite,
             tags = c.tags,
             attachments = draft.attachments,
+            opening = ++openings,
         )
     }
 
@@ -74,6 +78,7 @@ class EditorViewModel(
         mutableState.value = EditorState(
             itemId = null, draftState = DraftState.DRAFT, title = "", body = TextFieldValue(""),
             entryDate = today(), tzOffsetMin = offsetMin, mood = null, favorite = false, tags = emptyList(),
+            opening = ++openings,
         )
     }
 

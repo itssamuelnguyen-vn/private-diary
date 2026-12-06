@@ -25,6 +25,7 @@ object UiTags {
     const val DISCARD_CONFIRM: String = "discard_confirm"
     const val DISCARD_DIALOG: String = "discard_dialog"
     const val EDITOR: String = "editor"
+    const val EDITOR_SCROLL: String = "editor_scroll"
     const val ENABLE_WINDOWS_ACCOUNT: String = "enable_windows_account"
     const val ERROR: String = "error"
     const val EXPORT: String = "export"

@@ -27,6 +27,11 @@ data class EditorState(
     val attachments: List<DraftAttachment> = emptyList(),
     val preview: Boolean = false,
     val saveStatus: SaveStatus = SaveStatus.SAVED,
+    /**
+     * Which opening of the editor this is (each [EditorViewModel.open] and [EditorViewModel.startNew] counts one, the
+     * first save of a new draft does not): the writing area starts fresh for each, scrolled to the top.
+     */
+    val opening: Int = 0,
 ) {
     val wordCount: Int get() = wordCount(title) + wordCount(body.text)
 
