@@ -28,7 +28,9 @@ import app.privatediary.desktop.randomPasswordText
 import app.privatediary.desktop.sodium
 import app.privatediary.shared.transfer.PackageReader
 import app.privatediary.shared.transfer.PackageSecret
+import app.privatediary.desktop.security.LockReason
 import kotlin.io.path.exists
+import kotlinx.coroutines.CompletableDeferred
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -149,6 +151,29 @@ class ExportFlowTest {
         rule.waitForIdle()
         assertTrue(rule.onAllNodes(hasTestTag(UiTags.EXPORT_DONE)).fetchSemanticsNodes().isEmpty())
         assertFalse(target.exists(), "the held key exported nothing")
+    }
+
+    @Test
+    fun `a package target picked after the app locked is dropped`() {
+        // Review phase-5c-ui #5: the "save as" dialog is still open when the app locks; the user picks a file then.
+        val target = app.desktop.base.resolve("PrivateDiary-after-lock.pdpkg")
+        readyDraft("Gửi đi")
+        rule.onNodeWithTag(UiTags.EXPORT).performClick()
+        app.waitFor(UiTags.EXPORT_DIALOG)
+        rule.onNodeWithTag(UiTags.NEW_PASSWORD).performTextInput(transfer)
+        rule.onNodeWithTag(UiTags.CONFIRM_PASSWORD).performTextInput(transfer)
+        val dialog = CompletableDeferred<java.nio.file.Path?>()
+        app.packageTargetPending = dialog
+        rule.onNodeWithTag(UiTags.EXPORT_CONFIRM).performClick()
+        rule.waitForIdle()
+        app.desktop.session.lock(LockReason.WINDOWS_SESSION_LOCKED)
+        app.waitFor(UiTags.LOCK_SCREEN)
+        dialog.complete(target)
+        rule.waitForIdle()
+        app.desktop.session.awaitCleanup()
+        assertFalse(target.exists(), "nothing exported after the lock")
+        val part = target.resolveSibling(target.fileName.toString() + ".part")
+        assertFalse(part.exists(), "not even a partial package")
     }
 
     @Test
