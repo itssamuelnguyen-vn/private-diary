@@ -113,4 +113,20 @@ class MainViewModelDiscardTest {
         assertEquals(listOf(kept), storedIds())
         assertEquals(listOf(kept), m.listedIds())
     }
+
+    @Test
+    fun `a discard the disk refuses without a lock is reported at once and the draft is listed again`() {
+        val gone = newDraft("Huỷ")
+        val kept = newDraft("Giữ")
+        val m = main()
+        io.settle()
+        desktop.files.failing = true
+        m.confirmDiscardOf(gone)
+        io.settle()
+        assertTrue(m.discards.failed.value, "the \"could not discard\" notice")
+        assertFalse(m.discards.isPending(gone))
+        assertEquals(setOf(gone, kept), m.listedIds().toSet(), "listed again")
+        assertEquals(setOf(gone, kept), storedIds().toSet(), "still in the outbox")
+        m.assertNothingOpen()
+    }
 }
