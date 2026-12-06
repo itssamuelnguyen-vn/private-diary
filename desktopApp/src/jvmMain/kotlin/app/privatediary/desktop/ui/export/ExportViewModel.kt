@@ -5,6 +5,7 @@ import app.privatediary.desktop.outbox.ExportReceipt
 import app.privatediary.desktop.outbox.MarkSentConfirmation
 import app.privatediary.desktop.outbox.OutboxException
 import app.privatediary.desktop.outbox.OutboxExporter
+import app.privatediary.desktop.outbox.PendingDestroy
 import app.privatediary.desktop.security.DesktopSession
 import app.privatediary.desktop.security.SessionLockedException
 import app.privatediary.desktop.ui.ScreenModel
@@ -56,9 +57,6 @@ class MarkSentUiState(
     fun withDeletePackage(on: Boolean) =
         MarkSentUiState(confirmation, toDestroyTitles, changedCount, goneCount, packageName, on, busy)
 
-    fun busy() =
-        MarkSentUiState(confirmation, toDestroyTitles, changedCount, goneCount, packageName, deletePackage, true)
-
     override fun toString(): String = "MarkSentUiState(destroy=${toDestroyTitles.size})"
 }
 
@@ -75,6 +73,7 @@ class ExportViewModel(
     private val beforeExport: suspend () -> Unit,
     private val titleOf: (String) -> String,
     private val onChanged: () -> Unit,
+    private val onMarkedSent: (List<PendingDestroy>) -> Unit,
 ) : ScreenModel(scope, io) {
     private val mutableState = MutableStateFlow(ExportUiState())
     private val mutableMarkSent = MutableStateFlow<MarkSentUiState?>(null)
@@ -147,25 +146,22 @@ class ExportViewModel(
         mutableMarkSent.value = null
     }
 
-    /** Step 2, after the user confirmed: destroys the drafts still unchanged since the export (crypto-shredding). */
+    /**
+     * Step 2, after the user confirmed: the question and this export's receipt go at once; the drafts still unchanged
+     * since the export are destroyed (crypto-shredding) and the package deleted by [onMarkedSent], like a discard, so a
+     * lock coming before the outbox is done never loses it (SPEC 5.3, 5.4).
+     */
     fun confirmMarkSent() {
         val ui = mutableMarkSent.value ?: return
-        mutableMarkSent.value = ui.busy()
-        background({
-            outbox { store ->
-                try {
-                    exporter.confirmMarkSent(store, ui.confirmation, ui.deletePackage && ui.packageName != null)
-                } catch (expected: IOException) {
-                    // The drafts are destroyed; only the package file could not be deleted.
-                    -1
-                }
-            }
-        }) {
-            receipt = null
-            mutableMarkSent.value = null
-            close()
-            onChanged()
+        val steps = try {
+            exporter.claimMarkSent(ui.confirmation, ui.deletePackage && ui.packageName != null)
+        } catch (expected: OutboxException.ConfirmationMismatch) {
+            emptyList()
         }
+        receipt = null
+        mutableMarkSent.value = null
+        close()
+        onMarkedSent(steps)
     }
 
     private fun runExport(target: Path, password: String): Pair<ExportReceipt?, ExportError?> = try {

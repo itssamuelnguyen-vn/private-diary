@@ -1,6 +1,7 @@
 package app.privatediary.desktop.ui
 
 import app.privatediary.desktop.outbox.OutboxStore
+import app.privatediary.desktop.outbox.PendingDestroy
 import app.privatediary.desktop.ui.main.EditorState
 import app.privatediary.desktop.ui.main.LockSave
 import app.privatediary.desktop.ui.main.MainViewModel
@@ -11,8 +12,9 @@ import java.util.concurrent.atomic.AtomicReference
  * [MainViewModel]. A lock ([drop]) lets go of it at once: the model drops its list and dialogs, and is held only
  * until the lock's save step ([saveStep], cleanup thread) has written the editor's text. What passes to the next
  * unlock ([open]) is only the id of the draft that was open (a UUID, no content), or, if the save failed, the text
- * itself, kept in RAM so nothing typed is lost; and the ids of drafts whose confirmed discard the lock could not
- * finish (the disk failed), tried again at the unlock (SPEC 5.3). Thread-safe: locks come from any thread.
+ * itself, kept in RAM so nothing typed is lost; and the confirmed destructions the lock could not finish (discards,
+ * "mark as sent": ids, revisions, the package path; never content), tried again at the unlock (SPEC 5.3, 5.4).
+ * Thread-safe: locks come from any thread.
  */
 class MainScreenSlot {
     @Volatile
@@ -28,7 +30,7 @@ class MainScreenSlot {
     private var unsaved: EditorState? = null
 
     @Volatile
-    private var discards: Set<String> = emptySet()
+    private var discards: Set<PendingDestroy> = emptySet()
 
     /** The main screen now; null while locked. */
     val current: MainViewModel? get() = main
@@ -42,7 +44,7 @@ class MainScreenSlot {
     /** After an unlock: a new main screen from [create] (given what the last lock passed on). */
     @Synchronized
     fun open(
-        create: (reopenId: String?, unsaved: EditorState?, discards: Set<String>) -> MainViewModel,
+        create: (reopenId: String?, unsaved: EditorState?, discards: Set<PendingDestroy>) -> MainViewModel,
     ): MainViewModel =
         create(reopenId, unsaved, discards).also {
             reopenId = null
@@ -65,7 +67,7 @@ class MainScreenSlot {
      */
     fun saveStep(store: OutboxStore) {
         val m = leaving.getAndSet(null) ?: return
-        var failed = m.discards.pendingIds()
+        var failed = m.discards.pendingSteps()
         try {
             failed = m.discards.finishForLock(store)
         } finally {
@@ -74,7 +76,7 @@ class MainScreenSlot {
     }
 
     /** Keeps for [open] what the save step gives: the text or the id of the open draft, and discards not done. */
-    private fun handOn(result: LockSave, failed: Set<String>) {
+    private fun handOn(result: LockSave, failed: Set<PendingDestroy>) {
         val late = synchronized(this) {
             when (result) {
                 is LockSave.Saved -> reopenId = result.itemId

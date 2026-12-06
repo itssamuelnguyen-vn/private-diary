@@ -1,5 +1,6 @@
 package app.privatediary.desktop.ui.main
 
+import app.privatediary.desktop.outbox.PendingDestroy
 import app.privatediary.desktop.outbox.content
 import app.privatediary.desktop.randomPasswordText
 import app.privatediary.desktop.ui.ManualIo
@@ -28,7 +29,7 @@ class MainViewModelDiscardTest {
     @AfterTest
     fun cleanUp() = desktop.close()
 
-    private fun main(reopenId: String? = null, unfinishedDiscards: Set<String> = emptySet()) =
+    private fun main(reopenId: String? = null, unfinishedDiscards: Set<PendingDestroy> = emptySet()) =
         MainViewModel(
             desktop.env, vault, scope, io.dispatcher, reopenId = reopenId, unfinishedDiscards = unfinishedDiscards,
         )
@@ -90,7 +91,7 @@ class MainViewModelDiscardTest {
     @Test
     fun `a draft whose discard the lock could not finish is not opened again after the unlock`() {
         val gone = newDraft("Huỷ")
-        val m = main(reopenId = gone, unfinishedDiscards = setOf(gone))
+        val m = main(reopenId = gone, unfinishedDiscards = setOf(PendingDestroy.Draft(gone)))
         io.settle(held = 1)
         assertTrue(gone in storedIds(), "the discard still waits")
         m.assertNothingOpen()
