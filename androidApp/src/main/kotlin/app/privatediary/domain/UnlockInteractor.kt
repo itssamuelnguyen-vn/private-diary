@@ -95,6 +95,23 @@ class UnlockInteractor(
         }
     }
 
+    /**
+     * SPEC 7.3: the app password typed for a backup because the kept copy of KEK_pass is missing or stale. Counted
+     * like the lock screen (SPEC 4.2); on success the new copy is stored before this returns and the DEK is wiped.
+     */
+    suspend fun keepPassCopy(password: Password): PasswordResult {
+        val loaded = withContext(kdfDispatcher) { keyfiles.read() }
+        return when (val r = gate.run(::discardOpened) { crypto.openWithPassword(loaded.keyfile, password) }) {
+            is PasswordGate.Outcome.Ok -> {
+                r.value.dek.wipe()
+                kekCopies.keepPassNow(r.value.passKek)
+                PasswordResult.Success
+            }
+            is PasswordGate.Outcome.Wrong -> PasswordResult.Wrong(r.lockoutMs)
+            is PasswordGate.Outcome.LockedOut -> PasswordResult.LockedOut(r.remainingMs)
+        }
+    }
+
     /** SPEC 6.3: recovery key → DEK → a new password is set at once (same submit). */
     suspend fun unlockWithRecoveryKey(recoveryKey: RecoveryKey, newPassword: Password): RecoveryResult {
         val generation = session.lockGeneration()

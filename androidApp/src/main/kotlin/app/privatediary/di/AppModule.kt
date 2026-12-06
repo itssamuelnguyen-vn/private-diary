@@ -11,6 +11,14 @@ import app.privatediary.data.SecureSettings
 import app.privatediary.data.TagStore
 import app.privatediary.data.TagRepository
 import app.privatediary.data.installDataLayer
+import app.privatediary.data.backup.AndroidBackupEngine
+import app.privatediary.data.backup.AttachmentFiles
+import app.privatediary.data.backup.RoomBackupSource
+import app.privatediary.data.backup.SafBackupDocuments
+import app.privatediary.domain.BackupDocuments
+import app.privatediary.domain.BackupEngine
+import app.privatediary.domain.ManualBackup
+import app.privatediary.domain.VerifyBackup
 import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.domain.BiometricInteractor
 import app.privatediary.domain.DiaryDatabaseFile
@@ -82,8 +90,23 @@ val appModule = module {
     single { UnlockInteractor(get(), get(), get(), get(), get()) }
     single { PasswordGate(get(), Dispatchers.Default) }
     single { OnboardingInteractor(get(), get(), get(), get(), get(), get()) }
+    // Phase 4b-2: manual backup and "check a backup file" (SPEC 7.3, 7.4).
+    single { AttachmentFiles(File(androidContext().noBackupFilesDir, "att")) }
+    single<BackupEngine> {
+        val holder: DatabaseHolder = get()
+        val files: AttachmentFiles = get()
+        val version = appVersion(androidContext())
+        AndroidBackupEngine({ RoomBackupSource(holder, files, version, System::currentTimeMillis) })
+    }
+    single<BackupDocuments> { SafBackupDocuments(androidContext().contentResolver) }
+    single { ManualBackup(get(), get(), get(), get(), get(), Dispatchers.IO) }
+    single { VerifyBackup(get(), get(), Dispatchers.IO) }
     // SPEC 3.4: attachments live in noBackupFilesDir/att/.
     single { StartupCheck(get(), get(), File(androidContext().noBackupFilesDir, "att"), get()) }
     single { BiometricInteractor(get(), get(), get(), get(), get()) }
     single { AppLock(get(), get(), get()) }
 }
+
+/** The app's version name, written into backups (`app_version`, SPEC 7.1). */
+private fun appVersion(context: Context): String =
+    context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "unknown"

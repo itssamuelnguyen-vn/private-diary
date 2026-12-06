@@ -127,6 +127,21 @@ class UnlockInteractorTest {
     }
 
     @Test
+    fun `the app password typed for a backup keeps a fresh KEK_pass copy and counts like the lock screen`() =
+        runTest {
+            val unlock = interactor(StandardTestDispatcher(testScheduler))
+            check(session.open(ByteArray(32) { 9 }, session.lockGeneration()))
+            crypto.passwordCorrect = false
+            assertIs<UnlockInteractor.PasswordResult.Wrong>(password().use { unlock.keepPassCopy(it) })
+            assertEquals(1, store.stored.failures)
+            assertTrue(settings.values.isEmpty())
+            crypto.passwordCorrect = true
+            assertIs<UnlockInteractor.PasswordResult.Success>(password().use { unlock.keepPassCopy(it) })
+            assertTrue(KekCopyKeeper.PASS_KEY in settings.values, "stored before it returns")
+            assertTrue(crypto.deks.last().all { it == 0.toByte() }, "the DEK is wiped")
+        }
+
+    @Test
     fun wrongOldPasswordInChangePasswordCountsLikeTheLockScreen() = runTest {
         val unlock = interactor(StandardTestDispatcher(testScheduler))
         crypto.passwordCorrect = false

@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import app.privatediary.R
 import app.privatediary.domain.BiometricInteractor
 import app.privatediary.security.BiometricUnlock
+import app.privatediary.security.SessionLockedException
 import app.privatediary.ui.UiTags
 import app.privatediary.ui.components.ErrorText
 import app.privatediary.ui.components.Screen
@@ -33,6 +34,8 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SettingsScreen(
     bio: BiometricInteractor,
+    backupInterrupted: suspend () -> Boolean,
+    onBackup: () -> Unit,
     onLock: () -> Unit,
     onChangePassword: () -> Unit,
     onEnableBio: () -> Unit,
@@ -45,9 +48,18 @@ fun SettingsScreen(
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val bioAvailable = activity != null && BiometricUnlock.isStrongAvailable(activity)
+    var interrupted by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { bioEnabled = withContext(Dispatchers.IO) { bio.isEnabled() } }
+    LaunchedEffect(Unit) {
+        interrupted = try {
+            backupInterrupted()
+        } catch (expected: SessionLockedException) {
+            false
+        }
+    }
 
     Screen(stringResource(R.string.settings_title), tag = UiTags.HOME) {
+        BackupEntry(interrupted, onBackup)
         OutlinedButton(onClick = onTags, modifier = Modifier.fillMaxWidth().testTag(UiTags.SETTINGS_TAGS)) {
             Text(stringResource(R.string.tags_title))
         }
@@ -85,5 +97,16 @@ fun SettingsScreen(
             ) { Text(stringResource(if (enabled) R.string.home_bio_disable else R.string.home_bio_enable)) }
         }
         error?.let { ErrorText(stringResource(R.string.home_bio_disable_failed, it), UiTags.BIO_ERROR) }
+    }
+}
+
+/** SPEC 4.13: the way to backups, with a reminder when a backup was left unfinished (SPEC 7.3). */
+@Composable
+private fun BackupEntry(interrupted: Boolean, onBackup: () -> Unit) {
+    if (interrupted) {
+        ErrorText(stringResource(R.string.settings_backup_interrupted), UiTags.SETTINGS_BACKUP_INTERRUPTED)
+    }
+    OutlinedButton(onClick = onBackup, modifier = Modifier.fillMaxWidth().testTag(UiTags.SETTINGS_BACKUP)) {
+        Text(stringResource(R.string.settings_backup))
     }
 }

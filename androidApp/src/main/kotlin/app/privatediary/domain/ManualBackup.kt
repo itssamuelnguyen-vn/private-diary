@@ -69,6 +69,21 @@ class ManualBackup(
         return (keks as BackupKeks.Ready).use { ready -> backUp(uri, ready, separatePassword) }
     }
 
+    /**
+     * The user picked [uri] but types a separate backup password first: the marker is set now, so the empty document
+     * the picker created is never left behind (deleted by [abandon], or reported by [takeInterrupted]).
+     */
+    suspend fun claim(uri: String) = settings.put(PENDING_KEY, uri)
+
+    /** The user gave up after picking [uri]: its document is deleted and the marker removed. */
+    suspend fun abandon(uri: String) {
+        withContext(NonCancellable + io) { documents.delete(uri) }
+        settings.remove(PENDING_KEY)
+    }
+
+    /** Whether a backup was left unfinished earlier (shown on the settings page; [takeInterrupted] handles it). */
+    suspend fun hasInterrupted(): Boolean = settings.get(PENDING_KEY) != null
+
     /** A backup left unfinished earlier, if any (its document deleted now if it is still there). */
     suspend fun takeInterrupted(): Interrupted? {
         val uri = settings.get(PENDING_KEY) ?: return null

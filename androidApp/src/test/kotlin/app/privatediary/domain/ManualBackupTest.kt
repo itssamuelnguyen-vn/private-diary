@@ -24,6 +24,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -34,6 +35,7 @@ import kotlinx.coroutines.test.runTest
  * is told, also after the process was killed (a marker in settings_secure, never content). A separate backup password
  * needs the app password typed again first (counted, SPEC 4.2).
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ManualBackupTest {
     private val dispatcher = StandardTestDispatcher()
     private val session = SessionManager()
@@ -129,6 +131,18 @@ class ManualBackupTest {
             documents.create(uri)
             assertEquals(ManualBackup.Interrupted(deleted = true), backup.takeInterrupted())
             assertTrue(uri in documents.deleted)
+        }
+
+    @Test
+    fun `a document picked and then given up is deleted, and the marker covers the time in between`() =
+        runTest(dispatcher) {
+            unlock()
+            documents.create(uri)
+            backup.claim(uri)
+            assertEquals(uri, settings.values[ManualBackup.PENDING_KEY], "a kill now is reported at the next unlock")
+            backup.abandon(uri)
+            assertTrue(uri in documents.deleted)
+            assertNull(settings.values[ManualBackup.PENDING_KEY])
         }
 
     @Test
