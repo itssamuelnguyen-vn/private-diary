@@ -20,7 +20,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SyncPeerEntity::class,
         ReceivedItemEntity::class,
     ],
-    version = 2,
+    version = DiaryDatabase.VERSION,
     exportSchema = true,
 )
 abstract class DiaryDatabase : RoomDatabase() {
@@ -33,6 +33,8 @@ abstract class DiaryDatabase : RoomDatabase() {
     abstract fun searchDao(): SearchDao
 
     abstract fun secureSettingDao(): SecureSettingDao
+
+    abstract fun backupDao(): BackupDao
 
     /**
      * SPEC 3.3: FTS5 with external content (entries, by rowid) and diacritics removed, kept in sync by 3 triggers.
@@ -47,6 +49,9 @@ abstract class DiaryDatabase : RoomDatabase() {
     }
 
     companion object {
+        /** The schema version (SPEC 3.1); also written into backups (`schema_version`, SPEC 7.1). */
+        const val VERSION = 2
+
         val FTS_SQL = listOf(
             "CREATE VIRTUAL TABLE entries_fts USING fts5(title, body, content='entries', content_rowid='rowid', " +
                 "tokenize='unicode61 remove_diacritics 2')",
