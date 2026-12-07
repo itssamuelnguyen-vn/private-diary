@@ -25,6 +25,7 @@ import app.privatediary.domain.ManualBackup
 import app.privatediary.domain.StartupCheck
 import app.privatediary.domain.VerifyBackup
 import app.privatediary.domain.OnboardingInteractor
+import app.privatediary.domain.Restore
 import app.privatediary.domain.PasswordPolicy
 import app.privatediary.domain.UnlockInteractor
 import app.privatediary.security.BiometricUnlock
@@ -57,6 +58,8 @@ import app.privatediary.ui.onboarding.KeyMissingViewModel
 import app.privatediary.ui.onboarding.OnboardingViewModel
 import app.privatediary.ui.onboarding.RecoveryKeyScreen
 import app.privatediary.ui.backup.BackupScreen
+import app.privatediary.ui.backup.RestoreScreen
+import app.privatediary.ui.backup.RestoreViewModel
 import app.privatediary.ui.backup.BackupViewModel
 import app.privatediary.ui.backup.VerifyBackupViewModel
 import app.privatediary.ui.settings.ChangePasswordScreen
@@ -82,6 +85,7 @@ import org.koin.compose.koinInject
 @Serializable internal data object Home
 @Serializable internal data object ChangePassword
 @Serializable internal data object Backup
+@Serializable internal data class RestoreBackup(val afterSetup: Boolean = false)
 @Serializable internal data object EnableBiometricSettings
 @Serializable internal data class EntryView(val id: String)
 
@@ -106,6 +110,7 @@ private class Deps(
     val manualBackup: ManualBackup,
     val verifyBackup: VerifyBackup,
     val kekCopies: KekCopyKeeper,
+    val restore: Restore,
 )
 
 /** [nav] is a parameter only so the instrumented tests can inspect the back stack. */
@@ -114,7 +119,7 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
     val deps = Deps(
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
-        koinInject(), koinInject(), koinInject(),
+        koinInject(), koinInject(), koinInject(), koinInject(),
     )
     // Not lifecycle-aware on purpose (finding 6): the state must be current even while the app is in the background.
     val state by deps.session.state.collectAsState()
@@ -154,11 +159,31 @@ private fun FollowSession(nav: NavHostController, state: SessionState, database:
     }
 }
 
+/** After a new setup: the restore screen if the user chose "Khôi phục từ backup", else the empty diary. */
+private fun afterSetup(onboarding: OnboardingInteractor): Any =
+    if (onboarding.restoreAfterSetup) {
+        onboarding.restoreAfterSetup = false
+        RestoreBackup(afterSetup = true)
+    } else {
+        Home
+    }
+
 private fun homeOrDatabaseMissing(database: DiaryDatabaseFile): Any = if (database.exists()) Home else DatabaseMissing
 
 private fun NavGraphBuilder.onboardingGraph(nav: NavHostController, deps: Deps, state: SessionState) {
     val onboarding = deps.onboarding
-    composable<Intro> { IntroScreen(onContinue = { nav.navigate(CreatePassword) }) }
+    composable<Intro> {
+        IntroScreen(
+            onContinue = {
+                onboarding.restoreAfterSetup = false
+                nav.navigate(CreatePassword)
+            },
+            onRestore = {
+                onboarding.restoreAfterSetup = true
+                nav.navigate(CreatePassword)
+            },
+        )
+    }
     composable<CreatePassword> {
         val vm = viewModel { OnboardingViewModel(onboarding) }
         CreatePasswordScreen(vm, deps.policy, onReady = { nav.navigate(ShowRecoveryKey) })
@@ -177,7 +202,8 @@ private fun NavGraphBuilder.onboardingGraph(nav: NavHostController, deps: Deps, 
                 onboarding.confirmationIndices(),
                 onBack = { nav.popBackStack() },
                 onConfirmed = {
-                    nav.goTo(if (BiometricUnlock.isStrongAvailable(nav.context)) EnableBiometric else Home)
+                    val bio = BiometricUnlock.isStrongAvailable(nav.context)
+                    nav.goTo(if (bio) EnableBiometric else afterSetup(onboarding))
                 },
             )
         }
@@ -187,7 +213,13 @@ private fun NavGraphBuilder.onboardingGraph(nav: NavHostController, deps: Deps, 
             val vm = viewModel { ReauthViewModel(deps.unlock) }
             // Onboarding step 5: the password was set seconds ago, so a one-time grant replaces re-typing it.
             val grant = remember { onboarding.takeBiometricGrant() }
-            EnableBiometricScreen(vm, deps.bio, grant, onboarding = true, onDone = { nav.goTo(Home) })
+            EnableBiometricScreen(
+                vm,
+                deps.bio,
+                grant,
+                onboarding = true,
+                onDone = { nav.goTo(afterSetup(onboarding)) },
+            )
         }
     }
 }
@@ -195,7 +227,17 @@ private fun NavGraphBuilder.onboardingGraph(nav: NavHostController, deps: Deps, 
 private fun NavGraphBuilder.lockGraph(nav: NavHostController, deps: Deps) {
     composable<KeyMissing> {
         val vm = viewModel { KeyMissingViewModel(deps.startup) }
-        KeyMissingScreen(vm.busy, vm.errorCode, onWipe = { vm.wipe { nav.goTo(Intro) } })
+        KeyMissingScreen(
+            vm.busy,
+            vm.errorCode,
+            onWipe = { vm.wipe { nav.goTo(Intro) } },
+            onRestore = {
+                vm.wipe {
+                    deps.onboarding.restoreAfterSetup = true
+                    nav.goTo(CreatePassword)
+                }
+            },
+        )
     }
     composable<Lock> {
         val vm = viewModel { LockViewModel(deps.unlock, deps.bio, deps.clock) }
@@ -224,6 +266,7 @@ private fun NavGraphBuilder.unlockedGraph(nav: NavHostController, deps: Deps, st
                     SettingsScreen(
                         deps.bio,
                         backupInterrupted = deps.manualBackup::hasInterrupted,
+                        restoreInterrupted = deps.restore::takeInterrupted,
                         onBackup = { nav.navigate(Backup) },
                         onLock = { deps.session.lock() },
                         onChangePassword = { nav.navigate(ChangePassword) },
@@ -290,7 +333,14 @@ private fun NavGraphBuilder.unlockedSettingsGraph(nav: NavHostController, deps: 
         Protected(state) {
             val vm = viewModel { BackupViewModel(deps.manualBackup, deps.unlock, deps.kekCopies) }
             val verifyVm = viewModel { VerifyBackupViewModel(deps.verifyBackup) }
-            BackupScreen(vm, verifyVm, deps.policy)
+            BackupScreen(vm, verifyVm, deps.policy, onRestore = { nav.navigate(RestoreBackup()) })
+        }
+    }
+    composable<RestoreBackup> { entry ->
+        Protected(state) {
+            val afterSetup = entry.toRoute<RestoreBackup>().afterSetup
+            val vm = viewModel { RestoreViewModel(deps.restore) }
+            RestoreScreen(vm, afterSetup, onDone = { if (afterSetup) nav.goTo(Home) else nav.popBackStack() })
         }
     }
     composable<EnableBiometricSettings> {

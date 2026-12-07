@@ -6,6 +6,8 @@ import app.privatediary.shared.backup.BackupException
 import app.privatediary.shared.backup.BackupSecret
 import app.privatediary.shared.backup.BackupSummary
 import java.io.IOException
+import java.text.Normalizer
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
@@ -196,5 +198,17 @@ class Restore(
         /** settings_secure: a restore is running (SPEC 7.5); removed inside its transaction. No content. */
         const val PENDING_KEY = "restore_pending"
         private const val MARKER_VALUE = "1"
+        private const val REPLACE_WORD = "THAY TH\u1EBE"
+
+        /**
+         * SPEC 7.5 step 4: Thay thế only after the user typed "THAY THẾ", in any case and with any spacing between
+         * the words. Normalized to NFC first: Telex keyboards may send the decomposed form.
+         */
+        fun isReplaceConfirmation(typed: String): Boolean {
+            val words = Normalizer.normalize(typed, Normalizer.Form.NFC).uppercase(Locale.ROOT).trim().split(SPACES)
+            return words.joinToString(" ") == REPLACE_WORD
+        }
+
+        private val SPACES = Regex("\\s+")
     }
 }

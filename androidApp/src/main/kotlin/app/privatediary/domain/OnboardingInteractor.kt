@@ -45,6 +45,14 @@ class OnboardingInteractor(
 
     val hasPendingSetup: Boolean get() = pending != null
 
+    /**
+     * The user chose "Khôi phục từ backup" (intro or key-missing screen, decisions E/F of the 4b plan): after the
+     * setup the restore screen opens instead of the empty diary. In memory only: after a process death the user finds
+     * the restore under Settings → Backup & khôi phục.
+     */
+    @Volatile
+    var restoreAfterSetup: Boolean = false
+
     init {
         session.addLockListener(::hideKey)
     }

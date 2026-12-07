@@ -35,6 +35,7 @@ import kotlinx.coroutines.withContext
 fun SettingsScreen(
     bio: BiometricInteractor,
     backupInterrupted: suspend () -> Boolean,
+    restoreInterrupted: suspend () -> Boolean,
     onBackup: () -> Unit,
     onLock: () -> Unit,
     onChangePassword: () -> Unit,
@@ -48,18 +49,10 @@ fun SettingsScreen(
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val bioAvailable = activity != null && BiometricUnlock.isStrongAvailable(activity)
-    var interrupted by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { bioEnabled = withContext(Dispatchers.IO) { bio.isEnabled() } }
-    LaunchedEffect(Unit) {
-        interrupted = try {
-            backupInterrupted()
-        } catch (expected: SessionLockedException) {
-            false
-        }
-    }
 
     Screen(stringResource(R.string.settings_title), tag = UiTags.HOME) {
-        BackupEntry(interrupted, onBackup)
+        BackupEntry(backupInterrupted, restoreInterrupted, onBackup)
         OutlinedButton(onClick = onTags, modifier = Modifier.fillMaxWidth().testTag(UiTags.SETTINGS_TAGS)) {
             Text(stringResource(R.string.tags_title))
         }
@@ -102,11 +95,31 @@ fun SettingsScreen(
 
 /** SPEC 4.13: the way to backups, with a reminder when a backup was left unfinished (SPEC 7.3). */
 @Composable
-private fun BackupEntry(interrupted: Boolean, onBackup: () -> Unit) {
+private fun BackupEntry(
+    backupInterrupted: suspend () -> Boolean,
+    restoreInterrupted: suspend () -> Boolean,
+    onBackup: () -> Unit,
+) {
+    var interrupted by remember { mutableStateOf(false) }
+    var restoreStopped by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        interrupted = falseWhenLocked(backupInterrupted)
+        // Reported once: the restore that stopped changed nothing (SPEC 7.5).
+        restoreStopped = falseWhenLocked(restoreInterrupted)
+    }
+    if (restoreStopped) {
+        ErrorText(stringResource(R.string.settings_restore_interrupted), UiTags.SETTINGS_RESTORE_INTERRUPTED)
+    }
     if (interrupted) {
         ErrorText(stringResource(R.string.settings_backup_interrupted), UiTags.SETTINGS_BACKUP_INTERRUPTED)
     }
     OutlinedButton(onClick = onBackup, modifier = Modifier.fillMaxWidth().testTag(UiTags.SETTINGS_BACKUP)) {
         Text(stringResource(R.string.settings_backup))
     }
+}
+
+private suspend fun falseWhenLocked(check: suspend () -> Boolean): Boolean = try {
+    check()
+} catch (expected: SessionLockedException) {
+    false
 }

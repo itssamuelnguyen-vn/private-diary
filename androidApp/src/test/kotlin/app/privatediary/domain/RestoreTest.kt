@@ -216,4 +216,14 @@ class RestoreTest {
         assertEquals(Restore.Result.Failed(Restore.Failure.UNREADABLE), restore.run(RestoreMode.MERGE))
         assertEquals(setOf("local"), store.entries.keys)
     }
+
+    @Test
+    fun `replace needs the words THAY THẾ typed`() {
+        assertTrue(Restore.isReplaceConfirmation("THAY THẾ"))
+        assertTrue(Restore.isReplaceConfirmation(" thay  thế "))
+        assertTrue(Restore.isReplaceConfirmation("THAY THE\u0302\u0301"), "decomposed, as some keyboards send it")
+        assertFalse(Restore.isReplaceConfirmation("THAY THE"))
+        assertFalse(Restore.isReplaceConfirmation("THAY"))
+        assertFalse(Restore.isReplaceConfirmation(""))
+    }
 }
