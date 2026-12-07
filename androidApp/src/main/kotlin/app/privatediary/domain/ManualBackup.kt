@@ -43,6 +43,7 @@ class ManualBackup(
     private val keyfiles: KeyfileGateway,
     private val session: SessionManager,
     private val io: CoroutineDispatcher,
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     sealed interface Result {
         /** Written and checked in full. */
@@ -135,12 +136,13 @@ class ManualBackup(
             val pass = separate ?: keks.pass
             val summary = withContext(io) {
                 val keys = BackupWrapKeys.FromKeks(pass.kek, pass.salt, pass.params, keks.recoveryKek)
-                GuardedOutput(documents.openOutput(uri), guard).use { engine.write(it, keys) }
+                GuardedOutput(documents.openOutput(uri), guard::check).use { engine.write(it, keys) }
                 val check = BackupSecret.WithKeks(pass.kek, pass.salt, pass.params, keks.recoveryKek)
-                GuardedInput(documents.openInput(uri), guard).use { engine.verify(it, check) }
+                GuardedInput(documents.openInput(uri), guard::check).use { engine.verify(it, check) }
             }
             guard.check()
             clearMarker(uri)
+            settings.put(BackupKeys.LAST_BACKUP, now().toString()) // the settings page and its reminder
             withContext(io) { documents.release(uri) }
             return Result.Done(summary)
         } finally {

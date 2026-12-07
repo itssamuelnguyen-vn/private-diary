@@ -33,10 +33,14 @@ class SessionLockedException : IllegalStateException("The app is locked")
  * listeners (the UI shows the lock screen; the data layer refuses new queries). Then, on ONE dedicated cleanup
  * thread and in order: the save steps (autosave flush, suspending), bounded by [saveTimeoutMs]; the close steps
  * (close the database), always; and only then the DEK is wiped. Past the timeout the last few characters may be
- * lost, but the database is closed and the DEK wiped anyway. Code running a cleanup step may still use the
+ * lost, but the database is closed and the DEK wiped anyway. Between the save and the close steps, the hand-off steps
+ * get the DEK being wiped ([addHandOffStep], phase 4b-4: the automatic backup copies it, under a hard deadline).
+ * Code running a cleanup step may still use the
  * database ([cleanupAccess], also inside the coroutines of a save step); a new unlock waits for the previous
  * cleanup before the database reopens ([awaitCleanup]).
  */
+// One class on purpose: the DEK must never leave it except through withDek and the documented hand-off step.
+@Suppress("TooManyFunctions")
 class SessionManager(private val saveTimeoutMs: Long = DEFAULT_SAVE_TIMEOUT_MS) {
     private val guard = Any()
     private var dek: ByteArray? = null
@@ -44,6 +48,7 @@ class SessionManager(private val saveTimeoutMs: Long = DEFAULT_SAVE_TIMEOUT_MS) 
     private val listeners = mutableListOf<() -> Unit>()
     private val saveSteps = CopyOnWriteArrayList<suspend () -> Unit>()
     private val closeSteps = CopyOnWriteArrayList<() -> Unit>()
+    private val handOffSteps = CopyOnWriteArrayList<(ByteArray) -> Unit>()
     private val mutableState = MutableStateFlow(SessionState.Locked)
     private val access = ThreadLocal.withInitial { false }
     private val cleanupThread: ExecutorService = Executors.newSingleThreadExecutor { r ->
@@ -100,6 +105,7 @@ class SessionManager(private val saveTimeoutMs: Long = DEFAULT_SAVE_TIMEOUT_MS) 
                     saveSteps.forEach { step -> runStep { step() } }
                 }
             }
+            oldDek?.let { dek -> handOffSteps.forEach { step -> runStep { step(dek) } } }
             closeSteps.forEach { step -> runStep(step) }
         } finally {
             oldDek?.wipe()
@@ -124,6 +130,15 @@ class SessionManager(private val saveTimeoutMs: Long = DEFAULT_SAVE_TIMEOUT_MS) 
     /** Runs on the cleanup thread after [lock], before the close steps; bounded by the save timeout. */
     fun addSaveStep(step: suspend () -> Unit) {
         saveSteps += step
+    }
+
+    /**
+     * Security: the only way the DEK leaves this class after a lock. Runs on the cleanup thread after the save steps
+     * and before the close steps, only when a DEK was open, with the array that is wiped right after: [step] must copy
+     * what it needs at once and never keep the array. Used by the automatic backup (SPEC 7.3, phase 4b-4) alone.
+     */
+    fun addHandOffStep(step: (ByteArray) -> Unit) {
+        handOffSteps += step
     }
 
     /** Runs on the cleanup thread after the save steps, before the DEK is wiped; always. */

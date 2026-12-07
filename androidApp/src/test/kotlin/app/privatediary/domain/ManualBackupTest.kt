@@ -87,6 +87,7 @@ class ManualBackupTest {
             assertTrue(markerCleared())
             assertFalse(uri in documents.kept, "the permission is given back")
             assertTrue(documents.exists(uri))
+            assertTrue(settings.values[BackupKeys.LAST_BACKUP] != null, "the settings page shows it")
         }
 
     @Test

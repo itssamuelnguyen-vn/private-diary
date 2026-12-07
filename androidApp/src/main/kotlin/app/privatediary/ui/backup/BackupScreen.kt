@@ -35,7 +35,13 @@ import app.privatediary.ui.components.newPasswordForm
  * recovery key field is cleared as soon as it is submitted and never kept in the ViewModel (SPEC 6.6).
  */
 @Composable
-fun BackupScreen(vm: BackupViewModel, verifyVm: VerifyBackupViewModel, policy: PasswordPolicy, onRestore: () -> Unit) {
+fun BackupScreen(
+    vm: BackupViewModel,
+    verifyVm: VerifyBackupViewModel,
+    autoVm: AutoBackupViewModel,
+    policy: PasswordPolicy,
+    onRestore: () -> Unit,
+) {
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
         vm.picked(uri?.toString())
     }
@@ -49,6 +55,8 @@ fun BackupScreen(vm: BackupViewModel, verifyVm: VerifyBackupViewModel, policy: P
         }
         Text(stringResource(R.string.backup_advice))
         CreateSection(vm, policy, onPick = { create.launch(vm.suggestedName()) })
+        HorizontalDivider()
+        AutoBackupSection(autoVm)
         HorizontalDivider()
         VerifySection(verifyVm, onPick = { open.launch(arrayOf(MIME, "*/*")) })
         HorizontalDivider()
@@ -192,7 +200,7 @@ internal fun summaryText(summary: BackupSummary, format: Int): String = stringRe
     summary.lastDate ?: "-",
 )
 
-private fun keyErrorText(error: KeyError): Int = when (error) {
+internal fun keyErrorText(error: KeyError): Int = when (error) {
     KeyError.WRONG_PASSWORD -> R.string.lock_wrong_password
     KeyError.LOCKED_OUT -> R.string.backup_locked_out
     KeyError.RECOVERY_TYPO -> R.string.recovery_typo

@@ -204,4 +204,26 @@
     <string name="intro_restore">Khôi phục từ backup</string>
     <string name="intro_restore_hint">Có file backup từ máy cũ? Bấm “Khôi phục từ backup”: app tạo mật khẩu và recovery key mới cho máy này trước, rồi cho chọn file.</string>
     <string name="key_missing_restore_hint">Khôi phục từ backup cũng xoá dữ liệu cũ ở trên: gõ XOÁ trước, rồi tạo mật khẩu mới và chọn file backup.</string>
+    <!-- Phase 4b-4: automatic backup, last backup (SPEC 7.3). -->
+    <string name="auto_title">Backup tự động</string>
+    <string name="auto_hint">Ngay trước khi app khoá, nếu đã đến hạn, app tự tạo một backup vào thư mục bạn chọn (thẻ nhớ, USB, thư mục của app Google Drive/Dropbox…). Backup mở được bằng mật khẩu app hoặc recovery key. Bật cần nhập lại mật khẩu app.</string>
+    <string name="auto_need_password">Nhập lại mật khẩu app để bật backup tự động.</string>
+    <string name="auto_pick_hint">Chọn thư mục lưu backup tự động. App chỉ xoá các file backup do chính nó tạo trong thư mục này, không đụng tới file khác.</string>
+    <string name="auto_pick">Chọn thư mục…</string>
+    <string name="auto_enable">Bật backup tự động…</string>
+    <string name="auto_disable">Tắt backup tự động</string>
+    <string name="auto_on">Đang bật. Thư mục: %1$s</string>
+    <string name="auto_last">Lần backup tự động gần nhất: %1$s</string>
+    <string name="auto_never">Chưa có lần backup tự động nào. Backup đầu tiên chạy ở lần khoá app tới.</string>
+    <string name="auto_daily">Hằng ngày</string>
+    <string name="auto_weekly">Hằng tuần</string>
+    <string name="auto_keep">Số bản giữ lại (bản cũ hơn do app tạo sẽ bị xoá):</string>
+    <string name="auto_failed">Không thực hiện được. Thử lại.</string>
+    <string name="auto_error_keys">Backup tự động lúc %1$s không chạy: cần nhập lại mật khẩu app. Tạo một backup thủ công (hoặc tắt rồi bật lại) là xong.</string>
+    <string name="auto_error_folder">Backup tự động lúc %1$s không dùng được thư mục (quyền bị thu hồi hoặc thẻ nhớ/USB đã rút). Tắt rồi bật lại để chọn thư mục.</string>
+    <string name="auto_error_failed">Backup tự động lúc %1$s bị lỗi; file dở đã bị xoá. App thử lại ở lần khoá sau.</string>
+    <string name="auto_error_interrupted">Backup tự động lúc %1$s bị dừng giữa chừng (quá thời gian hoặc app bị tắt); file dở đã bị xoá. App thử lại ở lần khoá sau.</string>
+    <string name="settings_last_backup">Lần backup gần nhất: %1$s</string>
+    <string name="settings_no_backup">Chưa có backup nào. Hãy tạo một backup trong Backup &amp; khôi phục.</string>
+    <string name="settings_backup_reminder">Đã hơn 14 ngày chưa backup. Hãy tạo backup.</string>
 </resources>

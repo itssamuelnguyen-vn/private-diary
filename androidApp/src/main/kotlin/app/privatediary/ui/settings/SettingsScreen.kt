@@ -16,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import app.privatediary.R
+import app.privatediary.domain.AutoBackupSetup
+import app.privatediary.ui.backup.dateTime
 import app.privatediary.domain.BiometricInteractor
 import app.privatediary.security.BiometricUnlock
 import app.privatediary.security.SessionLockedException
@@ -36,6 +38,7 @@ fun SettingsScreen(
     bio: BiometricInteractor,
     backupInterrupted: suspend () -> Boolean,
     restoreInterrupted: suspend () -> Boolean,
+    lastBackup: suspend () -> Long?,
     onBackup: () -> Unit,
     onLock: () -> Unit,
     onChangePassword: () -> Unit,
@@ -52,7 +55,7 @@ fun SettingsScreen(
     LaunchedEffect(Unit) { bioEnabled = withContext(Dispatchers.IO) { bio.isEnabled() } }
 
     Screen(stringResource(R.string.settings_title), tag = UiTags.HOME) {
-        BackupEntry(backupInterrupted, restoreInterrupted, onBackup)
+        BackupEntry(backupInterrupted, restoreInterrupted, lastBackup, onBackup)
         OutlinedButton(onClick = onTags, modifier = Modifier.fillMaxWidth().testTag(UiTags.SETTINGS_TAGS)) {
             Text(stringResource(R.string.tags_title))
         }
@@ -98,15 +101,23 @@ fun SettingsScreen(
 private fun BackupEntry(
     backupInterrupted: suspend () -> Boolean,
     restoreInterrupted: suspend () -> Boolean,
+    lastBackup: suspend () -> Long?,
     onBackup: () -> Unit,
 ) {
     var interrupted by remember { mutableStateOf(false) }
     var restoreStopped by remember { mutableStateOf(false) }
+    var last by remember { mutableStateOf<LastBackup?>(null) }
     LaunchedEffect(Unit) {
         interrupted = falseWhenLocked(backupInterrupted)
         // Reported once: the restore that stopped changed nothing (SPEC 7.5).
         restoreStopped = falseWhenLocked(restoreInterrupted)
+        last = try {
+            LastBackup(lastBackup())
+        } catch (expected: SessionLockedException) {
+            null
+        }
     }
+    last?.let { LastBackupLine(it.at) }
     if (restoreStopped) {
         ErrorText(stringResource(R.string.settings_restore_interrupted), UiTags.SETTINGS_RESTORE_INTERRUPTED)
     }
@@ -122,4 +133,20 @@ private suspend fun falseWhenLocked(check: suspend () -> Boolean): Boolean = try
     check()
 } catch (expected: SessionLockedException) {
     false
+}
+
+/** Loaded (null inside: there was no backup). */
+private class LastBackup(val at: Long?)
+
+/** SPEC 7.3: "Lần backup gần nhất: …", and a reminder after 14 days without a backup (or with none). */
+@Composable
+private fun LastBackupLine(at: Long?) {
+    if (at == null) {
+        ErrorText(stringResource(R.string.settings_no_backup), UiTags.SETTINGS_BACKUP_REMINDER)
+        return
+    }
+    Text(stringResource(R.string.settings_last_backup, dateTime(at)), Modifier.testTag(UiTags.SETTINGS_LAST_BACKUP))
+    if (System.currentTimeMillis() - at > AutoBackupSetup.REMINDER_MS) {
+        ErrorText(stringResource(R.string.settings_backup_reminder), UiTags.SETTINGS_BACKUP_REMINDER)
+    }
 }

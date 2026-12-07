@@ -199,4 +199,26 @@
     <string name="intro_restore">Restore from backup</string>
     <string name="intro_restore_hint">Have a backup file from another phone? Tap “Restore from backup”: the app sets a new password and recovery key for this phone first, then lets you pick the file.</string>
     <string name="key_missing_restore_hint">Restoring from a backup also deletes the old data above: type XOÁ first, then set a new password and pick the backup file.</string>
+    <!-- Phase 4b-4: automatic backup, last backup (SPEC 7.3). -->
+    <string name="auto_title">Automatic backup</string>
+    <string name="auto_hint">Right before the app locks, when one is due, the app makes a backup into the folder you choose (memory card, USB, a Google Drive/Dropbox app folder…). It opens with the app password or the recovery key. Turning it on asks for the app password again.</string>
+    <string name="auto_need_password">Type the app password again to turn on the automatic backup.</string>
+    <string name="auto_pick_hint">Choose the folder for automatic backups. The app only ever deletes backup files it made itself in this folder, never another file.</string>
+    <string name="auto_pick">Choose a folder…</string>
+    <string name="auto_enable">Turn on automatic backup…</string>
+    <string name="auto_disable">Turn off automatic backup</string>
+    <string name="auto_on">On. Folder: %1$s</string>
+    <string name="auto_last">Last automatic backup: %1$s</string>
+    <string name="auto_never">No automatic backup yet. The first one runs at the next lock.</string>
+    <string name="auto_daily">Daily</string>
+    <string name="auto_weekly">Weekly</string>
+    <string name="auto_keep">Backups to keep (older ones made by the app are deleted):</string>
+    <string name="auto_failed">That did not work. Try again.</string>
+    <string name="auto_error_keys">The automatic backup at %1$s did not run: the app password must be typed again. Make one manual backup (or turn it off and on) to fix it.</string>
+    <string name="auto_error_folder">The automatic backup at %1$s could not use the folder (permission revoked, or the card/USB removed). Turn it off and on to choose a folder.</string>
+    <string name="auto_error_failed">The automatic backup at %1$s failed; its unfinished file was deleted. The app tries again at the next lock.</string>
+    <string name="auto_error_interrupted">The automatic backup at %1$s stopped half-way (out of time or the app was closed); its unfinished file was deleted. The app tries again at the next lock.</string>
+    <string name="settings_last_backup">Last backup: %1$s</string>
+    <string name="settings_no_backup">No backup yet. Make one under Backup &amp; restore.</string>
+    <string name="settings_backup_reminder">No backup for more than 14 days. Make a backup.</string>
 </resources>
