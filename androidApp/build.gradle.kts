@@ -100,6 +100,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.datastore.preferences)
+    // SPEC 2.2, 7.3: the automatic backup right after a lock (approved for phase 4b).
+    implementation(libs.androidx.work.runtime)
     implementation(libs.zxcvbn)
     implementation(libs.koin.android)
     implementation(libs.koin.compose)
