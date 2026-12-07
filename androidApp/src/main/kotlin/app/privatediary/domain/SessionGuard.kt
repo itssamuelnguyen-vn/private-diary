@@ -24,14 +24,15 @@ internal class SessionGuard(private val session: SessionManager, private val job
     }
 }
 
-internal class GuardedOutput(private val out: OutputStream, private val guard: SessionGuard) : OutputStream() {
+/** [check] runs before every write: it throws to stop the work (lock, cancellation, deadline). */
+internal class GuardedOutput(private val out: OutputStream, private val check: () -> Unit) : OutputStream() {
     override fun write(b: Int) {
-        guard.check()
+        check()
         out.write(b)
     }
 
     override fun write(b: ByteArray, off: Int, len: Int) {
-        guard.check()
+        check()
         out.write(b, off, len)
     }
 
@@ -40,14 +41,15 @@ internal class GuardedOutput(private val out: OutputStream, private val guard: S
     override fun close() = out.close()
 }
 
-internal class GuardedInput(private val input: InputStream, private val guard: SessionGuard) : InputStream() {
+/** [check] runs before every read: it throws to stop the work (lock, cancellation, deadline). */
+internal class GuardedInput(private val input: InputStream, private val check: () -> Unit) : InputStream() {
     override fun read(): Int {
-        guard.check()
+        check()
         return input.read()
     }
 
     override fun read(b: ByteArray, off: Int, len: Int): Int {
-        guard.check()
+        check()
         return input.read(b, off, len)
     }
 

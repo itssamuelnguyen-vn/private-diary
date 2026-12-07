@@ -148,7 +148,7 @@ class Restore(
             val report = withContext(NonCancellable + io) {
                 transactions.inTransaction { store ->
                     val writer = RestoreSink(store, files, mode, sessionGuard::check).also { sink = it }
-                    GuardedInput(documents.openInput(uri), sessionGuard).use { reader.read(it, opened, writer) }
+                    GuardedInput(documents.openInput(uri), sessionGuard::check).use { reader.read(it, opened, writer) }
                     sessionGuard.check()
                     store.removeSetting(PENDING_KEY)
                     writer.report()

@@ -1,6 +1,7 @@
 package app.privatediary.di
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
@@ -12,12 +13,22 @@ import app.privatediary.data.TagStore
 import app.privatediary.data.TagRepository
 import app.privatediary.data.installDataLayer
 import app.privatediary.data.backup.AndroidBackupEngine
+import app.privatediary.data.backup.AndroidAutoBackupEnvironments
 import app.privatediary.data.backup.AndroidRestoreReader
+import app.privatediary.data.backup.SafBackupFolder
+import app.privatediary.data.backup.ThreadWatchdog
+import app.privatediary.data.backup.WorkAutoBackupScheduler
 import app.privatediary.data.backup.AttachmentFiles
 import app.privatediary.data.backup.RoomRestoreTransactions
 import app.privatediary.data.backup.RoomBackupSource
 import app.privatediary.data.backup.SafBackupDocuments
+import app.privatediary.domain.AutoBackupRunner
+import app.privatediary.domain.AutoBackupScheduler
+import app.privatediary.domain.AutoBackupSetup
+import app.privatediary.domain.AutoBackupTrigger
 import app.privatediary.domain.BackupDocuments
+import app.privatediary.domain.BackupFolder
+import app.privatediary.domain.TempDekVault
 import app.privatediary.domain.BackupEngine
 import app.privatediary.domain.ManualBackup
 import app.privatediary.domain.VerifyBackup
@@ -124,6 +135,37 @@ val appModule = module {
         )
     }
     single { StartupCheck(get(), get(), attachmentsDir(androidContext()), get()) }
+    // Phase 4b-4: automatic backup right after a lock (SPEC 7.3). The DEK copy lives only in TempDekVault's memory.
+    single { TempDekVault({ SystemClock.elapsedRealtime() }, ThreadWatchdog()) }
+    single<AutoBackupScheduler> { WorkAutoBackupScheduler(androidContext()) }
+    single {
+        AutoBackupTrigger(get(), get(), get(), System::currentTimeMillis).also { trigger ->
+            val session: SessionManager = get()
+            session.addSaveStep { trigger.checkDue() }
+            session.addHandOffStep(trigger::handOff)
+        }
+    }
+    single<BackupFolder> {
+        val resolver = androidContext().contentResolver
+        SafBackupFolder(resolver, SafBackupDocuments(resolver))
+    }
+    single {
+        AutoBackupRunner(
+            get(),
+            AndroidAutoBackupEnvironments(
+                androidContext(),
+                get(),
+                attachmentsDir(androidContext()),
+                appVersion(androidContext()),
+            ),
+            get(),
+            ThreadWatchdog(),
+            SystemClock::elapsedRealtime,
+            System::currentTimeMillis,
+            Dispatchers.IO,
+        )
+    }
+    single { AutoBackupSetup(get(), get(), System::currentTimeMillis) }
     single { BiometricInteractor(get(), get(), get(), get(), get()) }
     single { AppLock(get(), get(), get()) }
 }

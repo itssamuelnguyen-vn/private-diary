@@ -34,6 +34,40 @@ class SessionCleanupTest {
     }
 
     @Test
+    fun theHandOffStepSeesTheDekAfterTheSaveAndBeforeTheCloseAndTheWipe() {
+        // Phase 4b-4: the automatic backup copies the DEK here; the array itself is wiped right after, as always.
+        val dek = dek()
+        session.open(dek, session.lockGeneration())
+        session.addSaveStep { events += "save" }
+        session.addHandOffStep { given -> events += "handoff:" + given.contentEquals(dek()) + ":" + (given === dek) }
+        session.addCloseStep { events += "close" }
+        session.lock()
+        assertTrue(session.awaitCleanup(5_000))
+        assertEquals(listOf("save", "handoff:true:true", "close"), events.toList())
+        assertTrue(dek.all { it == 0.toByte() })
+    }
+
+    @Test
+    fun aFailingHandOffNeverStopsTheCloseOrTheWipe() {
+        val dek = dek()
+        session.open(dek, session.lockGeneration())
+        session.addHandOffStep { error("test: hand-off failed") }
+        session.addCloseStep { events += "close" }
+        session.lock()
+        assertTrue(session.awaitCleanup(5_000))
+        assertEquals(listOf("close"), events.toList())
+        assertTrue(dek.all { it == 0.toByte() })
+    }
+
+    @Test
+    fun noHandOffWhenThereWasNoDek() {
+        session.addHandOffStep { events += "handoff" }
+        session.lock()
+        assertTrue(session.awaitCleanup(5_000))
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
     fun aHangingSaveIsCutAfterTheTimeoutAndTheDatabaseIsStillClosed() {
         val dek = dek()
         session.open(dek, session.lockGeneration())

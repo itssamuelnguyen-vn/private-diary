@@ -1,0 +1,394 @@
+package app.privatediary.domain
+
+import app.privatediary.security.SessionLockedException
+import app.privatediary.shared.crypto.KdfParams
+import app.privatediary.shared.crypto.PassKekCopy
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.time.ZoneOffset
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
+
+/**
+ * SPEC 7.3 (phase 4b-4) and safety addition 1 of the 4b plan: at lock time, only when a backup is due, a copy of the
+ * DEK goes to memory with a hard 60 s deadline and is wiped in every case; the backup is written as `.tmp`, checked in
+ * full, renamed, and only then are the oldest documents the app itself made beyond N deleted. A run cut short is
+ * cleaned up and reported by the next one.
+ */
+class AutoBackupTest {
+    private val dispatcher = StandardTestDispatcher()
+    private var elapsed = 1_000L
+    private var wall = 1_800_000_000_000L
+    private val watchdog = FakeWatchdog()
+    private val vault = TempDekVault({ elapsed }, watchdog)
+    private val folder = FakeFolder()
+    private val engine = FakeBackupEngine()
+    private val settings = LockableSettings()
+    private val environments = FakeEnvironments(settings, engine)
+    private val tree = "content://tree/backups"
+    private val runner = AutoBackupRunner(vault, environments, folder, watchdog, { elapsed }, { wall }, dispatcher) {
+        ZoneOffset.UTC
+    }
+
+    private fun dek() = ByteArray(32) { 9 }
+
+    private fun enable(period: AutoBackupPeriod = AutoBackupPeriod.DAILY, keep: Int = 3) {
+        settings.values[BackupKeys.AUTO_CONFIG] = AutoBackupConfig(tree, period, keep).encode()
+    }
+
+    private fun handOff(): ByteArray = dek().also { vault.put(it) }
+
+    @Test
+    fun `the vault gives the DEK once, within its deadline, and wipes it otherwise`() {
+        val first = dek()
+        vault.put(first)
+        val second = dek()
+        vault.put(second)
+        assertTrue(first.all { it == 0.toByte() }, "a replaced copy is wiped")
+        val taken = vault.take()
+        assertTrue(taken?.dek === second)
+        assertNull(vault.take(), "handed over once")
+        val late = dek()
+        vault.put(late)
+        elapsed += TempDekVault.LIFETIME_MS
+        assertNull(vault.take())
+        assertTrue(late.all { it == 0.toByte() }, "past the deadline: wiped, not handed over")
+        val forgotten = dek()
+        vault.put(forgotten)
+        watchdog.fireAll()
+        assertTrue(forgotten.all { it == 0.toByte() }, "nobody took it: the watchdog wipes it at the deadline")
+    }
+
+    @Test
+    fun `the DEK is copied at lock time only when a backup is due`() = runTest(dispatcher) {
+        var scheduled = 0
+        val trigger = AutoBackupTrigger(settings, vault, { scheduled++ }, { wall })
+        trigger.checkDue()
+        trigger.handOff(dek())
+        assertNull(vault.take(), "off: nothing copied")
+        enable()
+        settings.values[BackupKeys.AUTO_LAST] = (wall - 1_000).toString()
+        trigger.checkDue()
+        trigger.handOff(dek())
+        assertNull(vault.take(), "not due: nothing copied")
+        settings.values[BackupKeys.AUTO_LAST] = (wall - AutoBackupPeriod.DAILY.ms).toString()
+        trigger.checkDue()
+        val given = dek()
+        trigger.handOff(given)
+        val copy = vault.take()
+        assertTrue(copy != null && copy.dek !== given && copy.dek.contentEquals(given), "a copy, not the array")
+        assertEquals(1, scheduled)
+        settings.locked = true
+        trigger.checkDue()
+        trigger.handOff(dek())
+        assertNull(vault.take(), "a database that cannot be read means no backup, never a failed lock")
+    }
+
+    @Test
+    fun `a due backup is written as tmp, checked, renamed, recorded, and the DEK wiped`() = runTest(dispatcher) {
+        enable()
+        val given = handOff()
+        assertEquals(AutoBackupRunner.Outcome.DONE, runner.runOnce())
+        val name = "PrivateDiary-20270115-0800.pdbak"
+        assertEquals(listOf(name), folder.names())
+        assertEquals(listOf("$name.tmp"), folder.created, "written under a temporary name first")
+        assertEquals(1, engine.verifications, "checked from the document before it counts")
+        assertEquals(folder.uriOf(name), settings.values[BackupKeys.AUTO_DOCS])
+        assertEquals(wall.toString(), settings.values[BackupKeys.AUTO_LAST])
+        assertEquals(wall.toString(), settings.values[BackupKeys.LAST_BACKUP])
+        assertNull(settings.values[BackupKeys.AUTO_PENDING])
+        assertTrue(given.all { it == 0.toByte() }, "the temporary DEK is wiped when the run ends")
+        assertTrue(environments.closed)
+        assertTrue(engine.keysWereWipedAfterUse())
+    }
+
+    @Test
+    fun `a provider that cannot rename gets the final name directly, still checked first`() = runTest(dispatcher) {
+        enable()
+        folder.canRename = false
+        handOff()
+        assertEquals(AutoBackupRunner.Outcome.DONE, runner.runOnce())
+        assertEquals(listOf("PrivateDiary-20270115-0800.pdbak"), folder.names())
+    }
+
+    @Test
+    fun `rotation deletes only the oldest backups the app made, beyond the number kept`() = runTest(dispatcher) {
+        enable(keep = 3)
+        val userFile = folder.add("my-notes.pdbak")
+        val mine = (1..3).map { folder.add("PrivateDiary-old-$it.pdbak") }
+        settings.values[BackupKeys.AUTO_DOCS] = mine.joinToString("\n")
+        handOff()
+        assertEquals(AutoBackupRunner.Outcome.DONE, runner.runOnce())
+        assertFalse(folder.exists(mine[0]))
+        assertTrue(folder.exists(mine[1]) && folder.exists(mine[2]) && folder.exists(userFile))
+        assertEquals(3, settings.values.getValue(BackupKeys.AUTO_DOCS).split("\n").size)
+    }
+
+    @Test
+    fun `an old backup that cannot be deleted stays listed`() = runTest(dispatcher) {
+        enable(keep = 3)
+        val mine = (1..3).map { folder.add("PrivateDiary-old-$it.pdbak") }
+        settings.values[BackupKeys.AUTO_DOCS] = mine.joinToString("\n")
+        folder.undeletable += mine[0]
+        handOff()
+        runner.runOnce()
+        assertTrue(folder.exists(mine[0]))
+        assertEquals(4, settings.values.getValue(BackupKeys.AUTO_DOCS).split("\n").size)
+    }
+
+    @Test
+    fun `the 60 s deadline stops the backup at its next write and deletes the document`() = runTest(dispatcher) {
+        enable()
+        val given = handOff()
+        engine.duringWrite = { elapsed += TempDekVault.LIFETIME_MS }
+        assertEquals(AutoBackupRunner.Outcome.FAILED, runner.runOnce())
+        assertEquals(0, engine.bytesWrittenAfterHook, "nothing written past the deadline")
+        assertTrue(folder.names().isEmpty())
+        assertTrue(settings.values.getValue(BackupKeys.AUTO_ERROR).endsWith("|INTERRUPTED"))
+        assertTrue(given.all { it == 0.toByte() })
+    }
+
+    @Test
+    fun `the watchdog expires a run that hangs, and the next run cleans up and reports it`() = runTest(dispatcher) {
+        enable()
+        val given = handOff()
+        engine.duringWrite = { watchdog.fireAll() } // the deadline fires while a call hangs
+        assertEquals(AutoBackupRunner.Outcome.FAILED, runner.runOnce())
+        assertTrue(given.all { it == 0.toByte() }, "expired: the DEK is wiped")
+        assertTrue(folder.names().isEmpty(), "its document is deleted at once")
+        settings.locked = false
+        handOff()
+        engine.duringWrite = {}
+        assertEquals(AutoBackupRunner.Outcome.DONE, runner.runOnce())
+        assertNull(settings.values[BackupKeys.AUTO_ERROR], "a later success clears the report")
+    }
+
+    @Test
+    fun `a document left by a killed run is deleted and reported by the next one`() = runTest(dispatcher) {
+        enable()
+        val left = folder.add("PrivateDiary-20270101-0800.pdbak.tmp")
+        settings.values[BackupKeys.AUTO_PENDING] = left
+        settings.values[BackupKeys.AUTO_LAST] = wall.toString() // not due: only the clean-up runs
+        handOff()
+        assertEquals(AutoBackupRunner.Outcome.NOT_DUE, runner.runOnce())
+        assertFalse(folder.exists(left))
+        assertTrue(settings.values.getValue(BackupKeys.AUTO_ERROR).endsWith("|INTERRUPTED"))
+    }
+
+    @Test
+    fun `stale KEK copies are reported, and nothing is written`() = runTest(dispatcher) {
+        enable()
+        environments.keks = { BackupKeks.Missing(needPassword = true, needRecoveryKey = false) }
+        handOff()
+        assertEquals(AutoBackupRunner.Outcome.FAILED, runner.runOnce())
+        assertTrue(folder.names().isEmpty())
+        assertTrue(settings.values.getValue(BackupKeys.AUTO_ERROR).endsWith("|KEYS_NEEDED"))
+    }
+
+    @Test
+    fun `a failed check deletes the document and is reported`() = runTest(dispatcher) {
+        enable()
+        engine.verifyError = IOException("test: bad")
+        handOff()
+        assertEquals(AutoBackupRunner.Outcome.FAILED, runner.runOnce())
+        assertTrue(folder.names().isEmpty())
+        assertTrue(settings.values.getValue(BackupKeys.AUTO_ERROR).endsWith("|FAILED"))
+        assertNull(settings.values[BackupKeys.AUTO_DOCS])
+    }
+
+    @Test
+    fun `a folder that cannot be used is reported`() = runTest(dispatcher) {
+        enable()
+        folder.refuseCreate = true
+        handOff()
+        assertEquals(AutoBackupRunner.Outcome.FAILED, runner.runOnce())
+        assertTrue(settings.values.getValue(BackupKeys.AUTO_ERROR).endsWith("|FOLDER"))
+    }
+
+    @Test
+    fun `without a handed-off DEK nothing runs`() = runTest(dispatcher) {
+        enable()
+        assertEquals(AutoBackupRunner.Outcome.NO_KEY, runner.runOnce())
+        assertFalse(environments.opened)
+    }
+
+    @Test
+    fun `turning it on needs the app password and keeps the folder, turning it off gives it back`() =
+        runTest(dispatcher) {
+            val setup = AutoBackupSetup(settings, folder) { wall }
+            kotlin.test.assertFailsWith<IllegalArgumentException> {
+                setup.enable(tree, AutoBackupPeriod.WEEKLY, 7, null)
+            }
+            setup.enable(tree, AutoBackupPeriod.WEEKLY, 7, Reauthenticated())
+            assertTrue(tree in folder.kept)
+            assertEquals(AutoBackupConfig(tree, AutoBackupPeriod.WEEKLY, 7), setup.status().config)
+            assertEquals("Backups", setup.status().folderName)
+            setup.change(AutoBackupPeriod.DAILY, 14)
+            assertEquals(AutoBackupConfig(tree, AutoBackupPeriod.DAILY, 14), setup.status().config)
+            settings.values[BackupKeys.AUTO_ERROR] = "5|KEYS_NEEDED"
+            assertEquals(5L to AutoBackupError.KEYS_NEEDED, setup.status().error)
+            setup.disable()
+            assertNull(setup.status().config)
+            assertFalse(tree in folder.kept)
+        }
+
+    @Test
+    fun `the reminder is due with no backup or none in 14 days`() = runTest(dispatcher) {
+        val setup = AutoBackupSetup(settings, folder) { wall }
+        assertTrue(setup.reminderDue())
+        settings.values[BackupKeys.LAST_BACKUP] = (wall - AutoBackupSetup.REMINDER_MS + 1).toString()
+        assertFalse(setup.reminderDue())
+        settings.values[BackupKeys.LAST_BACKUP] = (wall - AutoBackupSetup.REMINDER_MS - 1).toString()
+        assertTrue(setup.reminderDue())
+    }
+
+    @Test
+    fun `the configuration survives encoding and a damaged value turns the feature off`() {
+        val config = AutoBackupConfig("content://tree/a|b", AutoBackupPeriod.WEEKLY, 14)
+        assertEquals(config, AutoBackupConfig.decode(config.encode()))
+        assertNull(AutoBackupConfig.decode("v1|WEEKLY|5|content://x"), "not a choice")
+        assertNull(AutoBackupConfig.decode("v2|WEEKLY|7|content://x"))
+        assertNull(AutoBackupConfig.decode(null))
+    }
+}
+
+/** Scheduled actions run only when the test fires them. */
+internal class FakeWatchdog : Watchdog {
+    private val actions = mutableListOf<() -> Unit>()
+
+    override fun schedule(delayMs: Long, action: () -> Unit): AutoCloseable {
+        actions += action
+        return AutoCloseable { actions -= action }
+    }
+
+    fun fireAll() = actions.toList().forEach { it() }
+}
+
+/** settings_secure that refuses reads and writes once [locked] (the environment expired or closed). */
+internal class LockableSettings : SecureSettingsStore {
+    val values = mutableMapOf<String, String>()
+    var locked = false
+
+    private fun open() {
+        if (locked) throw SessionLockedException()
+    }
+
+    override suspend fun get(key: String): String? = values[key].also { open() }
+
+    override suspend fun put(key: String, value: String) {
+        open()
+        values[key] = value
+    }
+
+    override suspend fun remove(key: String) {
+        open()
+        values.remove(key)
+    }
+}
+
+// TEST FIXTURE ONLY — not real secrets
+internal class FakeEnvironments(private val settings: LockableSettings, private val engine: FakeBackupEngine) :
+    AutoBackupEnvironments {
+    var opened = false
+    var closed = false
+    var keks: () -> BackupKeks = {
+        val pass = PassKekCopy(ByteArray(32) { 5 }, ByteArray(16) { 1 }, KdfParams.ANDROID_LOW)
+        BackupKeks.Ready(pass, ByteArray(32) { 6 })
+    }
+
+    override fun open(dek: ByteArray): AutoBackupEnvironment {
+        opened = true
+        settings.locked = false
+        return object : AutoBackupEnvironment {
+            override val settings: SecureSettingsStore = this@FakeEnvironments.settings
+            override val engine: BackupEngine = this@FakeEnvironments.engine
+
+            override suspend fun keks() = this@FakeEnvironments.keks()
+
+            override fun checkOpen() {
+                if (this@FakeEnvironments.settings.locked) throw SessionLockedException()
+            }
+
+            override fun expire() {
+                this@FakeEnvironments.settings.locked = true
+                dek.fill(0)
+            }
+
+            override fun close() {
+                expire()
+                closed = true
+            }
+        }
+    }
+}
+
+/** A Storage Access Framework tree: names under one folder; rename and delete like a provider would. */
+internal class FakeFolder : BackupFolder {
+    private val docs = linkedMapOf<String, ByteArrayOutputStream>()
+    private val namesByUri = linkedMapOf<String, String>()
+    val created = mutableListOf<String>()
+    val undeletable = mutableSetOf<String>()
+    var canRename = true
+    var refuseCreate = false
+
+    fun uriOf(name: String) = "content://tree/backups/doc/$name"
+
+    fun add(name: String): String = uriOf(name).also {
+        docs[it] = ByteArrayOutputStream()
+        namesByUri[it] = name
+    }
+
+    fun names() = namesByUri.values.toList()
+
+    fun exists(uri: String) = uri in docs
+
+    override fun create(treeUri: String, name: String): String {
+        if (refuseCreate) throw SecurityException("test: permission revoked")
+        created += name
+        return add(name)
+    }
+
+    override fun supportsRename(documentUri: String) = canRename
+
+    override fun rename(documentUri: String, name: String): String {
+        val data = docs.remove(documentUri) ?: throw IOException("gone")
+        namesByUri.remove(documentUri)
+        return add(name).also { docs[it] = data }
+    }
+
+    override fun openOutput(uri: String): OutputStream = docs[uri]?.also { it.reset() } ?: throw IOException("gone")
+
+    override fun openInput(uri: String): InputStream =
+        ByteArrayInputStream(docs[uri]?.toByteArray() ?: throw IOException("gone"))
+
+    override fun delete(uri: String): DeleteResult = when {
+        uri in undeletable -> DeleteResult.FAILED
+        uri !in docs -> DeleteResult.GONE
+        else -> DeleteResult.DELETED.also {
+            docs.remove(uri)
+            namesByUri.remove(uri)
+        }
+    }
+
+    override fun keep(uri: String) {
+        kept += uri
+    }
+
+    override fun release(uri: String) {
+        kept -= uri
+    }
+
+    override fun displayName(uri: String): String? = namesByUri[uri]
+
+    val kept = mutableSetOf<String>()
+
+    override fun folderName(treeUri: String): String = "Backups"
+}
