@@ -25,6 +25,7 @@ import app.privatediary.domain.ManualBackup
 import app.privatediary.domain.StartupCheck
 import app.privatediary.domain.VerifyBackup
 import app.privatediary.domain.OnboardingInteractor
+import app.privatediary.domain.AutoBackupSetup
 import app.privatediary.domain.Restore
 import app.privatediary.domain.PasswordPolicy
 import app.privatediary.domain.UnlockInteractor
@@ -57,6 +58,7 @@ import app.privatediary.ui.onboarding.KeyMissingScreen
 import app.privatediary.ui.onboarding.KeyMissingViewModel
 import app.privatediary.ui.onboarding.OnboardingViewModel
 import app.privatediary.ui.onboarding.RecoveryKeyScreen
+import app.privatediary.ui.backup.AutoBackupViewModel
 import app.privatediary.ui.backup.BackupScreen
 import app.privatediary.ui.backup.RestoreScreen
 import app.privatediary.ui.backup.RestoreViewModel
@@ -111,6 +113,7 @@ private class Deps(
     val verifyBackup: VerifyBackup,
     val kekCopies: KekCopyKeeper,
     val restore: Restore,
+    val autoBackup: AutoBackupSetup,
 )
 
 /** [nav] is a parameter only so the instrumented tests can inspect the back stack. */
@@ -119,7 +122,7 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
     val deps = Deps(
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
-        koinInject(), koinInject(), koinInject(), koinInject(),
+        koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
     )
     // Not lifecycle-aware on purpose (finding 6): the state must be current even while the app is in the background.
     val state by deps.session.state.collectAsState()
@@ -267,6 +270,7 @@ private fun NavGraphBuilder.unlockedGraph(nav: NavHostController, deps: Deps, st
                         deps.bio,
                         backupInterrupted = deps.manualBackup::hasInterrupted,
                         restoreInterrupted = deps.restore::takeInterrupted,
+                        lastBackup = deps.autoBackup::lastBackup,
                         onBackup = { nav.navigate(Backup) },
                         onLock = { deps.session.lock() },
                         onChangePassword = { nav.navigate(ChangePassword) },
@@ -333,7 +337,10 @@ private fun NavGraphBuilder.unlockedSettingsGraph(nav: NavHostController, deps: 
         Protected(state) {
             val vm = viewModel { BackupViewModel(deps.manualBackup, deps.unlock, deps.kekCopies) }
             val verifyVm = viewModel { VerifyBackupViewModel(deps.verifyBackup) }
-            BackupScreen(vm, verifyVm, deps.policy, onRestore = { nav.navigate(RestoreBackup()) })
+            val autoVm = viewModel {
+                AutoBackupViewModel(deps.autoBackup, deps.manualBackup, deps.unlock, deps.kekCopies)
+            }
+            BackupScreen(vm, verifyVm, autoVm, deps.policy, onRestore = { nav.navigate(RestoreBackup()) })
         }
     }
     composable<RestoreBackup> { entry ->
