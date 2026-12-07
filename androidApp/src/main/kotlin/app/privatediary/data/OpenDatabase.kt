@@ -1,9 +1,11 @@
 package app.privatediary.data
 
 import android.database.sqlite.SQLiteException
+import app.privatediary.data.backup.AttachmentSweep
 import app.privatediary.data.db.DiaryDatabase
 import app.privatediary.shared.crypto.wipe
 import kotlinx.coroutines.Job
+import java.io.File
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -63,6 +65,23 @@ internal class OpenDatabase(val database: DiaryDatabase, private val passphrase:
             true
         } catch (expectedBusy: SQLiteException) {
             false
+        }
+
+        /**
+         * Safety addition 2 of the 4b plan: image files no row refers to are deleted at open, before the session
+         * writes anything ([AttachmentSweep]). Never fails the unlock: what cannot be swept now is swept at a later
+         * open.
+         */
+        fun sweepOrphans(database: DiaryDatabase, dir: File, now: Long) {
+            try {
+                val referenced = HashSet<String>()
+                database.query("SELECT file_name FROM attachments", emptyArray()).use { c ->
+                    while (c.moveToNext()) referenced += c.getString(0)
+                }
+                AttachmentSweep.sweep(dir, referenced, now)
+            } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
+                // Boundary of a best-effort cleanup (SQLite or file errors): tried again at the next open.
+            }
         }
     }
 }

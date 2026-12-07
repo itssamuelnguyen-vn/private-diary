@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 import net.zetetic.database.sqlcipher.SQLiteConnection
 import net.zetetic.database.sqlcipher.SQLiteDatabaseHook
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+import java.io.File
 import java.io.IOException
 
 /** The database file is gone while a keyfile exists (SPEC 4.1, 6.2): ask the user, never create it silently. */
@@ -38,6 +39,8 @@ class DatabaseMissingException : IllegalStateException("The diary database is mi
  * - While Locked every query is refused with [SessionLockedException], except from the lock cleanup itself
  *   ([SessionManager.cleanupAccess]: the autosave flush). [close] is a close step of the lock: it waits (bounded) for
  *   the queries still running, then closes the database before the DEK is wiped.
+ * - At every open, image files no attachment row refers to are swept ([OpenDatabase.sweepOrphans]), before the
+ *   session writes anything (4b plan, safety addition 2).
  * - The trash is purged on every open and then hourly while open; never while closed (SPEC 3.1). A purge that
  *   cannot run (database busy) never fails the unlock; it is tried again a minute later.
  * - A missing database file is never created implicitly (SPEC 4.1, 6.2): queries throw [DatabaseMissingException].
@@ -53,6 +56,7 @@ class DatabaseHolder(
     private val purgeIntervalMs: Long = PURGE_INTERVAL_MS,
     private val purgeRetryMs: Long = PURGE_RETRY_MS,
     private val closeWaitMs: Long = CLOSE_WAIT_MS,
+    private val attachmentsDir: File? = null,
 ) : DiaryDatabaseFile {
     private val guard = Any()
     private var current: OpenDatabase? = null
@@ -139,7 +143,9 @@ class DatabaseHolder(
             // SPEC 6.3: a wrong key fails here, not at the first real query.
             database.query("SELECT count(*) FROM sqlite_master", emptyArray()).use { it.moveToFirst() }
             // The trash purge runs before the first query of the session sees the data.
-            OpenDatabase.purge(database, TrashPolicy.purgeCutoff(clock()))
+            OpenDatabase.purge(database, TrashPolicy.purgeCutoff(clock())).also {
+                attachmentsDir?.let { dir -> OpenDatabase.sweepOrphans(database, dir, clock()) }
+            }
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) { // rethrown: cleanup only
             database.close()
             pass.wipe()
