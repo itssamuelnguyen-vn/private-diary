@@ -43,12 +43,17 @@ private const val MS_PER_SECOND = 1000L
 
 /** SPEC 4.1 step 1. */
 @Composable
-fun IntroScreen(onContinue: () -> Unit) {
+fun IntroScreen(onContinue: () -> Unit, onRestore: () -> Unit) {
     Screen(stringResource(R.string.intro_title)) {
         Text(stringResource(R.string.intro_body))
         Text(stringResource(R.string.intro_warning), color = MaterialTheme.colorScheme.error)
         Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().testTag(UiTags.INTRO_CONTINUE)) {
             Text(stringResource(R.string.action_continue))
+        }
+        // SPEC 7.5 step 6, decision E: a new password and recovery key first, then the restore into the empty diary.
+        Text(stringResource(R.string.intro_restore_hint))
+        OutlinedButton(onClick = onRestore, modifier = Modifier.fillMaxWidth().testTag(UiTags.INTRO_RESTORE)) {
+            Text(stringResource(R.string.intro_restore))
         }
     }
 }

@@ -901,6 +901,44 @@ Nút "Kiểm tra file backup": giải mã toàn bộ, xác minh `TAG_FINAL`, đ�
 5. Ghi trong một transaction duy nhất; lỗi giữa chừng thì rollback và xoá các file ảnh vừa ghi.
 6. Khôi phục trên máy mới chưa cài đặt: màn hình đầu tiên của onboarding có nút "Khôi phục từ backup"; sau khi khôi phục thì tạo mật khẩu và recovery key cho máy mới (DEK mới).
 
+**Hiện thực 4b-3.**
+
+- **Thứ tự trên máy mới (quyết định E, thay cho thứ tự ở bước 6):** bấm "Khôi phục từ backup" ở màn hình đầu thì app
+  tạo mật khẩu và recovery key mới trước (keyfile và CSDL trống như onboarding), rồi mở màn khôi phục. Màn này ghi rõ:
+  recovery key mới thay cho recovery key cũ trên máy này; các file backup cũ vẫn chỉ mở được bằng mật khẩu hoặc
+  recovery key cũ của chúng. Có nút "Bỏ qua, dùng nhật ký trống". Lựa chọn khôi phục chỉ nằm trong bộ nhớ: tiến trình
+  chết giữa onboarding thì người dùng khôi phục từ Cài đặt → "Backup & khôi phục".
+- **Màn mất khoá (quyết định F):** "Khôi phục từ backup" chỉ bật sau khi gõ `XOÁ`, xoá dữ liệu cũ y như nút xoá, rồi đi
+  tiếp như máy mới.
+- **Các bước:** chọn file, nhập mật khẩu hoặc recovery key của file (tính vào bộ đếm 4.2 như mục 7.4 khi file mang
+  salt của mật khẩu app hiện tại), lượt 1 kiểm toàn bộ, hiện tóm tắt. Backup đã kiểm và khoá BK của nó nằm trong lớp
+  domain, không nằm trong ViewModel (6.6); app khoá hay rời màn hình thì BK bị xoá, phải chọn lại file. Nhật ký trống
+  (không bài, tag, mẫu bài) thì chỉ có nút "Khôi phục"; còn lại chọn Gộp hoặc Thay thế (gõ `THAY THẾ`, so sau NFC,
+  không phân biệt hoa thường, khoảng trắng thừa bỏ qua).
+- **Gộp (quyết định G):** bài theo `id`; bài trong backup thay bài trên máy (kèm tag và ảnh của nó) chỉ khi
+  `updated_at` mới hơn hẳn; bằng nhau thì giữ bản trên máy; bài chỉ có trên máy giữ nguyên. Tag trong backup trùng `id`
+  hoặc trùng tên theo `TagNames.key` với tag trên máy thì dùng tag trên máy (giữ tên trên máy). Mẫu bài trùng `id` giữ
+  bản trên máy. Màn hình ghi rõ: "Gộp có thể đưa lại bài đã xoá hẳn sau thời điểm backup".
+- **Thay thế:** xoá mọi bài (kèm liên kết tag, dòng ảnh, chỉ mục FTS), tag, mẫu bài rồi ghi nội dung backup. Không đụng
+  `settings_secure` (bản sao KEK, khoá X25519 sau này), `sync_peers`, `received_items`.
+- **Cài đặt hiển thị:** chưa có (Giai đoạn 3), nên `settings.json` bị bỏ qua và đếm.
+- **Một transaction:** lượt 2 chạy trên một luồng IO, trong một transaction SQLCipher, bằng SQL thường. Trước khi bắt
+  đầu, dấu `restore_pending` được commit vào `settings_secure`; dấu được xoá ngay trong transaction khôi phục. Lỗi bất
+  kỳ (file hỏng hay đổi giữa hai lượt, không đọc được, CSDL lỗi): rollback, báo, gỡ dấu. App khoá hoặc rời màn hình:
+  luồng đọc và mỗi lần ghi kiểm thế hệ khoá nên dừng ngay, rollback; dấu còn lại và lần mở khoá sau trang Cài đặt báo
+  một lần "Lần khôi phục trước bị dừng giữa chừng… Nhật ký giữ nguyên". Tiến trình bị giết: SQLite tự rollback, dấu còn,
+  báo như trên.
+- **File ảnh:** mỗi ảnh khôi phục có khoá mới và tên ngẫu nhiên mới (6.4), được mã hoá trước khi chạm đĩa. Ảnh của lần
+  khôi phục không commit bị xoá ngay; file của các ảnh bị thay (Thay thế, hoặc bài thắng khi Gộp) chỉ bị xoá sau khi
+  commit.
+- **Dọn file ảnh mồ côi (bổ sung an toàn 2):** mỗi lần mở CSDL, sau vòng dọn thùng rác và trước khi phiên ghi gì, app
+  xoá các file `<tên>.bin` trong `noBackupFilesDir/att/` không có dòng `attachments` nào trỏ tới (sót lại sau khi tiến
+  trình bị giết, sau khi khôi phục thay ảnh, hoặc sau khi dọn thùng rác). Chỉ xét file tên đúng dạng app tạo, chỉ trong
+  thư mục đó, và bỏ qua file sửa trong 10 phút gần nhất (một ảnh vừa ghi mà chưa kịp có dòng). Lỗi khi dọn không bao giờ
+  làm hỏng việc mở khoá; lần mở sau dọn tiếp.
+- **Backup schema 1 khôi phục vào schema 2 (bổ sung an toàn 3):** schema 2 chỉ thêm chỉ mục, nội dung giống nhau;
+  `schema_version` trong manifest chỉ để tham khảo, định dạng do `format` quyết định. Có test trên điện thoại.
+
 ### 7.6 Lời khuyên hiển thị cho người dùng
 
 Quy tắc 3-2-1: 3 bản sao, trên 2 loại thiết bị, 1 bản ở nơi khác. File backup an toàn để đưa lên cloud vì đã mã hoá, miễn là mật khẩu đủ mạnh.

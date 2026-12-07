@@ -2,17 +2,13 @@ package app.privatediary.domain
 
 import app.privatediary.security.SessionLockedException
 import app.privatediary.security.SessionManager
-import app.privatediary.security.SessionState
 import app.privatediary.shared.backup.BackupException
 import app.privatediary.shared.backup.BackupSecret
 import app.privatediary.shared.backup.BackupSummary
 import app.privatediary.shared.backup.BackupWrapKeys
-import app.privatediary.shared.crypto.CryptoException
 import app.privatediary.shared.crypto.PassKekCopy
 import app.privatediary.shared.crypto.Password
 import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
@@ -195,9 +191,9 @@ class ManualBackup(
 class VerifyBackup(
     private val engine: BackupEngine,
     private val documents: BackupDocuments,
-    private val keyfiles: KeyfileGateway,
-    private val gate: PasswordGate,
-    private val io: CoroutineDispatcher,
+    keyfiles: KeyfileGateway,
+    gate: PasswordGate,
+    io: CoroutineDispatcher,
 ) {
     sealed interface Result {
         class Ok(val summary: BackupSummary) : Result
@@ -216,38 +212,19 @@ class VerifyBackup(
         data object Unreadable : Result
     }
 
+    private val tries = BackupPasswordTries(documents, keyfiles, gate, io)
+
     /** The caller keeps (and closes) [secret]'s password or recovery key. */
     suspend fun check(uri: String, secret: BackupSecret): Result = mapErrors {
-        if (secret is BackupSecret.WithPassword && carriesAppSalt(uri)) {
-            counted(uri, secret)
-        } else {
-            Result.Ok(withContext(io) { plain(uri, secret) })
+        val attempt = tries.attempt(uri, secret, engine::passwordSalt) {
+            documents.openInput(uri).use { engine.verify(it, secret) }
+        }
+        when (attempt) {
+            is BackupPasswordTries.Attempt.Ok -> Result.Ok(attempt.value)
+            BackupPasswordTries.Attempt.Wrong -> Result.WrongSecret
+            is BackupPasswordTries.Attempt.LockedOut -> Result.LockedOut(attempt.remainingMs)
         }
     }
-
-    private suspend fun counted(uri: String, secret: BackupSecret): Result {
-        val outcome = gate.run {
-            try {
-                plain(uri, secret)
-            } catch (expected: BackupException.WrongPassword) {
-                throw CryptoException.WrongPassword(expected)
-            }
-        }
-        return when (outcome) {
-            is PasswordGate.Outcome.Ok -> Result.Ok(outcome.value)
-            is PasswordGate.Outcome.Wrong ->
-                if (outcome.lockoutMs > 0) Result.LockedOut(outcome.lockoutMs) else Result.WrongSecret
-            is PasswordGate.Outcome.LockedOut -> Result.LockedOut(outcome.remainingMs)
-        }
-    }
-
-    private suspend fun carriesAppSalt(uri: String): Boolean = withContext(io) {
-        val salt = documents.openInput(uri).use { engine.passwordSalt(it) }
-        salt.contentEquals(keyfiles.read().keyfile.pass.salt)
-    }
-
-    private fun plain(uri: String, secret: BackupSecret): BackupSummary =
-        documents.openInput(uri).use { engine.verify(it, secret) }
 
     private suspend fun mapErrors(block: suspend () -> Result): Result = try {
         block()
@@ -266,48 +243,3 @@ class VerifyBackup(
 
 /** How [BackupDocuments.delete] ended (review 4b-2 #1): a document already gone counts as deleted. */
 enum class DeleteResult { DELETED, GONE, FAILED }
-
-/**
- * Stops a backup at once when the app locks (the lock generation changes) or the coroutine is cancelled (review 4b-2
- * #3): checked at every read and write of the document, so nothing is written, read or decrypted after it.
- */
-private class SessionGuard(private val session: SessionManager, private val job: Job?) {
-    private val generation = session.lockGeneration()
-
-    fun check() {
-        if (job != null && !job.isActive) throw CancellationException("The backup was cancelled")
-        if (session.lockGeneration() != generation || session.state.value != SessionState.Unlocked) {
-            throw SessionLockedException()
-        }
-    }
-}
-
-private class GuardedOutput(private val out: OutputStream, private val guard: SessionGuard) : OutputStream() {
-    override fun write(b: Int) {
-        guard.check()
-        out.write(b)
-    }
-
-    override fun write(b: ByteArray, off: Int, len: Int) {
-        guard.check()
-        out.write(b, off, len)
-    }
-
-    override fun flush() = out.flush()
-
-    override fun close() = out.close()
-}
-
-private class GuardedInput(private val input: InputStream, private val guard: SessionGuard) : InputStream() {
-    override fun read(): Int {
-        guard.check()
-        return input.read()
-    }
-
-    override fun read(b: ByteArray, off: Int, len: Int): Int {
-        guard.check()
-        return input.read(b, off, len)
-    }
-
-    override fun close() = input.close()
-}

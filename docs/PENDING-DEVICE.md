@@ -266,6 +266,29 @@ ScreenOff riêng; rồi `fiveThousandEntriesListQuickly` trên bản `benchmark`
 - [ ] `adb logcat` trong lúc tạo và kiểm tra backup: không có nội dung, tiêu đề, tag, mật khẩu hay recovery key nào
   (SPEC 10.3).
 
+## Giai đoạn 4b-3: khôi phục Gộp/Thay thế (`phase-4b-3`, 2026-12-07)
+
+Đã viết và biên dịch (`quickCheck` biên dịch test instrumented), chưa chạy trên máy. Chạy ở buổi cắm máy, sau các mục
+4b-2 ở trên. Chỉ dùng dữ liệu thử.
+
+- [ ] `data/RestoreInstrumentedTest` (6 test): Thay thế khôi phục đúng bài và ảnh (so từng byte), giữ `settings_secure`;
+  Gộp thêm bài thiếu; file bị cắt cụt ở lượt 2 và khoá giữa chừng không đổi CSDL lẫn thư mục ảnh, khoá thì lần mở khoá
+  sau báo; backup schema 1 khôi phục vào schema 2; file ảnh mồ côi bị dọn khi mở CSDL.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.RestoreInstrumentedTest"`
+- [ ] Kiểm tay, Cài đặt → "Backup & khôi phục" → "Khôi phục từ backup…": chọn file backup tạo ở 4b-2, nhập sai mật
+  khẩu (báo sai, bộ đếm tăng nếu là mật khẩu app hiện tại), nhập đúng → tóm tắt đúng số bài/ảnh/khoảng ngày. "Gộp":
+  báo số bài thêm/thay/giữ; dòng thời gian, tìm kiếm và tag hiện đúng ngay, không cần khoá lại.
+- [ ] "Thay thế": nút chỉ bật khi gõ `THAY THẾ` (thử bàn phím Telex/Gboard có dấu); sau đó nhật ký đúng như backup.
+- [ ] Khoá máy (nút nguồn) giữa lúc khôi phục một backup vài trăm bài có ảnh: mở khoá, trang Cài đặt báo "Lần khôi phục
+  trước bị dừng giữa chừng… Nhật ký giữ nguyên" một lần; nhật ký đúng như trước.
+- [ ] `adb shell am force-stop app.privatediary` giữa lúc khôi phục: mở app, mở khoá: báo như trên, nhật ký như trước.
+- [ ] Máy mới (gỡ app, cài lại): màn hình đầu → "Khôi phục từ backup" → tạo mật khẩu, recovery key, xác nhận (và vân
+  tay nếu có) → màn khôi phục có dòng "recovery key mới thay cho recovery key cũ…" → chọn file, khôi phục → vào nhật ký
+  đủ bài và ảnh. Thử cả "Bỏ qua, dùng nhật ký trống".
+- [ ] Màn mất khoá (xoá `keyfile.json` và `.prev` bằng `adb shell run-as app.privatediary`, giữ CSDL): nút "Khôi phục
+  từ backup" chỉ bật sau khi gõ `XOÁ`; bấm → dữ liệu cũ bị xoá → tạo mật khẩu mới → khôi phục được.
+- [ ] `adb logcat` trong lúc khôi phục: không có nội dung, tiêu đề, tag, mật khẩu hay recovery key nào (SPEC 10.3).
+
 ## Desktop — cần ngồi trước laptop
 
 Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,

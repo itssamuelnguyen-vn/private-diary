@@ -1,0 +1,141 @@
+package app.privatediary.domain
+
+import app.privatediary.shared.backup.BackupSink
+import app.privatediary.shared.container.TagNames
+import app.privatediary.shared.crypto.wipe
+import app.privatediary.shared.model.BackupAttachmentInfo
+import app.privatediary.shared.model.BackupEntry
+import app.privatediary.shared.model.BackupManifest
+import app.privatediary.shared.model.BackupSettings
+import app.privatediary.shared.model.BackupTag
+import app.privatediary.shared.model.BackupTemplate
+import java.io.InputStream
+
+/** What a restore did (shown to the user). */
+data class RestoreReport(
+    val added: Int,
+    val replaced: Int,
+    val keptLocal: Int,
+    val attachments: Int,
+    val settingsSkipped: Int,
+)
+
+/**
+ * Writes a backup into the diary (SPEC 7.5, decision G of the 4b plan), inside the transaction of [store]: blocking,
+ * on that transaction's thread. [checkpoint] runs before every write and throws when the app locked or the restore
+ * was cancelled, so nothing is written after that.
+ *
+ * - [RestoreMode.REPLACE]: every entry, tag, template and image row is deleted first, then the backup is written.
+ * - [RestoreMode.MERGE]: entries by id; the backup's entry replaces the local one (with its tags and images) only
+ *   when its `updated_at` is newer, else the local one stays and the backup's images of it are skipped. A backup tag
+ *   whose id exists locally, or whose name has the same [TagNames.key] as a local tag, is that local tag (the local
+ *   name stays); local templates stay.
+ * - Display settings are not applied yet (phase 3 has none): counted in [RestoreReport.settingsSkipped].
+ *
+ * Image files are written as they arrive ([newFiles]: the caller deletes them if the transaction does not commit);
+ * the files of replaced images are only listed ([oldFiles]: the caller deletes them after the commit). An image's
+ * plaintext and its new file key are wiped as soon as they are stored.
+ */
+class RestoreSink(
+    private val store: RestoreStore,
+    private val files: AttachmentStore,
+    private val mode: RestoreMode,
+    private val checkpoint: () -> Unit,
+) : BackupSink {
+    private val newFileNames = mutableListOf<String>()
+    private val oldFileNames = mutableListOf<String>()
+    private val tagIds = HashMap<String, String>()
+    private val localTagsByKey = HashMap<String, String>()
+    private val localTagIds = HashSet<String>()
+    private val restoredEntries = HashSet<String>()
+    private var added = 0
+    private var replaced = 0
+    private var keptLocal = 0
+    private var images = 0
+    private var settingsSkipped = 0
+
+    /** Files written by this restore. */
+    val newFiles: List<String> get() = newFileNames.toList()
+
+    /** Files of the images this restore replaced: delete them once it committed. */
+    val oldFiles: List<String> get() = oldFileNames.toList()
+
+    fun report() = RestoreReport(added, replaced, keptLocal, images, settingsSkipped)
+
+    override fun begin(manifest: BackupManifest) {
+        checkpoint()
+        if (mode == RestoreMode.REPLACE) {
+            oldFileNames += store.clearDiary()
+        }
+        store.tags().forEach { tag ->
+            localTagIds += tag.id
+            localTagsByKey.putIfAbsent(TagNames.key(tag.name), tag.id)
+        }
+    }
+
+    override fun tag(tag: BackupTag) {
+        checkpoint()
+        val key = TagNames.key(tag.name)
+        val local = if (tag.id in localTagIds) tag.id else localTagsByKey[key]
+        if (local != null) {
+            tagIds[tag.id] = local
+        } else {
+            store.insertTag(tag)
+            tagIds[tag.id] = tag.id
+            localTagIds += tag.id
+            localTagsByKey[key] = tag.id
+        }
+    }
+
+    override fun template(template: BackupTemplate) {
+        checkpoint()
+        store.insertTemplateIfMissing(template)
+    }
+
+    override fun settings(settings: BackupSettings) {
+        settingsSkipped = settings.values.size
+    }
+
+    override fun entry(entry: BackupEntry) {
+        checkpoint()
+        val localUpdatedAt = store.entryUpdatedAt(entry.id)
+        when {
+            localUpdatedAt == null -> added++
+            entry.updatedAt > localUpdatedAt -> {
+                oldFileNames += store.deleteEntry(entry.id)
+                replaced++
+            }
+            else -> {
+                keptLocal++
+                return
+            }
+        }
+        store.insertEntry(entry)
+        // The reader checked that every tag of an entry is in tags.json (SPEC 7.1), so each one is mapped.
+        entry.tagIds.distinct().forEach { store.link(entry.id, tagIds.getValue(it)) }
+        restoredEntries += entry.id
+    }
+
+    override fun attachment(info: BackupAttachmentInfo, data: InputStream) {
+        checkpoint()
+        if (info.entryId !in restoredEntries) return // its entry stayed local
+        val plaintext = data.readBytes()
+        try {
+            val stored = files.write(info.id, plaintext)
+            newFileNames += stored.fileName
+            try {
+                checkpoint()
+                store.insertAttachment(info, stored.fileName, stored.fileKey)
+            } finally {
+                stored.fileKey.wipe()
+            }
+        } finally {
+            plaintext.wipe()
+        }
+        images++
+    }
+
+    override fun commit() = Unit // the caller's transaction commits once the reader returned
+
+    override fun abort() = Unit // the caller's transaction rolls back; it deletes [newFiles]
+}

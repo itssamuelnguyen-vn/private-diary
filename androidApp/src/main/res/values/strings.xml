@@ -179,4 +179,29 @@
     <string name="backup_verify_damaged">File này không phải backup của app, bị cắt cụt hoặc đã bị sửa.</string>
     <string name="backup_verify_unreadable">Không đọc được file này.</string>
     <string name="change_old_backups">Các backup cũ vẫn mở bằng mật khẩu cũ (hoặc recovery key).</string>
+    <!-- Phase 4b-3: restore (SPEC 7.5). -->
+    <string name="restore_title">Khôi phục từ backup</string>
+    <string name="restore_after_setup">Máy này vừa có mật khẩu và recovery key mới. Recovery key mới thay cho recovery key cũ trên máy này; các file backup cũ vẫn chỉ mở được bằng mật khẩu hoặc recovery key cũ của chúng.</string>
+    <string name="restore_pick_hint">Chọn file backup (.pdbak) trong bộ nhớ máy, thẻ nhớ, USB hoặc app Google Drive/Dropbox. App kiểm tra toàn bộ file trước khi đụng vào nhật ký.</string>
+    <string name="restore_skip">Bỏ qua, dùng nhật ký trống</string>
+    <string name="restore_check">Kiểm tra file</string>
+    <string name="restore_summary">File dùng được: %1$d bài, %2$d ảnh, từ %3$s đến %4$s.</string>
+    <string name="restore_into_empty">Khôi phục</string>
+    <string name="restore_merge_hint">Gộp: thêm các bài trong backup; bài có ở cả hai nơi thì giữ bản sửa sau cùng. Gộp có thể đưa lại bài đã xoá hẳn sau thời điểm backup.</string>
+    <string name="restore_merge">Gộp vào nhật ký hiện tại</string>
+    <string name="restore_replace_warning">Thay thế: xoá toàn bộ bài, tag, mẫu bài và ảnh đang có, rồi chép nội dung backup vào. Gõ THAY THẾ để xác nhận.</string>
+    <string name="restore_replace_label">Gõ THAY THẾ</string>
+    <string name="restore_replace">Thay thế toàn bộ</string>
+    <string name="restore_running">Đang khôi phục. Nếu app khoá hoặc bạn rời màn hình này, việc khôi phục dừng lại và nhật ký giữ nguyên.</string>
+    <string name="restore_done">Đã khôi phục: thêm %1$d bài, thay %2$d bài, giữ %3$d bài của máy, %4$d ảnh.</string>
+    <string name="restore_failed_damaged">File này hỏng hoặc đã thay đổi trong lúc khôi phục. Nhật ký giữ nguyên.</string>
+    <string name="restore_failed_unreadable">Không đọc được file. Nhật ký giữ nguyên.</string>
+    <string name="restore_failed_storage">Không ghi được vào nhật ký (có thể bộ nhớ đầy). Nhật ký giữ nguyên.</string>
+    <string name="restore_interrupted">Khôi phục bị dừng vì app khoá hoặc bạn rời màn hình. Nhật ký giữ nguyên.</string>
+    <string name="restore_again">Chọn lại file</string>
+    <string name="backup_restore">Khôi phục từ backup…</string>
+    <string name="settings_restore_interrupted">Lần khôi phục trước bị dừng giữa chừng (app bị khoá hoặc bị tắt). Nhật ký giữ nguyên như trước khi khôi phục.</string>
+    <string name="intro_restore">Khôi phục từ backup</string>
+    <string name="intro_restore_hint">Có file backup từ máy cũ? Bấm “Khôi phục từ backup”: app tạo mật khẩu và recovery key mới cho máy này trước, rồi cho chọn file.</string>
+    <string name="key_missing_restore_hint">Khôi phục từ backup cũng xoá dữ liệu cũ ở trên: gõ XOÁ trước, rồi tạo mật khẩu mới và chọn file backup.</string>
 </resources>

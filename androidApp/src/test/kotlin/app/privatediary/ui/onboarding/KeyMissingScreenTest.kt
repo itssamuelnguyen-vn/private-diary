@@ -17,8 +17,9 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * SPEC 4.1 / 6.2, database without keyfile: the screen explains, offers no backup restore before phase 4b, and the
- * wipe needs the word XOÁ (or XÓA) typed first, in any case and in NFC or NFD form.
+ * SPEC 4.1 / 6.2, database without keyfile: the screen explains; the wipe, and the restore from a backup (which wipes
+ * the same way first, decision F of the 4b plan), need the word XOÁ (or XÓA) typed first, in any case and in NFC or
+ * NFD form.
  */
 @RunWith(AndroidJUnit4::class)
 class KeyMissingScreenTest {
@@ -26,22 +27,32 @@ class KeyMissingScreenTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private var wipes = 0
+    private var restores = 0
 
     private fun show() {
-        compose.setContent { KeyMissingScreen(busy = false, errorCode = null, onWipe = { wipes++ }) }
+        compose.setContent {
+            KeyMissingScreen(busy = false, errorCode = null, onWipe = { wipes++ }, onRestore = { restores++ })
+        }
     }
 
     private fun type(text: String) = compose.onNodeWithTag(UiTags.KEY_MISSING_CONFIRM).performTextReplacement(text)
 
     private fun wipe() = compose.onNodeWithTag(UiTags.KEY_MISSING_WIPE)
 
+    private fun restore() = compose.onNodeWithTag(UiTags.KEY_MISSING_RESTORE)
+
     @Test
     @Config(qualifiers = "+vi") // the owner's Vietnamese wording; Robolectric's default locale is English
-    fun explainsAndHidesTheRestoreUntilPhase4b() {
+    fun explainsAndOffersTheRestoreAfterTheWord() {
         show()
         compose.onNodeWithTag(UiTags.KEY_MISSING).assertExists()
         compose.onNodeWithText("Không tìm thấy khoá. Nhật ký cũ không thể mở được.", substring = true).assertExists()
-        compose.onNodeWithTag(UiTags.KEY_MISSING_RESTORE).assertDoesNotExist()
+        restore().assertIsNotEnabled()
+        type("XO\u00C1")
+        restore().assertIsEnabled()
+        restore().performClick()
+        assertEquals(1, restores)
+        assertEquals(0, wipes, "the screen's caller wipes, then sets up and restores")
     }
 
     @Test
@@ -71,14 +82,15 @@ class KeyMissingScreenTest {
 
     @Test
     fun busyDisablesTheWipe() {
-        compose.setContent { KeyMissingScreen(busy = true, errorCode = null, onWipe = { wipes++ }) }
+        compose.setContent { KeyMissingScreen(busy = true, errorCode = null, onWipe = { wipes++ }, onRestore = {}) }
         type("XO\u00C1")
         wipe().assertIsNotEnabled()
+        restore().assertIsNotEnabled()
     }
 
     @Test
     fun anErrorIsShownAsACode() {
-        compose.setContent { KeyMissingScreen(busy = false, errorCode = "E-IO", onWipe = {}) }
+        compose.setContent { KeyMissingScreen(busy = false, errorCode = "E-IO", onWipe = {}, onRestore = {}) }
         compose.onNodeWithTag(UiTags.KEY_MISSING_ERROR).assertExists()
     }
 }

@@ -174,4 +174,29 @@
     <string name="backup_verify_damaged">This file is not a backup of this app, is cut short, or was changed.</string>
     <string name="backup_verify_unreadable">This file cannot be read.</string>
     <string name="change_old_backups">Older backups still open with the old password (or the recovery key).</string>
+    <!-- Phase 4b-3: restore (SPEC 7.5). -->
+    <string name="restore_title">Restore from a backup</string>
+    <string name="restore_after_setup">This phone has just got a new password and recovery key. The new recovery key replaces the old one on this phone; older backup files still open only with their own password or recovery key.</string>
+    <string name="restore_pick_hint">Choose a backup file (.pdbak) on the phone, a memory card, USB or the Google Drive/Dropbox app. The whole file is checked before the diary is touched.</string>
+    <string name="restore_skip">Skip, use an empty diary</string>
+    <string name="restore_check">Check the file</string>
+    <string name="restore_summary">The file is usable (entries: %1$d; images: %2$d; dates: %3$s – %4$s).</string>
+    <string name="restore_into_empty">Restore</string>
+    <string name="restore_merge_hint">Merge: adds the entries of the backup; for an entry in both places, the one edited last stays. Merging can bring back entries deleted for good after the backup was made.</string>
+    <string name="restore_merge">Merge into this diary</string>
+    <string name="restore_replace_warning">Replace: deletes every entry, tag, template and image here, then copies the backup in. Type THAY THẾ to confirm.</string>
+    <string name="restore_replace_label">Type THAY THẾ</string>
+    <string name="restore_replace">Replace everything</string>
+    <string name="restore_running">Restoring. If the app locks or you leave this screen, the restore stops and the diary stays as it was.</string>
+    <string name="restore_done">Restored (added: %1$d; replaced: %2$d; kept from this phone: %3$d; images: %4$d).</string>
+    <string name="restore_failed_damaged">This file is damaged or changed during the restore. The diary is unchanged.</string>
+    <string name="restore_failed_unreadable">The file could not be read. The diary is unchanged.</string>
+    <string name="restore_failed_storage">The diary could not be written (the storage may be full). The diary is unchanged.</string>
+    <string name="restore_interrupted">The restore stopped because the app locked or you left the screen. The diary is unchanged.</string>
+    <string name="restore_again">Choose a file again</string>
+    <string name="backup_restore">Restore from a backup…</string>
+    <string name="settings_restore_interrupted">A previous restore stopped half-way (the app locked or was closed). The diary is as it was before.</string>
+    <string name="intro_restore">Restore from backup</string>
+    <string name="intro_restore_hint">Have a backup file from another phone? Tap “Restore from backup”: the app sets a new password and recovery key for this phone first, then lets you pick the file.</string>
+    <string name="key_missing_restore_hint">Restoring from a backup also deletes the old data above: type XOÁ first, then set a new password and pick the backup file.</string>
 </resources>

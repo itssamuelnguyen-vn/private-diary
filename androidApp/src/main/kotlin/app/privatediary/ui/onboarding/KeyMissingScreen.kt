@@ -33,25 +33,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Phase 4b turns this on, with the restore flow (SPEC 7). Until then the choice is not shown at all. */
-internal const val RESTORE_FROM_BACKUP_AVAILABLE = false
-
 /**
  * SPEC 4.1 / 6.2, database without keyfile. Explains that the old diary cannot be opened. Deleting it needs the word
- * XOÁ (or XÓA) typed first; nothing is deleted otherwise, and nothing ever by itself.
+ * XOÁ (or XÓA) typed first; nothing is deleted otherwise, and nothing ever by itself. "Khôi phục từ backup" (decision
+ * F of the 4b plan) deletes it the same way, after the same word, then goes on to a new setup and the restore.
  */
 @Composable
-fun KeyMissingScreen(busy: Boolean, errorCode: String?, onWipe: () -> Unit) {
+fun KeyMissingScreen(busy: Boolean, errorCode: String?, onWipe: () -> Unit, onRestore: () -> Unit) {
     val typed = remember { TextFieldState() }
     Screen(stringResource(R.string.key_missing_title), tag = UiTags.KEY_MISSING) {
         Text(stringResource(R.string.key_missing_body), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.key_missing_detail))
-        if (RESTORE_FROM_BACKUP_AVAILABLE) {
-            OutlinedButton(
-                onClick = {},
-                modifier = Modifier.fillMaxWidth().testTag(UiTags.KEY_MISSING_RESTORE),
-            ) { Text(stringResource(R.string.key_missing_restore)) }
-        }
         Text(stringResource(R.string.key_missing_wipe_warning), color = MaterialTheme.colorScheme.error)
         OutlinedTextField(
             state = typed,
@@ -64,12 +56,19 @@ fun KeyMissingScreen(busy: Boolean, errorCode: String?, onWipe: () -> Unit) {
             ),
         )
         errorCode?.let { ErrorText(stringResource(R.string.key_missing_failed, it), UiTags.KEY_MISSING_ERROR) }
+        val confirmed = !busy && StartupCheck.isWipeConfirmation(typed.text.toString())
         Button(
             onClick = onWipe,
-            enabled = !busy && StartupCheck.isWipeConfirmation(typed.text.toString()),
+            enabled = confirmed,
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
             modifier = Modifier.fillMaxWidth().testTag(UiTags.KEY_MISSING_WIPE),
         ) { Text(stringResource(R.string.key_missing_wipe)) }
+        Text(stringResource(R.string.key_missing_restore_hint))
+        OutlinedButton(
+            onClick = onRestore,
+            enabled = confirmed,
+            modifier = Modifier.fillMaxWidth().testTag(UiTags.KEY_MISSING_RESTORE),
+        ) { Text(stringResource(R.string.key_missing_restore)) }
     }
 }
 

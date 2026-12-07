@@ -8,12 +8,16 @@ import androidx.core.net.toUri
 import android.provider.DocumentsContract
 import app.privatediary.domain.BackupDocuments
 import app.privatediary.domain.BackupEngine
+import app.privatediary.domain.OpenedBackup
+import app.privatediary.domain.RestoreReader
 import app.privatediary.shared.backup.BackupReader
 import app.privatediary.shared.backup.BackupSecret
+import app.privatediary.shared.backup.BackupSink
 import app.privatediary.shared.backup.BackupSource
 import app.privatediary.shared.backup.BackupSummary
 import app.privatediary.shared.backup.BackupWrapKeys
 import app.privatediary.shared.backup.BackupWriter
+import app.privatediary.shared.backup.Verified
 import app.privatediary.shared.crypto.Argon2id
 import app.privatediary.shared.crypto.KdfParams
 import app.privatediary.shared.crypto.PassKekCopy
@@ -37,6 +41,26 @@ class AndroidBackupEngine(
     override fun passKekFor(password: Password, params: KdfParams): PassKekCopy {
         val salt = Sodium.primitives.randomBytes(Argon2id.SALT_BYTES)
         return PassKekCopy(Argon2id().deriveKey(password, salt, params), salt, params)
+    }
+
+    override fun passwordSalt(input: InputStream): ByteArray = BackupReader().passwordSaltOf(input)
+}
+
+/** [RestoreReader] with the `shared` reader (SPEC 7.2: two passes over the same file). */
+class AndroidRestoreReader : RestoreReader {
+    private class Opened(val verified: Verified) : OpenedBackup {
+        override val summary: BackupSummary get() = verified.summary
+
+        override fun close() = verified.close()
+
+        override fun toString() = "OpenedBackup(***)"
+    }
+
+    override fun open(input: InputStream, secret: BackupSecret): OpenedBackup =
+        Opened(BackupReader().verify(input, secret))
+
+    override fun read(input: InputStream, opened: OpenedBackup, sink: BackupSink) {
+        BackupReader().read(input, (opened as Opened).verified.key, sink)
     }
 
     override fun passwordSalt(input: InputStream): ByteArray = BackupReader().passwordSaltOf(input)

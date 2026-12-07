@@ -12,7 +12,9 @@ import app.privatediary.data.TagStore
 import app.privatediary.data.TagRepository
 import app.privatediary.data.installDataLayer
 import app.privatediary.data.backup.AndroidBackupEngine
+import app.privatediary.data.backup.AndroidRestoreReader
 import app.privatediary.data.backup.AttachmentFiles
+import app.privatediary.data.backup.RoomRestoreTransactions
 import app.privatediary.data.backup.RoomBackupSource
 import app.privatediary.data.backup.SafBackupDocuments
 import app.privatediary.domain.BackupDocuments
@@ -27,7 +29,9 @@ import app.privatediary.domain.KekSealing
 import app.privatediary.domain.KeyCrypto
 import app.privatediary.domain.KeyfileGateway
 import app.privatediary.domain.OnboardingInteractor
+import app.privatediary.domain.BackupPasswordTries
 import app.privatediary.domain.PasswordGate
+import app.privatediary.domain.Restore
 import app.privatediary.domain.PasswordPolicy
 import app.privatediary.domain.SecureSettingsStore
 import app.privatediary.domain.SodiumKekSealing
@@ -70,7 +74,11 @@ val appModule = module {
     single { SessionManager() }
     // Phase 2a data layer: autosave flush, then close the database, before the DEK is wiped (SPEC 6.6).
     single { AutosaveRegistry() }
-    single { DatabaseHolder(androidContext(), get()).also { installDataLayer(get(), get(), it) } } bind
+    single {
+        // SPEC 3.4: attachments live in noBackupFilesDir/att/; orphans are swept when the database opens.
+        DatabaseHolder(androidContext(), get(), attachmentsDir = attachmentsDir(androidContext()))
+            .also { installDataLayer(get(), get(), it) }
+    } bind
         DiaryDatabaseFile::class
     single { EntryRepository(get()) } bind EntryStore::class
     single { TagRepository(get()) } bind TagStore::class
@@ -91,7 +99,7 @@ val appModule = module {
     single { PasswordGate(get(), Dispatchers.Default) }
     single { OnboardingInteractor(get(), get(), get(), get(), get(), get()) }
     // Phase 4b-2: manual backup and "check a backup file" (SPEC 7.3, 7.4).
-    single { AttachmentFiles(File(androidContext().noBackupFilesDir, "att")) }
+    single { AttachmentFiles(attachmentsDir(androidContext())) }
     single<BackupEngine> {
         val holder: DatabaseHolder = get()
         val files: AttachmentFiles = get()
@@ -102,11 +110,26 @@ val appModule = module {
     single { ManualBackup(get(), get(), get(), get(), get(), get(), Dispatchers.IO) }
     // Reads the whole file inside the gate: on the IO pool, with the lock screen's attempt count (SPEC 4.2).
     single { VerifyBackup(get(), get(), get(), PasswordGate(get(), Dispatchers.IO), Dispatchers.IO) }
-    // SPEC 3.4: attachments live in noBackupFilesDir/att/.
-    single { StartupCheck(get(), get(), File(androidContext().noBackupFilesDir, "att"), get()) }
+    // Phase 4b-3: restore (SPEC 7.5), password tries counted like "check a backup file".
+    single {
+        Restore(
+            AndroidRestoreReader(),
+            get(),
+            RoomRestoreTransactions(get()),
+            get<AttachmentFiles>(),
+            get(),
+            BackupPasswordTries(get(), get(), PasswordGate(get(), Dispatchers.IO), Dispatchers.IO),
+            get(),
+            Dispatchers.IO,
+        )
+    }
+    single { StartupCheck(get(), get(), attachmentsDir(androidContext()), get()) }
     single { BiometricInteractor(get(), get(), get(), get(), get()) }
     single { AppLock(get(), get(), get()) }
 }
+
+/** SPEC 3.4: the encrypted attachment files, `noBackupFilesDir/att/`. */
+private fun attachmentsDir(context: Context) = File(context.noBackupFilesDir, "att")
 
 /** The app's version name, written into backups (`app_version`, SPEC 7.1). */
 private fun appVersion(context: Context): String =
