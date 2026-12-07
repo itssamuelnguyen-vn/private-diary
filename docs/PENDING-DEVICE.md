@@ -289,6 +289,30 @@ ScreenOff riêng; rồi `fiveThousandEntriesListQuickly` trên bản `benchmark`
   từ backup" chỉ bật sau khi gõ `XOÁ`; bấm → dữ liệu cũ bị xoá → tạo mật khẩu mới → khôi phục được.
 - [ ] `adb logcat` trong lúc khôi phục: không có nội dung, tiêu đề, tag, mật khẩu hay recovery key nào (SPEC 10.3).
 
+## Giai đoạn 4b-4: backup tự động, xoay vòng, lần backup gần nhất (`phase-4b-4`, 2026-12-07)
+
+Đã viết và biên dịch, chưa chạy trên máy. Chạy ở buổi cắm máy, sau các mục 4b-3 ở trên. Chỉ dùng dữ liệu thử.
+
+- [ ] `data/AutoBackupEnvironmentInstrumentedTest` (2 test): sau khi phiên của app khoá, phiên tạm mở cùng file
+  SQLCipher bằng DEK tạm, ghi được backup mở bằng các KEK; đóng hoặc hết hạn thì DEK bị xoá, CSDL đóng.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.AutoBackupEnvironmentInstrumentedTest"`
+- [ ] Bật backup tự động: nhập sai mật khẩu app (báo sai, bộ đếm tăng), nhập đúng → chọn thư mục (Tải xuống/một thư
+  mục riêng) → "Đang bật. Thư mục: …". Khoá máy (nút nguồn), chờ ~1 phút, mở khoá: trong thư mục có
+  `PrivateDiary-YYYYMMDD-HHmm.pdbak` (không còn `.tmp`), "Lần backup tự động gần nhất" đúng giờ; "Kiểm tra file
+  backup" mở được bằng mật khẩu app và recovery key. **Không crash** khi khoá (WorkManager chạy thiếu 4 quyền đã gỡ).
+- [ ] Khoá lại ngay: không có backup mới (chưa đến hạn). Đổi giờ máy sang ngày hôm sau, khoá: có backup mới.
+- [ ] Xoay vòng: chọn giữ 3, tạo đủ 4 bản (đổi giờ máy): bản cũ nhất do app tạo bị xoá; một file khác đặt sẵn trong thư
+  mục (ví dụ một `.pdbak` tạo thủ công) vẫn còn.
+- [ ] Thu hồi quyền thư mục (Cài đặt Android → app → quyền truy cập tệp, hoặc xoá thư mục) rồi khoá: lần sau màn Backup
+  báo "không dùng được thư mục".
+- [ ] Mở khoá bằng vân tay rồi khoá khi đến hạn: backup tự động vẫn chạy (dùng bản sao KEK, không hỏi mật khẩu). Đổi
+  mật khẩu rồi khoá khi đến hạn: backup mới mở được bằng mật khẩu mới.
+- [ ] Nhật ký thử lớn (vài trăm bài, nhiều ảnh) để backup quá 60 giây: backup bị dừng, không còn file dở, màn Backup báo
+  "bị dừng giữa chừng".
+- [ ] Trang Cài đặt: "Lần backup gần nhất: …"; trên máy chưa có backup thì nhắc "Chưa có backup nào"; đổi giờ máy thêm
+  15 ngày thì nhắc "Đã hơn 14 ngày chưa backup".
+- [ ] `adb logcat` lúc khoá và lúc backup tự động chạy: không có nội dung, tiêu đề, tag, khoá hay mật khẩu nào.
+
 ## Desktop — cần ngồi trước laptop
 
 Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,

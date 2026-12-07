@@ -885,6 +885,39 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
 - Giữ N bản gần nhất trong thư mục (mặc định 7), xoá bản cũ hơn.
 - Ghi ra file tạm trước, kiểm tra lại bằng cách giải mã toàn bộ, rồi mới đổi tên thành file chính thức.
 - Hiển thị "Lần backup gần nhất: …" trên trang Cài đặt; nhắc nếu đã quá 14 ngày chưa backup.
+- **Hiện thực 4b-4 (backup tự động, xoay vòng, lần backup gần nhất).**
+  - Bật trong "Backup & khôi phục": chọn hằng ngày/hằng tuần và số bản giữ lại (3, 7, 14, 30; mặc định 7), nhập lại
+    mật khẩu app (tính vào bộ đếm 4.2, như backup thủ công, review 4b-2 #6; nhập thêm recovery key một lần nếu bản sao
+    `KEK_rec` thiếu), rồi chọn thư mục (`ACTION_OPEN_DOCUMENT_TREE`, giữ quyền bền; tắt thì trả quyền, các backup đã
+    tạo vẫn ở đó). Cấu hình, danh sách tài liệu app đã tạo, dấu đang ghi, thời điểm và lỗi lần chạy gần nhất nằm trong
+    `settings_secure` (quyết định K).
+  - **Lúc khoá:** một bước save (CSDL còn mở) đọc xem đã đến hạn chưa: đang bật và lần backup tự động gần nhất cũ hơn
+    một chu kỳ (hoặc chưa có, hoặc đồng hồ đã lùi về trước nó). Chỉ khi đến hạn, bước giao DEK (`addHandOffStep` của
+    `SessionManager`, chạy sau save, trước khi đóng CSDL và xoá DEK) mới chép DEK vào bộ nhớ của tiến trình
+    (`TempDekVault`) và xếp việc WorkManager (expedited từ Android 12; dưới đó là việc thường). Bản chép không bao giờ
+    nằm trong dữ liệu của WorkManager hay trên đĩa.
+  - **Hạn chót cứng 60 giây (bổ sung an toàn 1):** bản chép bị xoá khi bị thay, khi lấy ra mà đã quá hạn, và bởi một
+    bộ hẹn giờ đúng lúc hết hạn nếu chưa ai lấy. Lần chạy mở CSDL bằng phiên riêng của nó; mỗi lần đọc/ghi tài liệu đều
+    kiểm hạn chót, và một bộ hẹn giờ khoá phiên đó đúng lúc hết hạn (đóng CSDL, xoá DEK) kể cả khi một lời gọi bị treo.
+    Hết giờ thì backup dừng, tài liệu dở bị xoá. Xong việc hay lỗi, DEK luôn bị xoá trong `finally`.
+  - **Ghi:** tạo `<tên>.pdbak.tmp`, ghi, giải mã lại toàn bộ từ chính tài liệu, rồi đổi tên thành
+    `PrivateDiary-YYYYMMDD-HHmm.pdbak` (quyết định H). Provider không hỗ trợ đổi tên thì ghi thẳng tên chính, vẫn kiểm
+    trước khi tính là xong. Chỉ sau đó mới xoay vòng: xoá các bản cũ nhất **trong danh sách tài liệu do backup tự động
+    tạo** vượt quá số bản giữ lại (quyết định I); không bao giờ đụng file khác trong thư mục; bản nào không xoá được thì
+    vẫn ở trong danh sách.
+  - **Lỗi:** tài liệu dở bị xoá, lỗi được ghi (thiếu bản sao khoá, thư mục không dùng được, ghi/kiểm lỗi, bị dừng giữa
+    chừng) và hiện trong "Backup & khôi phục" kèm cách khắc phục; lần chạy thành công sau xoá thông báo. Lần chạy bị cắt
+    ngang (hết giờ, tiến trình chết) để lại dấu: lần chạy sau xoá tài liệu đó và báo.
+  - Mọi backup (thủ công hay tự động) ghi "lần backup gần nhất"; trang Cài đặt hiện nó, và nhắc khi chưa có backup nào
+    hoặc đã hơn 14 ngày.
+  - **Giới hạn đã biết:** DEK nằm ngoài phiên đã khoá tối đa 60 giây sau mỗi lần khoá đến hạn backup (chỉ trong RAM
+    của tiến trình); chỉ T8 đọc được. Android dưới 12 không có việc expedited: việc có thể bắt đầu sau hạn chót và khi đó
+    không làm gì (lần khoá sau thử lại). Nhật ký lớn không kịp backup trong 60 giây thì backup tự động luôn bị dừng; khi
+    đó dùng backup thủ công. Hai kết nối CSDL (phiên của app và của backup) có thể mở cùng lúc nếu người dùng mở khoá
+    ngay; SQLite xử lý việc khoá, backup chỉ đọc nhật ký.
+  - WorkManager tự thêm `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE`: cả bốn bị
+    gỡ khỏi manifest (chủ dự án quyết định 2026-12-07; mục 2.4 không đổi), vì app chỉ xếp một việc chạy ngay qua
+    JobScheduler, không ràng buộc mạng, không chạy lại sau khi khởi động máy, không dịch vụ nền.
 
 ### 7.4 Kiểm tra backup
 

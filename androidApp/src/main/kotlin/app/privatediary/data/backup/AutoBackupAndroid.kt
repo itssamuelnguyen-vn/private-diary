@@ -85,6 +85,7 @@ class AndroidAutoBackupEnvironments(
     private val keyfiles: KeyfileGateway,
     private val attachmentsDir: File,
     private val appVersion: String,
+    private val fileName: String = DatabaseHolder.FILE_NAME,
 ) : AutoBackupEnvironments {
     override fun open(dek: ByteArray): AutoBackupEnvironment {
         val session = SessionManager()
@@ -92,7 +93,7 @@ class AndroidAutoBackupEnvironments(
             dek.wipe()
             throw IllegalStateException("Temporary session not opened")
         }
-        val holder = DatabaseHolder(context, session)
+        val holder = DatabaseHolder(context, session, fileName = fileName)
         session.addCloseStep { holder.close() }
         return Environment(session, holder)
     }
