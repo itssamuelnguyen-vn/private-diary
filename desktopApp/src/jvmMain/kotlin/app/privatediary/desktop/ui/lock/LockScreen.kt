@@ -84,6 +84,8 @@ fun LockScreen(
             is LockMessage.LockedOut -> if (lockedOut) ErrorLine(lockoutText(remaining), UiTags.LOCKOUT)
             is LockMessage.WindowsAccountFailed -> ErrorLine(S.WINDOWS_ACCOUNT_FAILED.format(m.errorCode))
             LockMessage.Cancelled -> ErrorLine(S.UNLOCK_CANCELLED.text)
+            LockMessage.FileBusy -> ErrorLine(S.COUNTER_FILE_BUSY.text)
+            LockMessage.Failed -> ErrorLine(S.UNLOCK_FAILED.text)
             null -> Unit
         }
         PrimaryButton(

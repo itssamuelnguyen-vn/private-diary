@@ -380,4 +380,65 @@ class DesktopVaultTest {
         assertFailsWith<VaultException.KeyfilePresent> { vault.deleteOrphanedOutbox() }
         assertEquals(DesktopVault.UnlockResult.Unlocked, vault.unlock(pw))
     }
+
+    private fun heldVault(held: HeldCounterFile) = DesktopVault(
+        instanceLock,
+        session,
+        clock,
+        TEST_KDF,
+        OutboxOptions(sodium = hooked, files = held),
+        attemptsRetrySleep = {},
+    )
+
+    @Test
+    fun `an attempt counter that cannot be written refuses the unlock without running the KDF`() {
+        setUpAndLock()
+        val held = HeldCounterFile(heldMoves = Int.MAX_VALUE)
+        val calls = hooked.argonCalls
+        assertEquals(DesktopVault.UnlockResult.CounterBusy, heldVault(held).unlock(pw))
+        assertEquals(calls, hooked.argonCalls)
+        assertEquals(SessionState.LOCKED, session.state.value)
+        assertEquals("""{"failures":0}""", attempts.readText())
+    }
+
+    @Test
+    fun `the right password with a counter that cannot be reset does not unlock`() {
+        setUpAndLock()
+        // Counting this attempt works; only the reset to 0 after the right password is refused.
+        var refuseReset = true
+        val files = object : FileOps by FileOps.SYSTEM {
+            override fun writeSynced(file: Path, bytes: ByteArray) {
+                val reset = file.fileName.toString() == "attempts.json.tmp" &&
+                    bytes.decodeToString() == """{"failures":0}"""
+                if (refuseReset && reset) throw java.nio.file.AccessDeniedException(file.toString())
+                FileOps.SYSTEM.writeSynced(file, bytes)
+            }
+        }
+        val vault = DesktopVault(
+            instanceLock,
+            session,
+            clock,
+            TEST_KDF,
+            OutboxOptions(sodium = hooked, files = files),
+            attemptsRetrySleep = {},
+        )
+        assertEquals(DesktopVault.UnlockResult.CounterBusy, vault.unlock(pw))
+        assertEquals(SessionState.LOCKED, session.state.value)
+        assertEquals("""{"failures":1}""", attempts.readText())
+        refuseReset = false
+        assertEquals(DesktopVault.UnlockResult.Unlocked, vault.unlock(pw))
+        assertEquals("""{"failures":0}""", attempts.readText())
+    }
+
+    @Test
+    fun `a password change with a counter that cannot be written changes nothing`() {
+        setUpAndLock()
+        val held = HeldCounterFile()
+        val vault = heldVault(held)
+        assertEquals(DesktopVault.UnlockResult.Unlocked, vault.unlock(pw))
+        val before = keyfile.readBytes()
+        held.heldMoves = Int.MAX_VALUE
+        assertEquals(DesktopVault.ChangeResult.CounterBusy, vault.changePassword(pw, randomPasswordText()))
+        assertTrue(before.contentEquals(keyfile.readBytes()))
+    }
 }

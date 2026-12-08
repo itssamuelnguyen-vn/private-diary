@@ -219,6 +219,7 @@ private fun MessageLine(message: SettingsMessage?) {
         SettingsMessage.BadDeviceName -> ErrorLine(S.BAD_DEVICE_NAME.text)
         is SettingsMessage.WindowsAccountFailed -> ErrorLine(S.WINDOWS_ACCOUNT_FAILED.format(message.errorCode))
         SettingsMessage.Failed -> ErrorLine(S.WRITE_FAILED.text)
+        SettingsMessage.FileBusy -> ErrorLine(S.COUNTER_FILE_BUSY.text)
         null -> Unit
     }
 }
