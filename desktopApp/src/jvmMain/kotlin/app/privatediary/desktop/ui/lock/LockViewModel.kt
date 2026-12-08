@@ -24,6 +24,12 @@ sealed interface LockMessage {
 
     /** A lock (sleep, Win+L) came while the key was being derived: try again. */
     data object Cancelled : LockMessage
+
+    /** Another program holds the app's attempt counter file: close it and try again (still locked). */
+    data object FileBusy : LockMessage
+
+    /** Any other error ended the attempt (still locked). Carries no detail: no path, no exception type. */
+    data object Failed : LockMessage
 }
 
 /** State of the lock screen. The password itself never lives here (SPEC 6.6): the screen keeps and wipes it. */
@@ -64,13 +70,13 @@ class LockViewModel(
         if (state.value.busy || password.isEmpty()) return
         val typed = password.toString()
         mutableState.update { it.copy(busy = true, message = null) }
-        background({ vault.unlock(typed) }, ::handle)
+        background({ guardedUnlock { vault.unlock(typed) } }, ::handle)
     }
 
     fun unlockWithWindowsAccount() {
         if (state.value.busy) return
         mutableState.update { it.copy(busy = true, message = null) }
-        background({ vault.windowsAccount.unlock() }, ::handle)
+        background({ guardedUnlock { vault.windowsAccount.unlock() } }, ::handle)
     }
 
     /** "Turn off" after a Windows account failure (removes the slot, no password needed). */
@@ -80,8 +86,10 @@ class LockViewModel(
         }
     }
 
-    private fun handle(result: UnlockResult) {
+    private fun handle(result: UnlockResult?) {
         val message = when (result) {
+            null -> LockMessage.Failed
+            UnlockResult.CounterBusy -> LockMessage.FileBusy
             UnlockResult.WrongPassword -> LockMessage.WrongPassword
             is UnlockResult.LockedOut -> LockMessage.LockedOut(clock.nowMs() + result.remainingMs)
             is UnlockResult.WindowsAccountFailed -> LockMessage.WindowsAccountFailed(result.errorCode)
@@ -101,4 +109,15 @@ class LockViewModel(
             )
         }
     }
+}
+
+/**
+ * The boundary of a screen that unlocks (CONVENTION 3.2): an error no one expected ends the attempt as null, shown as
+ * [LockMessage.Failed], instead of leaving the screen busy for good. The vault never opens the session on an error,
+ * so the app stays locked. [Error]s (out of memory) are not caught.
+ */
+internal inline fun guardedUnlock(work: () -> UnlockResult): UnlockResult? = try {
+    work()
+} catch (@Suppress("TooGenericExceptionCaught") ignoredUnexpected: Exception) { // boundary: LockMessage.Failed
+    null
 }

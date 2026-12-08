@@ -49,15 +49,17 @@ class OutboxProblemViewModel(
         if (!ready || password.isEmpty()) return
         val typed = password.toString()
         mutableState.update { it.copy(busy = true, message = null) }
-        background({ vault.createEmptyOutbox(typed, s.deviceName) }) { result ->
+        background({ guardedUnlock { vault.createEmptyOutbox(typed, s.deviceName) } }) { result ->
             val message = when (result) {
+                null -> LockMessage.Failed
                 UnlockResult.WrongPassword -> LockMessage.WrongPassword
                 is UnlockResult.LockedOut -> LockMessage.LockedOut(0)
                 UnlockResult.Cancelled -> LockMessage.Cancelled
+                UnlockResult.CounterBusy -> LockMessage.FileBusy
                 else -> null
             }
             mutableState.update { it.copy(busy = false, message = message) }
-            if (message == null) onResult(result)
+            if (message == null && result != null) onResult(result)
         }
     }
 

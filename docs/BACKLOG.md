@@ -6,7 +6,7 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 
 ## Làm trước khi dùng desktop với nhật ký thật
 
-- [ ] **Màn hình khoá kẹt ở "Đang mở khoá" khi chương trình khác đang mở `attempts.json`.** Trên Windows không ghi đè
+- [x] **Màn hình khoá kẹt ở "Đang mở khoá" khi chương trình khác đang mở `attempts.json`.** Trên Windows không ghi đè
   được file đang có handle khác đọc (`AccessDeniedException`; thử 2000 lần với một luồng đọc: 1195 lần lỗi). Lúc mở
   khoá, vault ghi lại bộ đếm lần sai; nếu phần mềm diệt virus, bộ lập chỉ mục hay OneDrive đang mở file thì lần ghi
   lỗi, `vault.unlock` ném lỗi, `LockViewModel.unlock` không bắt nên nút ở mãi trạng thái "Đang mở khoá" tới khi khởi
@@ -16,6 +16,15 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   CONVENTION §5. Xong khi: có test giả lập file bị giữ (ghi lỗi tạm thời rồi được, và lỗi mãi), màn hình không bao
   giờ kẹt, bộ đếm không bao giờ bị bỏ qua, và báo cáo review không còn mục Cao/Trung bình. Nguồn: PR #41 (sửa
   `LockUxTest`), quyết định của chủ dự án ngày 2026-12-06.
+  **Đã sửa 2026-12-08, nhánh `fix/attempts-file-busy`:** ghi bộ đếm thử lại 8 lần trong khoảng 2 giây (50 → 400 ms)
+  khi lỗi là `FileSystemException` (trừ `NoSuchFileException`); hết lượt thì báo "Một chương trình khác đang mở tệp
+  của Nhật Ký…", không chạy KDF; đúng mật khẩu mà không đặt lại được bộ đếm thì xoá DEK, không mở khoá. Màn khoá có
+  lưới an toàn: lỗi bất ngờ nào cũng kết thúc bằng một câu báo chung, không lộ đường dẫn hay loại lỗi. Review:
+  `docs/reviews/fix-attempts-file-busy.md`. Còn kiểm tay trên laptop: `docs/PENDING-DEVICE.md`, mục K28.
+- [ ] **Theo dõi: keyfile và outbox cũng ghi qua `AtomicFiles.write`.** `desktop_keyfile.json` và `outbox/index.bin`
+  có thể gặp cùng lỗi file bị chương trình khác giữ (Windows không cho thay file đang mở). Chưa thử lại ở đó: chỉ
+  sửa nếu gặp thật (ghi lại lúc gặp, file nào, chương trình nào). Nguồn: chủ dự án, 2026-12-08, khi duyệt
+  `fix/attempts-file-busy` (chọn chỉ thử lại trong `FailedAttempts`).
 - [ ] **Kiểm tay K16, K16b, K16c, K16d** (khoá app ngay sau khi huỷ bài, khi hộp "Huỷ bản nháp?" đang mở, sau "Đánh dấu
   đã gửi", sau khi bỏ ảnh) theo `docs/PENDING-DEVICE.md`; ghi kết quả, ngày và máy ở đó. Xong khi cả bốn mục đạt trên
   laptop. Nguồn: PR #36, #40, #42, chủ dự án ngày 2026-12-06.
