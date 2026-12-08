@@ -182,6 +182,14 @@ class FailedAttemptsTest {
     }
 
     @Test
+    fun `a counter file or folder that is gone is not retried`() {
+        val gone = java.nio.file.NoSuchFileException("attempts.json")
+        val a = attempts(HeldCounterFile(heldMoves = 1) { gone })
+        assertSame(gone, assertFailsWith<IOException> { a.beforeAttempt() })
+        assertEquals(emptyList(), sleeps)
+    }
+
+    @Test
     fun `an error that is not a held file is not retried`() {
         val diskFull = IOException("test: disk full")
         val a = attempts(HeldCounterFile(heldMoves = 1) { diskFull })

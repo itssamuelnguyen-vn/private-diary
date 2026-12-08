@@ -431,6 +431,34 @@ class DesktopVaultTest {
     }
 
     @Test
+    fun `a right old password whose counter reset cannot be written changes nothing`() {
+        setUpAndLock()
+        var refuseReset = false
+        val files = object : FileOps by FileOps.SYSTEM {
+            override fun writeSynced(file: Path, bytes: ByteArray) {
+                val reset = file.fileName.toString() == "attempts.json.tmp" &&
+                    bytes.decodeToString() == """{"failures":0}"""
+                if (refuseReset && reset) throw java.nio.file.AccessDeniedException(file.toString())
+                FileOps.SYSTEM.writeSynced(file, bytes)
+            }
+        }
+        val vault = DesktopVault(
+            instanceLock,
+            session,
+            clock,
+            TEST_KDF,
+            OutboxOptions(sodium = hooked, files = files),
+            attemptsRetrySleep = {},
+        )
+        assertEquals(DesktopVault.UnlockResult.Unlocked, vault.unlock(pw))
+        val before = keyfile.readBytes()
+        refuseReset = true
+        assertEquals(DesktopVault.ChangeResult.CounterBusy, vault.changePassword(pw, randomPasswordText()))
+        assertTrue(before.contentEquals(keyfile.readBytes()))
+        assertEquals("""{"failures":1}""", attempts.readText())
+    }
+
+    @Test
     fun `a password change with a counter that cannot be written changes nothing`() {
         setUpAndLock()
         val held = HeldCounterFile()
