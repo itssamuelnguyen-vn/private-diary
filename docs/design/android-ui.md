@@ -109,8 +109,9 @@ Mọi cỡ chữ tính bằng sp (theo cỡ chữ hệ thống, tới 200%). Kh�
   dưới cho FAB (khảo sát #8). Màn có nút ở chân (onboarding, khôi phục) đặt nút trong thanh đáy cố định, có
   `navigationBarsPadding()` và `imePadding()`, nội dung ở trên cuộn (khảo sát #18).
 - **Cảnh báo:** khung bo 12 dp, nền `dangerSoft`, chữ `danger`, icon khiên. Lưu ý thường: nền `noteBg`, chữ `noteInk`.
-- **Hoàn tác:** thao tác xoá vào thùng rác hiện snackbar "Đã chuyển vào thùng rác · Hoàn tác" (khảo sát #19).
-  Hộp thoại không hoàn tác được (xoá vĩnh viễn, xoá tag) dùng nút `danger` như desktop-ui §7.
+- **Hộp thoại xác nhận:** giữ đúng các hộp hiện có (xoá bài vào thùng rác vẫn hỏi lại). Trạng thái mở của mọi hộp
+  thoại lưu bằng `rememberSaveable` (chỉ cờ mở/đóng) để không đóng khi đổi cấu hình (khảo sát #19, #23). Hộp không
+  hoàn tác được (xoá vĩnh viễn, xoá tag) dùng nút `danger` như desktop-ui §7.
 - **Trạng thái rỗng:** icon 48 dp `muted` + một câu + (nếu có) một nút. Ví dụ dòng thời gian: "Chưa có bài nào. Viết
   dòng đầu tiên?" + nút "Viết bài".
 - **Ngày:** luôn định dạng theo ngôn ngữ đang dùng, không bao giờ in ISO. Dài: "Chủ Nhật, 14 tháng 12, 2026" / "Sunday,
@@ -187,7 +188,7 @@ chính và nút phụ ở thanh đáy cố định (§4).
      `##` bằng Lora 600.
   5. Lưới ảnh (Giai đoạn 3).
   6. Chân: "248 từ · Viết từ laptop" (`muted`).
-- Xoá → về dòng thời gian + snackbar Hoàn tác.
+- Xoá → hộp xác nhận (như hiện nay) → về dòng thời gian.
 
 ### 5.5 Viết bài
 

@@ -35,7 +35,7 @@ So sánh với: `docs/design/desktop-ui.md` (token, chữ, hình khối), Materi
 - **Ảnh xoay ngang.** Trên MIUI, `user_rotation` qua adb không xoay app khi tắt xoay tự động; `wm set-user-rotation` không có. Lần sau xoay bằng tay.
 - **Tìm kiếm, Lịch, Thống kê:** chưa có (Giai đoạn 3); thanh điều hướng có tab nhưng chưa có màn.
 - **Mất CSDL, hộp thoại xoá tag/gộp tag, hộp thoại xác nhận "Xoá vĩnh viễn", màn tạo backup đang chạy:** không kịp chụp (phải trả máy).
-- Lưu ý: "Xoá" ở màn Xem bài không có hộp thoại xác nhận (xem #19).
+- Hộp xác nhận "Xoá" ở màn Xem bài: bị đóng khi đổi chủ đề nên không có ảnh (xem #19).
 
 Mức nặng: **Cao** = mất chức năng, sai SPEC hoặc trình đọc màn hình không dùng được; **TB** = khó dùng hoặc lệch hệ
 thiết kế rõ; **Thấp** = thẩm mỹ, nhất quán nhỏ.
@@ -62,7 +62,7 @@ thiết kế rõ; **Thấp** = thẩm mỹ, nhất quán nhỏ.
 | 16 | Quản lý tag | Chấm màu ~25 dp, khoảng cách ~4 dp: vùng bấm < 48 dp; "Đổi tên · Gộp · Xoá" là nút chữ nhỏ dưới mỗi tag | TB | `tags-sáng-1.0` | SPEC 4.16 vùng bấm 48 dp |
 | 17 | Onboarding, Mất khoá, Khôi phục | Cảnh báo quan trọng là chữ đỏ trơn (màu `error`), không có khung; đoạn chữ dài liền nhau | TB | `onboarding-intro-*`, `key-missing-*`, `restore-start-*` | desktop-ui §6 khung `dangerSoft` |
 | 18 | Onboarding, Khôi phục, Mất khoá | Ở cỡ chữ 2.0, nút chính nằm sát/đè vùng thanh cử chỉ và nút thứ hai ở dưới mép; không có dấu hiệu cuộn | TB | `restore-start-sáng-2.0`, `onboarding-intro-sáng-2.0` | SPEC 1.5 edge-to-edge |
-| 19 | Xem bài | "Xoá" chuyển bài vào thùng rác ngay, không xác nhận và không có snackbar "Hoàn tác" | TB | — | M3 snackbar hoàn tác; desktop-ui §7 |
+| 19 | Xem bài | Hộp xác nhận "Xoá" (có trong `EntryScreen.kt`) bị đóng khi đổi cấu hình (trạng thái mở dùng `remember`), giống hộp chọn ngày (#23). Lúc khảo sát, đổi chủ đề làm hộp đóng nên không chụp được; bản đầu của tài liệu này ghi nhầm là "không xác nhận" | TB | — | SPEC 1.5 |
 | 20 | Khoá | Không có logo, tiêu đề "Nhật Ký" nhỏ, không có nút hiện/ẩn mật khẩu; "Dùng recovery key" là nút chữ nhỏ | TB | `lock-*` | desktop-ui §6 |
 | 21 | Tạo / đổi mật khẩu | Thanh độ mạnh không có chữ "Yếu/Trung bình/Mạnh/Rất mạnh"; gợi ý cỡ 12 sp; không có nút con mắt | Thấp | `onboarding-password-*` | desktop-ui §7 |
 | 22 | Recovery key | 14 nhóm xếp 2 cột chỉ dùng nửa trái; cột lệch khi số thứ tự có 2 chữ số; không có khung | Thấp | `onboarding-recovery-key-*` | — |
