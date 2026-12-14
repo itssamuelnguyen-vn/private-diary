@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import app.privatediary.security.DebugCapture
 import app.privatediary.security.LocalScreenCaptureAllowed
@@ -18,6 +20,9 @@ import app.privatediary.security.excludeFromAutofill
 import app.privatediary.security.secureWindow
 import app.privatediary.ui.AppNavHost
 import app.privatediary.ui.theme.DiaryTheme
+import app.privatediary.ui.theme.ThemeMode
+import app.privatediary.ui.theme.ThemePreferenceStore
+import org.koin.compose.koinInject
 
 /**
  * The only Activity. A [FragmentActivity] because BiometricPrompt needs one.
@@ -33,7 +38,9 @@ class MainActivity : FragmentActivity() {
         excludeFromAutofill()
         enableEdgeToEdge()
         setContent {
-            DiaryTheme {
+            val themes = koinInject<ThemePreferenceStore>()
+            val mode by themes.mode.collectAsState(initial = ThemeMode.SYSTEM)
+            DiaryTheme(mode) {
                 CompositionLocalProvider(LocalScreenCaptureAllowed provides captureAllowed) {
                     if (captureAllowed) {
                         Column(Modifier.fillMaxSize()) {

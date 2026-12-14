@@ -297,7 +297,7 @@ Chỉ được chứa thứ không nhạy cảm, lưu bằng DataStore thường
 
 | Khoá | Ví dụ | Vì sao được để ngoài |
 | --- | --- | --- |
-| `theme` | `system` | Màn hình khoá cần biết để vẽ |
+| `theme` | `system` | Màn hình khoá cần biết để vẽ. DataStore riêng `ui_settings` chỉ chứa khoá này (`system`/`light`/`dark`, giá trị lạ hoặc file hỏng = `system`) |
 | `lock_timeout_sec` | `30` | Cần biết khi app đang khoá |
 | `biometric_enabled` | `true` | Quyết định có hiện nút vân tay |
 | `failed_attempts`, `lockout_until` | `3`, epoch | Chống đoán mật khẩu |
@@ -1144,6 +1144,9 @@ Ghi chú hiện thực (5c): các mục trên đã có code và test trên JVM/W
 - [ ] JDK đóng gói (mục 5.6): Eclipse Temurin **25.0.5.1+2** (release `jdk-25.0.5.1+2`, 2026-11-17, build `25.0.5.1+2-LTS`), Windows x64 zip `OpenJDK25U-jdk_x64_windows_hotspot_25.0.5.1_2.zip`, SHA-256 `849d380ab0a64d9098e7d3a2de28beb73841c3b255c8284f019ccd8748c5eb5b`, khớp ở ba nguồn (API Adoptium, file `.sha256.txt` của release, digest GitHub của asset); `java.exe` và `jpackage.exe` có chữ ký Authenticode hợp lệ của Eclipse Foundation. Không nằm trong `verification-metadata.xml` (không phải dependency Gradle) (T3)
 - [ ] **Cập nhật JRE theo quý:** JRE nằm trong bản phân phối (thư mục `runtime\\` của bản portable, mục 5.6), nên app đã cài giữ nguyên JRE cũ cho tới khi cài bản mới. Mỗi khi Oracle/Adoptium phát hành bản vá bảo mật theo quý (Critical Patch Update, tháng 1, 4, 7, 10), phải: tải bản Temurin 25 mới nhất, kiểm SHA-256 ở cả ba nguồn và chữ ký Authenticode như trên, thay `D:\dev\jdk-temurin-25`, ghi phiên bản chính xác và SHA-256 mới vào mục 5.6 và mục này, tăng `appVersion` trong `desktopApp/build.gradle.kts`, build lại bản portable (`tool/build_portable.ps1`) và cài bằng `install.ps1` (bản mới nằm trong thư mục riêng, shortcut trỏ sang) (T8: lỗ hổng của JVM)
 - [ ] (Giai đoạn 7) Robolectric chạy offline với file `android-all` khai báo qua Gradle để được kiểm tra checksum. Hiện Robolectric tự tải `android-all-instrumented` từ Maven lúc chạy test, ngoài `verification-metadata.xml` (T3)
+- [ ] App Android đóng gói đúng các file font dưới đây (cùng SHA-256), đổi tên sang chữ thường vì `res/font` bắt buộc
+  (`androidApp/src/main/res/font/`, giấy phép ở `res/raw/ofl_bevietnampro.txt`, `res/raw/ofl_lora.txt`, giữ lại qua
+  `shrinkResources` bằng `res/raw/keep.xml`); `BundledFontsTest` của Android kiểm SHA-256 (T3)
 - [ ] Font đóng gói trong app desktop (`desktopApp/src/jvmMain/resources/fonts/`, giấy phép SIL OFL 1.1, file giấy phép `OFL-BeVietnamPro.txt` và `OFL-Lora.txt` nằm cạnh font; dùng nguyên file, không cắt bớt hay sửa, vì "Lora" là tên font dành riêng theo OFL). Tải qua HTTPS ngày 2026-12-05; `BundledFontsTest` kiểm SHA-256 dưới đây và kiểm mỗi file có glyph riêng cho "ặ ỡ ự Đ" (T3):
   - Be Vietnam Pro, repo `github.com/google/fonts` commit `4662aa00aa3cbe69de11428b65ead922c2ab9683`, thư mục `ofl/bevietnampro/` (bản gốc: `github.com/bettergui/BeVietnamPro` commit `804e62d81abb`, theo `upstream_info.md` của thư mục đó):
     - `BeVietnamPro-Regular.ttf` `cd1ef6e9d7db28ad5cdb88a65ccbe693870e60d340b791f349d248342b4fe4c3`

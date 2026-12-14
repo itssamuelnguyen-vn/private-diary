@@ -3,7 +3,9 @@ package app.privatediary.di
 import android.content.Context
 import android.os.SystemClock
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
 import app.privatediary.data.DatabaseHolder
 import app.privatediary.data.EntryRepository
@@ -67,6 +69,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.qualifier.named
+import app.privatediary.ui.theme.ThemePreferenceStore
 import org.koin.dsl.bind
 import org.koin.dsl.module
 
@@ -77,6 +80,15 @@ import org.koin.dsl.module
 private val Context.unlockAttempts: DataStore<Preferences> by preferencesDataStore(
     name = "unlock_attempts",
     corruptionHandler = DataStoreAttemptStore.corruptionHandler(),
+)
+
+/**
+ * Display settings readable before unlock (SPEC 3.5, 4.15): only the theme choice. Not sensitive; a corrupt file
+ * simply reads as "follow the system".
+ */
+private val Context.uiSettings: DataStore<Preferences> by preferencesDataStore(
+    name = "ui_settings",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
 
 /** Koin name of the app-wide background scope. */
@@ -97,6 +109,7 @@ val appModule = module {
     single<MonotonicClock> { AndroidMonotonicClock(androidContext()) }
     single<AttemptStore> { DataStoreAttemptStore(androidContext().unlockAttempts) }
     single { FailedAttempts(get(), get()) }
+    single { ThemePreferenceStore(androidContext().uiSettings) }
     // SPEC 6.2: keyfile.json lives in noBackupFilesDir.
     single<KeyfileGateway> { StoreKeyfileGateway(KeyfileStore(androidContext().noBackupFilesDir)) }
     single<KeyCrypto> { SodiumKeyCrypto() }
