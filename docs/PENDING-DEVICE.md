@@ -72,7 +72,7 @@ cleanup before checking the DEK wipe (it is wiped after save → close).
 ## Manual checks on the phone
 
 - [ ] Review 1b finding 11: no password manager (Google, and one third-party such as Bitwarden) offers to save or fill on the 4 password screens.
-- [ ] Release APK installs over the previous one and the lock / unlock flows behave as in phase 1b.
+- [x] Release APK installs over the previous one and the lock / unlock flows behave as in phase 1b. — đạt 2026-12-14, Xiaomi 23078PND5G, Android 16 (API 36), `main` `166c754`: release `e914409` (schema 1) có 3 bài thử, cài đè release `166c754`: cùng ngày cài đầu (cài đè, không cài mới), mở khoá được, sai mật khẩu báo "Sai mật khẩu.", đủ 3 bài, lọc Yêu thích và tag đúng, Cài đặt có "Chưa có backup nào".
 
 ## Phase 2b: UI
 
@@ -212,8 +212,8 @@ the timeline queries use `idx_entries_timeline` with no temp B-tree. The phone m
   are printed to logcat: `adb logcat -d -s System.out | findstr PLAN`). — đạt 2026-12-05 (main `f93fcc5`), Xiaomi 23078PND5G, Android 16 (API 36) (dòng `PLAN` không còn trong logcat vì bộ đệm tràn; assertion đạt).
 - [x] `DatabaseInstrumentedTest.fiveThousandEntriesListQuickly` on the `benchmark` build (command under "How to run"),
   after the index: must be < 100 ms (was 110 ms before it). Record the `PERF` line here: ______ `PERF list page of 50 among 5000: median 4 ms, all [2, 3, 4, 4, 5]` — đạt 2026-12-05, Xiaomi 23078PND5G, Android 16 (API 36).
-- [ ] Once more on a phone that holds a version 1 diary (a debug install from before this change, test data only):
-  install the new APK over it, unlock, the timeline and search work (Room runs the migration on the first unlock).
+- [x] Once more on a phone that holds a version 1 diary (a debug install from before this change, test data only):
+  install the new APK over it, unlock, the timeline and search work (Room runs the migration on the first unlock). — đạt 2026-12-14, Xiaomi 23078PND5G, Android 16 (API 36), `main` `166c754` (cùng lần cài đè ở mục "Manual checks"): Room chạy migration ở lần mở khoá đầu, dòng thời gian và bộ lọc đúng. Tìm kiếm qua giao diện: không áp dụng (màn Tìm kiếm trên Android còn "Sắp có", Giai đoạn 3); tìm kiếm ở tầng CSDL đạt trong `DatabaseInstrumentedTest` (20/20) và `DiaryMigrationInstrumentedTest` (2/2) cùng ngày. Ảnh: không áp dụng (bản schema 1 chưa có ảnh).
 
 ## Lần chạy toàn bộ 2026-12-05 trên điện thoại
 
@@ -231,21 +231,90 @@ ScreenOff riêng; rồi `fiveThousandEntriesListQuickly` trên bản `benchmark`
 - Lần chạy đầu cùng ngày báo 0 test ở cả ba bước: lúc cài APK có hộp thoại bảo mật của MIUI (`com.miui.securitycenter`),
   nhiều khả năng chưa được bấm cho phép. Gặp lại "0 test" thì nhìn điện thoại khi Gradle cài APK.
 
+## Lần kiểm trên điện thoại 2026-12-14 (dừng giữa chừng)
+
+Thiết bị: Xiaomi 23078PND5G, Android 16 (API 36), máy thật. Code: `main` `166c754` (sau PR #56). Chỉ dữ liệu thử.
+Dừng giữa buổi theo yêu cầu của chủ dự án; các mục chưa tick ở trên vẫn còn.
+
+**Instrumented test** (mọi class trừ ScreenOff, rồi ScreenOff riêng): **89/91**. Sodium 7/7, Database 20/20,
+DiaryMigration 2/2, BackupSource 2/2, Restore 6/6, AutoBackupEnvironment 2/2, KeystoreKeys 8/8, SecretInputs 8/8,
+Lock 4/4, RecoveryInput 4/4, SecureWindow 3/3, BiometricFailure 2/2, DiaryFlow 2/2, ImeFlags 2/2, NavLock 2/2,
+OnboardingKey 1/1, ScreenOff 2/2, **Flows 5/6**, **StartupCases 7/8**. Hai test fail, đều do test (chưa sửa):
+
+- [ ] `FlowsInstrumentedTest.fiveWrongPasswordsLockTheScreenWithACountdown`: "Failed to perform text input… (is
+  enabled)" ở lần gõ sai kế tiếp. Dự đoán: test chỉ chờ bộ đếm tăng, mà bộ đếm tăng **trước** Argon2id (review 1b
+  #3) trong khi ô nhập bị tắt suốt lúc Argon2id chạy; test gõ quá sớm (phụ thuộc tốc độ máy; 2026-12-05 đạt). Sửa: chờ
+  ô mật khẩu bật lại trước khi gõ.
+- [ ] `StartupCasesInstrumentedTest.databaseWithoutKeyfileExplainsAndDeletesOnlyAfterTheWordIsTyped`: test còn khẳng
+  định "backup restore is hidden until phase 4b", nhưng 4b-3 đã thêm nút "Khôi phục từ backup" ở màn mất khoá (quyết
+  định F). Sửa: test kiểm nút có mặt và chỉ bật sau khi gõ `XOÁ`.
+
+**Kiểm bằng lệnh, đạt:**
+
+- Không có bản rõ trên đĩa (bản debug, `run-as`), sau khi khôi phục backup thử 400 bài, 30 ảnh: `grep -r` mọi file của
+  app (CSDL, `-wal`, `no_backup/att/*.bin`, DataStore, `workdb`) không thấy tiêu đề, nội dung, tag hay mật khẩu; đầu
+  `diary.db` là byte ngẫu nhiên (không phải `SQLite format 3`); mỗi file ảnh mở đầu bằng `PDAT`.
+- FLAG_SECURE: `adb exec-out screencap` khi app mở dòng thời gian: vùng của app đen hoàn toàn (chỉ thanh trạng thái và
+  thanh điều hướng của hệ thống có điểm sáng); ảnh đã xoá.
+- Khôi phục backup thử 60 MB (400 bài, 30 ảnh 2 MB) vào nhật ký trống: "Đã khôi phục: thêm 400 bài…, 30 ảnh" trong 15
+  giây; nhật ký trống thì chỉ có nút "Khôi phục" (không cần gõ `THAY THẾ`), đúng SPEC 7.5.
+
+**Phát hiện (chưa sửa, cần xem ở nhánh riêng):**
+
+- `uiautomator dump` đọc được **nguyên văn mật khẩu** trong ô mật khẩu của màn hình khoá và ô mật khẩu file backup, dù
+  semantics của ô là `Password`, `IsPasswordObfuscated = true` (theo `FlowsInstrumentedTest`). Nếu đúng là Compose đưa
+  chữ rõ ra cây accessibility thì một dịch vụ accessibility của app khác (T3) đọc được mật khẩu. Cần xác minh (xem
+  `AccessibilityNodeInfo.isPassword`/`text` trên máy) và so với SPEC 9.1.
+- App tự khoá sau 30 giây khi người dùng còn ở hộp chọn nơi lưu (tạo một thư mục mới là đủ lâu): kết quả bị bỏ và còn
+  lại file 0 byte. Đúng giới hạn đã ghi ở SPEC 7.3, nhưng người dùng thật dễ gặp; cân nhắc tạm hoãn tự khoá khi app tự
+  mở hộp chọn của hệ thống.
+- Bấm vào chữ "Dùng recovery key thay cho mật khẩu" không bật ô tick (phải bấm đúng ô vuông).
+
+**Lần sau, để đỡ tốn thời gian:**
+
+1. Trước khi bắt đầu: bật "Không làm phiền" (thông báo hiện đè lên màn hình làm thao tác tự động bấm nhầm sang app
+   khác), mở khoá màn hình điện thoại, đứng cạnh máy để bấm cho phép hộp "Cài đặt qua USB" của MIUI mỗi lần Gradle hoặc
+   `adb install` cài APK (bỏ lỡ hộp này thì Gradle báo `INSTALL_FAILED_USER_RESTRICTED` mà vẫn thoát mã 0).
+2. Chạy instrumented test trước (xoá dữ liệu app), rồi cài bản **debug** (cần `run-as` cho màn mất khoá và kiểm file)
+   cho các mục kiểm tay; các mục "cài đè" (1b, schema 2) đã xong.
+3. Cần nhật ký lớn (vài trăm bài, có ảnh) cho các mục khoá/tắt app giữa lúc backup, khôi phục, backup quá 60 giây:
+   tạo một `.pdbak` thử bằng `BackupWriter` của `shared` trong một test JVM tạm (không commit), đẩy vào
+   `Download/PDTest` rồi khôi phục. Khôi phục 60 MB mất khoảng 15 giây.
+4. Điều khiển giao diện từ ngoài bằng `adb shell input` + `uiautomator dump` chậm (2–3 giây mỗi lần đọc màn hình) và
+   `adbd` ghi mọi chữ `input text` vào logcat (chỉ dùng mật khẩu thử). Nhanh hơn: các mục bấm tay để chủ dự án tự làm
+   theo nhóm; hoặc viết các luồng lặp lại bằng UI Automator (thư viện chưa có trong SPEC 2.2, cần duyệt).
+5. Thời gian tự khoá cố định 30 giây: thao tác trong hộp chọn của hệ thống phải nhanh, hoặc mở khoá lại rồi làm lại.
+
+Trạng thái máy khi dừng: bản debug `166c754`, nhật ký thử 400 bài, 30 ảnh (mật khẩu thử không ghi lại; lần sau
+instrumented test sẽ xoá). `Download/PDTest` trên máy có các file backup thử (một file 0 byte, một backup 3 bài, một
+backup 60 MB): xoá cả thư mục khi xong. "Không làm phiền" đang bật.
+
+**Còn lại theo nhóm (ước lượng):**
+
+- Chủ dự án tự bấm (~20 phút): trình quản lý mật khẩu ở 4 màn mật khẩu (1b) và ô soạn thảo; Gboard ẩn danh ở mọi ô
+  soạn thảo; bàn phím không che dòng đang gõ (dọc, ngang, tập trung); vuốt back lưu bài; hộp chọn ngày bị chặn chụp;
+  xoay máy và giết app khi ở nền; cỡ chữ lớn và chia đôi màn hình; cuộn dòng thời gian dài (đã có 400 bài) và bộ lọc;
+  bộ đếm dùng chung với màn hình khoá (sai 4 lần ở "Kiểm tra file", sai lần 5 ở màn hình khoá, phải trong 30 giây).
+- Tự động bằng adb (~30 phút): phần còn lại của 4b-2 (mật khẩu backup riêng, tên ngẫu nhiên, khoá/tắt/rời màn hình giữa
+  lúc backup, quyền bền, đổi mật khẩu); 4b-3 (Gộp, Thay thế với `THAY THẾ`, khoá/tắt giữa lúc khôi phục, máy mới, màn
+  mất khoá); 4b-4 (bật, khoá đến hạn, đổi giờ máy, xoay vòng, thu hồi quyền, vân tay cần người); các mục "Sửa review
+  4b-3/4b-4" (Doze, đổi thư mục, chờ 24 giờ, khoá giữa lúc kiểm, thời gian đóng CSDL #7).
+
 ## Giai đoạn 4b-2: bản sao KEK, backup thủ công, kiểm tra file (`phase-4b-2`, 2026-12-06)
 
 Đã viết và biên dịch (`quickCheck` biên dịch test instrumented), chưa chạy trên máy. Chạy ở buổi cắm máy, sau các mục
 điện thoại còn mở ở trên (ngoại lệ thứ tự, SPEC 11.1). Chỉ dùng dữ liệu thử: `TestApp.reset()` xoá keyfile của app.
 
-- [ ] `data/BackupSourceInstrumentedTest` (2 test): nhật ký trong SQLCipher thật, có một ảnh mã hoá `PDAT`, ghi ra
+- [x] `data/BackupSourceInstrumentedTest` (2 test): nhật ký trong SQLCipher thật, có một ảnh mã hoá `PDAT`, ghi ra
   `.pdbak` từ bản sao KEK, kiểm bằng chính các KEK đó và đọc lại đúng từng bài, tag, ảnh; app khoá thì backup dừng.
-  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.BackupSourceInstrumentedTest"`
-- [ ] Kiểm tay, máy cài từ trước 4b (cài APK mới đè lên): Cài đặt → "Backup & khôi phục" → "Tạo backup": app hỏi mật
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.BackupSourceInstrumentedTest"` — đạt 2/2 2026-12-14, Xiaomi 23078PND5G, Android 16 (API 36), `main` `166c754`.
+- [x] Kiểm tay, máy cài từ trước 4b (cài APK mới đè lên): Cài đặt → "Backup & khôi phục" → "Tạo backup": app hỏi mật
   khẩu app (nhập sai một lần: báo sai và bộ đếm tăng), rồi hỏi recovery key một lần; chọn nơi lưu (Tải xuống hoặc app
   Google Drive); kết quả "Đã tạo và kiểm tra backup: N bài…". Tạo backup lần hai: chỉ hỏi lại mật khẩu app (review
-  4b-2 #6), không hỏi recovery key nữa. Nút "Huỷ" ở bước nhập mật khẩu và bước chọn nơi lưu đưa về đầu.
+  4b-2 #6), không hỏi recovery key nữa. Nút "Huỷ" ở bước nhập mật khẩu và bước chọn nơi lưu đưa về đầu. — đạt 2026-12-14, Xiaomi 23078PND5G, Android 16 (API 36), `main` `166c754` (máy ở mục "Manual checks"): sai mật khẩu báo sai; đúng thì hỏi recovery key một lần; lưu vào Tải xuống/PDTest; "Đã tạo và kiểm tra backup: 3 bài, 0 ảnh…"; lần hai chỉ hỏi mật khẩu; "Huỷ" ở bước mật khẩu và bước chọn nơi lưu đưa về đầu. Chưa thử nơi lưu Google Drive.
 - [ ] "Kiểm tra file backup" với file vừa tạo: đúng mật khẩu app → báo số bài/ảnh/khoảng ngày; recovery key → như
   trên; mật khẩu sai → "Sai mật khẩu…" và bộ đếm của màn hình khoá tăng (sai 5 lần → "Nhập sai nhiều lần"; màn hình
-  khoá cũng đang bị khoá); chọn một file khác (ảnh, PDF) → "không phải backup…". Nút "Huỷ" ở bước nhập.
+  khoá cũng đang bị khoá); chọn một file khác (ảnh, PDF) → "không phải backup…". Nút "Huỷ" ở bước nhập. — MỘT PHẦN 2026-12-14, Xiaomi 23078PND5G, Android 16 (API 36), `main` `166c754`: mật khẩu app và recovery key đều báo "File backup dùng được: 3 bài, 0 ảnh…"; sai mật khẩu báo "Sai mật khẩu hoặc recovery key…"; lần sai thứ 5 (tính cả lần sai trước đó) báo "Nhập sai nhiều lần. Thử lại sau ít phút.". Còn lại: màn hình khoá cũng bị khoá trong 30 giây đó (hai lần thử hỏng do hết 30 giây), file không phải backup (dùng file 0 byte trong Tải xuống/PDTest), nút "Huỷ".
 - [ ] Mật khẩu backup riêng: tick ô, "Tạo backup", nhập mật khẩu app sai → báo sai (bộ đếm tăng); đúng → chọn nơi lưu,
   nhập mật khẩu mới → backup xong; "Kiểm tra file": mật khẩu riêng mở được (sai mật khẩu riêng thì bộ đếm KHÔNG tăng),
   mật khẩu app không mở được, recovery key mở được. Bấm "Huỷ" ở bước nhập mật khẩu riêng: file rỗng vừa tạo biến mất
@@ -263,18 +332,18 @@ ScreenOff riêng; rồi `fiveThousandEntriesListQuickly` trên bản `benchmark`
 - [ ] Đổi mật khẩu: màn "Đã đổi mật khẩu" có dòng "Các backup cũ vẫn mở bằng mật khẩu cũ…". Backup mới sau đó (nhập
   mật khẩu mới) mở được bằng mật khẩu mới; backup cũ vẫn mở bằng mật khẩu cũ.
 - [ ] Tên file ngẫu nhiên: tick ô, tên gợi ý dạng `PrivateDiary-<12 ký tự>.pdbak`, không có ngày giờ.
-- [ ] `adb logcat` trong lúc tạo và kiểm tra backup: không có nội dung, tiêu đề, tag, mật khẩu hay recovery key nào
-  (SPEC 10.3).
+- [x] `adb logcat` trong lúc tạo và kiểm tra backup: không có nội dung, tiêu đề, tag, mật khẩu hay recovery key nào
+  (SPEC 10.3). — đạt 2026-12-14, Xiaomi 23078PND5G, Android 16 (API 36), `main` `166c754`: logcat ghi suốt buổi (cài đè, backup, kiểm tra file, khôi phục): không dòng nào của app chứa mật khẩu, recovery key, tiêu đề, nội dung hay tag; các chỗ trùng chỉ là dòng `adbd` ghi lại lệnh `adb shell input text`/`grep` của người kiểm.
 
 ## Giai đoạn 4b-3: khôi phục Gộp/Thay thế (`phase-4b-3`, 2026-12-07)
 
 Đã viết và biên dịch (`quickCheck` biên dịch test instrumented), chưa chạy trên máy. Chạy ở buổi cắm máy, sau các mục
 4b-2 ở trên. Chỉ dùng dữ liệu thử.
 
-- [ ] `data/RestoreInstrumentedTest` (6 test): Thay thế khôi phục đúng bài và ảnh (so từng byte), giữ `settings_secure`;
+- [x] `data/RestoreInstrumentedTest` (6 test): Thay thế khôi phục đúng bài và ảnh (so từng byte), giữ `settings_secure`;
   Gộp thêm bài thiếu; file bị cắt cụt ở lượt 2 và khoá giữa chừng không đổi CSDL lẫn thư mục ảnh, khoá thì lần mở khoá
   sau báo; backup schema 1 khôi phục vào schema 2; file ảnh mồ côi bị dọn khi mở CSDL.
-  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.RestoreInstrumentedTest"`
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.RestoreInstrumentedTest"` — đạt 6/6 2026-12-14, Xiaomi 23078PND5G, Android 16 (API 36), `main` `166c754`.
 - [ ] Kiểm tay, Cài đặt → "Backup & khôi phục" → "Khôi phục từ backup…": chọn file backup tạo ở 4b-2, nhập sai mật
   khẩu (báo sai, bộ đếm tăng nếu là mật khẩu app hiện tại), nhập đúng → tóm tắt đúng số bài/ảnh/khoảng ngày. "Gộp":
   báo số bài thêm/thay/giữ; dòng thời gian, tìm kiếm và tag hiện đúng ngay, không cần khoá lại.
@@ -287,15 +356,15 @@ ScreenOff riêng; rồi `fiveThousandEntriesListQuickly` trên bản `benchmark`
   đủ bài và ảnh. Thử cả "Bỏ qua, dùng nhật ký trống".
 - [ ] Màn mất khoá (xoá `keyfile.json` và `.prev` bằng `adb shell run-as app.privatediary`, giữ CSDL): nút "Khôi phục
   từ backup" chỉ bật sau khi gõ `XOÁ`; bấm → dữ liệu cũ bị xoá → tạo mật khẩu mới → khôi phục được.
-- [ ] `adb logcat` trong lúc khôi phục: không có nội dung, tiêu đề, tag, mật khẩu hay recovery key nào (SPEC 10.3).
+- [x] `adb logcat` trong lúc khôi phục: không có nội dung, tiêu đề, tag, mật khẩu hay recovery key nào (SPEC 10.3). — đạt 2026-12-14, Xiaomi 23078PND5G, Android 16 (API 36), `main` `166c754` (cùng lần ghi logcat ở 4b-2).
 
 ## Giai đoạn 4b-4: backup tự động, xoay vòng, lần backup gần nhất (`phase-4b-4`, 2026-12-07)
 
 Đã viết và biên dịch, chưa chạy trên máy. Chạy ở buổi cắm máy, sau các mục 4b-3 ở trên. Chỉ dùng dữ liệu thử.
 
-- [ ] `data/AutoBackupEnvironmentInstrumentedTest` (2 test): sau khi phiên của app khoá, phiên tạm mở cùng file
+- [x] `data/AutoBackupEnvironmentInstrumentedTest` (2 test): sau khi phiên của app khoá, phiên tạm mở cùng file
   SQLCipher bằng DEK tạm, ghi được backup mở bằng các KEK; đóng hoặc hết hạn thì DEK bị xoá, CSDL đóng.
-  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.AutoBackupEnvironmentInstrumentedTest"`
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.AutoBackupEnvironmentInstrumentedTest"` — đạt 2/2 2026-12-14, Xiaomi 23078PND5G, Android 16 (API 36), `main` `166c754`.
 - [ ] Bật backup tự động: nhập sai mật khẩu app (báo sai, bộ đếm tăng), nhập đúng → chọn thư mục (Tải xuống/một thư
   mục riêng) → "Đang bật. Thư mục: …". Khoá máy (nút nguồn), chờ ~1 phút, mở khoá: trong thư mục có
   `PrivateDiary-YYYYMMDD-HHmm.pdbak` (không còn `.tmp`), "Lần backup tự động gần nhất" đúng giờ; "Kiểm tra file
@@ -337,8 +406,8 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
   `fiveThousandEntriesListQuickly`) và một ảnh lớn; bấm nút nguồn ngay khi lượt 2 bắt đầu; mở khoá lại: nhật ký mở
   được, không có lỗi "database is locked". Nếu lỗi: ghi lại để sửa (chờ lâu hơn cho transaction khôi phục, hoặc xoá
   theo lô).
-- [ ] `data/RestoreInstrumentedTest` chạy lại sau review #13e (ảnh đọc vào mảng đúng kích thước): ảnh khôi phục vẫn
-  khớp từng byte.
+- [x] `data/RestoreInstrumentedTest` chạy lại sau review #13e (ảnh đọc vào mảng đúng kích thước): ảnh khôi phục vẫn
+  khớp từng byte. — đạt 6/6 2026-12-14, Xiaomi 23078PND5G, Android 16 (API 36), `main` `166c754`.
 
 ## Desktop — cần ngồi trước laptop
 
