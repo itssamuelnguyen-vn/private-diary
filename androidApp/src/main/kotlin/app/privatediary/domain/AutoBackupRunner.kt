@@ -119,7 +119,7 @@ class AutoBackupRunner(
             ensureBefore(elapsedMs(), deadline)
         }
         val config = AutoBackupConfig.decode(env.settings.get(BackupKeys.AUTO_CONFIG)) ?: return Outcome.OFF
-        cleanUpEarlierRun(env)
+        cleanUpEarlierRun(env, config)
         step()
         return when {
             !AutoBackupTrigger.isDue(env.settings, now()) -> Outcome.NOT_DUE
@@ -262,14 +262,16 @@ class AutoBackupRunner(
 
     /**
      * A run cut short (deadline, kill) left its document: deleted now, and reported. A document past the commit point
-     * (checked marker) is the app's backup: listed if it is not yet, never deleted, nothing reported.
+     * (checked marker) is the app's backup: listed if it is not yet and is in the current folder (one of a folder
+     * turned off since is left alone, as [AutoBackupSetup] does), never deleted, nothing reported.
      */
-    private suspend fun cleanUpEarlierRun(env: AutoBackupEnvironment) {
+    private suspend fun cleanUpEarlierRun(env: AutoBackupEnvironment, config: AutoBackupConfig) {
         val pending = env.settings.get(BackupKeys.AUTO_PENDING) ?: return
         if (pending.startsWith(BackupKeys.AUTO_PENDING_CHECKED)) {
             val checked = pending.removePrefix(BackupKeys.AUTO_PENDING_CHECKED)
             val docs = docsOf(env)
-            if (checked !in docs) env.settings.put(BackupKeys.AUTO_DOCS, (docs + checked).joinToString("\n"))
+            val here = withContext(io) { folder.contains(config.treeUri, checked) }
+            if (here && checked !in docs) env.settings.put(BackupKeys.AUTO_DOCS, (docs + checked).joinToString("\n"))
             env.settings.remove(BackupKeys.AUTO_PENDING)
             return
         }

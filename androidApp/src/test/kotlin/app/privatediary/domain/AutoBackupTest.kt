@@ -278,6 +278,19 @@ class AutoBackupTest {
         }
 
     @Test
+    fun `a checked marker left from a folder no longer used is dropped, not listed`() = runTest(dispatcher) {
+        enable()
+        val elsewhere = "content://tree/elsewhere/doc/PrivateDiary-20270101-0800.pdbak"
+        settings.values[BackupKeys.AUTO_PENDING] = BackupKeys.AUTO_PENDING_CHECKED + elsewhere
+        settings.values[BackupKeys.AUTO_LAST] = wall.toString() // not due: only the clean-up runs
+        handOff()
+        assertEquals(AutoBackupRunner.Outcome.NOT_DUE, runner.runOnce())
+        assertNull(settings.values[BackupKeys.AUTO_DOCS], "rotation here never touches the old folder")
+        assertNull(settings.values[BackupKeys.AUTO_PENDING])
+        assertNull(settings.values[BackupKeys.AUTO_ERROR])
+    }
+
+    @Test
     fun `a lock before the checked marker is written deletes the document and records nothing`() =
         runTest(dispatcher) {
             enable()
