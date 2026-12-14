@@ -1097,6 +1097,14 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
 
 - [ ] `android:allowBackup="false"`, `android:fullBackupContent="false"`, và `dataExtractionRules` loại trừ mọi thứ cho cả `cloud-backup` lẫn `device-transfer` (T4)
 - [ ] `FLAG_SECURE` trên mọi Activity và Dialog; `setRecentsScreenshotEnabled(false)` trên API 33+ (T2)
+  Ngoại lệ duy nhất, CHỈ ở bản debug (khảo sát giao diện, `docs/design/android-ui-audit.md`): khi có file cờ
+  `no_backup/debug-allow-screencapture` (tạo bằng `adb shell run-as app.privatediary touch no_backup/debug-allow-screencapture`,
+  `run-as` chỉ chạy với app debuggable; xoá file để tắt; app đọc cờ trong `onCreate`) thì cửa sổ và hộp thoại không đặt
+  `FLAG_SECURE` để chụp được bằng `adb exec-out screencap`, và mọi màn hình có dải đỏ "BẢN DEBUG — chặn chụp màn hình
+  đang TẮT". Ảnh trong danh sách app gần đây vẫn bị tắt. Code của cờ chỉ nằm trong source set `src/debug` (bản
+  release/benchmark có bản thay thế không có tên file, luôn trả `false`) và còn phải qua `BuildConfig.DEBUG`;
+  `ReleaseAlwaysSecureTest` (unit test của build type release) khẳng định bản release luôn có `FLAG_SECURE` kể cả khi có
+  file cờ.
 - [ ] Mọi ô nhập nội dung có `IME_FLAG_NO_PERSONALIZED_LEARNING`. Compose không có tham số trực tiếp: dùng `InterceptPlatformTextInput` để thêm cờ vào `EditorInfo.imeOptions`. Kiểm tra thực tế bằng Gboard: biểu tượng ẩn danh phải hiện khi gõ trong app (T4)
 - [ ] Ô mật khẩu dùng `KeyboardType.Password`, tắt gợi ý và tự sửa (T4)
 - [ ] Tắt autofill cho toàn bộ app, **kể cả ô mật khẩu**: `importantForAutofill = NO_EXCLUDE_DESCENDANTS` trên view gốc, để trình quản lý mật khẩu của bên thứ ba không lưu được mật khẩu nhật ký (T3)

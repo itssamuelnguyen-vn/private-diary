@@ -1,4 +1,5 @@
 import com.android.build.api.artifact.SingleArtifact
+import com.android.build.api.variant.HostTestBuilder
 import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
 
@@ -64,12 +65,20 @@ android {
     }
     testBuildType = providers.gradleProperty("testBuildType").getOrElse("debug")
 
+    // SPEC 9.1: the screen-capture switch of the UI audit exists only in src/debug. Benchmark is a release build and
+    // shares the release stand-in (no marker name, never allows capture).
+    sourceSets.getByName("benchmark") { kotlin.directories.add("src/release/kotlin") }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        // BuildConfig.DEBUG gates the debug-only screen-capture switch (SPEC 9.1).
+        buildConfig = true
+    }
 
     testOptions {
         unitTests.all { it.useJUnit() }
@@ -200,6 +209,17 @@ abstract class VerifyPermissionsTask : DefaultTask() {
             )
         }
     }
+}
+
+// SPEC 9.1: release unit tests run only the release-only checks (src/testRelease); the shared JVM UI tests need the
+// debug-only test manifest. Benchmark builds are for timing on the phone and get no unit tests.
+androidComponents {
+    beforeVariants(selector().withBuildType("benchmark")) { variant ->
+        variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = false
+    }
+}
+tasks.withType<Test>().matching { it.name.endsWith("ReleaseUnitTest") }.configureEach {
+    filter { includeTestsMatching("app.privatediary.security.ReleaseAlwaysSecureTest") }
 }
 
 androidComponents {
