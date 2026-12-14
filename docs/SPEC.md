@@ -958,7 +958,9 @@ Nút "Kiểm tra file backup": giải mã toàn bộ, xác minh `TAG_FINAL`, đ�
   tiếp như máy mới.
 - **Các bước:** chọn file, nhập mật khẩu hoặc recovery key của file (tính vào bộ đếm 4.2 như mục 7.4 khi file mang
   salt của mật khẩu app hiện tại), lượt 1 kiểm toàn bộ, hiện tóm tắt. Backup đã kiểm và khoá BK của nó nằm trong lớp
-  domain, không nằm trong ViewModel (6.6); app khoá hay rời màn hình thì BK bị xoá, phải chọn lại file. Nhật ký trống
+  domain, không nằm trong ViewModel (6.6); app khoá hay rời màn hình thì BK bị xoá, phải chọn lại file. Lượt 1 đọc
+  tài liệu qua cùng lớp kiểm thế hệ khoá như lượt 2: app khoá giữa lúc kiểm thì dừng ở lần đọc kế tiếp, không giải mã
+  thêm gì (review 4b-3/4b-4 #6). Nhật ký trống
   (không bài, tag, mẫu bài) thì chỉ có nút "Khôi phục"; còn lại chọn Gộp hoặc Thay thế (gõ `THAY THẾ`, so sau NFC,
   không phân biệt hoa thường, khoảng trắng thừa bỏ qua).
 - **Gộp (quyết định G):** bài theo `id`; bài trong backup thay bài trên máy (kèm tag và ảnh của nó) chỉ khi

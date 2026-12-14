@@ -211,6 +211,10 @@ internal class FakeRestoreReader(var backup: FakeBackup) : RestoreReader {
     var openError: Exception? = null
     var salt = ByteArray(16) { 1 }
     var duringRead: (Int) -> Unit = {}
+
+    /** Runs in the first pass between two reads of the document; [readsAfterOpenHook] counts the reads after it. */
+    var duringOpen: () -> Unit = {}
+    var readsAfterOpenHook = 0
     val opened = mutableListOf<FakeOpened>()
 
     class FakeOpened(override val summary: BackupSummary) : OpenedBackup {
@@ -223,6 +227,10 @@ internal class FakeRestoreReader(var backup: FakeBackup) : RestoreReader {
 
     override fun open(input: InputStream, secret: BackupSecret): OpenedBackup {
         openError?.let { throw it }
+        input.read()
+        duringOpen()
+        input.read()
+        readsAfterOpenHook++
         return FakeOpened(backup.summary).also { opened += it }
     }
 

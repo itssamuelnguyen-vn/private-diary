@@ -92,8 +92,11 @@ class Restore(
     /** Checks the file at [uri] with [secret] (the caller keeps and closes it). Replaces an earlier checked file. */
     suspend fun open(uri: String, secret: BackupSecret): OpenResult = try {
         discard()
+        // Like the second pass: a lock (or leaving the screen) stops the check at the next read, so no key or plaintext
+        // is processed after it (review 4b-3/4b-4 #6). It throws SessionLockedException or CancellationException.
+        val guard = SessionGuard(session, currentCoroutineContext()[Job])
         val attempt = tries.attempt(uri, secret, reader::passwordSalt, discard = OpenedBackup::close) {
-            documents.openInput(uri).use { reader.open(it, secret) }
+            GuardedInput(documents.openInput(uri), guard::check).use { reader.open(it, secret) }
         }
         when (attempt) {
             is BackupPasswordTries.Attempt.Ok -> ready(uri, attempt.value)
