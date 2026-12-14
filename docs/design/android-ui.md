@@ -1,0 +1,286 @@
+# Thiết kế giao diện app Android "Nhật Ký" (v1, đề xuất)
+
+Đề xuất 2026-12-14, chờ chủ dự án duyệt. Chuyển hệ thiết kế "giấy ấm, đêm tím" của `docs/design/desktop-ui.md` sang
+điện thoại theo Material 3. Sau khi duyệt, file này là nguồn sự thật cho giao diện Android; mọi giá trị là bắt buộc trừ
+khi ghi "gợi ý". Khảo sát hiện trạng: `docs/design/android-ui-audit.md`. Thuật ngữ: `docs/design/glossary.md`.
+
+Màn hình mục tiêu: điện thoại dọc khoảng 400 dp ngang (máy chính 407 dp). Từ 600 dp (máy gập, tablet, xoay ngang
+máy lớn) nội dung đặt giữa, rộng tối đa 640 dp (SPEC 1.5: không khoá xoay).
+
+## 1. Giữ nguyên hành vi
+
+Chỉ đổi giao diện. Giữ nguyên:
+- FLAG_SECURE ở bản release, kể cả mọi hộp thoại (`SecureAlertDialog`, `SecureDatePickerDialog`).
+- Ảnh trống trong danh sách app gần đây.
+- Tắt autofill; bàn phím ẩn danh (`NoPersonalizedLearning`); ô mật khẩu `KeyboardType.Password`, không gợi ý.
+- Tự khoá; bộ đếm sai mật khẩu.
+- Ẩn recovery key khi app vào nền.
+- Không có nội dung bài trong `rememberSaveable`.
+- Tự lưu; predictive back lưu bài.
+
+Mọi test hiện có phải xanh. `UiTags` giữ tên; thêm tag mới khi cần.
+
+## 2. Chủ đề và màu
+
+- **Chủ đề:** mặc định theo hệ thống (`isSystemInDarkTheme()`), đổi ngay khi người dùng đổi trong Android. Lựa chọn
+  Theo hệ thống / Sáng / Tối trong Cài đặt (SPEC 4.15, khoá `theme` của DataStore, SPEC 3.5) làm cùng đợt này nếu chủ
+  dự án đồng ý; nếu không thì để Giai đoạn 3.
+- **Không dùng màu động (Material You).** Màu của app là bản sắc, giống desktop.
+- **Token:** dùng đúng bảng token mục 2 của desktop-ui.md (cùng mã màu sáng/tối). Đặt trong một
+  `ui/theme/DiaryColors.kt` (`data class` + `LocalDiaryColors`). Màn hình chỉ đọc token, KHÔNG viết mã màu.
+
+Ánh xạ sang `ColorScheme` của Material 3, để các component mặc định (nút, ô nhập, hộp thoại, date picker) tự đúng màu:
+
+| M3 | Token |
+|---|---|
+| `primary` / `onPrimary` | `accent` / `onAccent` |
+| `primaryContainer` / `onPrimaryContainer` | `accentSoft` / `accentInk` |
+| `secondaryContainer` / `onSecondaryContainer` | `selected` / `text` (chỉ báo tab đang chọn, chip đang chọn) |
+| `tertiary` / `tertiaryContainer` / `onTertiaryContainer` | `gold` / `goldSoft` / `goldInk` |
+| `background`, `surface` | `bg` |
+| `surfaceContainerLowest` | `surface` (ô nhập, thẻ nổi) |
+| `surfaceContainerLow`, `surfaceContainer` | `side` (thanh điều hướng dưới, nền nhóm) |
+| `surfaceContainerHigh` | `surface` (hộp thoại) |
+| `surfaceContainerHighest` | `row` |
+| `onSurface`, `onBackground` | `text` |
+| `onSurfaceVariant` | `muted` |
+| `outline` | `muted` (viền ô nhập chưa chọn đủ tương phản 3:1) |
+| `outlineVariant` | `border` |
+| `error` / `onError` / `errorContainer` / `onErrorContainer` | `danger` / `onDanger` / `dangerSoft` / `danger` |
+| `scrim` | `scrim` |
+
+Mọi cặp chữ/nền chính phải đạt ≥ 4,5:1 (desktop đã có test). Android thêm test tương tự trên bảng token.
+
+## 3. Chữ
+
+Font **đóng gói trong app** (`res/font/`), dùng lại đúng file của desktop: cùng SHA-256 ở SPEC 9.3. Tên file đổi
+sang chữ thường vì `res/font` bắt buộc (`bevietnampro_regular.ttf`, `lora_semibold.ttf`, …). Giấy phép OFL đặt ở
+`res/raw/ofl_bevietnampro.txt`, `res/raw/ofl_lora.txt` (đọc từ "Giấy phép mã nguồn mở" ở màn Giới thiệu sau này).
+Test JVM kiểm SHA-256 như `BundledFontsTest` của desktop. Không tải font từ Internet (không dùng Downloadable Fonts).
+
+| Vai trò | M3 TypeScale | Font | Cỡ / dòng / đậm |
+|---|---|---|---|
+| Tiêu đề lớn màn khoá, onboarding | `displaySmall` | Lora | 32 / 40, 600 |
+| Tiêu đề bài trong trình soạn thảo, xem bài | `headlineMedium` | Lora | 28 / 36, 600 (desktop 36: thu cho màn 400 dp) |
+| Tiêu đề top app bar | `titleLarge` | Be Vietnam Pro | 20 / 28, 600 |
+| Tiêu đề thẻ bài | `titleMedium` | Be Vietnam Pro | 16 / 24, 600 |
+| Nội dung bài (soạn và xem) | `bodyLarge` (kiểu riêng `diaryBody`) | Lora | 18 / 30 (≈1.65), 400 |
+| Chữ giao diện | `bodyLarge` / `bodyMedium` | Be Vietnam Pro | 16 / 24, 14 / 20, 400 |
+| Nút, nhãn | `labelLarge` | Be Vietnam Pro | 14 / 20, 500 |
+| Nhãn nhóm viết hoa ("THÁNG 12, 2026") | `labelMedium` | Be Vietnam Pro | 12 / 16, 600, giãn 0.08em |
+| Số ngày trên thẻ | kiểu riêng `dayNumber` | Lora | 26 / 28, 600 |
+| Chữ phụ (thứ, số từ, "từ laptop") | `labelSmall` / `bodySmall` | Be Vietnam Pro | 12 / 16 |
+
+Mọi cỡ chữ tính bằng sp (theo cỡ chữ hệ thống, tới 200%). Không đặt chiều cao cố định cho phần tử chứa chữ.
+
+## 4. Hình khối, icon, bố cục chung
+
+- **Bo góc:** nút, ô nhập 12 dp; thẻ 16 dp; hộp thoại 28 dp (M3); chip, tag dạng viên thuốc.
+- **Vùng bấm:** tối thiểu 48×48 dp cho mọi thứ bấm được (`minimumInteractiveComponentSize`), kể cả chấm màu tag, pha
+  trăng, sao.
+- **Khoảng cách:** bước 4 dp. Lề màn hình 16 dp (dọc ≈ 400 dp), 24 dp khi rộng ≥ 600 dp.
+- **Icon:** vẽ tay thành `ImageVector` trong `ui/theme/DiaryIcons.kt`, nét 1.8 dp kiểu outline, 24 dp. Không thêm thư
+  viện icon (material-icons-extended là thư viện ngoài SPEC 2.2). Danh sách cần có: menu/nhật ký, lịch, tìm, thống kê,
+  cài đặt, thêm, quay lại, sửa, xoá, thêm nữa (⋮), sao (rỗng/đặc), mắt (hiện/ẩn), hoàn tác, làm lại, đậm, nghiêng,
+  tiêu đề, danh sách, checklist, trích dẫn, đường kẻ, ảnh, tag, khiên, vân tay, khoá, lịch nhỏ, 5 pha trăng (dùng
+  đúng path của desktop-ui §5). **Không dùng emoji, không dùng ký tự Unicode làm icon.**
+- **Mô tả cho TalkBack:** mọi nút chỉ có icon có `contentDescription` từ resource. Pha trăng: "Rất tệ", "Không vui",
+  "Bình thường", "Vui", "Rất vui", kèm trạng thái chọn (`selected`).
+- **Khung màn hình:** mọi màn (trừ khoá và onboarding) dùng `Scaffold` + `TopAppBar` M3. Có mũi tên back (mô tả
+  "Quay lại"), tiêu đề `titleLarge`, hành động bên phải bằng icon. Từ hành động thứ 3 trở đi vào menu ⋮: hàng nút không
+  bao giờ tràn ra ngoài màn ở cỡ chữ 200% (khảo sát #1, #2).
+- **Edge-to-edge (SPEC 1.5):** `Scaffold` nhận insets; nội dung cuộn có `contentPadding` gồm thanh điều hướng và đệm
+  dưới cho FAB (khảo sát #8). Màn có nút ở chân (onboarding, khôi phục) đặt nút trong thanh đáy cố định, có
+  `navigationBarsPadding()` và `imePadding()`, nội dung ở trên cuộn (khảo sát #18).
+- **Cảnh báo:** khung bo 12 dp, nền `dangerSoft`, chữ `danger`, icon khiên. Lưu ý thường: nền `noteBg`, chữ `noteInk`.
+- **Hoàn tác:** thao tác xoá vào thùng rác hiện snackbar "Đã chuyển vào thùng rác · Hoàn tác" (khảo sát #19).
+  Hộp thoại không hoàn tác được (xoá vĩnh viễn, xoá tag) dùng nút `danger` như desktop-ui §7.
+- **Trạng thái rỗng:** icon 48 dp `muted` + một câu + (nếu có) một nút. Ví dụ dòng thời gian: "Chưa có bài nào. Viết
+  dòng đầu tiên?" + nút "Viết bài".
+- **Ngày:** luôn định dạng theo ngôn ngữ đang dùng, không bao giờ in ISO. Dài: "Chủ Nhật, 14 tháng 12, 2026" / "Sunday,
+  December 14, 2026"; trên thẻ: số ngày + thứ viết tắt ("14" + "CN" / "Sun"); nhóm tháng: "THÁNG 12, 2026" /
+  "DECEMBER 2026". Mẫu ngày nằm trong resource (như `DATE_LONG` của desktop), định dạng bằng `DateTimeFormatter` với
+  locale của app.
+
+## 5. Bố cục từng màn hình (dọc, ~400 dp)
+
+### 5.1 Khoá
+
+Không có top app bar. Cột giữa rộng tối đa 380 dp, căn giữa theo chiều dọc khi đủ chỗ, cuộn khi không đủ (cỡ chữ lớn):
+1. Icon app 72 dp (bo 20 dp).
+2. "Nhật Ký" (`displaySmall`, Lora).
+3. Dòng phụ "Nhập mật khẩu để mở nhật ký" (`muted`).
+4. Ô mật khẩu 56 dp, có nút mắt hiện/ẩn (mô tả "Hiện mật khẩu"/"Ẩn mật khẩu"). Lỗi và đếm ngược ngay dưới, màu
+   `danger`.
+5. Nút chính "Mở khoá" toàn chiều ngang, cao 48 dp.
+6. Nút viền có icon vân tay "Mở bằng vân tay" (chỉ khi có mục `bio`; không tự bật lời nhắc).
+7. Nút chữ "Dùng khoá khôi phục", nút chữ "Tắt mở khoá bằng vân tay" (khi có `bio`, SPEC 4.2).
+8. Chân: "Mọi bài viết được mã hoá trên máy này" (`muted` 12).
+
+Mở bằng khoá khôi phục: top app bar "Mở bằng khoá khôi phục" + back; ô nhập nhiều dòng chữ đơn cách (monospace) cho 14
+nhóm; nhóm "Đặt mật khẩu mới" như 5.2.
+
+### 5.2 Onboarding (5 bước) và màn khởi động
+
+Không có top app bar; trên cùng có chỉ báo bước "Bước 2/5" (`labelMedium`) và back (trừ bước 1). Nội dung cuộn; nút
+chính và nút phụ ở thanh đáy cố định (§4).
+1. **Giới thiệu:** icon app, "Chào mừng đến Nhật Ký" (Lora), 3 dòng có icon (chỉ trên máy này · luôn mã hoá · không tài
+   khoản), khung cảnh báo `dangerSoft` "Quên mật khẩu và mất khoá khôi phục là mất dữ liệu vĩnh viễn". Thanh đáy: "Bắt
+   đầu" (chính), "Khôi phục từ bản sao lưu" (viền).
+2. **Tạo mật khẩu:** 2 ô có nút mắt; thanh độ mạnh 4 vạch + chữ "Yếu/Trung bình/Mạnh/Rất mạnh"; gợi ý cụm 4–6 từ
+   trong khung `noteBg`.
+3. **Khoá khôi phục:** khung `surface` viền `border`, lưới 2 cột × 7 hàng chiếm đủ chiều ngang, chữ đơn cách 20 sp, số
+   thứ tự `muted` căn phải trong cột cố định (không lệch ở số 10–14). Dưới lưới: khung cảnh báo "Chép tay ra giấy…".
+   Thanh đáy: "Tôi đã chép xong". Trạng thái đã ẩn: icon khoá + chữ giải thích + ô mật khẩu + "Hiện lại".
+4. **Xác nhận:** "Nhập nhóm số 9" và "Nhập nhóm số 13", ô chữ đơn cách, viết hoa tự động.
+5. **Vân tay:** icon vân tay lớn, mô tả, "Bật vân tay" (chính), "Để sau" (chữ).
+
+**Mất khoá, Mất CSDL:** cùng khung. Cảnh báo trong khung `dangerSoft`; ô "Gõ XOÁ để xác nhận"; nút xoá nền `danger`.
+
+### 5.3 Dòng thời gian (tab "Nhật ký")
+
+- **Top app bar:** lớn dần khi cuộn (`LargeTopAppBar` thu thành `TopAppBar`). Tiêu đề "Nhật ký"; phải: icon tìm (mở tab
+  Tìm kiếm), menu ⋮ (Thẻ, Thùng rác).
+- **Hàng bộ lọc** cuộn ngang, ngay dưới app bar: `FilterChip` "Yêu thích", "Có ảnh", rồi các tag.
+- **Danh sách:** nhãn nhóm tháng (`labelMedium` viết hoa, `muted`, dính đầu khi cuộn). Mỗi thẻ (nền `surface`, viền
+  `border`, bo 16, đệm 16/14, cách nhau 8):
+  - Cột trái rộng 44 dp: số ngày (Lora 26) + thứ viết tắt (`labelSmall`, `muted`).
+  - Cột phải:
+    - Hàng 1: tiêu đề (`titleMedium`, 1 dòng, "…"; không có tiêu đề thì dòng đầu của nội dung). Bên phải hàng 1: pha
+      trăng 18 dp màu `gold`, rồi sao `gold` nếu yêu thích.
+    - Hàng 2: trích đoạn đã bỏ Markdown (`bodyMedium`, `muted`, tối đa 2 dòng).
+    - Hàng 3: tag dạng viên nhỏ (`accentSoft`/`accentInk`, tối đa 2, rồi "+N"), "từ laptop" (icon laptop + chữ
+      `labelSmall`).
+    - Ảnh thu nhỏ đầu tiên (56 dp, bo 12) ở góc phải khi có (Giai đoạn 3).
+- **Thẻ "Ngày này năm xưa"** (Giai đoạn 3) ở đầu danh sách, nền `goldSoft`.
+- **FAB mở rộng** "Viết bài" có icon bút, góc phải dưới; thu thành FAB tròn khi cuộn xuống. Danh sách có đệm dưới 88 dp.
+- **Rỗng:** §4.
+- **Thanh điều hướng dưới** (`NavigationBar`, nền `side`): 5 mục icon + nhãn 1 dòng, ngắn: "Nhật ký · Lịch · Tìm ·
+  Thống kê · Cài đặt" / "Diary · Calendar · Search · Stats · Settings". Ở cỡ chữ lớn, nhãn không xuống dòng (cắt "…",
+  nhãn đầy đủ trong mô tả TalkBack). Rộng ≥ 600 dp: `NavigationRail` bên trái.
+
+### 5.4 Xem bài
+
+- **Top app bar:** back; phải: sao (bật/tắt, `gold`), sửa (bút), ⋮ (Xoá, Xuất bài này — Giai đoạn 3).
+- **Nội dung** (rộng tối đa 640 dp, lề 20):
+  1. Ngày dài "Chủ Nhật, 14 tháng 12, 2026" (`labelLarge`, `muted`) + pha trăng có chữ ("Vui").
+  2. Tiêu đề (Lora `headlineMedium`).
+  3. Tag (viên).
+  4. Nội dung Markdown Lora 18/30. Checklist hiển thị bằng ô tick (chỉ xem); trích dẫn có vạch trái `accent`; tiêu đề
+     `##` bằng Lora 600.
+  5. Lưới ảnh (Giai đoạn 3).
+  6. Chân: "248 từ · Viết từ laptop" (`muted`).
+- Xoá → về dòng thời gian + snackbar Hoàn tác.
+
+### 5.5 Viết bài
+
+- **Top app bar:** back (lưu rồi thoát; mô tả "Xong"); tiêu đề nhỏ là ngày ngắn "CN, 14/12" bấm được để mở hộp chọn
+  ngày; phải: hoàn tác, làm lại, xem trước (mắt), ⋮ (Chế độ tập trung, Yêu thích, Xoá). Dòng "Đã lưu · 248 từ" nằm dưới
+  app bar (`labelSmall`, `muted`), không chiếm hàng nút.
+- **Vùng viết** (cuộn):
+  1. Hàng tâm trạng: 5 pha trăng, nút tròn 40 dp (vùng bấm 48), chọn = viền và màu `gold` + nền `goldSoft`; bấm lại
+     để bỏ.
+  2. Tiêu đề: ô **không viền**, Lora 28, gợi ý "Tiêu đề".
+  3. Tag: viên `accentSoft` có nút × (mô tả "Bỏ tag …"); viên viền đứt "+ Thẻ" mở ô nhập nhỏ kèm gợi ý tag có sẵn.
+  4. Nội dung: ô **không viền**, Lora 18/30, gợi ý "Hôm nay thế nào?", chiếm phần còn lại.
+- **Thanh định dạng:** dính đáy, ngay trên bàn phím (`imePadding`); nền `surface`, viền trên `border`; cuộn ngang khi
+  không đủ chỗ (không bao giờ bị cắt). Nút icon 48 dp: Đậm · Nghiêng · Tiêu đề | Danh sách · Checklist · Trích dẫn ·
+  Đường kẻ | Ảnh (Giai đoạn 3). Mỗi nút có mô tả.
+- **Chế độ tập trung:** ẩn app bar, tâm trạng, tag, thanh định dạng; chỉ còn tiêu đề và nội dung; nút nổi nhỏ "Thoát
+  tập trung".
+- **Hộp chọn ngày:** `SecureDatePickerDialog`, màu theo token.
+
+### 5.6 Tìm kiếm (Giai đoạn 3, chỉ mô tả)
+
+App bar là ô tìm (`SearchBar` M3, không lưu lịch sử, SPEC 4.7). Dưới: hàng bộ lọc (khoảng ngày, tag, tâm trạng, có ảnh,
+yêu thích). Kết quả dùng thẻ của 5.3, trích đoạn tô đậm từ khớp (nền `goldSoft`). Rỗng: "Không tìm thấy bài nào".
+
+### 5.7 Lịch (Giai đoạn 3, chỉ mô tả)
+
+App bar "Lịch" + tháng/năm, hai nút ‹ ›. Lưới 7 cột, tuần bắt đầu theo cài đặt (mặc định Thứ Hai), ô vuông ≥ 48 dp. Ngày
+có bài: chấm dưới số, màu theo tâm trạng (`gold` đậm/nhạt theo mức). Bấm ngày: tấm dưới (bottom sheet bọc an toàn) liệt
+kê bài của ngày + nút "Viết cho ngày này".
+
+### 5.8 Thống kê (Giai đoạn 3, chỉ mô tả)
+
+Lưới thẻ 2 cột: tổng bài, tổng từ, chuỗi hiện tại, chuỗi dài nhất (số Lora 28). Dưới: biểu đồ tâm trạng theo tuần/tháng
+(cột, màu `gold`, có chế độ chuyển tuần/tháng), danh sách tag dùng nhiều nhất (thanh ngang `accentSoft`).
+
+### 5.9 Cài đặt
+
+Top app bar lớn "Cài đặt". Danh sách nhóm theo SPEC 4.15, mỗi nhóm có nhãn viết hoa (`labelMedium`, `muted`) và mục
+`ListItem` (icon trái, tiêu đề, dòng phụ `muted`, mũi tên hoặc công tắc phải):
+- **BẢO MẬT:** Khoá ngay · Thời gian tự khoá (dòng phụ "30 giây") · Mở khoá bằng vân tay (công tắc) · Đổi mật khẩu ·
+  Tạo khoá khôi phục mới.
+- **HIỂN THỊ:** Giao diện (Theo hệ thống) · Ngôn ngữ (mở trang "Ngôn ngữ của ứng dụng" của Android, API 33+; API 29–32:
+  hộp chọn trong app).
+- **DỮ LIỆU:** Sao lưu và khôi phục (dòng phụ "Lần gần nhất: 14/12, 21:30" hoặc khung nhắc `goldSoft` khi quá 14 ngày /
+  chưa có) · Thẻ · Thùng rác.
+- **GIỚI THIỆU:** Phiên bản · Giấy phép mã nguồn mở.
+
+Không còn nút "Khoá ngay" tô nền nổi bật (khảo sát #15). Mục Giai đoạn 3 chưa có thì chưa hiện.
+
+### 5.10 Quản lý thẻ (tag)
+
+Top app bar "Thẻ". Mỗi tag là `ListItem`: chấm màu 24 dp bên trái, tên, ⋮ (Đổi tên, Đổi màu, Gộp vào…, Xoá). Đổi màu
+mở hộp thoại lưới 4×2 ô màu 48 dp, ô đang chọn có dấu tick (mô tả "Màu xanh, đang chọn"). Rỗng: "Chưa có thẻ nào. Thêm
+thẻ khi viết bài."
+
+### 5.11 Thùng rác
+
+Top app bar "Thùng rác"; ⋮: "Dọn sạch thùng rác". Mỗi bài: thẻ như 5.3 (không bấm mở) + "Còn 5 ngày" (`labelSmall`,
+`danger` khi ≤ 3 ngày) + hai nút chữ "Khôi phục", "Xoá vĩnh viễn" (`danger`, có hỏi lại). Rỗng: "Thùng rác trống. Bài
+đã xoá ở đây 30 ngày."
+
+### 5.12 Sao lưu và khôi phục
+
+Top app bar "Sao lưu và khôi phục". Thẻ, mỗi thẻ một việc:
+1. **Trạng thái:** "Lần sao lưu gần nhất: …" hoặc khung nhắc.
+2. **Sao lưu ngay:** 2 công tắc ("Mật khẩu sao lưu riêng", "Tên file ngẫu nhiên"), nút chính.
+3. **Sao lưu tự động:** công tắc bật/tắt; khi bật: thư mục, tần suất (nút chia đoạn Hằng ngày/Hằng tuần), số bản giữ lại
+   (nút chia đoạn 3/7/14/30, mỗi đoạn ≥ 48 dp).
+4. **Kiểm tra file sao lưu**, **Khôi phục từ bản sao lưu**: hai `ListItem` mở luồng riêng.
+- Khung lưu ý quy tắc 3–2–1 (`noteBg`) ở cuối.
+
+Luồng khôi phục: các bước (chọn file → nhập mật khẩu → tóm tắt → Gộp/Thay thế → kết quả) dùng chung khung onboarding
+(nút ở thanh đáy). Tóm tắt dạng bảng nhỏ: số bài, số ảnh, "từ 14/12/2025 đến 14/12/2026".
+
+### 5.13 Hộp thoại
+
+`SecureAlertDialog` theo M3: bo 28, nền `surface`, icon trong ô 40 dp nền `accentSoft` (hoặc `dangerSoft` cho hành động
+không hoàn tác được), tiêu đề `titleLarge`, nút phải. Hành động không hoàn tác được: nút xác nhận nền `danger`, tiêu điểm
+mặc định ở "Huỷ".
+
+## 6. Ngôn ngữ (bước 2)
+
+- `values/strings.xml` tiếng Việt, `values-en/strings.xml` tiếng Anh đầy đủ. `res/xml/locales_config.xml` (vi, en) và
+  `android:localeConfig` trong manifest. Đổi ngôn ngữ trong app bằng `AppCompatDelegate.setApplicationLocales` cần
+  `appcompat` (ngoài SPEC 2.2): **không thêm**. Dùng `LocaleManager` (API 33+, có sẵn trong framework); API 29–32 chỉ
+  theo ngôn ngữ hệ thống. Cần chủ dự án xác nhận.
+- Thuật ngữ theo `glossary.md`.
+- Số nhiều bằng `<plurals>`; ngày bằng mẫu trong resource + locale (§4).
+- Lint: `HardcodedText` và `MissingTranslation` là `error` trong `lint.xml`. `HardcodedText` chỉ kiểm XML, nên thêm test
+  JVM `NoHardcodedUiTextTest` quét `androidApp/src/main/kotlin`: chặn chuỗi chữ viết thẳng trong `Text(`,
+  `contentDescription =`, `label =`, `placeholder =`, `title =` (danh sách ngoại lệ có lý do: magic string, khoá JSON,
+  tên file nội bộ).
+- Test Compose: đặt locale `en` rồi `vi`, mở các màn chính (khoá, dòng thời gian, xem bài, viết bài, cài đặt), khẳng
+  định không còn nút nào mang chữ của ngôn ngữ kia: so với danh sách chuỗi của `values/` khác với `values-en/`.
+- Desktop: lựa chọn ngôn ngữ trong Cài đặt (`ui_settings.json`: thêm `language`, mặc định `vi`); khoá số nhiều; test
+  khẳng định `strings_vi` và `strings_en` có cùng bộ khoá; mẫu ghép chuỗi (`#%s`, `%1$s (%2$s)`) vào resource.
+
+## 7. Compose UI test sẽ thêm (bước 2)
+
+- Ở cỡ chữ 200% (`fontScale = 2f`), trên màn 400 dp:
+  - Mọi hành động của app bar Xem bài và Viết bài đều hiện trên màn hoặc trong menu ⋮.
+  - Thanh định dạng cuộn được tới nút cuối.
+- Mọi nút chỉ có icon có `contentDescription` (duyệt cây semantics của các màn chính).
+- Pha trăng: mô tả đúng, bấm lại bỏ chọn.
+- Dòng thời gian: ngày hiển thị theo locale, trích đoạn không còn `**`/`##`, trạng thái rỗng có nút "Viết bài".
+- Vùng bấm ≥ 48 dp cho chấm màu tag, pha trăng, sao.
+- Token: tương phản ≥ 4,5:1 cho các cặp chính (unit test).
+- Đổi ngôn ngữ (§6).
+
+## 8. Chụp lại
+
+Sau bước 2, chụp lại đúng bộ ảnh của `android-ui-audit.md` (cùng tên file, thêm hậu tố `-sau`). Có thêm ảnh xoay ngang
+(xoay bằng tay) để so trước/sau trong PR.
