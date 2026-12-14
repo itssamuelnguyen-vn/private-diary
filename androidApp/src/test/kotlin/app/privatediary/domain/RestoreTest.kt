@@ -59,8 +59,10 @@ class RestoreTest {
 
     private fun gate() = PasswordGate(FailedAttempts(attempts, FakeClock()), dispatcher)
 
+    // TEST FIXTURE ONLY — not a real secret
     private fun unlock() = check(session.open(ByteArray(32) { 9 }, session.lockGeneration()))
 
+    // TEST FIXTURE ONLY — not a real secret
     private fun password() = BackupSecret.WithPassword(Password.fromChars("x".repeat(12)))
 
     /** The diary before the restore: one entry with an image file. */

@@ -153,6 +153,7 @@ internal class FakeAttachmentStore : AttachmentStore {
         givenPlaintexts += plaintext
         val name = "f" + next++
         files[name] = plaintext.toList()
+        // TEST FIXTURE ONLY — not a real secret
         return StoredAttachment(name, ByteArray(32) { 7 }.also { givenKeys += it })
     }
 
@@ -213,6 +214,7 @@ internal class FakeBackup(
 /** Plays [backup]; [failAt] throws at that step of the second pass, [duringRead] runs at each step. */
 internal class FakeRestoreReader(var backup: FakeBackup) : RestoreReader {
     var openError: Exception? = null
+    // TEST FIXTURE ONLY — not a real secret
     var salt = ByteArray(16) { 1 }
     var duringRead: (Int) -> Unit = {}
 

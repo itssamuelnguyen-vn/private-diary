@@ -40,6 +40,7 @@ class AutoBackupTest {
         ZoneOffset.UTC
     }
 
+    // TEST FIXTURE ONLY — not a real secret
     private fun dek() = ByteArray(32) { 9 }
 
     private fun enable(period: AutoBackupPeriod = AutoBackupPeriod.DAILY, keep: Int = 3) {

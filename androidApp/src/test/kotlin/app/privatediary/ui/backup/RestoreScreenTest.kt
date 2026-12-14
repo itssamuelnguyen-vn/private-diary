@@ -65,11 +65,13 @@ class RestoreScreenTest {
 
     /** Shows the screen with the file picked and checked. */
     private fun checked(): RestoreViewModel {
+        // TEST FIXTURE ONLY — not a real secret
         check(session.open(ByteArray(32) { 9 }, session.lockGeneration()))
         documents.create(uri, "b.pdbak")
         val vm = RestoreViewModel(restore)
         compose.setContent { RestoreScreen(vm, afterSetup = false, onDone = {}) }
         vm.picked(uri)
+        // TEST FIXTURE ONLY — not a real secret
         vm.withPassword(Password.fromChars("x".repeat(12)))
         compose.waitForIdle()
         return vm
