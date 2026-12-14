@@ -82,6 +82,17 @@ enum class AutoBackupError {
 
     /** The run was cut short (deadline, app killed); its unfinished file is deleted. */
     INTERRUPTED,
+    ;
+
+    companion object {
+        /** The time and reason stored in [BackupKeys.AUTO_ERROR] (`<millis>|<name>`), or null if unreadable. */
+        fun parse(value: String?): Pair<Long, AutoBackupError>? {
+            val parts = value?.split("|", limit = 2)?.takeIf { it.size == 2 }
+            val error = parts?.let { p -> entries.firstOrNull { it.name == p[1] } }
+            val time = parts?.get(0)?.toLongOrNull()
+            return if (error != null && time != null) time to error else null
+        }
+    }
 }
 
 /** The temporary DEK handed to the automatic backup and the elapsed-realtime deadline after which it is useless. */
@@ -228,14 +239,26 @@ class AutoBackupTrigger(
     }
 
     companion object {
+        /** How long a run that needs the user (stale keys, a lost folder) waits before the DEK is handed off again. */
+        const val RETRY_MS = DAY_MS
+
         /**
          * On, and the last automatic backup is at least one period old, or there was none, or the clock went back
-         * before it (a wrong clock must not stop the backups for good).
+         * before it (a wrong clock must not stop the backups for good). Not after a failure only the user can fix
+         * (stale KEK copies, a folder that cannot be used) for [RETRY_MS] (review 4b-3/4b-4 #4): such a run would
+         * take the DEK out of the session at every lock for nothing. Turning it on again clears the failure.
          */
         suspend fun isDue(settings: SecureSettingsStore, now: Long): Boolean {
             val config = AutoBackupConfig.decode(settings.get(BackupKeys.AUTO_CONFIG))
             val last = settings.get(BackupKeys.AUTO_LAST)?.toLongOrNull()
-            return config != null && (last == null || now - last >= config.period.ms || now < last)
+            val due = config != null && (last == null || now - last >= config.period.ms || now < last)
+            return due && !waitingForUser(AutoBackupError.parse(settings.get(BackupKeys.AUTO_ERROR)), now)
+        }
+
+        private fun waitingForUser(error: Pair<Long, AutoBackupError>?, now: Long): Boolean {
+            val (time, kind) = error ?: return false
+            val needsUser = kind == AutoBackupError.KEYS_NEEDED || kind == AutoBackupError.FOLDER
+            return needsUser && now >= time && now - time < RETRY_MS
         }
     }
 }

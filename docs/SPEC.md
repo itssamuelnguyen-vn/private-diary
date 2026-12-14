@@ -893,7 +893,10 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
     tạo vẫn ở đó). Cấu hình, danh sách tài liệu app đã tạo, dấu đang ghi, thời điểm và lỗi lần chạy gần nhất nằm trong
     `settings_secure` (quyết định K).
   - **Lúc khoá:** một bước save (CSDL còn mở) đọc xem đã đến hạn chưa: đang bật và lần backup tự động gần nhất cũ hơn
-    một chu kỳ (hoặc chưa có, hoặc đồng hồ đã lùi về trước nó). Chỉ khi đến hạn, bước giao DEK (`addHandOffStep` của
+    một chu kỳ (hoặc chưa có, hoặc đồng hồ đã lùi về trước nó). Sau một lần lỗi chỉ người dùng sửa được (bản sao khoá
+    cũ, thư mục không dùng được) thì không tính là đến hạn trong 24 giờ kể từ lỗi đó (review 4b-3/4b-4 #4), để DEK
+    không bị chép ra ngoài phiên ở mỗi lần khoá cho một lần chạy chắc chắn lỗi; bật lại backup tự động thì xoá lỗi và
+    thử ngay, còn sau khi nhập lại mật khẩu thì có thể chờ tới hết 24 giờ. Chỉ khi đến hạn, bước giao DEK (`addHandOffStep` của
     `SessionManager`, chạy sau save, trước khi đóng CSDL và xoá DEK) mới chép DEK vào bộ nhớ của tiến trình
     (`TempDekVault`) và xếp việc WorkManager (expedited từ Android 12; dưới đó là việc thường). Bản chép không bao giờ
     nằm trong dữ liệu của WorkManager hay trên đĩa.

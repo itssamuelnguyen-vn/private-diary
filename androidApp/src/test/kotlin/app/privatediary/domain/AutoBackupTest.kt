@@ -123,6 +123,26 @@ class AutoBackupTest {
     }
 
     @Test
+    fun `after stale keys or a lost folder the DEK is not handed off again for a day`() = runTest(dispatcher) {
+        val trigger = AutoBackupTrigger(settings, vault, {}, { wall })
+        enable()
+        for (error in listOf(AutoBackupError.KEYS_NEEDED, AutoBackupError.FOLDER)) {
+            settings.values[BackupKeys.AUTO_ERROR] = "${wall - 1_000}|${error.name}"
+            trigger.checkDue()
+            trigger.handOff(dek())
+            assertNull(vault.take(), "$error: a run that is sure to fail gets no DEK")
+            settings.values[BackupKeys.AUTO_ERROR] = "${wall - AutoBackupTrigger.RETRY_MS}|${error.name}"
+            trigger.checkDue()
+            trigger.handOff(dek())
+            assertTrue(vault.take() != null, "$error: tried again a day later")
+        }
+        settings.values[BackupKeys.AUTO_ERROR] = "${wall - 1_000}|${AutoBackupError.FAILED.name}"
+        trigger.checkDue()
+        trigger.handOff(dek())
+        assertTrue(vault.take() != null, "other errors may pass at the next lock")
+    }
+
+    @Test
     fun `a due backup is written as tmp, checked, renamed, recorded, and the DEK wiped`() = runTest(dispatcher) {
         enable()
         val given = handOff()

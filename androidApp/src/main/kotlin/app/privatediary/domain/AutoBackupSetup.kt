@@ -27,7 +27,7 @@ class AutoBackupSetup(
             config = config,
             folderName = config?.let { runCatchingName(it.treeUri) },
             lastAuto = settings.get(BackupKeys.AUTO_LAST)?.toLongOrNull(),
-            error = errorOf(settings.get(BackupKeys.AUTO_ERROR)),
+            error = AutoBackupError.parse(settings.get(BackupKeys.AUTO_ERROR)),
         )
     }
 
@@ -82,12 +82,5 @@ class AutoBackupSetup(
 
     companion object {
         const val REMINDER_MS = 14L * 24 * 60 * 60 * 1000
-
-        private fun errorOf(value: String?): Pair<Long, AutoBackupError>? {
-            val parts = value?.split("|", limit = 2)?.takeIf { it.size == 2 }
-            val error = parts?.let { p -> AutoBackupError.entries.firstOrNull { it.name == p[1] } }
-            val time = parts?.get(0)?.toLongOrNull()
-            return if (error != null && time != null) time to error else null
-        }
     }
 }
