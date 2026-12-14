@@ -897,10 +897,14 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
     `SessionManager`, chạy sau save, trước khi đóng CSDL và xoá DEK) mới chép DEK vào bộ nhớ của tiến trình
     (`TempDekVault`) và xếp việc WorkManager (expedited từ Android 12; dưới đó là việc thường). Bản chép không bao giờ
     nằm trong dữ liệu của WorkManager hay trên đĩa.
-  - **Hạn chót cứng 60 giây (bổ sung an toàn 1):** bản chép bị xoá khi bị thay, khi lấy ra mà đã quá hạn, và bởi một
-    bộ hẹn giờ đúng lúc hết hạn nếu chưa ai lấy. Lần chạy mở CSDL bằng phiên riêng của nó; mỗi lần đọc/ghi tài liệu đều
-    kiểm hạn chót, và một bộ hẹn giờ khoá phiên đó đúng lúc hết hạn (đóng CSDL, xoá DEK) kể cả khi một lời gọi bị treo.
-    Hết giờ thì backup dừng, tài liệu dở bị xoá. Xong việc hay lỗi, DEK luôn bị xoá trong `finally`.
+  - **Hạn chót cứng 60 giây (bổ sung an toàn 1):** hạn chót đo bằng `SystemClock.elapsedRealtime()`, đồng hồ vẫn chạy
+    khi máy ngủ sâu (review 4b-3/4b-4 #2). Bản chép bị xoá khi bị thay, khi lấy ra mà đã quá hạn, và bởi bộ canh hạn
+    chót nếu chưa ai lấy. Bộ canh không dùng một bộ hẹn giờ một lần (bộ hẹn giờ của Java chỉ đếm lúc CPU thức, nên máy
+    ngủ hàng giờ thì DEK nằm trong RAM hàng giờ): nó so `elapsedRealtime` với hạn chót mỗi 1 giây thời gian thức, và
+    một lần ngay khi đặt. Lần chạy mở CSDL bằng phiên riêng của nó; mỗi bước và mỗi lần đọc/ghi tài liệu đều kiểm hạn
+    chót, và bộ canh khoá phiên đó khi hết hạn (đóng CSDL, xoá DEK) và xoá luôn `KEK_pass`, `KEK_rec` đang dùng (review
+    #5), kể cả khi một lời gọi bị treo. Hết giờ thì backup dừng, tài liệu dở bị xoá. Xong việc hay lỗi, DEK luôn bị xoá
+    trong `finally`.
   - **Ghi:** tạo `<tên>.pdbak.tmp`, ghi, giải mã lại toàn bộ từ chính tài liệu, rồi đổi tên thành
     `PrivateDiary-YYYYMMDD-HHmm.pdbak` (quyết định H). Provider không hỗ trợ đổi tên thì ghi thẳng tên chính, vẫn kiểm
     trước khi tính là xong. Chỉ sau đó mới xoay vòng: xoá các bản cũ nhất **trong danh sách tài liệu do backup tự động
@@ -912,7 +916,10 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
   - Mọi backup (thủ công hay tự động) ghi "lần backup gần nhất"; trang Cài đặt hiện nó, và nhắc khi chưa có backup nào
     hoặc đã hơn 14 ngày.
   - **Giới hạn đã biết:** DEK nằm ngoài phiên đã khoá tối đa 60 giây sau mỗi lần khoá đến hạn backup (chỉ trong RAM
-    của tiến trình); chỉ T8 đọc được. Android dưới 12 không có việc expedited: việc có thể bắt đầu sau hạn chót và khi đó
+    của tiến trình); chỉ T8 đọc được. **Trong lúc máy ngủ sâu không có mã nào chạy**, kể cả bộ canh: nếu máy ngủ trước
+    hạn chót (việc chưa chạy, app không giữ `WAKE_LOCK`), DEK (và KEK nếu lần chạy đang dở) vẫn nằm trong RAM cho tới
+    lần kiểm kế tiếp sau khi máy thức, tối đa 1 giây thời gian thức sau khi thức dậy, rồi bị xoá; việc backup khi đó
+    thấy đã quá hạn và không làm gì. Android dưới 12 không có việc expedited: việc có thể bắt đầu sau hạn chót và khi đó
     không làm gì (lần khoá sau thử lại). Nhật ký lớn không kịp backup trong 60 giây thì backup tự động luôn bị dừng; khi
     đó dùng backup thủ công. Hai kết nối CSDL (phiên của app và của backup) có thể mở cùng lúc nếu người dùng mở khoá
     ngay; SQLite xử lý việc khoá, backup chỉ đọc nhật ký.

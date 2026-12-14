@@ -28,7 +28,8 @@ class AutoBackupTest {
     private val dispatcher = StandardTestDispatcher()
     private var elapsed = 1_000L
     private var wall = 1_800_000_000_000L
-    private val watchdog = FakeWatchdog()
+    private val ticker = FakeTicker()
+    private val watchdog = Watchdog({ elapsed }, ticker)
     private val vault = TempDekVault({ elapsed }, watchdog)
     private val folder = FakeFolder()
     private val engine = FakeBackupEngine()
@@ -64,8 +65,36 @@ class AutoBackupTest {
         assertTrue(late.all { it == 0.toByte() }, "past the deadline: wiped, not handed over")
         val forgotten = dek()
         vault.put(forgotten)
-        watchdog.fireAll()
+        elapsed += TempDekVault.LIFETIME_MS
+        ticker.tick()
         assertTrue(forgotten.all { it == 0.toByte() }, "nobody took it: the watchdog wipes it at the deadline")
+    }
+
+    @Test
+    fun `a DEK nobody took is wiped at the first tick after the phone wakes from deep sleep`() {
+        val copy = dek()
+        vault.put(copy)
+        ticker.tick()
+        assertFalse(copy.all { it == 0.toByte() }, "within its deadline")
+        elapsed += DEEP_SLEEP_MS // the elapsed-realtime clock runs on; the timer thread does not tick while asleep
+        assertFalse(copy.all { it == 0.toByte() }, "the known limit: nothing runs while the CPU sleeps")
+        ticker.tick() // the first tick after waking
+        assertTrue(copy.all { it == 0.toByte() }, "wiped as soon as the phone is awake, not 60 s of awake time later")
+        assertNull(vault.take())
+    }
+
+    @Test
+    fun `a deadline already past fires at once, and a closed one never fires`() {
+        var fired = 0
+        watchdog.schedule(elapsed - 1) { fired++ }
+        assertEquals(1, fired, "past: at once")
+        ticker.tick()
+        assertEquals(1, fired, "once only")
+        val closed = watchdog.schedule(elapsed + 1) { fired++ }
+        closed.close()
+        elapsed += DEEP_SLEEP_MS
+        ticker.tick()
+        assertEquals(1, fired)
     }
 
     @Test
@@ -161,7 +190,10 @@ class AutoBackupTest {
     fun `the watchdog expires a run that hangs, and the next run cleans up and reports it`() = runTest(dispatcher) {
         enable()
         val given = handOff()
-        engine.duringWrite = { watchdog.fireAll() } // the deadline fires while a call hangs
+        engine.duringWrite = { // the deadline fires while a call hangs
+            elapsed += TempDekVault.LIFETIME_MS
+            ticker.tick()
+        }
         assertEquals(AutoBackupRunner.Outcome.FAILED, runner.runOnce())
         assertTrue(given.all { it == 0.toByte() }, "expired: the DEK is wiped")
         assertTrue(folder.names().isEmpty(), "its document is deleted at once")
@@ -219,6 +251,23 @@ class AutoBackupTest {
         assertFalse(folder.exists(mine[0]))
         assertTrue(folder.exists(mine[1]) && folder.exists(mine[2]) && folder.exists(mine[3]))
     }
+
+    @Test
+    fun `a run that hangs through deep sleep is expired at the first tick after waking, KEKs included`() =
+        runTest(dispatcher) {
+            enable()
+            val given = handOff()
+            var keksWipedAtDeadline = false
+            engine.duringWrite = {
+                elapsed += DEEP_SLEEP_MS
+                ticker.tick() // the phone wakes while the provider call still hangs
+                keksWipedAtDeadline = engine.keysWereWipedAfterUse()
+            }
+            assertEquals(AutoBackupRunner.Outcome.FAILED, runner.runOnce())
+            assertTrue(given.all { it == 0.toByte() })
+            assertTrue(keksWipedAtDeadline, "the KEKs are wiped at the deadline, not when the hanging call returns")
+            assertTrue(folder.names().isEmpty())
+        }
 
     @Test
     fun `a document left by a killed run is deleted and reported by the next one`() = runTest(dispatcher) {
@@ -309,17 +358,20 @@ class AutoBackupTest {
     }
 }
 
-/** Scheduled actions run only when the test fires them. */
-internal class FakeWatchdog : Watchdog {
-    private val actions = mutableListOf<() -> Unit>()
+/** A timer that ticks only when the test says one period of awake time passed (it never ticks in deep sleep). */
+internal class FakeTicker : Ticker {
+    private val ticks = mutableListOf<() -> Unit>()
 
-    override fun schedule(delayMs: Long, action: () -> Unit): AutoCloseable {
-        actions += action
-        return AutoCloseable { actions -= action }
+    override fun every(periodMs: Long, tick: () -> Unit): AutoCloseable {
+        ticks += tick
+        return AutoCloseable { ticks -= tick }
     }
 
-    fun fireAll() = actions.toList().forEach { it() }
+    fun tick() = ticks.toList().forEach { it() }
 }
+
+/** Three hours: a phone asleep in a pocket, screen off, no job started. */
+private const val DEEP_SLEEP_MS = 3L * 60 * 60 * 1000
 
 /** settings_secure that refuses reads and writes once [locked] (the environment expired or closed). */
 internal class LockableSettings : SecureSettingsStore {

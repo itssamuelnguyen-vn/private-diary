@@ -62,8 +62,10 @@ class BackupDeadlineException : IOException("The automatic backup ran out of tim
  * One automatic backup (SPEC 7.3, phase 4b-4), run by the background work right after a lock:
  *
  * - Takes the temporary DEK from [vault] (none, or past its deadline: nothing to do) and opens the diary with it.
- *   The hard deadline (60 s after the lock) is enforced twice: every read and write of the document checks it, and a
- *   [watchdog] expires the environment (database closed, DEK wiped) at the deadline even if a call hangs.
+ *   The hard deadline (60 s after the lock, on the elapsed-realtime clock, deep sleep included) is enforced twice:
+ *   every step and every read and write of the document checks it, and a [watchdog] expires the environment
+ *   (database closed, DEK wiped) and wipes the KEKs in use at the deadline even if a call hangs, at the latest one
+ *   tick after the phone wakes (review 4b-3/4b-4 #2, #5).
  * - A document left by a run that was cut short is deleted first ([BackupKeys.AUTO_PENDING]).
  * - Writes `<name>.tmp` in the folder, checks it IN FULL from the document, then renames it (decision H of the 4b
  *   plan); a provider that cannot rename gets the final name directly, and the check still comes before it counts.
@@ -93,23 +95,47 @@ class AutoBackupRunner(
         } finally {
             if (!opened) temp.dek.wipe() // the environment owns the DEK only once it is open
         }
-        val timer = watchdog.schedule((temp.deadlineElapsedMs - elapsedMs()).coerceAtLeast(0)) { env.expire() }
+        val held = HeldKeks()
+        // At the deadline: the session is locked (database closed, DEK wiped) and the KEKs in use are wiped too, even
+        // while a provider call hangs (review 4b-3/4b-4 #5): KEK_pass with keyfile.json opens the DEK.
+        val timer = watchdog.schedule(temp.deadlineElapsedMs) {
+            env.expire()
+            held.wipe()
+        }
         return try {
-            env.use { backUp(it, temp.deadlineElapsedMs) }
+            env.use { backUp(it, temp.deadlineElapsedMs, held) }
         } finally {
             timer.close()
         }
     }
 
-    private suspend fun backUp(env: AutoBackupEnvironment, deadline: Long): Outcome {
+    private suspend fun backUp(env: AutoBackupEnvironment, deadline: Long, held: HeldKeks): Outcome {
+        val step = {
+            env.checkOpen()
+            ensureBefore(elapsedMs(), deadline)
+        }
         val config = AutoBackupConfig.decode(env.settings.get(BackupKeys.AUTO_CONFIG)) ?: return Outcome.OFF
         cleanUpEarlierRun(env)
+        step()
         return when {
             !AutoBackupTrigger.isDue(env.settings, now()) -> Outcome.NOT_DUE
             else -> when (val keks = env.keks()) {
-                is BackupKeks.Ready -> keks.use { write(env, config, it, deadline) }
+                is BackupKeks.Ready -> keks.use {
+                    held.keks = it
+                    write(env, config, it, deadline)
+                }
                 is BackupKeks.Missing -> failed(env, AutoBackupError.KEYS_NEEDED)
             }
+        }
+    }
+
+    /** The KEKs of the run, for the deadline to wipe them ([BackupKeks.Ready.close] is idempotent). */
+    private class HeldKeks {
+        @Volatile
+        var keks: BackupKeks.Ready? = null
+
+        fun wipe() {
+            keks?.close()
         }
     }
 
@@ -123,7 +149,8 @@ class AutoBackupRunner(
             writeAndCheck(env, config, keks, deadline)
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) { // reported or rethrown below
             if (e is CancellationException) throw e
-            return failed(env, errorOf(e))
+            // Past the deadline any error (a key wiped under the writer included) is the deadline's doing.
+            return failed(env, if (elapsedMs() >= deadline) AutoBackupError.INTERRUPTED else errorOf(e))
         }
         // Checked in full: from here on the document is never deleted. A failure of the bookkeeping (a lock, the
         // deadline, a cancellation) is not caught: it ends the run without recording a success it did not finish.
@@ -148,6 +175,7 @@ class AutoBackupRunner(
             env.checkOpen()
             ensureBefore(elapsedMs(), deadline)
         }
+        check()
         val name = fileName()
         val temporary = withContext(io) { createDocument(config.treeUri, name) }
         var document = temporary.uri

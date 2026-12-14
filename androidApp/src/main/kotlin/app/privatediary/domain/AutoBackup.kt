@@ -1,6 +1,7 @@
 package app.privatediary.domain
 
 import app.privatediary.shared.crypto.wipe
+import java.util.concurrent.atomic.AtomicBoolean
 
 /*
  * Automatic backup (SPEC 7.3, phase 4b-4): configuration and the hand-off of a temporary DEK at lock time.
@@ -88,15 +89,64 @@ class TempDek(val dek: ByteArray, val deadlineElapsedMs: Long) {
     override fun toString() = "TempDek(***)"
 }
 
-/** Runs [action] after [delayMs] unless cancelled (production: a timer thread; tests: by hand). */
-fun interface Watchdog {
-    fun schedule(delayMs: Long, action: () -> Unit): AutoCloseable
+/** Calls [every]'s tick once per period of AWAKE time (production: a timer thread; it does not run in deep sleep). */
+fun interface Ticker {
+    fun every(periodMs: Long, tick: () -> Unit): AutoCloseable
+}
+
+/**
+ * Runs an action once [elapsedMs] (elapsed realtime, which counts deep sleep) reaches a deadline (review 4b-3/4b-4
+ * #2). A one-shot timer counts only awake time, so a phone asleep for hours would hold a key long past its deadline.
+ * Here [ticker] compares the clock with the deadline every [periodMs] of awake time, and once when scheduled: the
+ * action runs at most [periodMs] of awake time after the phone wakes past the deadline. Known limit: while the CPU
+ * sleeps nothing runs, so the key stays in RAM until that first check after waking.
+ */
+class Watchdog(
+    private val elapsedMs: () -> Long,
+    private val ticker: Ticker,
+    private val periodMs: Long = TICK_MS,
+) {
+    /** Runs [action] once, on the ticker's thread (or here, if [deadlineElapsedMs] has passed); close to cancel. */
+    fun schedule(deadlineElapsedMs: Long, action: () -> Unit): AutoCloseable =
+        Deadline(deadlineElapsedMs, action).also { it.start() }
+
+    private inner class Deadline(private val deadline: Long, private val action: () -> Unit) : AutoCloseable {
+        private val done = AtomicBoolean(false)
+
+        @Volatile
+        private var ticks: AutoCloseable? = null
+
+        fun start() {
+            val started = ticker.every(periodMs, ::check)
+            ticks = started
+            if (done.get()) started.close() // fired (or closed) before the ticks were stored
+            check()
+        }
+
+        private fun check() {
+            if (elapsedMs() >= deadline && done.compareAndSet(false, true)) {
+                ticks?.close()
+                action()
+            }
+        }
+
+        override fun close() {
+            done.set(true)
+            ticks?.close()
+        }
+    }
+
+    companion object {
+        /** One check per second of awake time: cheap, and the bound on the delay after waking. */
+        const val TICK_MS = 1_000L
+    }
 }
 
 /**
  * Holds at most one copy of the DEK for the automatic backup (safety addition 1 of the 4b plan), in this process's
  * memory only, never on disk or in WorkManager's data. It is wiped when it is replaced, when [take] finds it past its
- * deadline, and by [watchdog] at the deadline if nobody took it. [take] hands it over: the taker wipes it.
+ * deadline, and by [watchdog] at the deadline if nobody took it (measured on the elapsed-realtime clock, deep sleep
+ * included: at the first check after the phone wakes). [take] hands it over: the taker wipes it.
  */
 class TempDekVault(
     private val elapsedMs: () -> Long,
@@ -113,7 +163,7 @@ class TempDekVault(
         val old = synchronized(guard) {
             val previous = held to timer
             held = entry
-            timer = watchdog.schedule(lifetimeMs) { expire(entry) }
+            timer = watchdog.schedule(entry.deadlineElapsedMs) { expire(entry) }
             previous
         }
         old.second?.close()

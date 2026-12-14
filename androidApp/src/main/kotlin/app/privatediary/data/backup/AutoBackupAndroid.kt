@@ -24,7 +24,7 @@ import app.privatediary.domain.KekCopyKeeper
 import app.privatediary.domain.KeyfileGateway
 import app.privatediary.domain.SecureSettingsStore
 import app.privatediary.domain.SodiumKekSealing
-import app.privatediary.domain.Watchdog
+import app.privatediary.domain.Ticker
 import app.privatediary.security.SessionManager
 import app.privatediary.shared.crypto.wipe
 import java.io.File
@@ -127,14 +127,18 @@ class AndroidAutoBackupEnvironments(
     }
 }
 
-/** A timer thread for the deadline of the temporary DEK. */
-class ThreadWatchdog : Watchdog {
+/**
+ * The ticks of the temporary DEK's deadline ([app.privatediary.domain.Watchdog]): one daemon thread. Its delays count
+ * awake time only (`System.nanoTime`), so it does not tick in deep sleep; the watchdog compares each tick with
+ * `SystemClock.elapsedRealtime`, which does count it.
+ */
+class ThreadTicker : Ticker {
     private val timer = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "auto-backup-deadline").apply { isDaemon = true }
     }
 
-    override fun schedule(delayMs: Long, action: () -> Unit): AutoCloseable {
-        val future = timer.schedule(action, delayMs, TimeUnit.MILLISECONDS)
+    override fun every(periodMs: Long, tick: () -> Unit): AutoCloseable {
+        val future = timer.scheduleWithFixedDelay(tick, periodMs, periodMs, TimeUnit.MILLISECONDS)
         return AutoCloseable { future.cancel(false) }
     }
 }
