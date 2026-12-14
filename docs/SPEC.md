@@ -77,7 +77,10 @@ Mọi quyết định bảo mật trong SPEC phải chỉ ra được nó chốn
   - SDK Platform 37.1 (`platform-37.1_r01`) là API chính thức (`PreviewSdkInt=0`, không có codename), nhưng lúc kiểm tra `sdkmanager` chỉ phát hành nó ở kênh beta (`--channel=1`). Cài: `sdkmanager --channel=1 platforms/android-37.1`.
   - compileSdk chỉ quyết định API nào dùng được lúc biên dịch; `targetSdk` vẫn là 37, hành vi chạy không đổi. Khi Compose ổn định không còn đòi 37.1, hoặc 37.1 lên kênh ổn định, xem lại mục này.
 - Desktop: Windows 10/11 x64. Code viết đa nền tảng (JVM) để sau này build thêm macOS/Linux, nhưng 1.0 chỉ kiểm thử trên Windows.
-- Giao diện mặc định tiếng Việt, có sẵn file chuỗi tiếng Anh.
+- Giao diện mặc định tiếng Việt, có sẵn file chuỗi tiếng Anh. Android: `values/` tiếng Việt, `values-en/` tiếng Anh đầy đủ, `locales_config` (vi, en) cho "Ngôn ngữ của ứng
+  dụng" của Android (API 33+; API 29–32 theo ngôn ngữ hệ thống), `localeFilters` chỉ giữ vi và en. Mọi chuỗi hiển thị
+  nằm trong resource: Lint `HardcodedText`, `MissingTranslation`, `ExtraTranslation` là lỗi, `NoHardcodedUiTextTest`
+  quét code Compose. Ngày luôn theo ngôn ngữ đang dùng (`DateLabels`), không in ISO. Thuật ngữ: `docs/design/glossary.md`.
 - Một người dùng, một điện thoại chính, tối đa 3 máy desktop đã ghép đôi.
 
 ### 1.5 Tương thích Android 16 và Android 17
@@ -311,7 +314,7 @@ File `keyfile.json` (mục 6.2) cũng nằm ngoài CSDL, nhưng chỉ chứa kho
 
 ## 4. App Android: tính năng theo màn hình
 
-App có 15 màn hình dưới đây, cộng 2 màn hình kiểm tra lúc khởi động ở mục 4.1 ("Không tìm thấy khoá", "Không tìm thấy dữ liệu nhật ký"); mỗi mục ghi rõ hành vi bắt buộc và các trường hợp biên mà Claude Code phải xử lý.
+App có 15 màn hình dưới đây, cộng 2 màn hình kiểm tra lúc khởi động ở mục 4.1 ("Không tìm thấy tệp khoá", "Không tìm thấy dữ liệu nhật ký"); mỗi mục ghi rõ hành vi bắt buộc và các trường hợp biên mà Claude Code phải xử lý.
 
 ### 4.1 Thiết lập lần đầu (Onboarding)
 
@@ -329,7 +332,7 @@ App có 15 màn hình dưới đây, cộng 2 màn hình kiểm tra lúc khởi 
 |---|---|---|
 | Có | Có | Màn hình khoá (4.2). |
 | Không | Không | Onboarding (bước 1). |
-| Không | Có | Màn hình giải thích: "Không tìm thấy khoá. Nhật ký cũ không thể mở được." Hai lựa chọn: "Khôi phục từ backup" (ẩn cho đến giai đoạn 4b) và "Xoá dữ liệu cũ, bắt đầu lại". Nút xoá chỉ bật khi người dùng gõ `XOÁ` hoặc `XÓA` (không phân biệt hoa thường; chuỗi gõ vào được chuẩn hoá NFC trước khi so, vì bộ gõ Telex có thể sinh dạng tổ hợp). Khi xác nhận: xoá CSDL (kèm `-wal`, `-shm`, `-journal`), thư mục ảnh `att/` (3.4) và khoá KEK_bio cũ trong Android Keystore (bỏ qua nếu không có), rồi mới vào onboarding. |
+| Không | Có | Màn hình giải thích: "Không tìm thấy tệp khoá. Nhật ký cũ không thể mở được." (thuật ngữ "tệp khoá", không nhầm với khoá khôi phục: `docs/design/glossary.md`) Hai lựa chọn: "Khôi phục từ backup" (ẩn cho đến giai đoạn 4b) và "Xoá dữ liệu cũ, bắt đầu lại". Nút xoá chỉ bật khi người dùng gõ `XOÁ` hoặc `XÓA` (không phân biệt hoa thường; chuỗi gõ vào được chuẩn hoá NFC trước khi so, vì bộ gõ Telex có thể sinh dạng tổ hợp). Khi xác nhận: xoá CSDL (kèm `-wal`, `-shm`, `-journal`), thư mục ảnh `att/` (3.4) và khoá KEK_bio cũ trong Android Keystore (bỏ qua nếu không có), rồi mới vào onboarding. |
 | Có | Không | Màn hình khoá như thường. Sau khi mở khoá: báo "Không tìm thấy dữ liệu nhật ký, có thể đã bị xoá", với hai lựa chọn "Tạo nhật ký trống" và "Khoá lại". CSDL trống chỉ được tạo khi người dùng chọn tạo. |
 
 App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và không crash ở bất kỳ ô nào của bảng. Hàm xoá từ chối chạy nếu có keyfile (nhật ký đó vẫn mở được).
@@ -708,7 +711,7 @@ DEK_desktop mã hoá outbox/index.bin, chứa:
 |---|---|---|
 | Có | Có | Màn hình khoá. |
 | Không | Không | Thiết lập lần đầu. |
-| Không | Có | "Không tìm thấy khoá": outbox không bao giờ mở được nữa; chỉ xoá khi người dùng xác nhận. Hàm xoá từ chối chạy nếu còn keyfile. |
+| Không | Có | "Không tìm thấy tệp khoá": outbox không bao giờ mở được nữa; chỉ xoá khi người dùng xác nhận. Hàm xoá từ chối chạy nếu còn keyfile. |
 | Có | Không | Màn hình khoá; sau khi mở khoá hỏi "Tạo outbox trống" (danh tính mới, phải ghép đôi lại). Outbox đọc được, hoặc từ bản app mới hơn, không bao giờ bị thay. |
 
 ### 6.6 Phiên làm việc và vệ sinh bộ nhớ

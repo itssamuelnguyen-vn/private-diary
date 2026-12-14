@@ -27,7 +27,8 @@
         android:name="android.permission.FOREGROUND_SERVICE"
         tools:node="remove" />
 
-    <!-- SPEC 9.1 (T4): the OS must not back up or transfer app data. -->
+    <!-- SPEC 9.1 (T4): the OS must not back up or transfer app data. localeConfig lists the app languages for
+         Android's per-app language setting, which exists from API 33 (older phones follow the system language). -->
     <application
         android:name=".PrivateDiaryApp"
         android:allowBackup="false"
@@ -35,9 +36,11 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+        tools:targetApi="33">
 
         <!-- Only the launcher Activity is exported (SPEC 9.1, T3). -->
         <activity

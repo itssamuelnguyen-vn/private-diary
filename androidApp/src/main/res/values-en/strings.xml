@@ -77,7 +77,7 @@
     <!-- Phase 2b: diary screens (SPEC 4.3-4.5, 4.10, 4.11) -->
     <string name="action_cancel">Cancel</string>
     <string name="settings_title">Settings</string>
-    <string name="tab_timeline">Timeline</string>
+    <string name="tab_timeline">Diary</string>
     <string name="tab_calendar">Calendar</string>
     <string name="tab_search">Search</string>
     <string name="tab_stats">Stats</string>
@@ -126,9 +126,9 @@
     <string name="markdown_remote_image">[remote image: not loaded]</string>
 
     <!-- Startup checks (SPEC 4.1, 6.2). The confirmation word stays XOÁ in every language. -->
-    <string name="key_missing_title">Key not found</string>
-    <string name="key_missing_body">Key not found. The old diary cannot be opened.</string>
-    <string name="key_missing_detail">The app\'s key file on this phone is gone. Without it, neither the password nor the recovery key can open the old diary. The app deletes nothing by itself.</string>
+    <string name="key_missing_title">Keyfile not found</string>
+    <string name="key_missing_body">Keyfile not found. The old diary cannot be opened.</string>
+    <string name="key_missing_detail">The app\'s keyfile on this phone is gone. Without it, neither the password nor the recovery key can open the old diary. The app deletes nothing by itself.</string>
     <string name="key_missing_restore">Restore from backup</string>
     <string name="key_missing_wipe_warning">Permanently delete the old diary and all its photos on this phone, then set up again. This cannot be undone.</string>
     <string name="key_missing_confirm_label">Type XOÁ to confirm</string>
@@ -153,7 +153,7 @@
     <string name="backup_need_password">Type the app password again before every backup.</string>
     <string name="backup_need_recovery_key">Type the recovery key once (this phone was set up before backups existed) so the backup also opens with it.</string>
     <string name="backup_separate_hint">Set a password for this backup file. It also opens with the recovery key.</string>
-    <string name="backup_done">Backup created and checked (entries: %1$d; images: %2$d; dates: %3$s – %4$s).</string>
+    <string name="backup_done">Backup created and checked (entries: %1$d; photos: %2$d; dates: %3$s – %4$s).</string>
     <string name="backup_failed_deleted">The backup failed; the unfinished file “%1$s” was deleted. Try again or choose another place.</string>
     <string name="backup_failed_kept">The backup failed and the unfinished file “%1$s” could not be deleted. Delete it yourself: it is not usable.</string>
     <string name="backup_interrupted_now">The backup stopped because the app locked; the unfinished file “%1$s” was deleted.</string>
@@ -168,7 +168,7 @@
     <string name="backup_verify_with_recovery">Use the recovery key instead of the password</string>
     <string name="backup_file_password">Password of the backup file</string>
     <string name="backup_verify_run">Check</string>
-    <string name="backup_verify_ok">The backup file is usable (entries: %1$d; images: %2$d; dates: %3$s – %4$s).</string>
+    <string name="backup_verify_ok">The backup file is usable (entries: %1$d; photos: %2$d; dates: %3$s – %4$s).</string>
     <string name="backup_verify_wrong">Wrong password or recovery key for this file.</string>
     <string name="backup_verify_newer">This file comes from a newer version of the app. Update the app.</string>
     <string name="backup_verify_damaged">This file is not a backup of this app, is cut short, or was changed.</string>
@@ -180,15 +180,15 @@
     <string name="restore_pick_hint">Choose a backup file (.pdbak) on the phone, a memory card, USB or the Google Drive/Dropbox app. The whole file is checked before the diary is touched.</string>
     <string name="restore_skip">Skip, use an empty diary</string>
     <string name="restore_check">Check the file</string>
-    <string name="restore_summary">The file is usable (entries: %1$d; images: %2$d; dates: %3$s – %4$s).</string>
+    <string name="restore_summary">The file is usable (entries: %1$d; photos: %2$d; dates: %3$s – %4$s).</string>
     <string name="restore_into_empty">Restore</string>
     <string name="restore_merge_hint">Merge: adds the entries of the backup; for an entry in both places, the one edited last stays. Merging can bring back entries deleted for good after the backup was made.</string>
     <string name="restore_merge">Merge into this diary</string>
-    <string name="restore_replace_warning">Replace: deletes every entry, tag, template and image here, then copies the backup in. Type THAY THẾ to confirm.</string>
+    <string name="restore_replace_warning">Replace: deletes every entry, tag, template and photo here, then copies the backup in. Type THAY THẾ to confirm.</string>
     <string name="restore_replace_label">Type THAY THẾ</string>
     <string name="restore_replace">Replace everything</string>
     <string name="restore_running">Restoring. If the app locks or you leave this screen, the restore stops and the diary stays as it was.</string>
-    <string name="restore_done">Restored (added: %1$d; replaced: %2$d; kept from this phone: %3$d; images: %4$d).</string>
+    <string name="restore_done">Restored (added: %1$d; replaced: %2$d; kept from this phone: %3$d; photos: %4$d).</string>
     <string name="restore_failed_damaged">This file is damaged or changed during the restore. The diary is unchanged.</string>
     <string name="restore_failed_unreadable">The file could not be read. The diary is unchanged.</string>
     <string name="restore_failed_storage">The diary could not be written (the storage may be full). The diary is unchanged.</string>
@@ -221,4 +221,18 @@
     <string name="settings_last_backup">Last backup: %1$s</string>
     <string name="settings_no_backup">No backup yet. Make one under Backup &amp; restore.</string>
     <string name="settings_backup_reminder">No backup for more than 14 days. Make a backup.</string>
+    <string name="date_long">EEEE, MMMM d, yyyy</string>
+    <string name="date_short_pattern">MMM d</string>
+    <string name="date_short">%1$s, %2$s</string>
+    <string name="date_numeric">MMM d, yyyy</string>
+    <string name="date_month_group">MMMM yyyy</string>
+    <string-array name="weekdays_short">
+        <item>Mon</item>
+        <item>Tue</item>
+        <item>Wed</item>
+        <item>Thu</item>
+        <item>Fri</item>
+        <item>Sat</item>
+        <item>Sun</item>
+    </string-array>
 </resources>

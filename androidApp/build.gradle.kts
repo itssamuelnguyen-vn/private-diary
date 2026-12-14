@@ -74,6 +74,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // Vietnamese (default) and English only (docs/design/android-ui.md section 6): library strings in other
+    // languages are dropped, so a phone set to another language never shows a third one.
+    androidResources { localeFilters += listOf("vi", "en") }
+
     buildFeatures {
         compose = true
         // BuildConfig.DEBUG gates the debug-only screen-capture switch (SPEC 9.1).
