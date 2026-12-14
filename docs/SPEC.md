@@ -932,12 +932,13 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
     không làm gì (lần khoá sau thử lại). Nhật ký lớn không kịp backup trong 60 giây thì backup tự động luôn bị dừng; khi
     đó dùng backup thủ công. Hai kết nối CSDL (phiên của app và của backup) có thể mở cùng lúc nếu người dùng mở khoá
     ngay; SQLite xử lý việc khoá, backup chỉ đọc nhật ký.
-  - **Ghi sổ sau khi kiểm (review 4b-3/4b-4 #1):** kiểm đạt rồi thì tài liệu không bao giờ bị xoá nữa. Dấu đang ghi đi
-    theo tên mới ngay sau khi đổi tên. Thứ tự ghi sổ: thêm vào danh sách tài liệu (từ đây tài liệu là của backup tự
-    động), gỡ dấu, thời điểm backup, rồi mới xoay vòng. App khoá, hết hạn hay bị huỷ giữa lúc ghi sổ thì lần chạy dừng
-    mà không ghi thành công dở dang: chưa vào danh sách thì lần sau xoá tài liệu và báo "bị dừng giữa chừng"; đã vào
-    danh sách thì lần sau chỉ gỡ dấu. Backup thủ công: gỡ dấu là điểm chốt; ghi "lần backup gần nhất" và trả quyền nằm
-    sau đó, lỗi ở đây không xoá bản backup (dòng "lần backup gần nhất" chỉ giữ giá trị cũ).
+  - **Ghi sổ sau khi kiểm (review 4b-3/4b-4 #1):** điểm chốt là một lần ghi dấu "đã kiểm" (`checked|<URI tên chính
+    thức>`) ngay sau khi kiểm đạt và đổi tên. Trước điểm chốt, mọi lỗi (kể cả khoá đúng lúc ghi dấu này) xoá tài liệu và
+    không ghi gì là thành công. Sau điểm chốt tài liệu không bao giờ bị xoá: thêm vào danh sách tài liệu, gỡ dấu, thời
+    điểm backup, rồi mới xoay vòng. App khoá, hết hạn hay bị huỷ giữa lúc ghi sổ thì lần chạy dừng mà không ghi thành
+    công dở dang; lần chạy sau thấy dấu "đã kiểm" thì đưa tài liệu vào danh sách (nếu chưa có) và gỡ dấu, không xoá,
+    không báo lỗi (dòng "lần backup gần nhất" khi đó giữ giá trị cũ). Backup thủ công: gỡ dấu là điểm chốt; ghi "lần
+    backup gần nhất" và trả quyền nằm sau đó, lỗi ở đây không xoá bản backup.
   - **Giới hạn đã biết (review 4b-3/4b-4 #10, #11):** tài liệu `.tmp` được tạo trước khi ghi dấu, nên tiến trình chết
     đúng giữa hai bước để lại một file rỗng app không biết; provider không đổi tên được mà cũng không xoá được `.tmp`
     rỗng vừa tạo thì file đó ở lại. Xoay vòng xoá theo URI đã lưu: với provider dùng đường dẫn làm định danh, nếu người

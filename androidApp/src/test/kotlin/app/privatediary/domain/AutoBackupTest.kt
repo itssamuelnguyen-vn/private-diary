@@ -264,7 +264,30 @@ class AutoBackupTest {
             assertEquals(listOf(name), folder.names(), "checked in full: never deleted by the bookkeeping")
             assertNull(settings.values[BackupKeys.AUTO_LAST])
             assertNull(settings.values[BackupKeys.LAST_BACKUP], "no success the app could not finish recording")
-            assertEquals(folder.uriOf(name), settings.values[BackupKeys.AUTO_PENDING], "the marker names it")
+            val document = folder.uriOf(name)
+            assertEquals(BackupKeys.AUTO_PENDING_CHECKED + document, settings.values[BackupKeys.AUTO_PENDING])
+            settings.beforeWrite = {}
+            settings.locked = false
+            settings.values[BackupKeys.AUTO_LAST] = wall.toString() // not due: only the clean-up runs
+            handOff()
+            assertEquals(AutoBackupRunner.Outcome.NOT_DUE, runner.runOnce())
+            assertTrue(folder.exists(document), "the next run takes the checked backup in, never deletes it")
+            assertEquals(document, settings.values[BackupKeys.AUTO_DOCS])
+            assertNull(settings.values[BackupKeys.AUTO_PENDING])
+            assertNull(settings.values[BackupKeys.AUTO_ERROR], "nothing was interrupted")
+        }
+
+    @Test
+    fun `a lock before the checked marker is written deletes the document and records nothing`() =
+        runTest(dispatcher) {
+            enable()
+            handOff()
+            var markerWrites = 0 // set for the .tmp, then the checked marker: lock at the checked marker
+            settings.beforeWrite = { if (it == BackupKeys.AUTO_PENDING && ++markerWrites == 2) settings.locked = true }
+            assertEquals(AutoBackupRunner.Outcome.FAILED, runner.runOnce())
+            assertTrue(folder.names().isEmpty(), "not committed yet: the renamed document is deleted")
+            assertNull(settings.values[BackupKeys.LAST_BACKUP])
+            assertNull(settings.values[BackupKeys.AUTO_DOCS])
         }
 
     @Test
@@ -272,7 +295,7 @@ class AutoBackupTest {
         runTest(dispatcher) {
             enable()
             handOff()
-            var markerWrites = 0 // set for the .tmp, moved to the final name, then dropped: lock at the drop
+            var markerWrites = 0 // set for the .tmp, then the checked marker, then dropped: lock at the drop
             settings.beforeWrite = { if (it == BackupKeys.AUTO_PENDING && ++markerWrites == 3) settings.locked = true }
             assertFailsWith<SessionLockedException> { runner.runOnce() }
             val document = folder.uriOf("PrivateDiary-20270115-0800.pdbak")

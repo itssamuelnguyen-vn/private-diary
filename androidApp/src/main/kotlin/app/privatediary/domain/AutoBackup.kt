@@ -59,8 +59,15 @@ object BackupKeys {
     /** The documents the automatic backup made, oldest first, one URI per line: rotation deletes only these. */
     const val AUTO_DOCS = "auto_backup_docs"
 
-    /** The document being written; a run that was cut short leaves it for the next run to delete. */
+    /**
+     * The document being written; a run that was cut short leaves it for the next run to delete. Once the document is
+     * checked and has its final name, the value becomes [AUTO_PENDING_CHECKED] + its URI: the commit point, after
+     * which the next run takes the document into [AUTO_DOCS] instead of deleting it.
+     */
     const val AUTO_PENDING = "auto_backup_pending"
+
+    /** Prefix of [AUTO_PENDING] for a document checked in full and renamed (review 4b-3/4b-4 #1). */
+    const val AUTO_PENDING_CHECKED = "checked|"
     const val AUTO_LAST = "auto_backup_last"
 
     /** `<millis>|<AutoBackupError name>` of the last failed run; removed by the next successful one. */

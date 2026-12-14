@@ -74,9 +74,10 @@ class BackupDeadlineException : IOException("The automatic backup ran out of tim
  *   plan); a provider that cannot rename gets the final name directly, and the check still comes before it counts.
  * - Only then rotation: the oldest documents the automatic backup itself made ([BackupKeys.AUTO_DOCS], decision I)
  *   beyond the number to keep are deleted. No other file of the folder is ever touched.
- * - A failure before the check is done deletes the document and is recorded ([BackupKeys.AUTO_ERROR]). Once the
- *   check is done the document is never deleted: the success is recorded outside any catch, so a lock, the deadline
- *   or a cancellation during it ends the run without a success it did not finish recording (review 4b-3/4b-4 #1).
+ * - A failure before the commit point (the checked marker, written after the check and the rename) deletes the
+ *   document and is recorded ([BackupKeys.AUTO_ERROR]). After it the document is never deleted: the success is
+ *   recorded outside any catch, so a lock, the deadline or a cancellation during it ends the run without a success it
+ *   did not finish recording, and the next run lists the document (review 4b-3/4b-4 #1).
  */
 class AutoBackupRunner(
     private val vault: TempDekVault,
@@ -155,16 +156,17 @@ class AutoBackupRunner(
             // Past the deadline any error (a key wiped under the writer included) is the deadline's doing.
             return failed(env, if (elapsedMs() >= deadline) AutoBackupError.INTERRUPTED else errorOf(e))
         }
-        // Checked in full: from here on the document is never deleted. A failure of the bookkeeping (a lock, the
-        // deadline, a cancellation) is not caught: it ends the run without recording a success it did not finish.
+        // Committed (the checked marker is written): from here on the document is never deleted. A failure of the
+        // bookkeeping (a lock, the deadline, a cancellation) is not caught: it ends the run without recording a
+        // success it did not finish, and the next run takes the document in from the marker.
         succeeded(env, config, final)
         return Outcome.DONE
     }
 
     /**
-     * Writes the backup, checks it in full from the document and gives it its final name; returns its URI. Throws
-     * [FolderRefusedException] when the folder refused the document; any later failure deletes the document, then
-     * is rethrown.
+     * Writes the backup, checks it in full from the document, gives it its final name and writes the checked marker
+     * (the commit point); returns its URI. Throws [FolderRefusedException] when the folder refused the document; any
+     * later failure before the commit point deletes the document, then is rethrown.
      */
     private suspend fun writeAndCheck(
         env: AutoBackupEnvironment,
@@ -193,8 +195,9 @@ class AutoBackupRunner(
                 check()
                 if (!temporary.final) document = folder.rename(document, name)
             }
-            // The marker follows the rename, so a run cut short from here on still finds the document (review #10b).
-            if (!temporary.final) env.settings.put(BackupKeys.AUTO_PENDING, document)
+            // The commit point: one write that says "checked, under this final URI". Until it is written, a failure
+            // deletes the document; once it is, nothing does, and a run cut short later is completed by the next one.
+            env.settings.put(BackupKeys.AUTO_PENDING, BackupKeys.AUTO_PENDING_CHECKED + document)
             return document
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) { // rethrown: delete only
             withContext(NonCancellable + io) { folder.delete(document) }
@@ -221,9 +224,9 @@ class AutoBackupRunner(
     private class Created(val uri: String, val final: Boolean)
 
     /**
-     * Records a checked backup. Listing it in [BackupKeys.AUTO_DOCS] comes first: from then on it is the app's for
-     * good (the clean-up of a cut-short run leaves a listed document alone). Then the marker goes, then the times, and
-     * rotation runs last. Nothing here deletes the new document.
+     * Records a committed backup: listed in [BackupKeys.AUTO_DOCS] first, then the marker goes, then the times, and
+     * rotation runs last. Nothing here deletes the new document; if this is cut short, the next run lists it from the
+     * checked marker.
      */
     private suspend fun succeeded(env: AutoBackupEnvironment, config: AutoBackupConfig, document: String) {
         val time = now().toString()
@@ -258,12 +261,15 @@ class AutoBackupRunner(
     }
 
     /**
-     * A run cut short (deadline, kill) left its document: deleted now, and reported. A document already listed was
-     * checked and recorded; only the marker was left, so it is just dropped.
+     * A run cut short (deadline, kill) left its document: deleted now, and reported. A document past the commit point
+     * (checked marker) is the app's backup: listed if it is not yet, never deleted, nothing reported.
      */
     private suspend fun cleanUpEarlierRun(env: AutoBackupEnvironment) {
         val pending = env.settings.get(BackupKeys.AUTO_PENDING) ?: return
-        if (pending in docsOf(env)) {
+        if (pending.startsWith(BackupKeys.AUTO_PENDING_CHECKED)) {
+            val checked = pending.removePrefix(BackupKeys.AUTO_PENDING_CHECKED)
+            val docs = docsOf(env)
+            if (checked !in docs) env.settings.put(BackupKeys.AUTO_DOCS, (docs + checked).joinToString("\n"))
             env.settings.remove(BackupKeys.AUTO_PENDING)
             return
         }
