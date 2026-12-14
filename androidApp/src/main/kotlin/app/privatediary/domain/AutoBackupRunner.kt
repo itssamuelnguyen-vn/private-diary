@@ -52,6 +52,9 @@ fun interface AutoBackupEnvironments {
     fun open(dek: ByteArray): AutoBackupEnvironment
 }
 
+/** The folder would not take a new document (permission revoked, card removed, provider gone). */
+private class FolderRefusedException(cause: Exception) : IOException("The backup folder refused the document", cause)
+
 /** The deadline passed: the backup stops at its next read or write. */
 class BackupDeadlineException : IOException("The automatic backup ran out of time")
 
@@ -66,7 +69,9 @@ class BackupDeadlineException : IOException("The automatic backup ran out of tim
  *   plan); a provider that cannot rename gets the final name directly, and the check still comes before it counts.
  * - Only then rotation: the oldest documents the automatic backup itself made ([BackupKeys.AUTO_DOCS], decision I)
  *   beyond the number to keep are deleted. No other file of the folder is ever touched.
- * - A failure deletes the document and is recorded ([BackupKeys.AUTO_ERROR]); success records the time.
+ * - A failure before the check is done deletes the document and is recorded ([BackupKeys.AUTO_ERROR]). Once the
+ *   check is done the document is never deleted: the success is recorded outside any catch, so a lock, the deadline
+ *   or a cancellation during it ends the run without a success it did not finish recording (review 4b-3/4b-4 #1).
  */
 class AutoBackupRunner(
     private val vault: TempDekVault,
@@ -82,11 +87,11 @@ class AutoBackupRunner(
 
     suspend fun runOnce(): Outcome {
         val temp = vault.take() ?: return Outcome.NO_KEY
+        var opened = false
         val env = try {
-            environments.open(temp.dek)
-        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) { // rethrown: wipe only
-            temp.dek.wipe()
-            throw t
+            environments.open(temp.dek).also { opened = true }
+        } finally {
+            if (!opened) temp.dek.wipe() // the environment owns the DEK only once it is open
         }
         val timer = watchdog.schedule((temp.deadlineElapsedMs - elapsedMs()).coerceAtLeast(0)) { env.expire() }
         return try {
@@ -114,6 +119,29 @@ class AutoBackupRunner(
         keks: BackupKeks.Ready,
         deadline: Long,
     ): Outcome {
+        val final = try {
+            writeAndCheck(env, config, keks, deadline)
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) { // reported or rethrown below
+            if (e is CancellationException) throw e
+            return failed(env, errorOf(e))
+        }
+        // Checked in full: from here on the document is never deleted. A failure of the bookkeeping (a lock, the
+        // deadline, a cancellation) is not caught: it ends the run without recording a success it did not finish.
+        succeeded(env, config, final)
+        return Outcome.DONE
+    }
+
+    /**
+     * Writes the backup, checks it in full from the document and gives it its final name; returns its URI. Throws
+     * [FolderRefusedException] when the folder refused the document; any later failure deletes the document, then
+     * is rethrown.
+     */
+    private suspend fun writeAndCheck(
+        env: AutoBackupEnvironment,
+        config: AutoBackupConfig,
+        keks: BackupKeks.Ready,
+        deadline: Long,
+    ): String {
         val job = currentCoroutineContext()[Job]
         val check = {
             ensureActive(job)
@@ -121,64 +149,86 @@ class AutoBackupRunner(
             ensureBefore(elapsedMs(), deadline)
         }
         val name = fileName()
-        var document: String? = null
+        val temporary = withContext(io) { createDocument(config.treeUri, name) }
+        var document = temporary.uri
         try {
-            val temporary = withContext(io) { createDocument(config.treeUri, name) }
-            document = temporary.uri
-            env.settings.put(BackupKeys.AUTO_PENDING, temporary.uri)
-            val final = withContext(io) {
+            env.settings.put(BackupKeys.AUTO_PENDING, document)
+            withContext(io) {
                 val pass = keks.pass
                 val keys = BackupWrapKeys.FromKeks(pass.kek, pass.salt, pass.params, keks.recoveryKek)
-                GuardedOutput(folder.openOutput(temporary.uri), check).use { env.engine.write(it, keys) }
+                GuardedOutput(folder.openOutput(document), check).use { env.engine.write(it, keys) }
                 val secret = BackupSecret.WithKeks(pass.kek, pass.salt, pass.params, keks.recoveryKek)
-                GuardedInput(folder.openInput(temporary.uri), check).use { env.engine.verify(it, secret) }
+                GuardedInput(folder.openInput(document), check).use { env.engine.verify(it, secret) }
                 check()
-                if (temporary.final) temporary.uri else folder.rename(temporary.uri, name).also { document = it }
+                if (!temporary.final) document = folder.rename(document, name)
             }
-            succeeded(env, config, final)
-            return Outcome.DONE
-        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) { // reported or rethrown below
-            withContext(NonCancellable + io) { document?.let(folder::delete) }
-            if (t is CancellationException) throw t
-            return failed(env, if (document == null) AutoBackupError.FOLDER else errorOf(t))
+            // The marker follows the rename, so a run cut short from here on still finds the document (review #10b).
+            if (!temporary.final) env.settings.put(BackupKeys.AUTO_PENDING, document)
+            return document
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) { // rethrown: delete only
+            withContext(NonCancellable + io) { folder.delete(document) }
+            throw e
         }
     }
 
-    /** The document to write: `<name>.tmp`, or [name] itself when the provider cannot rename. */
-    private fun createDocument(treeUri: String, name: String): Created {
+    /**
+     * The document to write: `<name>.tmp`, or [name] itself when the provider cannot rename. Throws
+     * [FolderRefusedException] when the folder will not take it.
+     */
+    private fun createDocument(treeUri: String, name: String): Created = try {
         val temporary = folder.create(treeUri, "$name$TMP")
-        if (folder.supportsRename(temporary)) return Created(temporary, final = false)
-        folder.delete(temporary)
-        return Created(folder.create(treeUri, name), final = true)
+        if (folder.supportsRename(temporary)) {
+            Created(temporary, final = false)
+        } else {
+            folder.delete(temporary)
+            Created(folder.create(treeUri, name), final = true)
+        }
+    } catch (@Suppress("TooGenericExceptionCaught") e: Exception) { // the folder: reported as such
+        throw FolderRefusedException(e)
     }
 
     private class Created(val uri: String, val final: Boolean)
 
+    /**
+     * Records a checked backup. Listing it in [BackupKeys.AUTO_DOCS] comes first: from then on it is the app's for
+     * good (the clean-up of a cut-short run leaves a listed document alone). Then the marker goes, then the times, and
+     * rotation runs last. Nothing here deletes the new document.
+     */
     private suspend fun succeeded(env: AutoBackupEnvironment, config: AutoBackupConfig, document: String) {
         val time = now().toString()
         val docs = docsOf(env) + document
         env.settings.put(BackupKeys.AUTO_DOCS, docs.joinToString("\n"))
+        env.settings.remove(BackupKeys.AUTO_PENDING)
         env.settings.put(BackupKeys.AUTO_LAST, time)
         env.settings.put(BackupKeys.LAST_BACKUP, time)
         env.settings.remove(BackupKeys.AUTO_ERROR)
-        env.settings.remove(BackupKeys.AUTO_PENDING)
         rotate(env, docs, config.keep)
     }
 
-    /** Deletes the oldest documents of the automatic backup beyond [keep]; one that cannot be deleted stays listed. */
+    /**
+     * Deletes the oldest documents of the automatic backup beyond [keep]; one that cannot be deleted stays listed. The
+     * list is saved after every delete, so a run cut short here never forgets a document still in the folder.
+     */
     private suspend fun rotate(env: AutoBackupEnvironment, docs: List<String>, keep: Int) {
         val kept = docs.toMutableList()
         while (kept.size > keep) {
             val oldest = kept.first()
             if (withContext(io) { folder.delete(oldest) } == DeleteResult.FAILED) break
             kept.removeAt(0)
+            env.settings.put(BackupKeys.AUTO_DOCS, kept.joinToString("\n"))
         }
-        if (kept.size != docs.size) env.settings.put(BackupKeys.AUTO_DOCS, kept.joinToString("\n"))
     }
 
-    /** A run cut short (deadline, kill) left its document: deleted now, and reported. */
+    /**
+     * A run cut short (deadline, kill) left its document: deleted now, and reported. A document already listed was
+     * checked and recorded; only the marker was left, so it is just dropped.
+     */
     private suspend fun cleanUpEarlierRun(env: AutoBackupEnvironment) {
         val pending = env.settings.get(BackupKeys.AUTO_PENDING) ?: return
+        if (pending in docsOf(env)) {
+            env.settings.remove(BackupKeys.AUTO_PENDING)
+            return
+        }
         withContext(io) { folder.delete(pending) }
         env.settings.remove(BackupKeys.AUTO_PENDING)
         env.settings.put(BackupKeys.AUTO_ERROR, "${now()}|${AutoBackupError.INTERRUPTED.name}")
@@ -212,7 +262,8 @@ private fun ensureBefore(elapsedMs: Long, deadline: Long) {
     if (elapsedMs >= deadline) throw BackupDeadlineException()
 }
 
-private fun errorOf(t: Throwable): AutoBackupError = when (t) {
+private fun errorOf(e: Exception): AutoBackupError = when (e) {
+    is FolderRefusedException -> AutoBackupError.FOLDER
     is BackupDeadlineException, is SessionLockedException -> AutoBackupError.INTERRUPTED
     is SecurityException -> AutoBackupError.FOLDER
     else -> AutoBackupError.FAILED

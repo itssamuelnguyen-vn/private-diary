@@ -163,6 +163,18 @@ class ManualBackupTest {
     }
 
     @Test
+    fun `a lock after the backup is checked keeps the document and reports it done`() = runTest(dispatcher) {
+        unlock()
+        keepBoth()
+        pick()
+        settings.beforePut = { if (it == BackupKeys.LAST_BACKUP) session.lock() }
+        assertIs<ManualBackup.Result.Done>(backup.run(uri, Reauthenticated()))
+        assertTrue(documents.exists(uri), "checked in full: never deleted by the bookkeeping")
+        assertTrue(markerCleared(), "the next unlock does not report it as interrupted")
+        assertNull(settings.values[BackupKeys.LAST_BACKUP])
+    }
+
+    @Test
     fun `leaving the screen cancels the backup, deletes the document and clears the marker`() = runTest(dispatcher) {
         unlock()
         keepBoth()

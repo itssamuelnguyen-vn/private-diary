@@ -11,6 +11,7 @@ import java.io.OutputStream
 import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -172,6 +173,54 @@ class AutoBackupTest {
     }
 
     @Test
+    fun `a lock before the backup is listed keeps the checked document and records no success`() =
+        runTest(dispatcher) {
+            enable()
+            handOff()
+            settings.beforeWrite = { if (it == BackupKeys.AUTO_DOCS) settings.locked = true }
+            assertFailsWith<SessionLockedException> { runner.runOnce() }
+            val name = "PrivateDiary-20270115-0800.pdbak"
+            assertEquals(listOf(name), folder.names(), "checked in full: never deleted by the bookkeeping")
+            assertNull(settings.values[BackupKeys.AUTO_LAST])
+            assertNull(settings.values[BackupKeys.LAST_BACKUP], "no success the app could not finish recording")
+            assertEquals(folder.uriOf(name), settings.values[BackupKeys.AUTO_PENDING], "the marker names it")
+        }
+
+    @Test
+    fun `a lock once the backup is listed keeps it for good, and the next run leaves it alone`() =
+        runTest(dispatcher) {
+            enable()
+            handOff()
+            var markerWrites = 0 // set for the .tmp, moved to the final name, then dropped: lock at the drop
+            settings.beforeWrite = { if (it == BackupKeys.AUTO_PENDING && ++markerWrites == 3) settings.locked = true }
+            assertFailsWith<SessionLockedException> { runner.runOnce() }
+            val document = folder.uriOf("PrivateDiary-20270115-0800.pdbak")
+            assertEquals(document, settings.values[BackupKeys.AUTO_DOCS])
+            settings.beforeWrite = {}
+            settings.values[BackupKeys.AUTO_LAST] = wall.toString() // not due: only the clean-up runs
+            handOff()
+            assertEquals(AutoBackupRunner.Outcome.NOT_DUE, runner.runOnce())
+            assertTrue(folder.exists(document), "a listed backup is the app's, never an unfinished one")
+            assertNull(settings.values[BackupKeys.AUTO_PENDING])
+            assertNull(settings.values[BackupKeys.AUTO_ERROR], "nothing was interrupted")
+        }
+
+    @Test
+    fun `a lock during rotation keeps the new backup and the old ones not yet deleted`() = runTest(dispatcher) {
+        enable(keep = 3)
+        val mine = (1..4).map { folder.add("PrivateDiary-old-$it.pdbak") }
+        settings.values[BackupKeys.AUTO_DOCS] = mine.joinToString("\n")
+        handOff()
+        var docsWrites = 0
+        settings.beforeWrite = { if (it == BackupKeys.AUTO_DOCS && ++docsWrites == 2) settings.locked = true }
+        assertFailsWith<SessionLockedException> { runner.runOnce() }
+        assertTrue(folder.exists(folder.uriOf("PrivateDiary-20270115-0800.pdbak")))
+        assertEquals(wall.toString(), settings.values[BackupKeys.LAST_BACKUP], "recorded before rotating")
+        assertFalse(folder.exists(mine[0]))
+        assertTrue(folder.exists(mine[1]) && folder.exists(mine[2]) && folder.exists(mine[3]))
+    }
+
+    @Test
     fun `a document left by a killed run is deleted and reported by the next one`() = runTest(dispatcher) {
         enable()
         val left = folder.add("PrivateDiary-20270101-0800.pdbak.tmp")
@@ -277,6 +326,9 @@ internal class LockableSettings : SecureSettingsStore {
     val values = mutableMapOf<String, String>()
     var locked = false
 
+    /** Called with the key before every put and remove: a test locks here to cut a run at that exact write. */
+    var beforeWrite: (String) -> Unit = {}
+
     private fun open() {
         if (locked) throw SessionLockedException()
     }
@@ -284,11 +336,13 @@ internal class LockableSettings : SecureSettingsStore {
     override suspend fun get(key: String): String? = values[key].also { open() }
 
     override suspend fun put(key: String, value: String) {
+        beforeWrite(key)
         open()
         values[key] = value
     }
 
     override suspend fun remove(key: String) {
+        beforeWrite(key)
         open()
         values.remove(key)
     }

@@ -27,8 +27,9 @@ import kotlinx.coroutines.withContext
  * - As soon as the document is picked, a marker (its URI and display name, no content) is kept in settings_secure
  *   ([claim]) and the app keeps a persistable permission on it, so even after the process is killed the app can
  *   still delete it ([takeInterrupted], review 4b-2 #2).
- * - The file is written, then decrypted again IN FULL from the document itself; only then are the marker and the
- *   permission dropped.
+ * - The file is written, then decrypted again IN FULL from the document itself; only then is the marker dropped (the
+ *   commit point), and after it the time is recorded and the permission given back, outside the catch that deletes:
+ *   a checked backup is never deleted (review 4b-3/4b-4 #1).
  * - The streams check the session at every read and write: a lock (or the screen going away) stops the work at once,
  *   with no key or plaintext processed after it (review 4b-2 #3).
  * - Every failure, a lock and a cancellation delete the document; a document already gone counts as deleted (review
@@ -108,7 +109,7 @@ class ManualBackup(
     suspend fun run(uri: String, proof: Reauthenticated?, separatePassword: Password? = null): Result {
         require(proof != null && proof.consume()) { "A manual backup needs the app password typed again" }
         val name = settings.get(PENDING_NAME_KEY)
-        return try {
+        val outcome = try {
             when (val keks = keeper.forBackup()) {
                 is BackupKeks.Ready -> keks.use { backUp(uri, it, separatePassword) }
                 is BackupKeks.Missing -> Result.NeedsKeys(keks, abandonAfter(uri))
@@ -122,6 +123,8 @@ class ManualBackup(
             // Boundary of the operation (BackupException, IOException, database and provider errors): reported.
             Result.Failed(name, abandonAfter(uri))
         }
+        if (outcome is Result.Done) recorded(uri)
+        return outcome
     }
 
     private suspend fun backUp(uri: String, keks: BackupKeks.Ready, separatePassword: Password?): Result {
@@ -141,12 +144,26 @@ class ManualBackup(
                 GuardedInput(documents.openInput(uri), guard::check).use { engine.verify(it, check) }
             }
             guard.check()
-            clearMarker(uri)
-            settings.put(BackupKeys.LAST_BACKUP, now().toString()) // the settings page and its reminder
-            withContext(io) { documents.release(uri) }
+            clearMarker(uri) // the commit point: from here on the document is a checked backup, never deleted
             return Result.Done(summary)
         } finally {
             separate?.close()
+        }
+    }
+
+    /**
+     * After the commit point (review 4b-3/4b-4 #1): the time for the settings page and its reminder, and the
+     * permission given back. Outside the operation's catch, so a failure here never deletes the checked backup.
+     */
+    private suspend fun recorded(uri: String) {
+        try {
+            settings.put(BackupKeys.LAST_BACKUP, now().toString())
+            withContext(io) { documents.release(uri) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
+            // Boundary of the bookkeeping (locked, database or provider error): the backup is done and kept; only the
+            // "last backup" line stays at the previous one, and an unreleased permission is harmless.
         }
     }
 

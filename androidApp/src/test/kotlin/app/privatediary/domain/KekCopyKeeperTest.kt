@@ -149,6 +149,9 @@ internal class FakeSecureSettings(private val session: SessionManager? = null) :
     val values = mutableMapOf<String, String>()
     var puts = 0
 
+    /** Called with the key before every put: a test locks the session here to cut an operation at that write. */
+    var beforePut: (String) -> Unit = {}
+
     private fun requireUnlocked() {
         if (session != null && session.state.value != SessionState.Unlocked) throw SessionLockedException()
     }
@@ -159,6 +162,7 @@ internal class FakeSecureSettings(private val session: SessionManager? = null) :
     }
 
     override suspend fun put(key: String, value: String) {
+        beforePut(key)
         requireUnlocked()
         puts++
         values[key] = value
