@@ -10,6 +10,7 @@ import android.view.WindowManager
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ProvidableCompositionLocal
@@ -17,6 +18,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import app.privatediary.BuildConfig
 import java.io.File
@@ -110,6 +112,29 @@ fun SecureDatePickerDialog(
         },
         dismissButton = dismissButton,
         properties = secureDialogProperties(),
+        content = content,
+    )
+}
+
+/**
+ * The only dropdown menu of the app (the ⋮ menus): a popup is its own window, so it gets FLAG_SECURE like the
+ * dialogs (SPEC 9.1).
+ */
+@Composable
+fun SecureDropdownMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        properties = PopupProperties(
+            focusable = true,
+            securePolicy = dialogSecurePolicy(LocalScreenCaptureAllowed.current),
+        ),
         content = content,
     )
 }

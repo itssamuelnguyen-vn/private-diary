@@ -37,10 +37,10 @@ import app.privatediary.ui.editor.EditorScreen
 import app.privatediary.ui.editor.EditorViewModel
 import app.privatediary.ui.entry.EntryScreen
 import app.privatediary.ui.entry.EntryViewModel
-import app.privatediary.ui.main.MainScaffold
 import app.privatediary.ui.settings.SettingsScreen
 import app.privatediary.ui.tags.TagsScreen
 import app.privatediary.ui.tags.TagsViewModel
+import app.privatediary.ui.timeline.TimelineNav
 import app.privatediary.ui.timeline.TimelineScreen
 import app.privatediary.ui.timeline.TimelineViewModel
 import app.privatediary.ui.trash.TrashScreen
@@ -85,6 +85,7 @@ import org.koin.compose.koinInject
 /** Keyfile without database (SPEC 4.1, 6.2): protected, shown right after the unlock. */
 @Serializable internal data object DatabaseMissing
 @Serializable internal data object Home
+@Serializable internal data object Settings
 @Serializable internal data object ChangePassword
 @Serializable internal data object Backup
 @Serializable internal data class RestoreBackup(val afterSetup: Boolean = false)
@@ -257,28 +258,15 @@ private fun NavGraphBuilder.unlockedGraph(nav: NavHostController, deps: Deps, st
     composable<Home> {
         Protected(state) {
             val timelineVm = viewModel { TimelineViewModel(deps.entries, deps.tags) }
-            MainScaffold(
-                timeline = {
-                    TimelineScreen(
-                        timelineVm,
-                        onOpen = { nav.navigate(EntryView(it)) },
-                        onNew = { nav.navigate(Editor()) },
-                    )
-                },
-                settings = {
-                    SettingsScreen(
-                        deps.bio,
-                        backupInterrupted = deps.manualBackup::hasInterrupted,
-                        restoreInterrupted = deps.restore::takeInterrupted,
-                        lastBackup = deps.autoBackup::lastBackup,
-                        onBackup = { nav.navigate(Backup) },
-                        onLock = { deps.session.lock() },
-                        onChangePassword = { nav.navigate(ChangePassword) },
-                        onEnableBio = { nav.navigate(EnableBiometricSettings) },
-                        onTags = { nav.navigate(Tags) },
-                        onTrash = { nav.navigate(Trash) },
-                    )
-                },
+            TimelineScreen(
+                timelineVm,
+                TimelineNav(
+                    onOpen = { nav.navigate(EntryView(it)) },
+                    onNew = { nav.navigate(Editor()) },
+                    onSettings = { nav.navigate(Settings) },
+                    onTags = { nav.navigate(Tags) },
+                    onTrash = { nav.navigate(Trash) },
+                ),
             )
         }
     }
@@ -311,6 +299,26 @@ private fun NavGraphBuilder.unlockedGraph(nav: NavHostController, deps: Deps, st
     unlockedSettingsGraph(nav, deps, state)
 }
 
+/** Settings (SPEC 4.15), opened from the timeline's top bar. */
+private fun NavGraphBuilder.settingsRoute(nav: NavHostController, deps: Deps, state: SessionState) {
+    composable<Settings> {
+        Protected(state) {
+            SettingsScreen(
+                deps.bio,
+                backupInterrupted = deps.manualBackup::hasInterrupted,
+                restoreInterrupted = deps.restore::takeInterrupted,
+                lastBackup = deps.autoBackup::lastBackup,
+                onBackup = { nav.navigate(Backup) },
+                onLock = { deps.session.lock() },
+                onChangePassword = { nav.navigate(ChangePassword) },
+                onEnableBio = { nav.navigate(EnableBiometricSettings) },
+                onTags = { nav.navigate(Tags) },
+                onTrash = { nav.navigate(Trash) },
+            )
+        }
+    }
+}
+
 /** Keyfile without database (SPEC 4.1, 6.2): after the unlock, an empty database only if the user agrees. */
 private fun NavGraphBuilder.databaseMissingGraph(nav: NavHostController, deps: Deps, state: SessionState) {
     composable<DatabaseMissing> {
@@ -327,6 +335,23 @@ private fun NavGraphBuilder.databaseMissingGraph(nav: NavHostController, deps: D
 }
 
 private fun NavGraphBuilder.unlockedSettingsGraph(nav: NavHostController, deps: Deps, state: SessionState) {
+    // Settings (SPEC 4.15), opened from the timeline's top bar.
+    composable<Settings> {
+        Protected(state) {
+            SettingsScreen(
+                deps.bio,
+                backupInterrupted = deps.manualBackup::hasInterrupted,
+                restoreInterrupted = deps.restore::takeInterrupted,
+                lastBackup = deps.autoBackup::lastBackup,
+                onBackup = { nav.navigate(Backup) },
+                onLock = { deps.session.lock() },
+                onChangePassword = { nav.navigate(ChangePassword) },
+                onEnableBio = { nav.navigate(EnableBiometricSettings) },
+                onTags = { nav.navigate(Tags) },
+                onTrash = { nav.navigate(Trash) },
+            )
+        }
+    }
     composable<ChangePassword> {
         Protected(state) {
             val vm = viewModel { ChangePasswordViewModel(deps.unlock) }

@@ -62,12 +62,10 @@ object UiTags {
     const val CHANGE_DONE = "change_done"
 
     // Phase 2b
-    const val TAB_TIMELINE = "tab_timeline"
-    const val TAB_CALENDAR = "tab_calendar"
-    const val TAB_SEARCH = "tab_search"
-    const val TAB_STATS = "tab_stats"
-    const val TAB_SETTINGS = "tab_settings"
-    const val COMING_SOON = "coming_soon"
+    const val TIMELINE_SETTINGS = "timeline_settings"
+    const val TIMELINE_MENU_TAGS = "timeline_menu_tags"
+    const val TIMELINE_MENU_TRASH = "timeline_menu_trash"
+    const val TIMELINE_EMPTY_NEW = "timeline_empty_new"
 
     const val TIMELINE_LIST = "timeline_list"
     const val TIMELINE_FAB = "timeline_fab"
@@ -181,4 +179,9 @@ object UiTags {
 
     /** Debug build only (SPEC 9.1): the red banner shown while screen capture is allowed for the UI audit. */
     const val DEBUG_CAPTURE_BANNER = "debug_capture_banner"
+
+    // Shared frame (docs/design/android-ui.md section 4).
+    const val TOP_BAR_BACK = "top_bar_back"
+    const val TOP_BAR_MORE = "top_bar_more"
+    const val EMPTY_STATE = "empty_state"
 }

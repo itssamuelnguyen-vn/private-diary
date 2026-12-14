@@ -47,7 +47,8 @@ class NoHardcodedUiTextTest {
         val found = sortedMapOf<String, Int>()
         root.walkTopDown().filter { it.extension == "kt" }.forEach { file ->
             val name = file.relativeTo(root).invariantSeparatorsPath
-            code(file).forEach { (_, line) ->
+            // Regex patterns are code, not text: their symbols are not icons.
+            code(file).filterNot { (_, line) -> line.contains("Regex(") }.forEach { (_, line) ->
                 val symbols = literal.findAll(line).count { symbol.containsMatchIn(it.groupValues[1]) }
                 val hits = uiLiteral.findAll(line).count() + symbols
                 if (hits > 0) found[name] = (found[name] ?: 0) + hits
@@ -69,9 +70,7 @@ class NoHardcodedUiTextTest {
         val KNOWN: Map<String, Int> = sortedMapOf(
             "editor/EditorScreen.kt" to 6,
             "editor/MarkdownToolbar.kt" to 3,
-            "main/MainScaffold.kt" to 5,
             "onboarding/OnboardingScreens.kt" to 2,
-            "timeline/TimelineScreen.kt" to 2,
         )
     }
 }

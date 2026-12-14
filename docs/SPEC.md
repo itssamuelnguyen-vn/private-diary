@@ -354,7 +354,9 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
 - Danh sách bài, mới nhất trên cùng, nhóm theo tháng; dùng Paging 3.
 - Thẻ bài: ngày, tiêu đề (hoặc dòng đầu nếu không có tiêu đề), 2 dòng trích, biểu tượng tâm trạng, tag, ảnh thu nhỏ đầu tiên, dấu "từ laptop" nếu `origin = desktop`.
 - Nút nổi (FAB) viết bài mới; thanh lọc nhanh: Yêu thích, Có ảnh, theo tag.
-- Thanh điều hướng dưới: Dòng thời gian · Lịch · Tìm kiếm · Thống kê · Cài đặt.
+- Thanh điều hướng dưới: Dòng thời gian · Lịch · Tìm kiếm · Thống kê · Cài đặt. Quyết định 2026-12-14 (`docs/design/android-ui.md` §0): thanh này chỉ
+  có khi đã có Lịch, Tìm kiếm và Thống kê (Giai đoạn 3); tới lúc đó dòng thời gian (tiêu đề "Nhật ký") có thanh tiêu
+  đề với icon Cài đặt và menu ⋮ (Quản lý tag, Thùng rác), không có tab "Sắp có".
 
 ### 4.4 Trình soạn thảo
 

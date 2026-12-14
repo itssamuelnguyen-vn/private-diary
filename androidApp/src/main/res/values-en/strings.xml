@@ -77,13 +77,6 @@
     <!-- Phase 2b: diary screens (SPEC 4.3-4.5, 4.10, 4.11) -->
     <string name="action_cancel">Cancel</string>
     <string name="settings_title">Settings</string>
-    <string name="tab_timeline">Diary</string>
-    <string name="tab_calendar">Calendar</string>
-    <string name="tab_search">Search</string>
-    <string name="tab_stats">Stats</string>
-    <string name="tab_settings">Settings</string>
-    <string name="coming_soon">Coming soon</string>
-    <string name="timeline_month">%1$d/%2$d</string>
     <string name="timeline_new">Write</string>
     <string name="timeline_from_laptop">from laptop</string>
     <string name="favorite">Favourite</string>
@@ -235,4 +228,14 @@
         <item>Sat</item>
         <item>Sun</item>
     </string-array>
+    <string name="action_more">More options</string>
+    <string name="mood_1">Awful</string>
+    <string name="mood_2">Down</string>
+    <string name="mood_3">Okay</string>
+    <string name="mood_4">Good</string>
+    <string name="mood_5">Great</string>
+    <string name="timeline_title">Diary</string>
+    <string name="timeline_empty">No entries yet. Write the first line?</string>
+    <string name="timeline_empty_filtered">No entry matches the filter.</string>
+    <string name="timeline_more_tags">+%1$d</string>
 </resources>

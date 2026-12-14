@@ -1,93 +1,183 @@
 package app.privatediary.ui.timeline
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import app.privatediary.R
 import app.privatediary.data.TimelineFilter
 import app.privatediary.data.db.TagEntity
 import app.privatediary.ui.UiTags
-import app.privatediary.ui.editor.moodEmoji
+import app.privatediary.ui.components.DateLabels
+import app.privatediary.ui.components.DiaryTopBar
+import app.privatediary.ui.components.EmptyState
+import app.privatediary.ui.components.IconAction
+import app.privatediary.ui.components.MenuEntry
+import app.privatediary.ui.components.MoodMoon
+import app.privatediary.ui.components.OverflowMenu
+import app.privatediary.ui.components.rememberDateLabels
+import app.privatediary.ui.theme.Diary
+import app.privatediary.ui.theme.DiaryIcons
+import java.time.LocalDate
 
 private const val PREVIEW_LINES = 2
+private const val MAX_CARD_TAGS = 2
+private const val MAX_WIDTH_DP = 640
 
-/** SPEC 4.3. Photos (thumbnail, "with photos" filter) come in phase 3. */
+/** Where the timeline's top bar leads (docs/design/android-ui.md section 5.3). */
+class TimelineNav(
+    val onOpen: (String) -> Unit,
+    val onNew: () -> Unit,
+    val onSettings: () -> Unit,
+    val onTags: () -> Unit,
+    val onTrash: () -> Unit,
+)
+
+/**
+ * SPEC 4.3, docs/design/android-ui.md section 5.3. No bottom bar until calendar, search and stats exist (phase 3):
+ * the top bar leads to Settings and, in its ⋮ menu, to the tags and the trash. Photos come in phase 3.
+ */
 @Composable
-fun TimelineScreen(vm: TimelineViewModel, onOpen: (String) -> Unit, onNew: () -> Unit) {
+fun TimelineScreen(vm: TimelineViewModel, nav: TimelineNav) {
     val items = vm.items.collectAsLazyPagingItems()
     TimelineContent(
         filter = vm.filter,
         tags = vm.tags,
         count = items.itemCount,
+        loaded = items.loadState.refresh is LoadState.NotLoading,
         itemAt = { items[it] },
         onFavorites = vm::toggleFavorites,
         onTag = vm::toggleTag,
-        onOpen = onOpen,
-        onNew = onNew,
+        nav = nav,
     )
 }
 
 /** The timeline without Paging: the screen passes its LazyPagingItems, the JVM tests a plain list. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TimelineContent(
     filter: TimelineFilter,
     tags: List<TagEntity>,
     count: Int,
+    loaded: Boolean,
     itemAt: (Int) -> TimelineItem?,
     onFavorites: () -> Unit,
     onTag: (String) -> Unit,
-    onOpen: (String) -> Unit,
-    onNew: () -> Unit,
+    nav: TimelineNav,
 ) {
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            FilterBar(filter, tags, onFavorites, onTag)
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().testTag(UiTags.TIMELINE_LIST),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 88.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(count = count) { index ->
-                    when (val item = itemAt(index)) {
-                        is TimelineItem.Month -> Text(
-                            stringResource(R.string.timeline_month, item.month.month, item.month.year),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier
-                                .padding(top = 12.dp)
-                                .testTag(UiTags.MONTH_HEADER_PREFIX + item.month.key),
-                        )
-                        is TimelineItem.Card -> EntryCard(item, onOpen)
-                        null -> Unit
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        topBar = {
+            DiaryTopBar(stringResource(R.string.timeline_title), onBack = null, scrollBehavior = scroll) {
+                IconAction(
+                    DiaryIcons.Settings,
+                    stringResource(R.string.settings_title),
+                    nav.onSettings,
+                    UiTags.TIMELINE_SETTINGS,
+                )
+                OverflowMenu(
+                    listOf(
+                        MenuEntry(stringResource(R.string.tags_title), UiTags.TIMELINE_MENU_TAGS, onClick = nav.onTags),
+                        MenuEntry(
+                            stringResource(R.string.trash_title),
+                            UiTags.TIMELINE_MENU_TRASH,
+                            onClick = nav.onTrash,
+                        ),
+                    ),
+                )
+            }
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = nav.onNew,
+                icon = { Icon(DiaryIcons.Edit, contentDescription = null) },
+                text = { Text(stringResource(R.string.timeline_new)) },
+                containerColor = Diary.colors.accent,
+                contentColor = Diary.colors.onAccent,
+                modifier = Modifier.testTag(UiTags.TIMELINE_FAB),
+            )
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.widthIn(max = MAX_WIDTH_DP.dp).fillMaxSize()) {
+                val filtered = filter != TimelineFilter()
+                if (tags.isNotEmpty() || filtered || count > 0) FilterBar(filter, tags, onFavorites, onTag)
+                when {
+                    count > 0 -> Entries(count, itemAt, nav.onOpen)
+                    !loaded -> Unit
+                    filtered -> EmptyState(DiaryIcons.Book, stringResource(R.string.timeline_empty_filtered))
+                    else -> EmptyState(DiaryIcons.Book, stringResource(R.string.timeline_empty)) {
+                        FilledTonalButton(
+                            onClick = nav.onNew,
+                            modifier = Modifier.testTag(UiTags.TIMELINE_EMPTY_NEW),
+                        ) {
+                            Text(stringResource(R.string.timeline_new))
+                        }
                     }
                 }
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = onNew,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).testTag(UiTags.TIMELINE_FAB),
-        ) { Text(stringResource(R.string.timeline_new)) }
+    }
+}
+
+@Composable
+private fun Entries(count: Int, itemAt: (Int) -> TimelineItem?, onOpen: (String) -> Unit) {
+    val dates = rememberDateLabels()
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().testTag(UiTags.TIMELINE_LIST),
+        // 88 dp below the last card: the FAB never covers it (audit #8).
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(count = count) { index ->
+            when (val item = itemAt(index)) {
+                is TimelineItem.Month -> Text(
+                    dates.month(LocalDate.of(item.month.year, item.month.month, 1)),
+                    style = Diary.styles.groupLabel,
+                    color = Diary.colors.muted,
+                    modifier = Modifier
+                        .padding(top = 16.dp, bottom = 4.dp, start = 4.dp)
+                        .testTag(UiTags.MONTH_HEADER_PREFIX + item.month.key),
+                )
+                is TimelineItem.Card -> EntryCard(item, dates, onOpen)
+                null -> Unit
+            }
+        }
     }
 }
 
@@ -101,45 +191,125 @@ private fun FilterBar(filter: TimelineFilter, tags: List<TagEntity>, onFavorites
             selected = filter.favoritesOnly,
             onClick = onFavorites,
             label = { Text(stringResource(R.string.favorite)) },
+            leadingIcon = {
+                Icon(
+                    if (filter.favoritesOnly) DiaryIcons.StarFilled else DiaryIcons.Star,
+                    contentDescription = null,
+                    tint = Diary.colors.gold,
+                    modifier = Modifier.size(18.dp),
+                )
+            },
             modifier = Modifier.testTag(UiTags.FILTER_FAVORITES),
         )
         tags.forEach { tag ->
             FilterChip(
                 selected = filter.tagId == tag.id,
                 onClick = { onTag(tag.id) },
-                label = { Text(tag.name) },
-                modifier = Modifier.testTag(UiTags.FILTER_TAG_PREFIX + tag.name),
+                label = { Text(tag.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                modifier = Modifier.widthIn(max = 200.dp).testTag(UiTags.FILTER_TAG_PREFIX + tag.name),
             )
         }
     }
 }
 
 @Composable
-private fun EntryCard(item: TimelineItem.Card, onOpen: (String) -> Unit) {
+private fun EntryCard(item: TimelineItem.Card, dates: DateLabels, onOpen: (String) -> Unit) {
     val e = item.entry
-    val firstLine = e.preview.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
+    val excerpt = PlainExcerpt.of(e.preview)
+    val date = DateLabels.parse(e.entryDate)
+    val c = Diary.colors
     Card(
-        modifier = Modifier.fillMaxWidth().clickable { onOpen(e.id) }.testTag(UiTags.ENTRY_CARD_PREFIX + e.id),
+        onClick = { onOpen(e.id) },
+        modifier = Modifier.fillMaxWidth().testTag(UiTags.ENTRY_CARD_PREFIX + e.id),
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = c.surface, contentColor = c.text),
+        border = BorderStroke(1.dp, c.border),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(e.entryDate, style = MaterialTheme.typography.labelMedium)
-                Text(moodEmoji(e.mood))
-                if (e.isFavorite) Text("★")
-                if (e.origin == ORIGIN_DESKTOP) {
-                    Text(stringResource(R.string.timeline_from_laptop), style = MaterialTheme.typography.labelSmall)
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(
+                Modifier.width(44.dp).semantics { if (date != null) contentDescription = dates.long(date) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(date?.dayOfMonth?.toString().orEmpty(), style = Diary.styles.dayNumber)
+                if (date != null) {
+                    Text(dates.weekdayShort(date), style = MaterialTheme.typography.labelSmall, color = c.muted)
                 }
             }
-            Text(
-                e.title.ifBlank { firstLine },
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(e.preview, maxLines = PREVIEW_LINES, overflow = TextOverflow.Ellipsis)
-            if (item.tags.isNotEmpty()) {
-                Text(item.tags.joinToString(" · ") { it.name }, style = MaterialTheme.typography.labelSmall)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                CardTitle(e.title.ifBlank { excerpt }, e.mood, e.isFavorite)
+                if (e.title.isNotBlank() && excerpt.isNotEmpty()) {
+                    Text(
+                        excerpt,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = c.muted,
+                        maxLines = PREVIEW_LINES,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                CardFooter(item.tags, e.origin == ORIGIN_DESKTOP)
             }
+        }
+    }
+}
+
+@Composable
+private fun CardTitle(title: String, mood: Int?, favorite: Boolean) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        mood?.let { MoodMoon(it) }
+        if (favorite) {
+            Icon(
+                DiaryIcons.StarFilled,
+                contentDescription = stringResource(R.string.favorite),
+                tint = Diary.colors.gold,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun CardFooter(tags: List<TagEntity>, fromLaptop: Boolean) {
+    if (tags.isEmpty() && !fromLaptop) return
+    val c = Diary.colors
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        tags.take(MAX_CARD_TAGS).forEach { tag ->
+            Surface(color = c.accentSoft, contentColor = c.accentInk, shape = MaterialTheme.shapes.extraLarge) {
+                Text(
+                    tag.name,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 140.dp).padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            }
+        }
+        if (tags.size > MAX_CARD_TAGS) {
+            Text(
+                stringResource(R.string.timeline_more_tags, tags.size - MAX_CARD_TAGS),
+                style = MaterialTheme.typography.labelSmall,
+                color = c.muted,
+            )
+        }
+        if (fromLaptop) {
+            Icon(DiaryIcons.Laptop, contentDescription = null, tint = c.muted, modifier = Modifier.size(14.dp))
+            Text(
+                stringResource(R.string.timeline_from_laptop),
+                style = MaterialTheme.typography.labelSmall,
+                color = c.muted,
+            )
         }
     }
 }

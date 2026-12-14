@@ -84,13 +84,6 @@
     <!-- Phase 2b: diary screens (SPEC 4.3-4.5, 4.10, 4.11) -->
     <string name="action_cancel">Huỷ</string>
     <string name="settings_title">Cài đặt</string>
-    <string name="tab_timeline">Nhật ký</string>
-    <string name="tab_calendar">Lịch</string>
-    <string name="tab_search">Tìm kiếm</string>
-    <string name="tab_stats">Thống kê</string>
-    <string name="tab_settings">Cài đặt</string>
-    <string name="coming_soon">Sắp có</string>
-    <string name="timeline_month">Tháng %1$d, %2$d</string>
     <string name="timeline_new">Viết bài</string>
     <string name="timeline_from_laptop">từ laptop</string>
     <string name="favorite">Yêu thích</string>
@@ -241,4 +234,14 @@
         <item>T7</item>
         <item>CN</item>
     </string-array>
+    <string name="action_more">Thêm tuỳ chọn</string>
+    <string name="mood_1">Rất tệ</string>
+    <string name="mood_2">Không vui</string>
+    <string name="mood_3">Bình thường</string>
+    <string name="mood_4">Vui</string>
+    <string name="mood_5">Rất vui</string>
+    <string name="timeline_title">Nhật ký</string>
+    <string name="timeline_empty">Chưa có bài nào. Viết dòng đầu tiên?</string>
+    <string name="timeline_empty_filtered">Không có bài nào khớp bộ lọc.</string>
+    <string name="timeline_more_tags">+%1$d</string>
 </resources>

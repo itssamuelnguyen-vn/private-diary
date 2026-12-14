@@ -35,7 +35,7 @@ style:
         reason: 'Use application + SecureWindow (desktop ui/SecureUi.kt) (SPEC 5.5, 9.2).'
       # Menus and tooltips are popups too (CONVENTION 3.4). Use SecureDropdownMenu / SecureTooltip (desktop ui/SecureUi.kt).
       - value: 'androidx.compose.material3.DropdownMenu'
-        reason: 'Use SecureDropdownMenu (desktop ui/SecureUi.kt): popups stay in the protected window (SPEC 9.2).'
+        reason: 'Use SecureDropdownMenu (security/SecureUi.kt on Android, ui/SecureUi.kt on desktop): popups are windows and stay protected (SPEC 9.1, 9.2).'
       - value: 'androidx.compose.foundation.TooltipArea'
         reason: 'Use SecureTooltip (desktop ui/SecureUi.kt): popups stay in the protected window (SPEC 9.2).'
       - value: 'androidx.compose.material3.TooltipBox'

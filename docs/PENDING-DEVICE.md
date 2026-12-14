@@ -340,6 +340,14 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
 - [ ] `data/RestoreInstrumentedTest` chạy lại sau review #13e (ảnh đọc vào mảng đúng kích thước): ảnh khôi phục vẫn
   khớp từng byte.
 
+## Giao diện Android (`phase-android-ui`, `docs/design/android-ui.md`)
+
+- [ ] `security/SecureWindowInstrumentedTest.dropdownMenusAreSecure`: menu ⋮ (`SecureDropdownMenu`) là cửa sổ riêng có
+  `FLAG_SECURE`.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.security.SecureWindowInstrumentedTest"`
+- [ ] Các instrumented test mở Cài đặt bằng icon trên thanh tiêu đề của dòng thời gian (`UiTags.TIMELINE_SETTINGS`)
+  thay cho tab dưới: `FlowsInstrumentedTest`, `StartupCasesInstrumentedTest` (chạy cả class như mục "How to run").
+
 ## Desktop — cần ngồi trước laptop
 
 Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,

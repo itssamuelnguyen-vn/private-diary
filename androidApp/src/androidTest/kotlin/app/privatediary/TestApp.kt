@@ -126,9 +126,9 @@ fun ComposeTestRule.waitForTag(tag: String, timeoutMs: Long = 15_000) {
 fun ComposeTestRule.textOfTag(tag: String): String =
     onAllNodesWithTag(tag).fetchSemanticsNodes().single().config[SemanticsProperties.Text].joinToString("")
 
-/** After an unlock the app shows the timeline (phase 2b); lock, change password and fingerprint are in Settings. */
+/** After an unlock the app shows the timeline; its top bar opens Settings (lock, change password, fingerprint). */
 fun ComposeTestRule.openSettings(timeoutMs: Long = 30_000) {
-    waitForTag(app.privatediary.ui.UiTags.TAB_SETTINGS, timeoutMs)
-    onNodeWithTag(app.privatediary.ui.UiTags.TAB_SETTINGS).performClick()
+    waitForTag(app.privatediary.ui.UiTags.TIMELINE_SETTINGS, timeoutMs)
+    onNodeWithTag(app.privatediary.ui.UiTags.TIMELINE_SETTINGS).performClick()
     waitForTag(app.privatediary.ui.UiTags.HOME)
 }
