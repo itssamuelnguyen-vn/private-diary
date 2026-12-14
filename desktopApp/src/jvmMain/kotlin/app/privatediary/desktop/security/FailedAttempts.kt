@@ -1,6 +1,7 @@
 package app.privatediary.desktop.security
 
 import java.io.IOException
+import java.nio.file.FileSystemException
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import kotlinx.serialization.json.Json
@@ -35,12 +36,17 @@ object LockoutPolicy {
  * wrong password had just been typed), never to 0; so does a missing file once [keyfileExists] (setup writes the
  * file with 0 before the keyfile, so after setup it is missing only if someone deleted it). One app instance at a
  * time (instance lock), so no two writers.
+ *
+ * Windows refuses to replace a file another program holds open (antivirus, search indexer, OneDrive), so a write
+ * that fails that way is tried again: [SAVE_TRIES] tries over about 2 s ([retryDelayMs]), waiting with [sleep]. When
+ * they all fail it throws [AttemptsFileBusy]; the count in memory and on disk stays as it was (fail-closed).
  */
 class FailedAttempts(
     private val file: Path,
     private val clock: MonotonicClock,
     private val files: FileOps = FileOps.SYSTEM,
     private val keyfileExists: () -> Boolean = { false },
+    private val sleep: (Long) -> Unit = Thread::sleep,
 ) {
     sealed interface Gate {
         data object Proceed : Gate
@@ -66,7 +72,8 @@ class FailedAttempts(
 
     /**
      * [Gate.LockedOut] while locked out (not counted). Otherwise counts this attempt, durably, and returns
-     * [Gate.Proceed]. Throws `IOException` if the count cannot be written: the caller must not run the KDF then.
+     * [Gate.Proceed]. Throws [AttemptsFileBusy] (the file stayed held) or another `IOException` if the count cannot
+     * be written: the caller must not run the KDF then.
      */
     @Synchronized
     fun beforeAttempt(): Gate {
@@ -80,7 +87,10 @@ class FailedAttempts(
         return Gate.Proceed
     }
 
-    /** After a successful unlock, and at setup before the keyfile: the count is 0 on disk. Throws `IOException`. */
+    /**
+     * After a successful unlock, and at setup before the keyfile: the count is 0 on disk. Throws [AttemptsFileBusy]
+     * or another `IOException`; the count is then unchanged.
+     */
     @Synchronized
     fun onSuccess() {
         load()
@@ -120,12 +130,42 @@ class FailedAttempts(
 
     private fun save(failures: Int) {
         file.toAbsolutePath().parent?.let { java.nio.file.Files.createDirectories(it) }
-        AtomicFiles.write(file, """{"$KEY":$failures}""".encodeToByteArray(), files)
+        val bytes = """{"$KEY":$failures}""".encodeToByteArray()
+        var tries = 0
+        while (true) {
+            try {
+                AtomicFiles.write(file, bytes, files)
+                return
+            } catch (e: IOException) {
+                if (!isHeldByAnotherProgram(e)) throw e
+                tries++
+                if (tries >= SAVE_TRIES) throw AttemptsFileBusy(e)
+                sleep(retryDelayMs(tries))
+            }
+        }
     }
+
+    /**
+     * Whether [e] means another program has the counter file (or its `.tmp`) open, so that waiting may help. Any
+     * other error is thrown at once: retrying would only make the lock screen wait for nothing.
+     */
+    private fun isHeldByAnotherProgram(e: IOException): Boolean =
+        // Access denied and sharing violation both come as FileSystemException; the reason text is not checked, as
+        // it depends on the Windows language. A missing file or folder does not come back by waiting.
+        e is FileSystemException && e !is NoSuchFileException
 
     companion object {
         const val FILE_NAME: String = "attempts.json"
         const val MAX_FILE_BYTES: Int = 1024
+
+        /** Writes tried before [AttemptsFileBusy]: 7 waits of [retryDelayMs], 1.95 s in all. */
+        const val SAVE_TRIES: Int = 8
+        private const val FIRST_RETRY_DELAY_MS = 50L
+        private const val MAX_RETRY_DOUBLINGS = 3 // 50 ms * 2^3 = 400 ms
+
+        /** Wait before try [failedTries] + 1: 50, 100, 200, then 400 ms. */
+        fun retryDelayMs(failedTries: Int): Long =
+            FIRST_RETRY_DELAY_MS shl (failedTries - 1).coerceIn(0, MAX_RETRY_DOUBLINGS)
         private const val KEY = "failures"
     }
 }

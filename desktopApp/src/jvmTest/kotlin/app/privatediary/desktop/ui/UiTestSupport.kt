@@ -46,7 +46,8 @@ internal class FakeSensitiveClipboard : SensitiveClipboard {
 
 /**
  * The real file steps, except: writes into the outbox folder fail with `IOException` while [failing]; deletes there
- * fail with `IOException` while [failingDeletes]; writes of `index.bin` throw what [indexWriteError] makes, if set.
+ * fail with `IOException` while [failingDeletes]; writes of `index.bin` throw what [indexWriteError] makes, if set;
+ * moves onto `attempts.json` throw what [attemptsMoveError] makes, if set (another program holds the counter file).
  */
 internal class FlakyOutboxFiles : FileOps {
     @Volatile
@@ -58,6 +59,9 @@ internal class FlakyOutboxFiles : FileOps {
     @Volatile
     var indexWriteError: (() -> Throwable)? = null
 
+    @Volatile
+    var attemptsMoveError: (() -> Throwable)? = null
+
     private fun inOutbox(file: Path) = file.any { it.toString() == OutboxStore.DIR_NAME }
 
     override fun writeSynced(file: Path, bytes: ByteArray) {
@@ -66,7 +70,10 @@ internal class FlakyOutboxFiles : FileOps {
         FileOps.SYSTEM.writeSynced(file, bytes)
     }
 
-    override fun moveReplacing(from: Path, to: Path) = FileOps.SYSTEM.moveReplacing(from, to)
+    override fun moveReplacing(from: Path, to: Path) {
+        attemptsMoveError?.takeIf { to.fileName.toString() == FailedAttempts.FILE_NAME }?.let { throw it() }
+        FileOps.SYSTEM.moveReplacing(from, to)
+    }
 
     override fun delete(file: Path) {
         if (failingDeletes && inOutbox(file)) throw IOException("test: file in use")
@@ -102,7 +109,7 @@ internal class TestDesktop(oneDrive: Boolean = false, asyncCleanup: Boolean = fa
         vaultFactory = { lock ->
             locks += lock
             val options = OutboxOptions(sodium = sodium, files = files)
-            DesktopVault(lock, session, clock, TEST_KDF, options, accountKey = account)
+            DesktopVault(lock, session, clock, TEST_KDF, options, accountKey = account, attemptsRetrySleep = {})
         },
         clipboard = clipboard,
         clock = clock,

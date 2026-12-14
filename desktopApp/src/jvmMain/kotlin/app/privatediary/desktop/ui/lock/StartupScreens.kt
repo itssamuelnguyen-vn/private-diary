@@ -106,6 +106,8 @@ fun OutboxProblemScreen(
             LockMessage.WrongPassword -> ErrorLine(S.WRONG_PASSWORD.text)
             is LockMessage.LockedOut -> ErrorLine(S.LOCKED_OUT_SHORT.text)
             LockMessage.Cancelled -> ErrorLine(S.UNLOCK_CANCELLED.text)
+            LockMessage.FileBusy -> ErrorLine(S.COUNTER_FILE_BUSY.text)
+            LockMessage.Failed -> ErrorLine(S.UNLOCK_FAILED.text)
             else -> Unit
         }
         ButtonRow(Modifier.fillMaxWidth()) {

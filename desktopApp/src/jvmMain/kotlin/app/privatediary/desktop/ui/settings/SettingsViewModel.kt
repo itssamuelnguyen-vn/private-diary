@@ -35,6 +35,9 @@ sealed interface SettingsMessage {
     data class WindowsAccountFailed(val errorCode: Int) : SettingsMessage
 
     data object Failed : SettingsMessage
+
+    /** Another program holds the attempt counter file: nothing was changed (as LockMessage.FileBusy). */
+    data object FileBusy : SettingsMessage
 }
 
 /** Callbacks of the settings dialog. */
@@ -172,6 +175,7 @@ class SettingsViewModel(
         ChangeResult.WrongPassword -> SettingsMessage.WrongPassword
         is ChangeResult.LockedOut -> SettingsMessage.LockedOut
         ChangeResult.SessionLocked -> SettingsMessage.Failed
+        ChangeResult.CounterBusy -> SettingsMessage.FileBusy
     }
 
     /** Runs [work] in the background; on success the dialog goes back to its main page with fresh values. */

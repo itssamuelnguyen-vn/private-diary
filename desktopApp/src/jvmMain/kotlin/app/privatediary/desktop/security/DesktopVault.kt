@@ -62,12 +62,19 @@ class DesktopVault(
     private val options: OutboxOptions = OutboxOptions(),
     private val accountKey: WindowsAccountKey = WindowsAccountKey.NONE,
     keyfileRename: FileRename = FileRename.ATOMIC,
+    attemptsRetrySleep: (Long) -> Unit = Thread::sleep,
 ) {
     private val root: Path = instanceLock.root
     private val keys = DesktopKeys(options.sodium, kdfParams)
     private val keyfiles = DesktopKeyfileStore(root.toFile(), keyfileRename)
     private val attempts =
-        FailedAttempts(root.resolve(FailedAttempts.FILE_NAME), clock, options.files) { keyfiles.exists() }
+        FailedAttempts(
+            root.resolve(FailedAttempts.FILE_NAME),
+            clock,
+            options.files,
+            keyfileExists = { keyfiles.exists() },
+            sleep = attemptsRetrySleep,
+        )
     private val outboxDir = root.resolve(OutboxStore.DIR_NAME)
 
     /** What to show on start (keyfile × outbox, SPEC 4.1 table for the desktop). Never deletes anything. */
@@ -120,6 +127,13 @@ class DesktopVault(
 
         /** The session is open already: nothing was read, counted or derived, and no second outbox was opened. */
         data object AlreadyUnlocked : UnlockResult
+
+        /**
+         * Another program held the attempt counter file for the whole retry window: the attempt was not counted and
+         * no key was derived, or (right password) the counter could not go back to 0 and the DEK was wiped. Stays
+         * locked; close the other program and try again.
+         */
+        data object CounterBusy : UnlockResult
     }
 
     sealed interface ChangeResult {
@@ -131,6 +145,9 @@ class DesktopVault(
 
         /** Changing the password needs an unlocked app. */
         data object SessionLocked : ChangeResult
+
+        /** As [UnlockResult.CounterBusy]: nothing was changed. */
+        data object CounterBusy : ChangeResult
     }
 
     fun startupState(): StartupState {
@@ -187,8 +204,10 @@ class DesktopVault(
 
     /** Unlock with the desktop password (SPEC 6.3 adapted). See [UnlockResult]. */
     @Synchronized
-    fun unlock(password: CharSequence): UnlockResult = withDek(password) { dek, generation ->
-        openInto(dek, generation) { OutboxStore.open(outboxDir, dek, options) }
+    fun unlock(password: CharSequence): UnlockResult = unlockCounted {
+        withDek(password) { dek, generation ->
+            openInto(dek, generation) { OutboxStore.open(outboxDir, dek, options) }
+        }
     }
 
     /**
@@ -200,13 +219,15 @@ class DesktopVault(
     fun createEmptyOutbox(password: CharSequence, deviceName: String): UnlockResult {
         instanceLock.ensureHeld()
         if (DeviceNames.normalize(deviceName) == null) throw OutboxException.InvalidDeviceName()
-        return withDek(password) { dek, generation ->
-            openInto(dek, generation) {
-                try {
-                    OutboxStore.open(outboxDir, dek, options)
-                } catch (expectedUnreadable: OutboxException) {
-                    if (expectedUnreadable is OutboxException.NewerVersion) throw expectedUnreadable
-                    OutboxStore.initialize(outboxDir, dek, deviceName, options)
+        return unlockCounted {
+            withDek(password) { dek, generation ->
+                openInto(dek, generation) {
+                    try {
+                        OutboxStore.open(outboxDir, dek, options)
+                    } catch (expectedUnreadable: OutboxException) {
+                        if (expectedUnreadable is OutboxException.NewerVersion) throw expectedUnreadable
+                        OutboxStore.initialize(outboxDir, dek, deviceName, options)
+                    }
                 }
             }
         }
@@ -224,11 +245,13 @@ class DesktopVault(
             requireAcceptable(new, newPassword, deviceWords(session))
             if (session.state.value != SessionState.UNLOCKED) return ChangeResult.SessionLocked
             val loaded = keyfiles.read()
-            val gate = attempts.beforeAttempt()
-            if (gate is FailedAttempts.Gate.LockedOut) {
-                ChangeResult.LockedOut(gate.remainingMs)
-            } else {
-                rewrap(loaded.value, oldPassword, new)
+            changeCounted {
+                val gate = attempts.beforeAttempt()
+                if (gate is FailedAttempts.Gate.LockedOut) {
+                    ChangeResult.LockedOut(gate.remainingMs)
+                } else {
+                    rewrap(loaded.value, oldPassword, new)
+                }
             }
         }
     }
@@ -294,8 +317,10 @@ class DesktopVault(
             } catch (expected: CryptoException) {
                 return UnlockResult.WindowsAccountFailed(0)
             }
-            settleAfterUnlock(dek, read)
-            openInto(dek, generation) { OutboxStore.open(outboxDir, dek, options) }
+            unlockCounted {
+                settleAfterUnlock(dek, read)
+                openInto(dek, generation) { OutboxStore.open(outboxDir, dek, options) }
+            }
         }
 
         /**
@@ -307,15 +332,17 @@ class DesktopVault(
             if (!accountKey.isAvailable) throw VaultException.WindowsAccountUnavailable()
             if (session.state.value != SessionState.UNLOCKED) return ChangeResult.SessionLocked
             val loaded = keyfiles.read()
-            val gate = attempts.beforeAttempt()
-            if (gate is FailedAttempts.Gate.LockedOut) return ChangeResult.LockedOut(gate.remainingMs)
-            val dek = deriveDek(loaded, password) ?: return attempts.wrongPasswordChange()
-            try {
-                keyfiles.write(loaded.value.withDpapi(keys.wrapForWindowsAccount(dek, accountKey)))
-            } finally {
-                dek.wipe()
+            changeCounted {
+                val gate = attempts.beforeAttempt()
+                if (gate is FailedAttempts.Gate.LockedOut) return@changeCounted ChangeResult.LockedOut(gate.remainingMs)
+                val dek = deriveDek(loaded, password) ?: return@changeCounted attempts.wrongPasswordChange()
+                try {
+                    keyfiles.write(loaded.value.withDpapi(keys.wrapForWindowsAccount(dek, accountKey)))
+                } finally {
+                    dek.wipe()
+                }
+                ChangeResult.Changed
             }
-            ChangeResult.Changed
         }
 
         /** Removes the Windows account slot (no password; also while locked). Throws on a read or write error. */
@@ -448,3 +475,20 @@ private fun FailedAttempts.lockoutAfterWrongPassword(): Long? = remainingLockout
 /** [DesktopVault.ChangeResult] for a wrong current password: LockedOut when it has just started the lockout. */
 private fun FailedAttempts.wrongPasswordChange(): DesktopVault.ChangeResult =
     lockoutAfterWrongPassword()?.let(DesktopVault.ChangeResult::LockedOut) ?: DesktopVault.ChangeResult.WrongPassword
+
+/**
+ * Runs [block], a vault operation that writes the attempt counter. [AttemptsFileBusy] becomes
+ * [DesktopVault.UnlockResult.CounterBusy]: by then no KDF ran, or the DEK it gave was wiped (settleAfterUnlock).
+ */
+private inline fun unlockCounted(block: () -> DesktopVault.UnlockResult): DesktopVault.UnlockResult = try {
+    block()
+} catch (expected: AttemptsFileBusy) {
+    DesktopVault.UnlockResult.CounterBusy
+}
+
+/** As [unlockCounted], for operations that change the keyfile: nothing was written. */
+private inline fun changeCounted(block: () -> DesktopVault.ChangeResult): DesktopVault.ChangeResult = try {
+    block()
+} catch (expected: AttemptsFileBusy) {
+    DesktopVault.ChangeResult.CounterBusy
+}
