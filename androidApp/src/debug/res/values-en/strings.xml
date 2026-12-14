@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug build only (SPEC 9.1): the banner shown while screen capture is allowed for the UI audit. -->
+<resources>
+    <string name="debug_capture_banner">DEBUG BUILD — screenshot blocking is OFF</string>
+</resources>

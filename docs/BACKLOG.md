@@ -4,6 +4,15 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 định) và cách biết là xong. Khi làm xong: đánh dấu `[x]`, ghi ngày và commit/PR. Việc kiểm trên máy thật vẫn ghi ở
 `docs/PENDING-DEVICE.md`; ở đây chỉ ghi việc đã dời khỏi đó hoặc việc không thuộc giai đoạn nào.
 
+## Làm ngay sau đợt giao diện Android
+
+- [ ] **Thùng rác giữ bài quá hạn 30 ngày (Android).** Khảo sát giao diện 2026-12-14 (`docs/design/android-ui-audit.md`
+  #24): sau khi khôi phục một bản sao lưu có bài xoá ngày 2026-11-01 (43 ngày trước), thùng rác vẫn hiện bài đó với
+  "Còn 0 ngày" sau nhiều lần mở khoá. SPEC 4.11: bài quá 30 ngày phải bị xoá hẳn. Đây là lỗi dữ liệu/riêng tư, không
+  phải lỗi giao diện. Cách làm: nhánh `fix/` riêng sau đợt giao diện; viết test tái hiện trước, báo nguyên nhân cho
+  chủ dự án trước khi sửa. Xong khi: test (bài khôi phục đã quá hạn, và bài vừa quá hạn) bị dọn ở lần mở khoá kế tiếp,
+  thùng rác không bao giờ hiện "Còn 0 ngày" cho bài quá hạn. Nguồn: cố vấn được chủ dự án uỷ quyền, 2026-12-14.
+
 ## Làm trước khi dùng desktop với nhật ký thật
 
 - [x] **Màn hình khoá kẹt ở "Đang mở khoá" khi chương trình khác đang mở `attempts.json`.** Trên Windows không ghi đè

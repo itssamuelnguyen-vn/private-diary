@@ -178,4 +178,7 @@ object UiTags {
     const val INTRO_RESTORE = "intro_restore"
     const val SETTINGS_RESTORE_INTERRUPTED = "settings_restore_interrupted"
     const val CHANGE_OLD_BACKUPS = "change_old_backups"
+
+    /** Debug build only (SPEC 9.1): the red banner shown while screen capture is allowed for the UI audit. */
+    const val DEBUG_CAPTURE_BANNER = "debug_capture_banner"
 }

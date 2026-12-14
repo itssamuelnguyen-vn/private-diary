@@ -3,6 +3,7 @@
 package app.privatediary.security
 
 import android.app.Activity
+import android.content.Context
 import android.os.Build
 import android.view.View
 import android.view.WindowManager
@@ -11,19 +12,53 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.SecureFlagPolicy
+import app.privatediary.BuildConfig
+import java.io.File
 
 /**
  * Window protection (SPEC 9.1, T2, your requirement 5). Call first in `onCreate`, BEFORE `super.onCreate` and
  * `setContent`: no frame is ever drawn without FLAG_SECURE, and the recents thumbnail is blank.
+ *
+ * The one exception is the debug build with the UI-audit marker file (SPEC 9.1, [debugScreenCaptureAllowed]): then
+ * FLAG_SECURE is left off so `adb exec-out screencap` works, and [MainActivity][app.privatediary.MainActivity] shows a
+ * red banner on every screen. The recents thumbnail stays blank either way.
+ *
+ * @return true when FLAG_SECURE was left off (debug build with the marker only); pass it to
+ *   [LocalScreenCaptureAllowed] and show the debug banner.
  */
-fun Activity.secureWindow() {
-    window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+fun Activity.secureWindow(): Boolean {
+    val captureAllowed = debugScreenCaptureAllowed()
+    if (!captureAllowed) {
+        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+    }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
+    return captureAllowed
 }
+
+/**
+ * True only in the debug build (`BuildConfig.DEBUG`) when the marker file named by [DebugCapture.markerName] exists in
+ * `no_backup/` (written with `adb shell run-as`). Release and benchmark have an empty marker name: always false.
+ */
+internal fun Context.debugScreenCaptureAllowed(): Boolean {
+    val marker = DebugCapture.markerName
+    return BuildConfig.DEBUG && marker.isNotEmpty() && File(noBackupFilesDir, marker).exists()
+}
+
+/**
+ * Whether the window was created without FLAG_SECURE ([secureWindow] returned true). Default false: dialogs are secure
+ * unless the Activity says otherwise, which only the debug build with the marker file does.
+ */
+val LocalScreenCaptureAllowed: ProvidableCompositionLocal<Boolean> = staticCompositionLocalOf { false }
+
+/** FLAG_SECURE policy of every dialog window: on, except in the debug build with the UI-audit marker. */
+internal fun dialogSecurePolicy(captureAllowed: Boolean): SecureFlagPolicy =
+    if (captureAllowed && BuildConfig.DEBUG) SecureFlagPolicy.SecureOff else SecureFlagPolicy.SecureOn
 
 /** SPEC 9.1 (T3): no autofill anywhere in the window, password fields included. Call before `setContent`. */
 fun Activity.excludeFromAutofill() {
@@ -31,7 +66,9 @@ fun Activity.excludeFromAutofill() {
 }
 
 /** Every dialog window is its own window: FLAG_SECURE and no autofill must be set on it too. */
-private val secureDialogProperties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn)
+@Composable
+private fun secureDialogProperties() =
+    DialogProperties(securePolicy = dialogSecurePolicy(LocalScreenCaptureAllowed.current))
 
 /** The only AlertDialog of the app: always FLAG_SECURE, never autofilled. */
 @Composable
@@ -53,7 +90,7 @@ fun SecureAlertDialog(
         dismissButton = dismissButton,
         title = title,
         text = text,
-        properties = secureDialogProperties,
+        properties = secureDialogProperties(),
     )
 }
 
@@ -72,7 +109,7 @@ fun SecureDatePickerDialog(
             confirmButton()
         },
         dismissButton = dismissButton,
-        properties = secureDialogProperties,
+        properties = secureDialogProperties(),
         content = content,
     )
 }

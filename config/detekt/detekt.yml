@@ -45,3 +45,7 @@ naming:
   FunctionNaming:
     # @Composable functions use PascalCase names, the Compose convention.
     ignoreAnnotated: ['Composable']
+    # detekt's default test folders, plus the build-type unit tests of androidApp (src/testDebug, src/testRelease:
+    # the debug-only screen-capture switch, SPEC 9.1), whose names are backtick sentences too (CONVENTION 3.5).
+    excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**',
+               '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**', '**/testDebug/**', '**/testRelease/**']
