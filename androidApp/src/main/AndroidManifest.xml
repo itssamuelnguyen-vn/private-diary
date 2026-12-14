@@ -48,5 +48,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+          Added by androidx.work: an exported receiver (permission DUMP) that only serves `adb shell am broadcast`
+          diagnostics. Not needed, so removed (SPEC 9.1, T3; review 4b-3/4b-4 #12). SystemJobService stays: JobScheduler
+          binds it, and only the system holds BIND_JOB_SERVICE.
+        -->
+        <receiver
+            android:name="androidx.work.impl.diagnostics.DiagnosticsReceiver"
+            tools:node="remove" />
     </application>
 </manifest>

@@ -303,6 +303,10 @@ Chỉ được chứa thứ không nhạy cảm, lưu bằng DataStore thường
 | `failed_attempts`, `lockout_until` | `3`, epoch | Chống đoán mật khẩu |
 | `reminder_time` | `21:30` | WorkManager đặt lịch khi app đang khoá |
 
+CSDL `androidx.work.workdb` của WorkManager (SQLite thường, trong `no_backup`) ghi thời điểm xếp mỗi việc backup tự
+động, tức các lần khoá đến hạn backup: lộ mốc thời gian dùng app cho người đọc được file của app (T1), không có nội
+dung hay khoá nào; được chấp nhận để backup tự động chạy được (review 4b-3/4b-4 #12, mục 7.3).
+
 File `keyfile.json` (mục 6.2) cũng nằm ngoài CSDL, nhưng chỉ chứa khoá đã bọc và tham số KDF. Không có gợi ý mật khẩu, không có số lượng bài viết hay tiêu đề nào ở ngoài CSDL.
 
 ## 4. App Android: tính năng theo màn hình
@@ -1084,7 +1088,10 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
 - [ ] Tắt autofill cho toàn bộ app, **kể cả ô mật khẩu**: `importantForAutofill = NO_EXCLUDE_DESCENDANTS` trên view gốc, để trình quản lý mật khẩu của bên thứ ba không lưu được mật khẩu nhật ký (T3)
 - [ ] Khi copy từ app: gắn `ClipDescription.EXTRA_IS_SENSITIVE` (API 33+) và xoá clipboard sau 60 giây nếu nội dung chưa đổi (T3)
 - [ ] Thông báo không chứa nội dung, `VISIBILITY_SECRET` (T2, T3)
-- [ ] Chỉ Activity launcher được `exported="true"`; không có ContentProvider, Service, Receiver nào được export (T3)
+- [ ] Chỉ Activity launcher được `exported="true"`; không có ContentProvider, Service, Receiver nào được export (T3).
+  Ngoại lệ (review 4b-3/4b-4 #12): `SystemJobService` của WorkManager phải `exported="true"` để JobScheduler gọi được,
+  và được bảo vệ bằng quyền `BIND_JOB_SERVICE` mà chỉ hệ thống có. `DiagnosticsReceiver` của WorkManager bị gỡ khỏi
+  manifest (`tools:node="remove"`).
 - [ ] Quyền trong manifest sau khi merge khớp ĐÚNG bảng ở mục 2.4; có test CI đọc `merged manifest` và fail nếu xuất hiện quyền lạ (thư viện hay tự thêm quyền) (T3)
 - [ ] Thêm ảnh chỉ qua Photo Picker; không có `READ_MEDIA_IMAGES`; EXIF bị loại bỏ (T6)
 - [ ] Coil: tắt disk cache, chỉ memory cache, xoá khi khoá app; không có file ảnh rõ trong `cacheDir` (T1)
