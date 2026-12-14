@@ -196,7 +196,11 @@ internal class FakeBackup(
             next()
             sink.settings(settings)
             entries.forEach { next(); sink.entry(it) }
-            images.forEach { (info, bytes) -> next(); sink.attachment(info, ByteArrayInputStream(bytes)) }
+            // Like BackupReader: the size handed over is the one it checked against the bytes.
+            images.forEach { (info, bytes) ->
+                next()
+                sink.attachment(info.copy(size = bytes.size.toLong()), ByteArrayInputStream(bytes))
+            }
             next()
             sink.commit()
         } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) { // rethrown: like BackupReader, abort first

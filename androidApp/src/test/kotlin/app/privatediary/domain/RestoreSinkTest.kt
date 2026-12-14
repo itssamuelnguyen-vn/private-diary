@@ -5,6 +5,8 @@ import app.privatediary.shared.model.BackupEntry
 import app.privatediary.shared.model.BackupSettings
 import app.privatediary.shared.model.BackupTag
 import app.privatediary.shared.model.BackupTemplate
+import java.io.ByteArrayInputStream
+import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -53,6 +55,15 @@ class RestoreSinkTest {
         assertEquals("kept", store.settings["kek_pass_copy"], "settings_secure is not part of the diary")
         val expected = RestoreReport(added = 1, replaced = 0, keptLocal = 0, attachments = 1, settingsSkipped = 0)
         assertEquals(expected, s.report())
+    }
+
+    @Test
+    fun `an image shorter than its declared size is refused and nothing of it is kept`() {
+        val s = sink(RestoreMode.REPLACE)
+        FakeBackup(entries = listOf(entry("e1", att = listOf("a1")))).playInto(s)
+        assertFailsWith<IOException> { s.attachment(image("a1", "e1"), ByteArrayInputStream(byteArrayOf(1))) }
+        assertTrue(store.attachments.isEmpty())
+        assertTrue(s.newFiles.isEmpty())
     }
 
     @Test
