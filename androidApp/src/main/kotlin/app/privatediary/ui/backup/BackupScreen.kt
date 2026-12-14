@@ -1,5 +1,18 @@
 package app.privatediary.ui.backup
 
+import app.privatediary.ui.theme.DiaryIcons
+import app.privatediary.ui.components.rememberDateLabels
+import app.privatediary.ui.components.SettingsItem
+import app.privatediary.ui.components.SectionCard
+import app.privatediary.ui.components.NoticeKind
+import app.privatediary.ui.components.NoticeBox
+import app.privatediary.ui.components.DateLabels
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
@@ -8,7 +21,6 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +53,7 @@ fun BackupScreen(
     autoVm: AutoBackupViewModel,
     policy: PasswordPolicy,
     onRestore: () -> Unit,
+    onBack: () -> Unit,
 ) {
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
         vm.picked(uri?.toString())
@@ -48,27 +61,25 @@ fun BackupScreen(
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         verifyVm.verifyPicked(uri?.toString())
     }
-    Screen(stringResource(R.string.backup_title), tag = UiTags.BACKUP_SCREEN) {
+    Screen(stringResource(R.string.backup_title), tag = UiTags.BACKUP_SCREEN, onBack = onBack) {
         vm.interruptedEarlier?.let {
             val text = if (it.deleted) R.string.backup_interrupted_deleted else R.string.backup_interrupted_kept
-            ErrorText(stringResource(text, fileName(it.name)), UiTags.BACKUP_INTERRUPTED)
+            NoticeBox(stringResource(text, fileName(it.name)), NoticeKind.WARNING, tag = UiTags.BACKUP_INTERRUPTED)
         }
-        Text(stringResource(R.string.backup_advice))
-        CreateSection(vm, policy, onPick = { create.launch(vm.suggestedName()) })
-        HorizontalDivider()
-        AutoBackupSection(autoVm)
-        HorizontalDivider()
-        VerifySection(verifyVm, onPick = { open.launch(arrayOf(MIME, "*/*")) })
-        HorizontalDivider()
-        OutlinedButton(onClick = onRestore, modifier = Modifier.fillMaxWidth().testTag(UiTags.BACKUP_RESTORE)) {
-            Text(stringResource(R.string.backup_restore))
+        SectionCard(stringResource(R.string.backup_create_title)) {
+            CreateSection(vm, policy, onPick = { create.launch(vm.suggestedName()) })
         }
+        SectionCard(stringResource(R.string.auto_title)) { AutoBackupSection(autoVm) }
+        SectionCard(stringResource(R.string.backup_verify_title)) {
+            VerifySection(verifyVm, onPick = { open.launch(arrayOf(MIME, "*/*")) })
+        }
+        SettingsItem(DiaryIcons.Backup, stringResource(R.string.backup_restore), UiTags.BACKUP_RESTORE, onRestore)
+        NoticeBox(stringResource(R.string.backup_advice), NoticeKind.NOTE)
     }
 }
 
 @Composable
 private fun CreateSection(vm: BackupViewModel, policy: PasswordPolicy, onPick: () -> Unit) {
-    Text(stringResource(R.string.backup_create_title))
     when (val step = vm.create) {
         CreateStep.Idle, is CreateStep.Done, is CreateStep.Failed, is CreateStep.Interrupted, CreateStep.Error -> {
             CreateResult(step)
@@ -182,23 +193,6 @@ private fun SeparatePassword(vm: BackupViewModel, policy: PasswordPolicy) {
     ) { Text(stringResource(R.string.backup_create)) }
     CancelButton(vm::cancelSeparate)
 }
-
-@Composable
-internal fun CheckRow(checked: Boolean, onChange: (Boolean) -> Unit, label: Int, tag: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked, onChange, modifier = Modifier.testTag(tag))
-        Text(stringResource(label))
-    }
-}
-
-@Composable
-internal fun summaryText(summary: BackupSummary, format: Int): String = stringResource(
-    format,
-    summary.entries,
-    summary.attachments,
-    summary.firstDate ?: "-",
-    summary.lastDate ?: "-",
-)
 
 internal fun keyErrorText(error: KeyError): Int = when (error) {
     KeyError.WRONG_PASSWORD -> R.string.lock_wrong_password

@@ -319,6 +319,7 @@ private fun NavGraphBuilder.databaseMissingGraph(nav: NavHostController, deps: D
 }
 
 private fun NavGraphBuilder.unlockedSettingsGraph(nav: NavHostController, deps: Deps, state: SessionState) {
+    backupGraph(nav, deps, state)
     // Settings (SPEC 4.15), opened from the timeline's top bar.
     composable<Settings> {
         Protected(state) {
@@ -348,23 +349,6 @@ private fun NavGraphBuilder.unlockedSettingsGraph(nav: NavHostController, deps: 
             ChangePasswordScreen(vm, deps.policy, onDone = { nav.popBackStack() })
         }
     }
-    composable<Backup> {
-        Protected(state) {
-            val vm = viewModel { BackupViewModel(deps.manualBackup, deps.unlock, deps.kekCopies) }
-            val verifyVm = viewModel { VerifyBackupViewModel(deps.verifyBackup) }
-            val autoVm = viewModel {
-                AutoBackupViewModel(deps.autoBackup, deps.manualBackup, deps.unlock, deps.kekCopies)
-            }
-            BackupScreen(vm, verifyVm, autoVm, deps.policy, onRestore = { nav.navigate(RestoreBackup()) })
-        }
-    }
-    composable<RestoreBackup> { entry ->
-        Protected(state) {
-            val afterSetup = entry.toRoute<RestoreBackup>().afterSetup
-            val vm = viewModel { RestoreViewModel(deps.restore) }
-            RestoreScreen(vm, afterSetup, onDone = { if (afterSetup) nav.goTo(Home) else nav.popBackStack() })
-        }
-    }
     composable<EnableBiometricSettings> {
         Protected(state) {
             val vm = viewModel { ReauthViewModel(deps.unlock) }
@@ -380,4 +364,38 @@ private fun NavGraphBuilder.unlockedSettingsGraph(nav: NavHostController, deps: 
 @Composable
 private fun Protected(state: SessionState, content: @Composable () -> Unit) {
     if (state == SessionState.Unlocked) content()
+}
+
+/** Backup and restore (SPEC 4.13, 7), opened from Settings. */
+private fun NavGraphBuilder.backupGraph(nav: NavHostController, deps: Deps, state: SessionState) {
+    composable<Backup> {
+        Protected(state) {
+            val vm = viewModel { BackupViewModel(deps.manualBackup, deps.unlock, deps.kekCopies) }
+            val verifyVm = viewModel { VerifyBackupViewModel(deps.verifyBackup) }
+            val autoVm = viewModel {
+                AutoBackupViewModel(deps.autoBackup, deps.manualBackup, deps.unlock, deps.kekCopies)
+            }
+            BackupScreen(
+                vm,
+                verifyVm,
+                autoVm,
+                deps.policy,
+                onRestore = { nav.navigate(RestoreBackup()) },
+                onBack = { nav.popBackStack() },
+            )
+        }
+    }
+    composable<RestoreBackup> { entry ->
+        Protected(state) {
+            val afterSetup = entry.toRoute<RestoreBackup>().afterSetup
+            val vm = viewModel { RestoreViewModel(deps.restore) }
+            RestoreScreen(
+                vm,
+                afterSetup,
+                onDone = { if (afterSetup) nav.goTo(Home) else nav.popBackStack() },
+                // After setup there is nothing to go back to: "Bỏ qua, dùng nhật ký trống" leads on.
+                onBack = if (afterSetup) null else ({ nav.popBackStack() }),
+            )
+        }
+    }
 }

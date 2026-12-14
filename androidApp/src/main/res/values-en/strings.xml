@@ -146,7 +146,7 @@
     <string name="backup_need_password">Type the app password again before every backup.</string>
     <string name="backup_need_recovery_key">Type the recovery key once (this phone was set up before backups existed) so the backup also opens with it.</string>
     <string name="backup_separate_hint">Set a password for this backup file. It also opens with the recovery key.</string>
-    <string name="backup_done">Backup created and checked (entries: %1$d; photos: %2$d; dates: %3$s – %4$s).</string>
+    <string name="backup_done">Backup created and checked: %1$s, %2$s, from %3$s to %4$s.</string>
     <string name="backup_failed_deleted">The backup failed; the unfinished file “%1$s” was deleted. Try again or choose another place.</string>
     <string name="backup_failed_kept">The backup failed and the unfinished file “%1$s” could not be deleted. Delete it yourself: it is not usable.</string>
     <string name="backup_interrupted_now">The backup stopped because the app locked; the unfinished file “%1$s” was deleted.</string>
@@ -161,7 +161,7 @@
     <string name="backup_verify_with_recovery">Use the recovery key instead of the password</string>
     <string name="backup_file_password">Password of the backup file</string>
     <string name="backup_verify_run">Check</string>
-    <string name="backup_verify_ok">The backup file is usable (entries: %1$d; photos: %2$d; dates: %3$s – %4$s).</string>
+    <string name="backup_verify_ok">The backup file is usable: %1$s, %2$s, from %3$s to %4$s.</string>
     <string name="backup_verify_wrong">Wrong password or recovery key for this file.</string>
     <string name="backup_verify_newer">This file comes from a newer version of the app. Update the app.</string>
     <string name="backup_verify_damaged">This file is not a backup of this app, is cut short, or was changed.</string>
@@ -173,7 +173,7 @@
     <string name="restore_pick_hint">Choose a backup file (.pdbak) on the phone, a memory card, USB or the Google Drive/Dropbox app. The whole file is checked before the diary is touched.</string>
     <string name="restore_skip">Skip, use an empty diary</string>
     <string name="restore_check">Check the file</string>
-    <string name="restore_summary">The file is usable (entries: %1$d; photos: %2$d; dates: %3$s – %4$s).</string>
+    <string name="restore_summary">The backup file is usable: %1$s, %2$s, from %3$s to %4$s.</string>
     <string name="restore_into_empty">Restore</string>
     <string name="restore_merge_hint">Merge: adds the entries of the backup; for an entry in both places, the one edited last stays. Merging can bring back entries deleted for good after the backup was made.</string>
     <string name="restore_merge">Merge into this diary</string>
@@ -181,7 +181,7 @@
     <string name="restore_replace_label">Type THAY THẾ</string>
     <string name="restore_replace">Replace everything</string>
     <string name="restore_running">Restoring. If the app locks or you leave this screen, the restore stops and the diary stays as it was.</string>
-    <string name="restore_done">Restored (added: %1$d; replaced: %2$d; kept from this phone: %3$d; photos: %4$d).</string>
+    <string name="restore_done">Restored: %1$s added, %2$s replaced, %3$s kept from this phone, %4$s.</string>
     <string name="restore_failed_damaged">This file is damaged or changed during the restore. The diary is unchanged.</string>
     <string name="restore_failed_unreadable">The file could not be read. The diary is unchanged.</string>
     <string name="restore_failed_storage">The diary could not be written (the storage may be full). The diary is unchanged.</string>
@@ -275,4 +275,13 @@
         <item>Purple</item>
         <item>Brown</item>
     </string-array>
+    <plurals name="count_entries">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+    <plurals name="count_photos">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <string name="date_unknown">—</string>
 </resources>

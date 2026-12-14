@@ -138,3 +138,19 @@ fun EmptyState(
         action?.invoke()
     }
 }
+
+/** A titled card that groups one task of a screen (docs/design/android-ui.md section 5.12). */
+@Composable
+fun SectionCard(title: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Surface(
+        color = Diary.colors.surface,
+        shape = MaterialTheme.shapes.medium,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Diary.colors.border),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            content()
+        }
+    }
+}

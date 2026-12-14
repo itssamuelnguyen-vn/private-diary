@@ -1,5 +1,9 @@
 package app.privatediary.ui.backup
 
+import app.privatediary.ui.theme.Diary
+import app.privatediary.ui.components.NoticeKind
+import app.privatediary.ui.components.NoticeBox
+import androidx.compose.ui.res.pluralStringResource
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,12 +44,12 @@ import app.privatediary.ui.components.clearSecret
  * decisions E/F): the new recovery key replaces the old one on this phone, and [onDone] goes to the diary.
  */
 @Composable
-fun RestoreScreen(vm: RestoreViewModel, afterSetup: Boolean, onDone: () -> Unit) {
+fun RestoreScreen(vm: RestoreViewModel, afterSetup: Boolean, onDone: () -> Unit, onBack: (() -> Unit)?) {
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         vm.picked(uri?.toString())
     }
-    Screen(stringResource(R.string.restore_title), tag = UiTags.RESTORE_SCREEN) {
-        if (afterSetup) Text(stringResource(R.string.restore_after_setup))
+    Screen(stringResource(R.string.restore_title), tag = UiTags.RESTORE_SCREEN, onBack = onBack) {
+        if (afterSetup) NoticeBox(stringResource(R.string.restore_after_setup), NoticeKind.NOTE)
         when (val step = vm.step) {
             RestoreStep.Idle -> PickFile(afterSetup, onPick = { open.launch(arrayOf(MIME, "*/*")) }, onDone)
             is RestoreStep.AskSecret -> AskSecret(vm, step)
@@ -57,8 +61,15 @@ fun RestoreScreen(vm: RestoreViewModel, afterSetup: Boolean, onDone: () -> Unit)
             is RestoreStep.Done -> {
                 val r = step.report
                 Text(
-                    stringResource(R.string.restore_done, r.added, r.replaced, r.keptLocal, r.attachments),
-                    Modifier.testTag(UiTags.RESTORE_DONE),
+                    stringResource(
+                        R.string.restore_done,
+                        entriesText(r.added),
+                        entriesText(r.replaced),
+                        entriesText(r.keptLocal),
+                        pluralStringResource(R.plurals.count_photos, r.attachments, r.attachments),
+                    ),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.testTag(UiTags.RESTORE_DONE),
                 )
                 Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.action_continue))
@@ -72,7 +83,7 @@ fun RestoreScreen(vm: RestoreViewModel, afterSetup: Boolean, onDone: () -> Unit)
 
 @Composable
 private fun PickFile(afterSetup: Boolean, onPick: () -> Unit, onDone: () -> Unit) {
-    Text(stringResource(R.string.restore_pick_hint))
+    Text(stringResource(R.string.restore_pick_hint), color = Diary.colors.muted)
     Button(onClick = onPick, modifier = Modifier.fillMaxWidth().testTag(UiTags.RESTORE_PICK)) {
         Text(stringResource(R.string.backup_verify))
     }
@@ -117,14 +128,18 @@ private fun AskSecret(vm: RestoreViewModel, step: RestoreStep.AskSecret) {
 
 @Composable
 private fun Choose(vm: RestoreViewModel, step: RestoreStep.Ready) {
-    Text(summaryText(step.summary, R.string.restore_summary), Modifier.testTag(UiTags.RESTORE_SUMMARY))
+    Text(
+        summaryText(step.summary, R.string.restore_summary),
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.testTag(UiTags.RESTORE_SUMMARY),
+    )
     if (step.diaryEmpty) {
         Button(
             onClick = { vm.run(RestoreMode.REPLACE) },
             modifier = Modifier.fillMaxWidth().testTag(UiTags.RESTORE_INTO_EMPTY),
         ) { Text(stringResource(R.string.restore_into_empty)) }
     } else {
-        Text(stringResource(R.string.restore_merge_hint))
+        Text(stringResource(R.string.restore_merge_hint), color = Diary.colors.muted)
         Button(
             onClick = { vm.run(RestoreMode.MERGE) },
             modifier = Modifier.fillMaxWidth().testTag(UiTags.RESTORE_MERGE),
@@ -137,7 +152,7 @@ private fun Choose(vm: RestoreViewModel, step: RestoreStep.Ready) {
 @Composable
 private fun ReplaceChoice(onReplace: () -> Unit) {
     val typed = remember { TextFieldState() }
-    Text(stringResource(R.string.restore_replace_warning), color = MaterialTheme.colorScheme.error)
+    NoticeBox(stringResource(R.string.restore_replace_warning), NoticeKind.WARNING)
     OutlinedTextField(
         state = typed,
         modifier = Modifier.fillMaxWidth().testTag(UiTags.RESTORE_REPLACE_CONFIRM),
@@ -151,14 +166,17 @@ private fun ReplaceChoice(onReplace: () -> Unit) {
     Button(
         onClick = onReplace,
         enabled = Restore.isReplaceConfirmation(typed.text.toString()),
-        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Diary.colors.danger,
+            contentColor = Diary.colors.onDanger,
+        ),
         modifier = Modifier.fillMaxWidth().testTag(UiTags.RESTORE_REPLACE),
     ) { Text(stringResource(R.string.restore_replace)) }
 }
 
 @Composable
 private fun Ended(vm: RestoreViewModel, text: Int) {
-    ErrorText(stringResource(text), UiTags.RESTORE_ERROR)
+    NoticeBox(stringResource(text), NoticeKind.WARNING, tag = UiTags.RESTORE_ERROR)
     OutlinedButton(onClick = vm::cancel, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.restore_again))
     }

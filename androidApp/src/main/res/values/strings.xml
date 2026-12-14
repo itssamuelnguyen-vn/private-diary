@@ -151,7 +151,7 @@
     <string name="backup_need_password">Nhập lại mật khẩu app trước mỗi lần sao lưu.</string>
     <string name="backup_need_recovery_key">Nhập khoá khôi phục một lần (máy này cài trước khi có sao lưu), để bản sao lưu cũng mở được bằng khoá khôi phục.</string>
     <string name="backup_separate_hint">Đặt mật khẩu riêng cho bản sao lưu này. File cũng mở được bằng khoá khôi phục.</string>
-    <string name="backup_done">Đã tạo và kiểm tra bản sao lưu: %1$d bài, %2$d ảnh, từ %3$s đến %4$s.</string>
+    <string name="backup_done">Đã tạo và kiểm tra bản sao lưu: %1$s, %2$s, từ %3$s đến %4$s.</string>
     <string name="backup_failed_deleted">Không tạo được bản sao lưu; file dở “%1$s” đã bị xoá. Thử lại hoặc chọn nơi lưu khác.</string>
     <string name="backup_failed_kept">Không tạo được bản sao lưu và không xoá được file dở “%1$s”. Hãy tự xoá file đó: nó không dùng được.</string>
     <string name="backup_interrupted_now">Sao lưu bị dừng vì app khoá; file dở “%1$s” đã bị xoá.</string>
@@ -166,7 +166,7 @@
     <string name="backup_verify_with_recovery">Dùng khoá khôi phục thay cho mật khẩu</string>
     <string name="backup_file_password">Mật khẩu của bản sao lưu</string>
     <string name="backup_verify_run">Kiểm tra</string>
-    <string name="backup_verify_ok">Bản sao lưu dùng được: %1$d bài, %2$d ảnh, từ %3$s đến %4$s.</string>
+    <string name="backup_verify_ok">Bản sao lưu dùng được: %1$s, %2$s, từ %3$s đến %4$s.</string>
     <string name="backup_verify_wrong">Sai mật khẩu hoặc khoá khôi phục của file này.</string>
     <string name="backup_verify_newer">File này tạo từ phiên bản app mới hơn. Hãy cập nhật app.</string>
     <string name="backup_verify_damaged">File này không phải bản sao lưu của app, bị cắt cụt hoặc đã bị sửa.</string>
@@ -178,7 +178,7 @@
     <string name="restore_pick_hint">Chọn bản sao lưu (.pdbak) trong bộ nhớ máy, thẻ nhớ, USB hoặc app Google Drive/Dropbox. App kiểm tra toàn bộ file trước khi đụng vào nhật ký.</string>
     <string name="restore_skip">Bỏ qua, dùng nhật ký trống</string>
     <string name="restore_check">Kiểm tra file</string>
-    <string name="restore_summary">File dùng được: %1$d bài, %2$d ảnh, từ %3$s đến %4$s.</string>
+    <string name="restore_summary">Bản sao lưu dùng được: %1$s, %2$s, từ %3$s đến %4$s.</string>
     <string name="restore_into_empty">Khôi phục</string>
     <string name="restore_merge_hint">Gộp: thêm các bài trong bản sao lưu; bài có ở cả hai nơi thì giữ bản sửa sau cùng. Gộp có thể đưa lại bài đã xoá hẳn sau thời điểm sao lưu.</string>
     <string name="restore_merge">Gộp vào nhật ký hiện tại</string>
@@ -186,7 +186,7 @@
     <string name="restore_replace_label">Gõ THAY THẾ</string>
     <string name="restore_replace">Thay thế toàn bộ</string>
     <string name="restore_running">Đang khôi phục. Nếu app khoá hoặc bạn rời màn hình này, việc khôi phục dừng lại và nhật ký giữ nguyên.</string>
-    <string name="restore_done">Đã khôi phục: thêm %1$d bài, thay %2$d bài, giữ %3$d bài của máy, %4$d ảnh.</string>
+    <string name="restore_done">Đã khôi phục: thêm %1$s, thay %2$s, giữ %3$s của máy, %4$s.</string>
     <string name="restore_failed_damaged">File này hỏng hoặc đã thay đổi trong lúc khôi phục. Nhật ký giữ nguyên.</string>
     <string name="restore_failed_unreadable">Không đọc được file. Nhật ký giữ nguyên.</string>
     <string name="restore_failed_storage">Không ghi được vào nhật ký (có thể bộ nhớ đầy). Nhật ký giữ nguyên.</string>
@@ -283,4 +283,11 @@
         <item>Tím</item>
         <item>Nâu</item>
     </string-array>
+    <plurals name="count_entries">
+        <item quantity="other">%1$d bài</item>
+    </plurals>
+    <plurals name="count_photos">
+        <item quantity="other">%1$d ảnh</item>
+    </plurals>
+    <string name="date_unknown">—</string>
 </resources>
