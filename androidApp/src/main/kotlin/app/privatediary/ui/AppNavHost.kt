@@ -37,7 +37,10 @@ import app.privatediary.ui.editor.EditorScreen
 import app.privatediary.ui.editor.EditorViewModel
 import app.privatediary.ui.entry.EntryScreen
 import app.privatediary.ui.entry.EntryViewModel
+import app.privatediary.ui.settings.SettingsNav
 import app.privatediary.ui.settings.SettingsScreen
+import app.privatediary.ui.settings.SettingsSources
+import app.privatediary.ui.theme.ThemePreferenceStore
 import app.privatediary.ui.tags.TagsScreen
 import app.privatediary.ui.tags.TagsViewModel
 import app.privatediary.ui.timeline.TimelineNav
@@ -115,6 +118,7 @@ private class Deps(
     val kekCopies: KekCopyKeeper,
     val restore: Restore,
     val autoBackup: AutoBackupSetup,
+    val themes: ThemePreferenceStore,
 )
 
 /** [nav] is a parameter only so the instrumented tests can inspect the back stack. */
@@ -123,7 +127,7 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
     val deps = Deps(
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
-        koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
+        koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
     )
     // Not lifecycle-aware on purpose (finding 6): the state must be current even while the app is in the background.
     val state by deps.session.state.collectAsState()
@@ -299,26 +303,6 @@ private fun NavGraphBuilder.unlockedGraph(nav: NavHostController, deps: Deps, st
     unlockedSettingsGraph(nav, deps, state)
 }
 
-/** Settings (SPEC 4.15), opened from the timeline's top bar. */
-private fun NavGraphBuilder.settingsRoute(nav: NavHostController, deps: Deps, state: SessionState) {
-    composable<Settings> {
-        Protected(state) {
-            SettingsScreen(
-                deps.bio,
-                backupInterrupted = deps.manualBackup::hasInterrupted,
-                restoreInterrupted = deps.restore::takeInterrupted,
-                lastBackup = deps.autoBackup::lastBackup,
-                onBackup = { nav.navigate(Backup) },
-                onLock = { deps.session.lock() },
-                onChangePassword = { nav.navigate(ChangePassword) },
-                onEnableBio = { nav.navigate(EnableBiometricSettings) },
-                onTags = { nav.navigate(Tags) },
-                onTrash = { nav.navigate(Trash) },
-            )
-        }
-    }
-}
-
 /** Keyfile without database (SPEC 4.1, 6.2): after the unlock, an empty database only if the user agrees. */
 private fun NavGraphBuilder.databaseMissingGraph(nav: NavHostController, deps: Deps, state: SessionState) {
     composable<DatabaseMissing> {
@@ -339,16 +323,22 @@ private fun NavGraphBuilder.unlockedSettingsGraph(nav: NavHostController, deps: 
     composable<Settings> {
         Protected(state) {
             SettingsScreen(
-                deps.bio,
-                backupInterrupted = deps.manualBackup::hasInterrupted,
-                restoreInterrupted = deps.restore::takeInterrupted,
-                lastBackup = deps.autoBackup::lastBackup,
-                onBackup = { nav.navigate(Backup) },
-                onLock = { deps.session.lock() },
-                onChangePassword = { nav.navigate(ChangePassword) },
-                onEnableBio = { nav.navigate(EnableBiometricSettings) },
-                onTags = { nav.navigate(Tags) },
-                onTrash = { nav.navigate(Trash) },
+                SettingsSources(
+                    deps.bio,
+                    deps.themes,
+                    backupInterrupted = deps.manualBackup::hasInterrupted,
+                    restoreInterrupted = deps.restore::takeInterrupted,
+                    lastBackup = deps.autoBackup::lastBackup,
+                ),
+                SettingsNav(
+                    onBack = { nav.popBackStack() },
+                    onBackup = { nav.navigate(Backup) },
+                    onLock = { deps.session.lock() },
+                    onChangePassword = { nav.navigate(ChangePassword) },
+                    onEnableBio = { nav.navigate(EnableBiometricSettings) },
+                    onTags = { nav.navigate(Tags) },
+                    onTrash = { nav.navigate(Trash) },
+                ),
             )
         }
     }

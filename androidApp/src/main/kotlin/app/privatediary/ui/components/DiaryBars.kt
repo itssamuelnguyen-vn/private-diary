@@ -88,7 +88,7 @@ private fun Color.takeOrElse(default: Color, enabled: Boolean): Color {
 private const val DISABLED_ALPHA = 0.6f
 
 /** Kinds of [NoticeBox]. */
-enum class NoticeKind { WARNING, NOTE }
+enum class NoticeKind { WARNING, NOTE, REMINDER }
 
 /**
  * A boxed message (docs/design/android-ui.md section 4): warnings on `dangerSoft` in `danger`, notes on `noteBg`
@@ -100,6 +100,7 @@ fun NoticeBox(text: String, kind: NoticeKind, modifier: Modifier = Modifier, tag
     val (bg, ink, icon) = when (kind) {
         NoticeKind.WARNING -> Triple(c.dangerSoft, c.danger, DiaryIcons.Alert)
         NoticeKind.NOTE -> Triple(c.noteBg, c.noteInk, DiaryIcons.Shield)
+        NoticeKind.REMINDER -> Triple(c.goldSoft, c.goldInk, DiaryIcons.Backup)
     }
     Surface(
         color = bg,

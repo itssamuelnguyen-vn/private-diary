@@ -190,4 +190,8 @@ object UiTags {
     /** Added to a password field's tag for its show/hide button. */
     const val PASSWORD_EYE_SUFFIX = "_eye"
     const val ONBOARDING_STEP = "onboarding_step"
+    const val SETTINGS_THEME = "settings_theme"
+    const val SETTINGS_LANGUAGE = "settings_language"
+    const val THEME_PREFIX = "theme_"
+    const val LANGUAGE_PREFIX = "language_"
 }

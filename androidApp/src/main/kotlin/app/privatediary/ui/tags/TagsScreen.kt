@@ -1,5 +1,22 @@
 package app.privatediary.ui.tags
 
+import app.privatediary.ui.theme.DiaryIcons
+import app.privatediary.ui.theme.Diary
+import app.privatediary.ui.components.EmptyState
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -83,69 +100,124 @@ class TagsViewModel(private val store: TagStore, private val io: CoroutineDispat
     }
 }
 
-private sealed interface TagDialog {
-    data class Rename(val tag: TagEntity) : TagDialog
-
-    data class Merge(val tag: TagEntity) : TagDialog
-
-    data class Delete(val tag: TagEntity) : TagDialog
-}
 
 /** SPEC 4.10: rename, colour, merge two tags, delete a tag (the entries stay). */
 @Composable
 fun TagsScreen(vm: TagsViewModel, onBack: () -> Unit) {
-    var dialog by remember { mutableStateOf<TagDialog?>(null) }
-    Screen(stringResource(R.string.tags_title)) {
-        TextButton(onClick = onBack) { Text(stringResource(R.string.action_back)) }
-        if (vm.tags.isEmpty()) Text(stringResource(R.string.tags_empty))
+    // Only the kind of dialog and the tag id are saved, so an open dialog survives a rotation (audit #23).
+    var dialogKind by rememberSaveable { mutableStateOf<String?>(null) }
+    var dialogTag by rememberSaveable { mutableStateOf<String?>(null) }
+    val open = { kind: TagDialog, tag: TagEntity ->
+        dialogKind = kind.name
+        dialogTag = tag.id
+    }
+    val close = {
+        dialogKind = null
+        dialogTag = null
+    }
+    Screen(stringResource(R.string.tags_title), onBack = onBack) {
+        if (vm.tags.isEmpty()) EmptyState(DiaryIcons.Tag, stringResource(R.string.tags_empty))
         vm.tags.forEach { tag ->
-            Column(Modifier.fillMaxWidth().testTag(UiTags.TAG_ITEM_PREFIX + tag.id)) {
-                Text(tag.name, style = MaterialTheme.typography.titleMedium)
-                ColorRow(tag) { vm.setColor(tag.id, it) }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(
-                        onClick = { dialog = TagDialog.Rename(tag) },
-                        modifier = Modifier.testTag(UiTags.TAG_RENAME_PREFIX + tag.id),
-                    ) { Text(stringResource(R.string.tags_rename)) }
-                    TextButton(
-                        onClick = { dialog = TagDialog.Merge(tag) },
-                        enabled = vm.tags.size > 1,
-                        modifier = Modifier.testTag(UiTags.TAG_MERGE_PREFIX + tag.id),
-                    ) { Text(stringResource(R.string.tags_merge)) }
-                    TextButton(
-                        onClick = { dialog = TagDialog.Delete(tag) },
-                        modifier = Modifier.testTag(UiTags.TAG_DELETE_PREFIX + tag.id),
-                    ) { Text(stringResource(R.string.tags_delete)) }
-                }
-            }
+            TagCard(tag, canMerge = vm.tags.size > 1, onColor = { vm.setColor(tag.id, it) }, open = open)
         }
     }
-    when (val d = dialog) {
-        is TagDialog.Rename -> RenameDialog(d.tag, vm) { dialog = null }
-        is TagDialog.Merge -> MergeDialog(d.tag, vm.tags, onMerge = { vm.merge(d.tag.id, it) }) { dialog = null }
-        is TagDialog.Delete -> ConfirmDialog(stringResource(R.string.tags_delete_confirm, d.tag.name), onConfirm = {
-            vm.delete(d.tag.id)
-        }) { dialog = null }
-        null -> Unit
-    }
+    val tag = vm.tags.firstOrNull { it.id == dialogTag }
+    val kind = dialogKind?.let { TagDialog.valueOf(it) }
+    if (tag != null && kind != null) TagDialogs(kind, tag, vm, close)
 }
 
 @Composable
+private fun TagDialogs(kind: TagDialog, tag: TagEntity, vm: TagsViewModel, close: () -> Unit) {
+    when (kind) {
+        TagDialog.RENAME -> RenameDialog(tag, vm, close)
+        TagDialog.MERGE -> MergeDialog(tag, vm.tags, onMerge = { vm.merge(tag.id, it) }, onClose = close)
+        TagDialog.DELETE -> ConfirmDialog(
+            stringResource(R.string.tags_delete_confirm, tag.name),
+            confirmLabel = stringResource(R.string.tags_delete),
+            onConfirm = { vm.delete(tag.id) },
+            onClose = close,
+        )
+    }
+}
+
+/** One tag (docs/design/android-ui.md section 5.10): its name, the colour choices, the actions. */
+@Composable
+private fun TagCard(
+    tag: TagEntity,
+    canMerge: Boolean,
+    onColor: (Int?) -> Unit,
+    open: (TagDialog, TagEntity) -> Unit,
+) {
+    val c = Diary.colors
+    Surface(
+        color = c.surface,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, c.border),
+        modifier = Modifier.fillMaxWidth().testTag(UiTags.TAG_ITEM_PREFIX + tag.id),
+    ) {
+        Column(Modifier.padding(vertical = 8.dp)) {
+            Text(
+                tag.name,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            ColorRow(tag, onColor)
+            Row(Modifier.padding(horizontal = 4.dp)) {
+                TextButton(
+                    onClick = { open(TagDialog.RENAME, tag) },
+                    modifier = Modifier.testTag(UiTags.TAG_RENAME_PREFIX + tag.id),
+                ) { Text(stringResource(R.string.tags_rename)) }
+                TextButton(
+                    onClick = { open(TagDialog.MERGE, tag) },
+                    enabled = canMerge,
+                    modifier = Modifier.testTag(UiTags.TAG_MERGE_PREFIX + tag.id),
+                ) { Text(stringResource(R.string.tags_merge)) }
+                TextButton(
+                    onClick = { open(TagDialog.DELETE, tag) },
+                    colors = ButtonDefaults.textButtonColors(contentColor = c.danger),
+                    modifier = Modifier.testTag(UiTags.TAG_DELETE_PREFIX + tag.id),
+                ) { Text(stringResource(R.string.tags_delete)) }
+            }
+        }
+    }
+}
+
+private enum class TagDialog { RENAME, MERGE, DELETE }
+
+/** Colour choices: 28 dp dots in 48 dp targets (SPEC 4.16), the chosen one ringed, ticked and named for TalkBack. */
+@Composable
 private fun ColorRow(tag: TagEntity, onColor: (Int?) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    val names = stringArrayResource(R.array.tag_color_names)
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp)) {
         TAG_COLORS.forEachIndexed { i, argb ->
             val selected = tag.color == argb
             Box(
                 Modifier
-                    .size(if (selected) 28.dp else 22.dp)
-                    .clip(CircleShape)
-                    .background(argb?.let { Color(it) } ?: MaterialTheme.colorScheme.outlineVariant)
-                    .clickable { onColor(argb) }
+                    .size(48.dp)
+                    .selectable(selected = selected, role = Role.RadioButton) { onColor(argb) }
+                    .semantics { contentDescription = names[i] }
                     .testTag(UiTags.TAG_COLOR_PREFIX + tag.id + "_" + i),
-            )
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(argb?.let { Color(it) } ?: Diary.colors.border)
+                        .border(2.dp, if (selected) Diary.colors.text else Color.Transparent, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (selected) {
+                        Icon(DiaryIcons.Check, contentDescription = null, tint = INK, modifier = Modifier.size(16.dp))
+                    }
+                }
+            }
         }
     }
 }
+
+/** The tick on a colour dot: dark on every tag colour, the same in both themes. */
+private val INK = Color(0xFF221E2B)
 
 @Composable
 private fun RenameDialog(tag: TagEntity, vm: TagsViewModel, onClose: () -> Unit) {
@@ -209,8 +281,9 @@ private fun MergeDialog(tag: TagEntity, all: List<TagEntity>, onMerge: (String) 
     )
 }
 
+/** Asks before something that cannot be undone: the confirm button is red, Cancel is the safe default. */
 @Composable
-fun ConfirmDialog(message: String, onConfirm: () -> Unit, onClose: () -> Unit) {
+fun ConfirmDialog(message: String, confirmLabel: String, onConfirm: () -> Unit, onClose: () -> Unit) {
     SecureAlertDialog(
         onDismissRequest = onClose,
         confirmButton = {
@@ -219,10 +292,12 @@ fun ConfirmDialog(message: String, onConfirm: () -> Unit, onClose: () -> Unit) {
                     onConfirm()
                     onClose()
                 },
+                colors = ButtonDefaults.textButtonColors(contentColor = Diary.colors.danger),
                 modifier = Modifier.testTag(UiTags.DIALOG_CONFIRM),
-            ) { Text(stringResource(R.string.action_confirm)) }
+            ) { Text(confirmLabel) }
         },
         dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.action_cancel)) } },
+        icon = { Icon(DiaryIcons.Delete, contentDescription = null, tint = Diary.colors.danger) },
         text = { Text(message) },
     )
 }

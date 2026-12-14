@@ -421,7 +421,7 @@ Danh sách máy desktop (tên, ngày ghép, lần đồng bộ cuối), nút "Gh
 | Nhóm | Mục |
 | --- | --- |
 | Bảo mật | Thời gian tự khoá (ngay lập tức / 30 giây / 1 phút / 5 phút, mặc định 30 giây); bật/tắt vân tay (bật phải nhập lại mật khẩu hiện tại, mục 6.3; tắt không cần); đổi mật khẩu; tạo recovery key mới; xoá dữ liệu sau N lần sai |
-| Hiển thị | Giao diện sáng/tối/theo hệ thống, cỡ chữ, ngày đầu tuần, ngôn ngữ |
+| Hiển thị | Giao diện sáng/tối/theo hệ thống (đã có từ đợt giao diện Android 2026-12: DataStore `ui_settings`, mục 3.5), cỡ chữ, ngày đầu tuần, ngôn ngữ (đã có: `LocaleManager`, API 33+; API 29–32 theo hệ thống, mục 1.4) |
 | Viết | Mẫu bài, tâm trạng bật/tắt, "Ngày này năm xưa" bật/tắt |
 | Nhắc nhở | Bật/tắt, giờ nhắc |
 | Dữ liệu | Backup & khôi phục, xuất Markdown (zip, không mã hoá, cảnh báo 2 bước), xoá toàn bộ dữ liệu (nhập mật khẩu để xác nhận) |

@@ -1,5 +1,8 @@
 package app.privatediary.ui.settings
 
+import app.privatediary.ui.components.NoticeKind
+import app.privatediary.ui.components.NoticeBox
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.input.TextFieldState
 import app.privatediary.ui.components.clearSecret
@@ -73,11 +76,15 @@ fun ChangePasswordScreen(vm: ChangePasswordViewModel, policy: PasswordPolicy, on
     val old = remember { TextFieldState() }
     val password = remember { TextFieldState() }
     val repeat = remember { TextFieldState() }
-    Screen(stringResource(R.string.change_title)) {
+    Screen(stringResource(R.string.change_title), onBack = onDone) {
         if (vm.done) {
-            Text(stringResource(R.string.change_done), modifier = Modifier.testTag(UiTags.CHANGE_DONE))
+            Text(
+                stringResource(R.string.change_done),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.testTag(UiTags.CHANGE_DONE),
+            )
             // SPEC 7.3: a new password does not re-encrypt older backups.
-            Text(stringResource(R.string.change_old_backups), modifier = Modifier.testTag(UiTags.CHANGE_OLD_BACKUPS))
+            NoticeBox(stringResource(R.string.change_old_backups), NoticeKind.NOTE, tag = UiTags.CHANGE_OLD_BACKUPS)
             Button(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.action_back)) }
         } else {
             ChangePasswordForm(vm, policy, old, password, repeat)

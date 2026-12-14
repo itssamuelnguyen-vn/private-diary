@@ -261,4 +261,26 @@
     <string name="recovery_group_number">%1$d.</string>
     <string name="lock_subtitle">Nhập mật khẩu để mở nhật ký</string>
     <string name="lock_footer">Mọi bài viết được mã hoá trên máy này</string>
+    <string name="settings_group_security">Bảo mật</string>
+    <string name="settings_group_display">Hiển thị</string>
+    <string name="settings_group_data">Dữ liệu</string>
+    <string name="settings_bio">Mở khoá bằng vân tay</string>
+    <string name="settings_theme">Giao diện</string>
+    <string name="theme_system">Theo hệ thống</string>
+    <string name="theme_light">Sáng</string>
+    <string name="theme_dark">Tối</string>
+    <string name="settings_language">Ngôn ngữ</string>
+    <string name="language_system">Theo hệ thống</string>
+    <string name="language_vi" translatable="false">Tiếng Việt</string>
+    <string name="language_en" translatable="false">English</string>
+    <string-array name="tag_color_names">
+        <item>Không màu</item>
+        <item>Đỏ</item>
+        <item>Cam</item>
+        <item>Vàng</item>
+        <item>Xanh lá</item>
+        <item>Xanh dương</item>
+        <item>Tím</item>
+        <item>Nâu</item>
+    </string-array>
 </resources>

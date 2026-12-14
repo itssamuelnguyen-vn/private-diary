@@ -255,4 +255,24 @@
     <string name="recovery_group_number">%1$d.</string>
     <string name="lock_subtitle">Enter your password to open the diary</string>
     <string name="lock_footer">Every entry is encrypted on this phone</string>
+    <string name="settings_group_security">Security</string>
+    <string name="settings_group_display">Display</string>
+    <string name="settings_group_data">Data</string>
+    <string name="settings_bio">Fingerprint unlock</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_language">Language</string>
+    <string name="language_system">System</string>
+    <string-array name="tag_color_names">
+        <item>No colour</item>
+        <item>Red</item>
+        <item>Orange</item>
+        <item>Yellow</item>
+        <item>Green</item>
+        <item>Blue</item>
+        <item>Purple</item>
+        <item>Brown</item>
+    </string-array>
 </resources>
