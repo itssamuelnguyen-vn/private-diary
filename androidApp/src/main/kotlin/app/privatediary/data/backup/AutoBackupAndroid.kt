@@ -65,6 +65,15 @@ class SafBackupFolder(private val resolver: ContentResolver, private val documen
         return displayName(root.toString())
     }
 
+    override fun contains(treeUri: String, documentUri: String): Boolean = try {
+        val tree = treeUri.toUri()
+        val document = documentUri.toUri()
+        document.authority == tree.authority &&
+            DocumentsContract.getTreeDocumentId(document) == DocumentsContract.getTreeDocumentId(tree)
+    } catch (expected: IllegalArgumentException) {
+        false // not a document of a tree
+    }
+
     override fun rename(documentUri: String, name: String): String =
         DocumentsContract.renameDocument(resolver, documentUri.toUri(), name)?.toString()
             ?: throw FileNotFoundException("Document not renamed")

@@ -175,6 +175,34 @@ class AutoBackupTest {
     }
 
     @Test
+    fun `rotation goes past a backup that cannot be deleted and keeps it out of the count`() = runTest(dispatcher) {
+        enable(keep = 3)
+        val mine = (1..4).map { folder.add("PrivateDiary-old-$it.pdbak") }
+        settings.values[BackupKeys.AUTO_DOCS] = mine.joinToString("\n")
+        folder.undeletable += mine[0]
+        handOff()
+        assertEquals(AutoBackupRunner.Outcome.DONE, runner.runOnce())
+        assertTrue(folder.exists(mine[0]), "stuck: still listed, never counted")
+        assertFalse(folder.exists(mine[1]), "the next oldest goes instead")
+        assertTrue(folder.exists(mine[2]) && folder.exists(mine[3]))
+        val listed = settings.values.getValue(BackupKeys.AUTO_DOCS).split("\n")
+        assertEquals(listOf(mine[0], mine[2], mine[3], folder.uriOf("PrivateDiary-20270115-0800.pdbak")), listed)
+    }
+
+    @Test
+    fun `turning it on for another folder forgets the backups of the old one`() = runTest(dispatcher) {
+        val setup = AutoBackupSetup(settings, folder) { wall }
+        val old = folder.add("PrivateDiary-old.pdbak")
+        val other = "content://tree/elsewhere"
+        val foreign = "$other/doc/PrivateDiary-elsewhere.pdbak"
+        settings.values[BackupKeys.AUTO_DOCS] = listOf(foreign, old).joinToString("\n")
+        setup.enable(tree, AutoBackupPeriod.DAILY, 3, Reauthenticated())
+        assertEquals(old, settings.values[BackupKeys.AUTO_DOCS], "a document of another folder is never rotated")
+        setup.enable(other, AutoBackupPeriod.DAILY, 3, Reauthenticated())
+        assertNull(settings.values[BackupKeys.AUTO_DOCS])
+    }
+
+    @Test
     fun `the 60 s deadline stops the backup at its next write and deletes the document`() = runTest(dispatcher) {
         enable()
         val given = handOff()
@@ -497,4 +525,6 @@ internal class FakeFolder : BackupFolder {
     val kept = mutableSetOf<String>()
 
     override fun folderName(treeUri: String): String = "Backups"
+
+    override fun contains(treeUri: String, documentUri: String) = documentUri.startsWith("$treeUri/doc/")
 }

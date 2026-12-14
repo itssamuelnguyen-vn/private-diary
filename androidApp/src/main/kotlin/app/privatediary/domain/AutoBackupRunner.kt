@@ -28,6 +28,9 @@ interface BackupFolder : BackupDocuments {
 
     /** The name the provider shows for the folder [treeUri], or null. */
     fun folderName(treeUri: String): String?
+
+    /** Whether [documentUri] is a document of the tree [treeUri] (false when either cannot be read). */
+    fun contains(treeUri: String, documentUri: String): Boolean
 }
 
 /**
@@ -234,16 +237,23 @@ class AutoBackupRunner(
     }
 
     /**
-     * Deletes the oldest documents of the automatic backup beyond [keep]; one that cannot be deleted stays listed. The
-     * list is saved after every delete, so a run cut short here never forgets a document still in the folder.
+     * Deletes the oldest documents of the automatic backup beyond [keep]. One that cannot be deleted stays listed but
+     * no longer counts, and rotation goes on with the next (review 4b-3/4b-4 #3): a stuck document never stops it
+     * for good. The list is saved after every delete, so a run cut short here never forgets a document still in the
+     * folder. The newest document is never reached: everything before it would have to be stuck, and then fewer than
+     * [keep] count.
      */
     private suspend fun rotate(env: AutoBackupEnvironment, docs: List<String>, keep: Int) {
         val kept = docs.toMutableList()
-        while (kept.size > keep) {
-            val oldest = kept.first()
-            if (withContext(io) { folder.delete(oldest) } == DeleteResult.FAILED) break
-            kept.removeAt(0)
-            env.settings.put(BackupKeys.AUTO_DOCS, kept.joinToString("\n"))
+        var stuck = 0
+        while (kept.size - stuck > keep) {
+            val oldest = kept[stuck]
+            if (withContext(io) { folder.delete(oldest) } == DeleteResult.FAILED) {
+                stuck++
+            } else {
+                kept.removeAt(stuck)
+                env.settings.put(BackupKeys.AUTO_DOCS, kept.joinToString("\n"))
+            }
         }
     }
 

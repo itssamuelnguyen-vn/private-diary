@@ -909,7 +909,9 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
     `PrivateDiary-YYYYMMDD-HHmm.pdbak` (quyết định H). Provider không hỗ trợ đổi tên thì ghi thẳng tên chính, vẫn kiểm
     trước khi tính là xong. Chỉ sau đó mới xoay vòng: xoá các bản cũ nhất **trong danh sách tài liệu do backup tự động
     tạo** vượt quá số bản giữ lại (quyết định I); không bao giờ đụng file khác trong thư mục; bản nào không xoá được thì
-    vẫn ở trong danh sách.
+    vẫn ở trong danh sách nhưng không tính vào số bản giữ lại, và xoay vòng xét tiếp bản sau nó (review 4b-3/4b-4 #3).
+    Danh sách được ghi lại sau mỗi lần xoá. Bật backup tự động với một thư mục: các tài liệu trong danh sách không thuộc
+    thư mục đó bị bỏ khỏi danh sách (file vẫn ở chỗ cũ, app không đụng tới nữa).
   - **Lỗi:** tài liệu dở bị xoá, lỗi được ghi (thiếu bản sao khoá, thư mục không dùng được, ghi/kiểm lỗi, bị dừng giữa
     chừng) và hiện trong "Backup & khôi phục" kèm cách khắc phục; lần chạy thành công sau xoá thông báo. Lần chạy bị cắt
     ngang (hết giờ, tiến trình chết) để lại dấu: lần chạy sau xoá tài liệu đó và báo.

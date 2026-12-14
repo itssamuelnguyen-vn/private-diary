@@ -35,8 +35,23 @@ class AutoBackupSetup(
     suspend fun enable(treeUri: String, period: AutoBackupPeriod, keep: Int, proof: Reauthenticated?) {
         require(proof != null && proof.consume()) { "Turning on the automatic backup needs the app password" }
         folder.keep(treeUri)
+        forgetOtherFolders(treeUri)
         settings.put(BackupKeys.AUTO_CONFIG, AutoBackupConfig(treeUri, period, keep).encode())
         settings.remove(BackupKeys.AUTO_ERROR)
+    }
+
+    /**
+     * Rotation deletes only listed documents: those of another folder (turned off, then on for a new one) could never
+     * be deleted again and would stop it (review 4b-3/4b-4 #3). They stay where they are, no longer listed.
+     */
+    private suspend fun forgetOtherFolders(treeUri: String) {
+        val docs = settings.get(BackupKeys.AUTO_DOCS)?.split("\n")?.filter { it.isNotEmpty() } ?: return
+        val here = docs.filter { folder.contains(treeUri, it) }
+        when {
+            here.size == docs.size -> Unit
+            here.isEmpty() -> settings.remove(BackupKeys.AUTO_DOCS)
+            else -> settings.put(BackupKeys.AUTO_DOCS, here.joinToString("\n"))
+        }
     }
 
     /** A new period or number to keep; nothing else changes. No-op when it is off. */
