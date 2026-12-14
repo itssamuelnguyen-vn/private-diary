@@ -67,11 +67,9 @@ class NoHardcodedUiTextTest {
 
     private companion object {
         /**
-         * Places not converted yet, removed screen group by screen group (docs/design/android-ui-audit.md section 3).
-         * The test fails when an entry disappears too, so this list only shrinks.
+         * Places not converted yet. Emptied by the Android UI round (docs/design/android-ui-audit.md section 3) and
+         * meant to stay empty: an entry here needs a reason in the commit that adds it.
          */
-        val KNOWN: Map<String, Int> = sortedMapOf(
-            "onboarding/OnboardingScreens.kt" to 1,
-        )
+        val KNOWN: Map<String, Int> = sortedMapOf()
     }
 }

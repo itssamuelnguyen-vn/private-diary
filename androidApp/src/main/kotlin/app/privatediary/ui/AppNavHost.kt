@@ -249,7 +249,7 @@ private fun NavGraphBuilder.lockGraph(nav: NavHostController, deps: Deps) {
     }
     composable<RecoveryUnlock> {
         val vm = viewModel { RecoveryUnlockViewModel(deps.unlock) }
-        RecoveryUnlockScreen(vm, deps.policy)
+        RecoveryUnlockScreen(vm, deps.policy, onBack = { nav.popBackStack() })
     }
 }
 

@@ -255,4 +255,10 @@
     <string name="editor_favorite_on">Thêm vào yêu thích</string>
     <string name="markdown_task_done">Đã xong</string>
     <string name="markdown_task_open">Chưa xong</string>
+    <string name="password_show">Hiện mật khẩu</string>
+    <string name="password_hide">Ẩn mật khẩu</string>
+    <string name="onboarding_step">Bước %1$d/%2$d</string>
+    <string name="recovery_group_number">%1$d.</string>
+    <string name="lock_subtitle">Nhập mật khẩu để mở nhật ký</string>
+    <string name="lock_footer">Mọi bài viết được mã hoá trên máy này</string>
 </resources>

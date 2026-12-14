@@ -187,4 +187,7 @@ object UiTags {
     const val EDITOR_FOCUS_EXIT = "editor_focus_exit"
     const val DATE_PICKER = "date_picker"
     const val DATE_PICKER_CONFIRM = "date_picker_confirm"
+    /** Added to a password field's tag for its show/hide button. */
+    const val PASSWORD_EYE_SUFFIX = "_eye"
+    const val ONBOARDING_STEP = "onboarding_step"
 }

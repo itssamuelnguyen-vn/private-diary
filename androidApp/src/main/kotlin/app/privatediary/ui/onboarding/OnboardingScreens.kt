@@ -1,5 +1,18 @@
 package app.privatediary.ui.onboarding
 
+import app.privatediary.ui.theme.DiaryIcons
+import app.privatediary.ui.theme.Diary
+import app.privatediary.ui.components.NoticeKind
+import app.privatediary.ui.components.NoticeBox
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.BorderStroke
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -22,8 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -41,17 +52,31 @@ import app.privatediary.ui.components.PasswordField
 
 private const val MS_PER_SECOND = 1000L
 
+/** SPEC 4.1's five steps, as numbered on screen. */
+internal object OnboardingSteps {
+    const val INTRO = 1
+    const val PASSWORD = 2
+    const val KEY = 3
+    const val CONFIRM = 4
+    const val BIOMETRIC = 5
+    const val COUNT = 5
+}
+
+/** "Bước 2/5": where the user is in SPEC 4.1's five steps. */
+@Composable
+internal fun onboardingStep(step: Int): String = stringResource(R.string.onboarding_step, step, OnboardingSteps.COUNT)
+
 /** SPEC 4.1 step 1. */
 @Composable
 fun IntroScreen(onContinue: () -> Unit, onRestore: () -> Unit) {
-    Screen(stringResource(R.string.intro_title)) {
-        Text(stringResource(R.string.intro_body))
-        Text(stringResource(R.string.intro_warning), color = MaterialTheme.colorScheme.error)
+    Screen(stringResource(R.string.intro_title), hero = true, step = onboardingStep(OnboardingSteps.INTRO)) {
+        Text(stringResource(R.string.intro_body), style = MaterialTheme.typography.bodyLarge)
+        NoticeBox(stringResource(R.string.intro_warning), NoticeKind.WARNING)
         Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().testTag(UiTags.INTRO_CONTINUE)) {
             Text(stringResource(R.string.action_continue))
         }
         // SPEC 7.5 step 6, decision E: a new password and recovery key first, then the restore into the empty diary.
-        Text(stringResource(R.string.intro_restore_hint))
+        Text(stringResource(R.string.intro_restore_hint), color = Diary.colors.muted)
         OutlinedButton(onClick = onRestore, modifier = Modifier.fillMaxWidth().testTag(UiTags.INTRO_RESTORE)) {
             Text(stringResource(R.string.intro_restore))
         }
@@ -63,7 +88,7 @@ fun IntroScreen(onContinue: () -> Unit, onRestore: () -> Unit) {
 fun CreatePasswordScreen(vm: OnboardingViewModel, policy: PasswordPolicy, onReady: () -> Unit) {
     val password = remember { TextFieldState() }
     val repeat = remember { TextFieldState() }
-    Screen(stringResource(R.string.create_password_title)) {
+    Screen(stringResource(R.string.create_password_title), step = onboardingStep(OnboardingSteps.PASSWORD)) {
         val valid = newPasswordForm(password, repeat, policy, enabled = !vm.busy)
         vm.errorCode?.let { ErrorText(stringResource(R.string.create_keys_failed, it), UiTags.ONBOARDING_ERROR) }
         if (vm.busy) {
@@ -99,7 +124,7 @@ fun RecoveryKeyScreen(onboarding: OnboardingInteractor, vm: OnboardingViewModel,
     val hidden by onboarding.keyHidden.collectAsState()
     // Background (and screen off, which stops the Activity): hide at once, not only after the lock timeout.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { onboarding.hideKey() }
-    Screen(stringResource(R.string.recovery_title)) {
+    Screen(stringResource(R.string.recovery_title), step = onboardingStep(OnboardingSteps.KEY)) {
         if (hidden) HiddenRecoveryKey(vm) else VisibleRecoveryKey(onboarding.recoveryGroups(), onContinue)
     }
 }
@@ -111,30 +136,43 @@ private fun ColumnScope.VisibleRecoveryKey(groups: List<String>, onContinue: () 
         window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
-    Text(
-        stringResource(R.string.recovery_reminder),
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.testTag(UiTags.RECOVERY_REMINDER),
-    )
-    groups.chunked(2).forEachIndexed { row, pair ->
-        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            pair.forEachIndexed { col, group ->
-                val index = row * 2 + col
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("${index + 1}.", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        group,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontFamily = FontFamily.Monospace,
-                        modifier = Modifier.testTag(UiTags.RECOVERY_GROUP_PREFIX + index),
-                    )
+    NoticeBox(stringResource(R.string.recovery_reminder), NoticeKind.NOTE, tag = UiTags.RECOVERY_REMINDER)
+    Surface(
+        color = Diary.colors.surface,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, Diary.colors.border),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            groups.chunked(2).forEachIndexed { row, pair ->
+                Row(Modifier.fillMaxWidth()) {
+                    pair.forEachIndexed { col, group -> KeyGroup(row * 2 + col, group, Modifier.weight(1f)) }
                 }
             }
         }
     }
-    Text(stringResource(R.string.recovery_loss_warning), color = MaterialTheme.colorScheme.error)
+    NoticeBox(stringResource(R.string.recovery_loss_warning), NoticeKind.WARNING)
     Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().testTag(UiTags.RECOVERY_CONTINUE)) {
         Text(stringResource(R.string.recovery_written))
+    }
+}
+
+/** One of the 14 groups: its number right-aligned in a fixed column (no shift at 10–14), then the group. */
+@Composable
+private fun KeyGroup(index: Int, group: String, modifier: Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.recovery_group_number, index + 1),
+            style = MaterialTheme.typography.bodyMedium,
+            color = Diary.colors.muted,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(32.dp),
+        )
+        Text(
+            group,
+            style = Diary.styles.keyGroup,
+            modifier = Modifier.padding(start = 10.dp).testTag(UiTags.RECOVERY_GROUP_PREFIX + index),
+        )
     }
 }
 
@@ -148,6 +186,7 @@ private fun HiddenRecoveryKey(vm: OnboardingViewModel) {
             vm.reveal(secret)
         }
     }
+    Icon(DiaryIcons.Lock, contentDescription = null, tint = Diary.colors.muted, modifier = Modifier.size(32.dp))
     Text(stringResource(R.string.recovery_hidden), modifier = Modifier.testTag(UiTags.RECOVERY_HIDDEN))
     PasswordField(
         password,
@@ -181,7 +220,7 @@ fun ConfirmRecoveryScreen(
 ) {
     val first = remember { TextFieldState() }
     val second = remember { TextFieldState() }
-    Screen(stringResource(R.string.confirm_title)) {
+    Screen(stringResource(R.string.confirm_title), step = onboardingStep(OnboardingSteps.CONFIRM)) {
         Text(stringResource(R.string.confirm_body))
         RecoveryKeyField(
             first,

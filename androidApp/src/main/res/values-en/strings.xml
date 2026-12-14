@@ -249,4 +249,10 @@
     <string name="editor_favorite_on">Add to favorites</string>
     <string name="markdown_task_done">Done</string>
     <string name="markdown_task_open">Not done</string>
+    <string name="password_show">Show password</string>
+    <string name="password_hide">Hide password</string>
+    <string name="onboarding_step">Step %1$d of %2$d</string>
+    <string name="recovery_group_number">%1$d.</string>
+    <string name="lock_subtitle">Enter your password to open the diary</string>
+    <string name="lock_footer">Every entry is encrypted on this phone</string>
 </resources>
