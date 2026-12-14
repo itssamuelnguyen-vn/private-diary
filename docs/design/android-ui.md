@@ -1,11 +1,27 @@
 # Thiết kế giao diện app Android "Nhật Ký" (v1, đề xuất)
 
-Đề xuất 2026-12-14, chờ chủ dự án duyệt. Chuyển hệ thiết kế "giấy ấm, đêm tím" của `docs/design/desktop-ui.md` sang
+Duyệt 2026-12-14 (cố vấn được chủ dự án uỷ quyền), kèm các quyết định ở §0. Chuyển hệ thiết kế "giấy ấm, đêm tím" của `docs/design/desktop-ui.md` sang
 điện thoại theo Material 3. Sau khi duyệt, file này là nguồn sự thật cho giao diện Android; mọi giá trị là bắt buộc trừ
 khi ghi "gợi ý". Khảo sát hiện trạng: `docs/design/android-ui-audit.md`. Thuật ngữ: `docs/design/glossary.md`.
 
 Màn hình mục tiêu: điện thoại dọc khoảng 400 dp ngang (máy chính 407 dp). Từ 600 dp (máy gập, tablet, xoay ngang
 máy lớn) nội dung đặt giữa, rộng tối đa 640 dp (SPEC 1.5: không khoá xoay).
+
+## 0. Quyết định khi duyệt (2026-12-14)
+
+1. Thuật ngữ đổi trên cả hai app: "khoá khôi phục" (recovery key), "sao lưu / bản sao lưu" (backup); màn khởi động dùng
+   "tệp khoá" (keyfile) để không lẫn với khoá khôi phục (`glossary.md`).
+2. Lựa chọn Giao diện Theo hệ thống / Sáng / Tối làm trong đợt này (§2).
+3. Đổi ngôn ngữ trong app bằng `LocaleManager` (API 33+); API 29–32 theo ngôn ngữ hệ thống (§6).
+4. Tab đầu tên "Nhật ký".
+5. Thanh điều hướng dưới chỉ hiện các màn đã có. Khi chưa có Lịch/Tìm kiếm/Thống kê (Giai đoạn 3): KHÔNG có thanh điều
+   hướng dưới; dòng thời gian dùng top app bar với icon Cài đặt và menu ⋮ (Quản lý tag, Thùng rác); không có icon tìm (§5.3). Nhãn là "Quản lý tag" (không phải "Thẻ"), theo
+   `glossary.md`: "thẻ" đã dùng cho thẻ bài trong danh sách.
+6. 5 pha trăng dùng đúng path của desktop-ui §5.
+7. Hộp chọn ngày không được đóng khi đổi cấu hình (xoay, đổi chủ đề, cỡ chữ): trạng thái mở lưu bằng `rememberSaveable`
+   (chỉ cờ mở/đóng, không nội dung bài). Khoá khôi phục vẫn ẩn khi đổi cấu hình (bảo vệ, SPEC 4.1), nhưng không được
+   làm mất tiến độ onboarding (vẫn ở bước khoá khôi phục, hiện lại bằng mật khẩu vừa tạo).
+8. Lỗi thùng rác giữ bài quá hạn (khảo sát #24) không làm trong đợt này: `docs/BACKLOG.md`.
 
 ## 1. Giữ nguyên hành vi
 
@@ -22,9 +38,9 @@ Mọi test hiện có phải xanh. `UiTags` giữ tên; thêm tag mới khi cầ
 
 ## 2. Chủ đề và màu
 
-- **Chủ đề:** mặc định theo hệ thống (`isSystemInDarkTheme()`), đổi ngay khi người dùng đổi trong Android. Lựa chọn
-  Theo hệ thống / Sáng / Tối trong Cài đặt (SPEC 4.15, khoá `theme` của DataStore, SPEC 3.5) làm cùng đợt này nếu chủ
-  dự án đồng ý; nếu không thì để Giai đoạn 3.
+- **Chủ đề:** Theo hệ thống (mặc định, `isSystemInDarkTheme()`, đổi ngay khi người dùng đổi trong Android) / Sáng /
+  Tối, chọn trong Cài đặt (SPEC 4.15). Lưu trong DataStore thường (không bí mật, đọc được trước khi mở khoá vì màn khoá
+  cũng cần vẽ đúng chủ đề), khoá `theme` của SPEC 3.5, chỉ chứa `system`/`light`/`dark`; giá trị lạ thì dùng `system`.
 - **Không dùng màu động (Material You).** Màu của app là bản sắc, giống desktop.
 - **Token:** dùng đúng bảng token mục 2 của desktop-ui.md (cùng mã màu sáng/tối). Đặt trong một
   `ui/theme/DiaryColors.kt` (`data class` + `LocalDiaryColors`). Màn hình chỉ đọc token, KHÔNG viết mã màu.
@@ -139,8 +155,8 @@ chính và nút phụ ở thanh đáy cố định (§4).
 
 ### 5.3 Dòng thời gian (tab "Nhật ký")
 
-- **Top app bar:** lớn dần khi cuộn (`LargeTopAppBar` thu thành `TopAppBar`). Tiêu đề "Nhật ký"; phải: icon tìm (mở tab
-  Tìm kiếm), menu ⋮ (Thẻ, Thùng rác).
+- **Top app bar:** lớn dần khi cuộn (`LargeTopAppBar` thu thành `TopAppBar`). Tiêu đề "Nhật ký"; phải: icon Cài đặt,
+  menu ⋮ (Quản lý tag, Thùng rác). Icon tìm chỉ thêm khi đã có màn Tìm kiếm (Giai đoạn 3).
 - **Hàng bộ lọc** cuộn ngang, ngay dưới app bar: `FilterChip` "Yêu thích", "Có ảnh", rồi các tag.
 - **Danh sách:** nhãn nhóm tháng (`labelMedium` viết hoa, `muted`, dính đầu khi cuộn). Mỗi thẻ (nền `surface`, viền
   `border`, bo 16, đệm 16/14, cách nhau 8):
@@ -155,7 +171,8 @@ chính và nút phụ ở thanh đáy cố định (§4).
 - **Thẻ "Ngày này năm xưa"** (Giai đoạn 3) ở đầu danh sách, nền `goldSoft`.
 - **FAB mở rộng** "Viết bài" có icon bút, góc phải dưới; thu thành FAB tròn khi cuộn xuống. Danh sách có đệm dưới 88 dp.
 - **Rỗng:** §4.
-- **Thanh điều hướng dưới** (`NavigationBar`, nền `side`): 5 mục icon + nhãn 1 dòng, ngắn: "Nhật ký · Lịch · Tìm ·
+- **Thanh điều hướng dưới** (chỉ khi đã có Lịch/Tìm kiếm/Thống kê, Giai đoạn 3; trước đó không có, §0.5)
+  (`NavigationBar`, nền `side`): 5 mục icon + nhãn 1 dòng, ngắn: "Nhật ký · Lịch · Tìm ·
   Thống kê · Cài đặt" / "Diary · Calendar · Search · Stats · Settings". Ở cỡ chữ lớn, nhãn không xuống dòng (cắt "…",
   nhãn đầy đủ trong mô tả TalkBack). Rộng ≥ 600 dp: `NavigationRail` bên trái.
 
@@ -181,7 +198,7 @@ chính và nút phụ ở thanh đáy cố định (§4).
   1. Hàng tâm trạng: 5 pha trăng, nút tròn 40 dp (vùng bấm 48), chọn = viền và màu `gold` + nền `goldSoft`; bấm lại
      để bỏ.
   2. Tiêu đề: ô **không viền**, Lora 28, gợi ý "Tiêu đề".
-  3. Tag: viên `accentSoft` có nút × (mô tả "Bỏ tag …"); viên viền đứt "+ Thẻ" mở ô nhập nhỏ kèm gợi ý tag có sẵn.
+  3. Tag: viên `accentSoft` có nút × (mô tả "Bỏ tag …"); viên viền đứt "+ Thêm tag" mở ô nhập nhỏ kèm gợi ý tag có sẵn.
   4. Nội dung: ô **không viền**, Lora 18/30, gợi ý "Hôm nay thế nào?", chiếm phần còn lại.
 - **Thanh định dạng:** dính đáy, ngay trên bàn phím (`imePadding`); nền `surface`, viền trên `border`; cuộn ngang khi
   không đủ chỗ (không bao giờ bị cắt). Nút icon 48 dp: Đậm · Nghiêng · Tiêu đề | Danh sách · Checklist · Trích dẫn ·
@@ -212,19 +229,19 @@ Top app bar lớn "Cài đặt". Danh sách nhóm theo SPEC 4.15, mỗi nhóm c�
 `ListItem` (icon trái, tiêu đề, dòng phụ `muted`, mũi tên hoặc công tắc phải):
 - **BẢO MẬT:** Khoá ngay · Thời gian tự khoá (dòng phụ "30 giây") · Mở khoá bằng vân tay (công tắc) · Đổi mật khẩu ·
   Tạo khoá khôi phục mới.
-- **HIỂN THỊ:** Giao diện (Theo hệ thống) · Ngôn ngữ (mở trang "Ngôn ngữ của ứng dụng" của Android, API 33+; API 29–32:
-  hộp chọn trong app).
+- **HIỂN THỊ:** Giao diện (Theo hệ thống / Sáng / Tối, hộp chọn) · Ngôn ngữ (API 33+: mở trang "Ngôn ngữ của ứng dụng"
+  của Android hoặc chọn qua `LocaleManager`; API 29–32: không hiện, app theo ngôn ngữ hệ thống).
 - **DỮ LIỆU:** Sao lưu và khôi phục (dòng phụ "Lần gần nhất: 14/12, 21:30" hoặc khung nhắc `goldSoft` khi quá 14 ngày /
-  chưa có) · Thẻ · Thùng rác.
+  chưa có) · Quản lý tag · Thùng rác.
 - **GIỚI THIỆU:** Phiên bản · Giấy phép mã nguồn mở.
 
 Không còn nút "Khoá ngay" tô nền nổi bật (khảo sát #15). Mục Giai đoạn 3 chưa có thì chưa hiện.
 
-### 5.10 Quản lý thẻ (tag)
+### 5.10 Quản lý tag
 
-Top app bar "Thẻ". Mỗi tag là `ListItem`: chấm màu 24 dp bên trái, tên, ⋮ (Đổi tên, Đổi màu, Gộp vào…, Xoá). Đổi màu
-mở hộp thoại lưới 4×2 ô màu 48 dp, ô đang chọn có dấu tick (mô tả "Màu xanh, đang chọn"). Rỗng: "Chưa có thẻ nào. Thêm
-thẻ khi viết bài."
+Top app bar "Quản lý tag". Mỗi tag là `ListItem`: chấm màu 24 dp bên trái, tên, ⋮ (Đổi tên, Đổi màu, Gộp vào…, Xoá). Đổi màu
+mở hộp thoại lưới 4×2 ô màu 48 dp, ô đang chọn có dấu tick (mô tả "Màu xanh, đang chọn"). Rỗng: "Chưa có tag nào. Thêm
+tag khi viết bài."
 
 ### 5.11 Thùng rác
 
@@ -254,9 +271,8 @@ mặc định ở "Huỷ".
 ## 6. Ngôn ngữ (bước 2)
 
 - `values/strings.xml` tiếng Việt, `values-en/strings.xml` tiếng Anh đầy đủ. `res/xml/locales_config.xml` (vi, en) và
-  `android:localeConfig` trong manifest. Đổi ngôn ngữ trong app bằng `AppCompatDelegate.setApplicationLocales` cần
-  `appcompat` (ngoài SPEC 2.2): **không thêm**. Dùng `LocaleManager` (API 33+, có sẵn trong framework); API 29–32 chỉ
-  theo ngôn ngữ hệ thống. Cần chủ dự án xác nhận.
+  `android:localeConfig` trong manifest. Không thêm `appcompat` (ngoài SPEC 2.2). Dùng `LocaleManager` (API 33+, có sẵn trong
+  framework); API 29–32 chỉ theo ngôn ngữ hệ thống.
 - Thuật ngữ theo `glossary.md`.
 - Số nhiều bằng `<plurals>`; ngày bằng mẫu trong resource + locale (§4).
 - Lint: `HardcodedText` và `MissingTranslation` là `error` trong `lint.xml`. `HardcodedText` chỉ kiểm XML, nên thêm test

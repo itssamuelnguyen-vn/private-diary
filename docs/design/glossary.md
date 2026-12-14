@@ -1,6 +1,6 @@
 # Bảng thuật ngữ Việt – Anh (Android và desktop)
 
-Đề xuất 2026-12-14, chờ chủ dự án duyệt. Sau khi duyệt, mọi chuỗi giao diện của hai app (`values/strings.xml`,
+Duyệt 2026-12-14 (cố vấn được chủ dự án uỷ quyền). Từ nay, mọi chuỗi giao diện của hai app (`values/strings.xml`,
 `values-en/strings.xml`, `strings_vi.properties`, `strings_en.properties`) dùng đúng các từ dưới đây.
 
 Nguyên tắc:
@@ -26,7 +26,7 @@ Nguyên tắc:
 | tag | tag | **Giữ "tag"**: "thẻ" trùng nghĩa với thẻ bài trong danh sách, "nhãn" dễ lẫn với nhãn trạng thái. Viết thường giữa câu |
 | ảnh | photo | Không dùng "hình", "image" |
 | mẫu bài | template | |
-| dòng thời gian | timeline | Nhãn tab ngắn: "Nhật ký" / "Diary" (xem android-ui.md §4) |
+| dòng thời gian | timeline | Tiêu đề màn và nhãn tab: "Nhật ký" / "Diary" (đã duyệt) |
 | lịch | calendar | |
 | tìm kiếm | search | |
 | thống kê | stats | |
@@ -47,13 +47,13 @@ Nguyên tắc:
 | khoá (động từ, trạng thái) | lock | "Khoá ngay" / "Lock now" |
 | mở khoá | unlock | |
 | tự khoá | auto-lock | |
-| **khoá khôi phục** | recovery key | **Đề xuất đổi** từ "recovery key". Lý do: là thứ người dùng phải chép tay và hiểu; "khoá khôi phục" nói đúng công dụng. Lần đầu xuất hiện (onboarding) ghi kèm: "Khoá khôi phục (recovery key)". Phương án khác: "mã khôi phục" — ngắn hơn nhưng dễ lẫn với mã OTP |
+| **khoá khôi phục** | recovery key | Đã duyệt, thay cho "recovery key" trên cả hai app. Lần đầu xuất hiện (onboarding) ghi kèm: "Khoá khôi phục (recovery key)" |
 | nhóm (của khoá khôi phục) | group | "Nhóm số 9" / "Group 9" |
 | vân tay, mở khoá bằng vân tay | fingerprint, fingerprint unlock | SPEC dùng "vân tay" cho mọi sinh trắc mạnh; giữ |
 | khoá tạm (sau nhiều lần sai) | locked out | "Sai quá nhiều lần. Thử lại sau 0:27" |
 | độ mạnh mật khẩu: Yếu / Trung bình / Mạnh / Rất mạnh | Weak / Fair / Strong / Very strong | |
 | mã hoá | encrypted | |
-| không tìm thấy khoá (màn khởi động) | key not found | "khoá" ở đây là tệp khoá, không phải khoá khôi phục |
+| **tệp khoá**; "Không tìm thấy tệp khoá" (màn khởi động) | keyfile; "Keyfile not found" | Đã duyệt: luôn nói "tệp khoá" để không lẫn với khoá khôi phục |
 | chặn chụp màn hình | screenshot blocking | |
 | tài khoản Windows (DPAPI) | Windows account | |
 
@@ -61,7 +61,7 @@ Nguyên tắc:
 
 | Tiếng Việt | English | Ghi chú |
 |---|---|---|
-| **sao lưu** (động từ), **bản sao lưu** (danh từ) | back up / backup | **Đề xuất đổi** từ "backup". Tiêu đề màn: "Sao lưu và khôi phục". Nút: "Sao lưu ngay". Danh sách: "Bản sao lưu gần nhất" |
+| **sao lưu** (động từ), **bản sao lưu** (danh từ) | back up / backup | Đã duyệt, thay cho "backup" trên cả hai app. Tiêu đề màn: "Sao lưu và khôi phục". Nút: "Sao lưu ngay". Danh sách: "Bản sao lưu gần nhất" |
 | file sao lưu (.pdbak) | backup file | Đuôi file giữ nguyên |
 | sao lưu tự động | automatic backup | |
 | khôi phục (từ bản sao lưu) | restore | |
