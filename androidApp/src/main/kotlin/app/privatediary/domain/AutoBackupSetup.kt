@@ -34,10 +34,18 @@ class AutoBackupSetup(
     /** Turns it on for [treeUri]; [proof] (the app password, just typed) is spent here. */
     suspend fun enable(treeUri: String, period: AutoBackupPeriod, keep: Int, proof: Reauthenticated?) {
         require(proof != null && proof.consume()) { "Turning on the automatic backup needs the app password" }
+        val previous = AutoBackupConfig.decode(settings.get(BackupKeys.AUTO_CONFIG))?.treeUri
         folder.keep(treeUri)
-        forgetOtherFolders(treeUri)
-        settings.put(BackupKeys.AUTO_CONFIG, AutoBackupConfig(treeUri, period, keep).encode())
+        try {
+            forgetOtherFolders(treeUri)
+            settings.put(BackupKeys.AUTO_CONFIG, AutoBackupConfig(treeUri, period, keep).encode())
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) { // rethrown: give the permission back only
+            // Not turned on: a permission kept for nothing would never be given back (review 4b-3/4b-4 #13d).
+            if (previous != treeUri) folder.release(treeUri)
+            throw e
+        }
         settings.remove(BackupKeys.AUTO_ERROR)
+        if (previous != null && previous != treeUri) folder.release(previous) // the folder it replaced
     }
 
     /**

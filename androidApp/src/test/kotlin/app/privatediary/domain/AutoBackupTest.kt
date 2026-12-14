@@ -387,6 +387,20 @@ class AutoBackupTest {
         }
 
     @Test
+    fun `turning it on gives the folder back when it cannot be saved, and the old folder when it is replaced`() =
+        runTest(dispatcher) {
+            val setup = AutoBackupSetup(settings, folder) { wall }
+            settings.beforeWrite = { if (it == BackupKeys.AUTO_CONFIG) throw IOException("test: database error") }
+            assertFailsWith<IOException> { setup.enable(tree, AutoBackupPeriod.DAILY, 7, Reauthenticated()) }
+            assertFalse(tree in folder.kept, "not turned on: no permission kept for nothing")
+            settings.beforeWrite = {}
+            setup.enable(tree, AutoBackupPeriod.DAILY, 7, Reauthenticated())
+            val other = "content://tree/elsewhere"
+            setup.enable(other, AutoBackupPeriod.DAILY, 7, Reauthenticated())
+            assertEquals(setOf(other), folder.kept)
+        }
+
+    @Test
     fun `the reminder is due with no backup or none in 14 days`() = runTest(dispatcher) {
         val setup = AutoBackupSetup(settings, folder) { wall }
         assertTrue(setup.reminderDue())
