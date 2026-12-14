@@ -2,6 +2,7 @@ package app.privatediary.domain
 
 import app.privatediary.shared.crypto.wipe
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
 
 /*
  * Automatic backup (SPEC 7.3, phase 4b-4): configuration and the hand-off of a temporary DEK at lock time.
@@ -220,10 +221,13 @@ class AutoBackupTrigger(
     @Volatile
     private var due = false
 
-    /** Save step of the lock: may still read the database. Never throws. */
+    /** Save step of the lock: may still read the database. Throws only [CancellationException] (the step's timeout). */
     suspend fun checkDue() {
+        due = false
         due = try {
             isDue(settings, now())
+        } catch (e: CancellationException) {
+            throw e // the save step timed out: no backup this time (review 4b-3/4b-4 #13c)
         } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
             // Boundary of a lock step (database closed or failing): no backup this time; the lock goes on.
             false

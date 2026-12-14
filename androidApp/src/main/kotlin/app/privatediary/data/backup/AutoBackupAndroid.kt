@@ -85,8 +85,9 @@ class SafBackupFolder(private val resolver: ContentResolver, private val documen
 
 /**
  * The diary opened with the temporary DEK (SPEC 7.3, phase 4b-4): its own [SessionManager] and its own connection
- * to the same database file, separate from the app's locked session. No orphan sweep and nothing written except
- * settings_secure. Closing it (or [AutoBackupEnvironment.expire]) locks that session: the database closes, the DEK
+ * to the same database file, separate from the app's locked session. No orphan sweep. It writes settings_secure,
+ * and opening the database runs the usual trash purge (entries past their 30 days), as any open does (review
+ * 4b-3/4b-4 #13b). Closing it (or [AutoBackupEnvironment.expire]) locks that session: the database closes, the DEK
  * is wiped.
  */
 class AndroidAutoBackupEnvironments(
