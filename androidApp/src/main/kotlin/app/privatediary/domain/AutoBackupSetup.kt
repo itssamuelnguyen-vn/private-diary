@@ -27,16 +27,39 @@ class AutoBackupSetup(
             config = config,
             folderName = config?.let { runCatchingName(it.treeUri) },
             lastAuto = settings.get(BackupKeys.AUTO_LAST)?.toLongOrNull(),
-            error = errorOf(settings.get(BackupKeys.AUTO_ERROR)),
+            error = AutoBackupError.parse(settings.get(BackupKeys.AUTO_ERROR)),
         )
     }
 
     /** Turns it on for [treeUri]; [proof] (the app password, just typed) is spent here. */
     suspend fun enable(treeUri: String, period: AutoBackupPeriod, keep: Int, proof: Reauthenticated?) {
         require(proof != null && proof.consume()) { "Turning on the automatic backup needs the app password" }
+        val previous = AutoBackupConfig.decode(settings.get(BackupKeys.AUTO_CONFIG))?.treeUri
         folder.keep(treeUri)
-        settings.put(BackupKeys.AUTO_CONFIG, AutoBackupConfig(treeUri, period, keep).encode())
+        try {
+            forgetOtherFolders(treeUri)
+            settings.put(BackupKeys.AUTO_CONFIG, AutoBackupConfig(treeUri, period, keep).encode())
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) { // rethrown: give the permission back only
+            // Not turned on: a permission kept for nothing would never be given back (review 4b-3/4b-4 #13d).
+            if (previous != treeUri) folder.release(treeUri)
+            throw e
+        }
         settings.remove(BackupKeys.AUTO_ERROR)
+        if (previous != null && previous != treeUri) folder.release(previous) // the folder it replaced
+    }
+
+    /**
+     * Rotation deletes only listed documents: those of another folder (turned off, then on for a new one) could never
+     * be deleted again and would stop it (review 4b-3/4b-4 #3). They stay where they are, no longer listed.
+     */
+    private suspend fun forgetOtherFolders(treeUri: String) {
+        val docs = settings.get(BackupKeys.AUTO_DOCS)?.split("\n")?.filter { it.isNotEmpty() } ?: return
+        val here = docs.filter { folder.contains(treeUri, it) }
+        when {
+            here.size == docs.size -> Unit
+            here.isEmpty() -> settings.remove(BackupKeys.AUTO_DOCS)
+            else -> settings.put(BackupKeys.AUTO_DOCS, here.joinToString("\n"))
+        }
     }
 
     /** A new period or number to keep; nothing else changes. No-op when it is off. */
@@ -67,12 +90,5 @@ class AutoBackupSetup(
 
     companion object {
         const val REMINDER_MS = 14L * 24 * 60 * 60 * 1000
-
-        private fun errorOf(value: String?): Pair<Long, AutoBackupError>? {
-            val parts = value?.split("|", limit = 2)?.takeIf { it.size == 2 }
-            val error = parts?.let { p -> AutoBackupError.entries.firstOrNull { it.name == p[1] } }
-            val time = parts?.get(0)?.toLongOrNull()
-            return if (error != null && time != null) time to error else null
-        }
     }
 }

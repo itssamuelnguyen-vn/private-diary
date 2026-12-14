@@ -153,6 +153,7 @@ internal class FakeAttachmentStore : AttachmentStore {
         givenPlaintexts += plaintext
         val name = "f" + next++
         files[name] = plaintext.toList()
+        // TEST FIXTURE ONLY — not a real secret
         return StoredAttachment(name, ByteArray(32) { 7 }.also { givenKeys += it })
     }
 
@@ -196,7 +197,11 @@ internal class FakeBackup(
             next()
             sink.settings(settings)
             entries.forEach { next(); sink.entry(it) }
-            images.forEach { (info, bytes) -> next(); sink.attachment(info, ByteArrayInputStream(bytes)) }
+            // Like BackupReader: the size handed over is the one it checked against the bytes.
+            images.forEach { (info, bytes) ->
+                next()
+                sink.attachment(info.copy(size = bytes.size.toLong()), ByteArrayInputStream(bytes))
+            }
             next()
             sink.commit()
         } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) { // rethrown: like BackupReader, abort first
@@ -209,8 +214,13 @@ internal class FakeBackup(
 /** Plays [backup]; [failAt] throws at that step of the second pass, [duringRead] runs at each step. */
 internal class FakeRestoreReader(var backup: FakeBackup) : RestoreReader {
     var openError: Exception? = null
+    // TEST FIXTURE ONLY — not a real secret
     var salt = ByteArray(16) { 1 }
     var duringRead: (Int) -> Unit = {}
+
+    /** Runs in the first pass between two reads of the document; [readsAfterOpenHook] counts the reads after it. */
+    var duringOpen: () -> Unit = {}
+    var readsAfterOpenHook = 0
     val opened = mutableListOf<FakeOpened>()
 
     class FakeOpened(override val summary: BackupSummary) : OpenedBackup {
@@ -223,6 +233,10 @@ internal class FakeRestoreReader(var backup: FakeBackup) : RestoreReader {
 
     override fun open(input: InputStream, secret: BackupSecret): OpenedBackup {
         openError?.let { throw it }
+        input.read()
+        duringOpen()
+        input.read()
+        readsAfterOpenHook++
         return FakeOpened(backup.summary).also { opened += it }
     }
 

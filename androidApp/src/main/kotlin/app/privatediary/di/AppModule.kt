@@ -16,7 +16,7 @@ import app.privatediary.data.backup.AndroidBackupEngine
 import app.privatediary.data.backup.AndroidAutoBackupEnvironments
 import app.privatediary.data.backup.AndroidRestoreReader
 import app.privatediary.data.backup.SafBackupFolder
-import app.privatediary.data.backup.ThreadWatchdog
+import app.privatediary.data.backup.ThreadTicker
 import app.privatediary.data.backup.WorkAutoBackupScheduler
 import app.privatediary.data.backup.AttachmentFiles
 import app.privatediary.data.backup.RoomRestoreTransactions
@@ -29,6 +29,7 @@ import app.privatediary.domain.AutoBackupTrigger
 import app.privatediary.domain.BackupDocuments
 import app.privatediary.domain.BackupFolder
 import app.privatediary.domain.TempDekVault
+import app.privatediary.domain.Watchdog
 import app.privatediary.domain.BackupEngine
 import app.privatediary.domain.ManualBackup
 import app.privatediary.domain.VerifyBackup
@@ -136,7 +137,9 @@ val appModule = module {
     }
     single { StartupCheck(get(), get(), attachmentsDir(androidContext()), get()) }
     // Phase 4b-4: automatic backup right after a lock (SPEC 7.3). The DEK copy lives only in TempDekVault's memory.
-    single { TempDekVault({ SystemClock.elapsedRealtime() }, ThreadWatchdog()) }
+    // The deadline is measured on elapsed realtime, deep sleep included (review 4b-3/4b-4 #2).
+    single { Watchdog(SystemClock::elapsedRealtime, ThreadTicker()) }
+    single { TempDekVault(SystemClock::elapsedRealtime, get()) }
     single<AutoBackupScheduler> { WorkAutoBackupScheduler(androidContext()) }
     single {
         AutoBackupTrigger(get(), get(), get(), System::currentTimeMillis).also { trigger ->
@@ -159,7 +162,7 @@ val appModule = module {
                 appVersion(androidContext()),
             ),
             get(),
-            ThreadWatchdog(),
+            get(),
             SystemClock::elapsedRealtime,
             System::currentTimeMillis,
             Dispatchers.IO,

@@ -303,6 +303,10 @@ Chỉ được chứa thứ không nhạy cảm, lưu bằng DataStore thường
 | `failed_attempts`, `lockout_until` | `3`, epoch | Chống đoán mật khẩu |
 | `reminder_time` | `21:30` | WorkManager đặt lịch khi app đang khoá |
 
+CSDL `androidx.work.workdb` của WorkManager (SQLite thường, trong `no_backup`) ghi thời điểm xếp mỗi việc backup tự
+động, tức các lần khoá đến hạn backup: lộ mốc thời gian dùng app cho người đọc được file của app (T1), không có nội
+dung hay khoá nào; được chấp nhận để backup tự động chạy được (review 4b-3/4b-4 #12, mục 7.3).
+
 File `keyfile.json` (mục 6.2) cũng nằm ngoài CSDL, nhưng chỉ chứa khoá đã bọc và tham số KDF. Không có gợi ý mật khẩu, không có số lượng bài viết hay tiêu đề nào ở ngoài CSDL.
 
 ## 4. App Android: tính năng theo màn hình
@@ -337,7 +341,7 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
 - Sai mật khẩu: sau 5 lần sai, khoá 30 giây; từ đó mỗi lần sai tiếp thì gấp đôi (tối đa 1 giờ). Bộ đếm và mốc thời gian lưu trong DataStore.
   - Bộ đếm được tăng và ghi xuống đĩa **trước** khi chạy Argon2id, và chỉ reset khi mở khoá thành công (bằng mật khẩu, vân tay hay recovery key), nên tắt app giữa chừng không lách được.
   - Thời gian khoá đo bằng `SystemClock.elapsedRealtime`, không bao giờ dùng giờ hệ thống (người dùng tự chỉnh được). Mốc lưu kèm `Settings.Global.BOOT_COUNT`; nếu máy đã khởi động lại (BOOT_COUNT khác, hoặc `elapsedRealtime` nhỏ hơn mốc) thì thời gian khoá được tính lại đủ từ đầu kể từ lúc đó: khởi động lại máy chỉ làm khoá lâu hơn.
-  - Tính vào bộ đếm: mật khẩu ở màn hình khoá, mật khẩu cũ ở màn hình đổi mật khẩu (nếu không, người cầm máy đã mở khoá dò được mật khẩu qua màn hình đổi mật khẩu), mật khẩu nhập lại khi bật vân tay (6.3), mật khẩu nhập lại để hiện lại recovery key trong onboarding (4.1), mật khẩu app nhập lại trước mỗi backup thủ công (7.3), và mật khẩu nhập ở "Kiểm tra file backup" khi file mang salt của mật khẩu app hiện tại (7.4). Không tính recovery key sai (256 bit, không dò được; lỗi gõ bị phát hiện trước khi dẫn xuất khoá), và recovery key vẫn dùng được khi đang bị khoá.
+  - Tính vào bộ đếm: mật khẩu ở màn hình khoá, mật khẩu cũ ở màn hình đổi mật khẩu (nếu không, người cầm máy đã mở khoá dò được mật khẩu qua màn hình đổi mật khẩu), mật khẩu nhập lại khi bật vân tay (6.3), mật khẩu nhập lại để hiện lại recovery key trong onboarding (4.1), mật khẩu app nhập lại trước mỗi backup thủ công và khi bật backup tự động (7.3), và mật khẩu nhập ở "Kiểm tra file backup" hoặc khi khôi phục, khi file mang salt của mật khẩu app hiện tại (7.4, 7.5; review 4b-3/4b-4 #13a). Không tính recovery key sai (256 bit, không dò được; lỗi gõ bị phát hiện trước khi dẫn xuất khoá), và recovery key vẫn dùng được khi đang bị khoá.
   - Kiểm tra khoá, tăng và ghi bộ đếm nằm trong một giao dịch DataStore duy nhất: hai lần thử song song (hai cửa sổ) đều bị tính. File bộ đếm hỏng được thay bằng trạng thái "đang bị khoá" (5 lần sai, mốc mới), không bao giờ về 0.
 - Tuỳ chọn "Xoá toàn bộ dữ liệu sau 20 lần sai": mặc định TẮT, khi bật phải cảnh báo rõ.
 - Không hiển thị bất kỳ thông tin nào về nhật ký (số bài, ngày viết gần nhất...).
@@ -893,29 +897,53 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
     tạo vẫn ở đó). Cấu hình, danh sách tài liệu app đã tạo, dấu đang ghi, thời điểm và lỗi lần chạy gần nhất nằm trong
     `settings_secure` (quyết định K).
   - **Lúc khoá:** một bước save (CSDL còn mở) đọc xem đã đến hạn chưa: đang bật và lần backup tự động gần nhất cũ hơn
-    một chu kỳ (hoặc chưa có, hoặc đồng hồ đã lùi về trước nó). Chỉ khi đến hạn, bước giao DEK (`addHandOffStep` của
+    một chu kỳ (hoặc chưa có, hoặc đồng hồ đã lùi về trước nó). Sau một lần lỗi chỉ người dùng sửa được (bản sao khoá
+    cũ, thư mục không dùng được) thì không tính là đến hạn trong 24 giờ kể từ lỗi đó (review 4b-3/4b-4 #4), để DEK
+    không bị chép ra ngoài phiên ở mỗi lần khoá cho một lần chạy chắc chắn lỗi; bật lại backup tự động thì xoá lỗi và
+    thử ngay, còn sau khi nhập lại mật khẩu thì có thể chờ tới hết 24 giờ. Chỉ khi đến hạn, bước giao DEK (`addHandOffStep` của
     `SessionManager`, chạy sau save, trước khi đóng CSDL và xoá DEK) mới chép DEK vào bộ nhớ của tiến trình
     (`TempDekVault`) và xếp việc WorkManager (expedited từ Android 12; dưới đó là việc thường). Bản chép không bao giờ
     nằm trong dữ liệu của WorkManager hay trên đĩa.
-  - **Hạn chót cứng 60 giây (bổ sung an toàn 1):** bản chép bị xoá khi bị thay, khi lấy ra mà đã quá hạn, và bởi một
-    bộ hẹn giờ đúng lúc hết hạn nếu chưa ai lấy. Lần chạy mở CSDL bằng phiên riêng của nó; mỗi lần đọc/ghi tài liệu đều
-    kiểm hạn chót, và một bộ hẹn giờ khoá phiên đó đúng lúc hết hạn (đóng CSDL, xoá DEK) kể cả khi một lời gọi bị treo.
-    Hết giờ thì backup dừng, tài liệu dở bị xoá. Xong việc hay lỗi, DEK luôn bị xoá trong `finally`.
+  - **Hạn chót cứng 60 giây (bổ sung an toàn 1):** hạn chót đo bằng `SystemClock.elapsedRealtime()`, đồng hồ vẫn chạy
+    khi máy ngủ sâu (review 4b-3/4b-4 #2). Bản chép bị xoá khi bị thay, khi lấy ra mà đã quá hạn, và bởi bộ canh hạn
+    chót nếu chưa ai lấy. Bộ canh không dùng một bộ hẹn giờ một lần (bộ hẹn giờ của Java chỉ đếm lúc CPU thức, nên máy
+    ngủ hàng giờ thì DEK nằm trong RAM hàng giờ): nó so `elapsedRealtime` với hạn chót mỗi 1 giây thời gian thức, và
+    một lần ngay khi đặt. Lần chạy mở CSDL bằng phiên riêng của nó; mỗi bước và mỗi lần đọc/ghi tài liệu đều kiểm hạn
+    chót, và bộ canh khoá phiên đó khi hết hạn (đóng CSDL, xoá DEK) và xoá luôn `KEK_pass`, `KEK_rec` đang dùng (review
+    #5), kể cả khi một lời gọi bị treo. Hết giờ thì backup dừng, tài liệu dở bị xoá. Xong việc hay lỗi, DEK luôn bị xoá
+    trong `finally`.
   - **Ghi:** tạo `<tên>.pdbak.tmp`, ghi, giải mã lại toàn bộ từ chính tài liệu, rồi đổi tên thành
     `PrivateDiary-YYYYMMDD-HHmm.pdbak` (quyết định H). Provider không hỗ trợ đổi tên thì ghi thẳng tên chính, vẫn kiểm
     trước khi tính là xong. Chỉ sau đó mới xoay vòng: xoá các bản cũ nhất **trong danh sách tài liệu do backup tự động
     tạo** vượt quá số bản giữ lại (quyết định I); không bao giờ đụng file khác trong thư mục; bản nào không xoá được thì
-    vẫn ở trong danh sách.
+    vẫn ở trong danh sách nhưng không tính vào số bản giữ lại, và xoay vòng xét tiếp bản sau nó (review 4b-3/4b-4 #3).
+    Danh sách được ghi lại sau mỗi lần xoá. Bật backup tự động với một thư mục: các tài liệu trong danh sách không thuộc
+    thư mục đó bị bỏ khỏi danh sách (file vẫn ở chỗ cũ, app không đụng tới nữa).
   - **Lỗi:** tài liệu dở bị xoá, lỗi được ghi (thiếu bản sao khoá, thư mục không dùng được, ghi/kiểm lỗi, bị dừng giữa
     chừng) và hiện trong "Backup & khôi phục" kèm cách khắc phục; lần chạy thành công sau xoá thông báo. Lần chạy bị cắt
     ngang (hết giờ, tiến trình chết) để lại dấu: lần chạy sau xoá tài liệu đó và báo.
   - Mọi backup (thủ công hay tự động) ghi "lần backup gần nhất"; trang Cài đặt hiện nó, và nhắc khi chưa có backup nào
     hoặc đã hơn 14 ngày.
   - **Giới hạn đã biết:** DEK nằm ngoài phiên đã khoá tối đa 60 giây sau mỗi lần khoá đến hạn backup (chỉ trong RAM
-    của tiến trình); chỉ T8 đọc được. Android dưới 12 không có việc expedited: việc có thể bắt đầu sau hạn chót và khi đó
+    của tiến trình); chỉ T8 đọc được. **Trong lúc máy ngủ sâu không có mã nào chạy**, kể cả bộ canh: nếu máy ngủ trước
+    hạn chót (việc chưa chạy, app không giữ `WAKE_LOCK`), DEK (và KEK nếu lần chạy đang dở) vẫn nằm trong RAM cho tới
+    lần kiểm kế tiếp sau khi máy thức, tối đa 1 giây thời gian thức sau khi thức dậy, rồi bị xoá; việc backup khi đó
+    thấy đã quá hạn và không làm gì. Android dưới 12 không có việc expedited: việc có thể bắt đầu sau hạn chót và khi đó
     không làm gì (lần khoá sau thử lại). Nhật ký lớn không kịp backup trong 60 giây thì backup tự động luôn bị dừng; khi
     đó dùng backup thủ công. Hai kết nối CSDL (phiên của app và của backup) có thể mở cùng lúc nếu người dùng mở khoá
     ngay; SQLite xử lý việc khoá, backup chỉ đọc nhật ký.
+  - **Ghi sổ sau khi kiểm (review 4b-3/4b-4 #1):** điểm chốt là một lần ghi dấu "đã kiểm" (`checked|<URI tên chính
+    thức>`) ngay sau khi kiểm đạt và đổi tên. Trước điểm chốt, mọi lỗi (kể cả khoá đúng lúc ghi dấu này) xoá tài liệu và
+    không ghi gì là thành công. Sau điểm chốt tài liệu không bao giờ bị xoá: thêm vào danh sách tài liệu, gỡ dấu, thời
+    điểm backup, rồi mới xoay vòng. App khoá, hết hạn hay bị huỷ giữa lúc ghi sổ thì lần chạy dừng mà không ghi thành
+    công dở dang; lần chạy sau thấy dấu "đã kiểm" thì đưa tài liệu vào danh sách (nếu chưa có) và gỡ dấu, không xoá,
+    không báo lỗi (dòng "lần backup gần nhất" khi đó giữ giá trị cũ). Backup thủ công: gỡ dấu là điểm chốt; ghi "lần
+    backup gần nhất" và trả quyền nằm sau đó, lỗi ở đây không xoá bản backup.
+  - **Giới hạn đã biết (review 4b-3/4b-4 #10, #11):** tài liệu `.tmp` được tạo trước khi ghi dấu, nên tiến trình chết
+    đúng giữa hai bước để lại một file rỗng app không biết; provider không đổi tên được mà cũng không xoá được `.tmp`
+    rỗng vừa tạo thì file đó ở lại. Xoay vòng xoá theo URI đã lưu: với provider dùng đường dẫn làm định danh, nếu người
+    dùng tự xoá một bản tự động rồi đặt vào thư mục một file khác **cùng tên**, xoay vòng có thể xoá file đó. Cả ba
+    hiếm, không lộ dữ liệu; chưa sửa.
   - WorkManager tự thêm `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE`: cả bốn bị
     gỡ khỏi manifest (chủ dự án quyết định 2026-12-07; mục 2.4 không đổi), vì app chỉ xếp một việc chạy ngay qua
     JobScheduler, không ràng buộc mạng, không chạy lại sau khi khởi động máy, không dịch vụ nền.
@@ -946,9 +974,13 @@ Nút "Kiểm tra file backup": giải mã toàn bộ, xác minh `TAG_FINAL`, đ�
   tiếp như máy mới.
 - **Các bước:** chọn file, nhập mật khẩu hoặc recovery key của file (tính vào bộ đếm 4.2 như mục 7.4 khi file mang
   salt của mật khẩu app hiện tại), lượt 1 kiểm toàn bộ, hiện tóm tắt. Backup đã kiểm và khoá BK của nó nằm trong lớp
-  domain, không nằm trong ViewModel (6.6); app khoá hay rời màn hình thì BK bị xoá, phải chọn lại file. Nhật ký trống
+  domain, không nằm trong ViewModel (6.6); app khoá hay rời màn hình thì BK bị xoá, phải chọn lại file. Lượt 1 đọc
+  tài liệu qua cùng lớp kiểm thế hệ khoá như lượt 2: app khoá giữa lúc kiểm thì dừng ở lần đọc kế tiếp, không giải mã
+  thêm gì (review 4b-3/4b-4 #6). Nhật ký trống
   (không bài, tag, mẫu bài) thì chỉ có nút "Khôi phục"; còn lại chọn Gộp hoặc Thay thế (gõ `THAY THẾ`, so sau NFC,
-  không phân biệt hoa thường, khoảng trắng thừa bỏ qua).
+  không phân biệt hoa thường, khoảng trắng thừa bỏ qua). "Nhật ký trống" được tính lúc lượt 1 và không kiểm lại trong
+  transaction; hiện không có gì ghi vào nhật ký giữa hai lúc đó. **Giai đoạn 6 (đồng bộ) phải kiểm lại trong
+  transaction** và từ chối nếu nhật ký không còn trống (review 4b-3/4b-4 #13f).
 - **Gộp (quyết định G):** bài theo `id`; bài trong backup thay bài trên máy (kèm tag và ảnh của nó) chỉ khi
   `updated_at` mới hơn hẳn; bằng nhau thì giữ bản trên máy; bài chỉ có trên máy giữ nguyên. Tag trong backup trùng `id`
   hoặc trùng tên theo `TagNames.key` với tag trên máy thì dùng tag trên máy (giữ tên trên máy). Mẫu bài trùng `id` giữ
@@ -1070,7 +1102,10 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
 - [ ] Tắt autofill cho toàn bộ app, **kể cả ô mật khẩu**: `importantForAutofill = NO_EXCLUDE_DESCENDANTS` trên view gốc, để trình quản lý mật khẩu của bên thứ ba không lưu được mật khẩu nhật ký (T3)
 - [ ] Khi copy từ app: gắn `ClipDescription.EXTRA_IS_SENSITIVE` (API 33+) và xoá clipboard sau 60 giây nếu nội dung chưa đổi (T3)
 - [ ] Thông báo không chứa nội dung, `VISIBILITY_SECRET` (T2, T3)
-- [ ] Chỉ Activity launcher được `exported="true"`; không có ContentProvider, Service, Receiver nào được export (T3)
+- [ ] Chỉ Activity launcher được `exported="true"`; không có ContentProvider, Service, Receiver nào được export (T3).
+  Ngoại lệ (review 4b-3/4b-4 #12): `SystemJobService` của WorkManager phải `exported="true"` để JobScheduler gọi được,
+  và được bảo vệ bằng quyền `BIND_JOB_SERVICE` mà chỉ hệ thống có. `DiagnosticsReceiver` của WorkManager bị gỡ khỏi
+  manifest (`tools:node="remove"`).
 - [ ] Quyền trong manifest sau khi merge khớp ĐÚNG bảng ở mục 2.4; có test CI đọc `merged manifest` và fail nếu xuất hiện quyền lạ (thư viện hay tự thêm quyền) (T3)
 - [ ] Thêm ảnh chỉ qua Photo Picker; không có `READ_MEDIA_IMAGES`; EXIF bị loại bỏ (T6)
 - [ ] Coil: tắt disk cache, chỉ memory cache, xoá khi khoá app; không có file ảnh rõ trong `cacheDir` (T1)

@@ -24,7 +24,7 @@ import app.privatediary.domain.KekCopyKeeper
 import app.privatediary.domain.KeyfileGateway
 import app.privatediary.domain.SecureSettingsStore
 import app.privatediary.domain.SodiumKekSealing
-import app.privatediary.domain.Watchdog
+import app.privatediary.domain.Ticker
 import app.privatediary.security.SessionManager
 import app.privatediary.shared.crypto.wipe
 import java.io.File
@@ -65,6 +65,15 @@ class SafBackupFolder(private val resolver: ContentResolver, private val documen
         return displayName(root.toString())
     }
 
+    override fun contains(treeUri: String, documentUri: String): Boolean = try {
+        val tree = treeUri.toUri()
+        val document = documentUri.toUri()
+        document.authority == tree.authority &&
+            DocumentsContract.getTreeDocumentId(document) == DocumentsContract.getTreeDocumentId(tree)
+    } catch (expected: IllegalArgumentException) {
+        false // not a document of a tree
+    }
+
     override fun rename(documentUri: String, name: String): String =
         DocumentsContract.renameDocument(resolver, documentUri.toUri(), name)?.toString()
             ?: throw FileNotFoundException("Document not renamed")
@@ -76,8 +85,9 @@ class SafBackupFolder(private val resolver: ContentResolver, private val documen
 
 /**
  * The diary opened with the temporary DEK (SPEC 7.3, phase 4b-4): its own [SessionManager] and its own connection
- * to the same database file, separate from the app's locked session. No orphan sweep and nothing written except
- * settings_secure. Closing it (or [AutoBackupEnvironment.expire]) locks that session: the database closes, the DEK
+ * to the same database file, separate from the app's locked session. No orphan sweep. It writes settings_secure,
+ * and opening the database runs the usual trash purge (entries past their 30 days), as any open does (review
+ * 4b-3/4b-4 #13b). Closing it (or [AutoBackupEnvironment.expire]) locks that session: the database closes, the DEK
  * is wiped.
  */
 class AndroidAutoBackupEnvironments(
@@ -127,14 +137,18 @@ class AndroidAutoBackupEnvironments(
     }
 }
 
-/** A timer thread for the deadline of the temporary DEK. */
-class ThreadWatchdog : Watchdog {
+/**
+ * The ticks of the temporary DEK's deadline ([app.privatediary.domain.Watchdog]): one daemon thread. Its delays count
+ * awake time only (`System.nanoTime`), so it does not tick in deep sleep; the watchdog compares each tick with
+ * `SystemClock.elapsedRealtime`, which does count it.
+ */
+class ThreadTicker : Ticker {
     private val timer = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "auto-backup-deadline").apply { isDaemon = true }
     }
 
-    override fun schedule(delayMs: Long, action: () -> Unit): AutoCloseable {
-        val future = timer.schedule(action, delayMs, TimeUnit.MILLISECONDS)
+    override fun every(periodMs: Long, tick: () -> Unit): AutoCloseable {
+        val future = timer.scheduleWithFixedDelay(tick, periodMs, periodMs, TimeUnit.MILLISECONDS)
         return AutoCloseable { future.cancel(false) }
     }
 }

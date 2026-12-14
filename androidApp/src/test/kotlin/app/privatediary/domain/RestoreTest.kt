@@ -3,6 +3,7 @@ package app.privatediary.domain
 import app.privatediary.security.FailedAttempts
 import app.privatediary.security.FakeClock
 import app.privatediary.security.InMemoryAttemptStore
+import app.privatediary.security.SessionLockedException
 import app.privatediary.security.SessionManager
 import app.privatediary.shared.backup.BackupException
 import app.privatediary.shared.backup.BackupSecret
@@ -58,8 +59,10 @@ class RestoreTest {
 
     private fun gate() = PasswordGate(FailedAttempts(attempts, FakeClock()), dispatcher)
 
+    // TEST FIXTURE ONLY — not a real secret
     private fun unlock() = check(session.open(ByteArray(32) { 9 }, session.lockGeneration()))
 
+    // TEST FIXTURE ONLY — not a real secret
     private fun password() = BackupSecret.WithPassword(Password.fromChars("x".repeat(12)))
 
     /** The diary before the restore: one entry with an image file. */
@@ -90,6 +93,17 @@ class RestoreTest {
         assertEquals(setOf("local", "e1", "e2"), store.entries.keys)
         assertEquals(1, transactions.commits)
         assertTrue(reader.opened.single().closed, "the backup key is wiped")
+    }
+
+    @Test
+    fun `a lock during the first pass stops the check at the next read`() = runTest(dispatcher) {
+        unlock()
+        documents.create(uri, "old.pdbak")
+        reader.duringOpen = { session.lock() }
+        assertFailsWith<SessionLockedException> { restore.open(uri, password()) }
+        assertEquals(0, reader.readsAfterOpenHook, "nothing decrypted after the lock")
+        unlock()
+        assertEquals(Restore.Result.NotOpened, restore.run(RestoreMode.MERGE), "no backup key kept")
     }
 
     @Test

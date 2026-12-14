@@ -11,6 +11,7 @@ import java.io.OutputStream
 import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -27,7 +28,8 @@ class AutoBackupTest {
     private val dispatcher = StandardTestDispatcher()
     private var elapsed = 1_000L
     private var wall = 1_800_000_000_000L
-    private val watchdog = FakeWatchdog()
+    private val ticker = FakeTicker()
+    private val watchdog = Watchdog({ elapsed }, ticker)
     private val vault = TempDekVault({ elapsed }, watchdog)
     private val folder = FakeFolder()
     private val engine = FakeBackupEngine()
@@ -38,6 +40,7 @@ class AutoBackupTest {
         ZoneOffset.UTC
     }
 
+    // TEST FIXTURE ONLY — not a real secret
     private fun dek() = ByteArray(32) { 9 }
 
     private fun enable(period: AutoBackupPeriod = AutoBackupPeriod.DAILY, keep: Int = 3) {
@@ -63,8 +66,36 @@ class AutoBackupTest {
         assertTrue(late.all { it == 0.toByte() }, "past the deadline: wiped, not handed over")
         val forgotten = dek()
         vault.put(forgotten)
-        watchdog.fireAll()
+        elapsed += TempDekVault.LIFETIME_MS
+        ticker.tick()
         assertTrue(forgotten.all { it == 0.toByte() }, "nobody took it: the watchdog wipes it at the deadline")
+    }
+
+    @Test
+    fun `a DEK nobody took is wiped at the first tick after the phone wakes from deep sleep`() {
+        val copy = dek()
+        vault.put(copy)
+        ticker.tick()
+        assertFalse(copy.all { it == 0.toByte() }, "within its deadline")
+        elapsed += DEEP_SLEEP_MS // the elapsed-realtime clock runs on; the timer thread does not tick while asleep
+        assertFalse(copy.all { it == 0.toByte() }, "the known limit: nothing runs while the CPU sleeps")
+        ticker.tick() // the first tick after waking
+        assertTrue(copy.all { it == 0.toByte() }, "wiped as soon as the phone is awake, not 60 s of awake time later")
+        assertNull(vault.take())
+    }
+
+    @Test
+    fun `a deadline already past fires at once, and a closed one never fires`() {
+        var fired = 0
+        watchdog.schedule(elapsed - 1) { fired++ }
+        assertEquals(1, fired, "past: at once")
+        ticker.tick()
+        assertEquals(1, fired, "once only")
+        val closed = watchdog.schedule(elapsed + 1) { fired++ }
+        closed.close()
+        elapsed += DEEP_SLEEP_MS
+        ticker.tick()
+        assertEquals(1, fired)
     }
 
     @Test
@@ -90,6 +121,26 @@ class AutoBackupTest {
         trigger.checkDue()
         trigger.handOff(dek())
         assertNull(vault.take(), "a database that cannot be read means no backup, never a failed lock")
+    }
+
+    @Test
+    fun `after stale keys or a lost folder the DEK is not handed off again for a day`() = runTest(dispatcher) {
+        val trigger = AutoBackupTrigger(settings, vault, {}, { wall })
+        enable()
+        for (error in listOf(AutoBackupError.KEYS_NEEDED, AutoBackupError.FOLDER)) {
+            settings.values[BackupKeys.AUTO_ERROR] = "${wall - 1_000}|${error.name}"
+            trigger.checkDue()
+            trigger.handOff(dek())
+            assertNull(vault.take(), "$error: a run that is sure to fail gets no DEK")
+            settings.values[BackupKeys.AUTO_ERROR] = "${wall - AutoBackupTrigger.RETRY_MS}|${error.name}"
+            trigger.checkDue()
+            trigger.handOff(dek())
+            assertTrue(vault.take() != null, "$error: tried again a day later")
+        }
+        settings.values[BackupKeys.AUTO_ERROR] = "${wall - 1_000}|${AutoBackupError.FAILED.name}"
+        trigger.checkDue()
+        trigger.handOff(dek())
+        assertTrue(vault.take() != null, "other errors may pass at the next lock")
     }
 
     @Test
@@ -145,6 +196,34 @@ class AutoBackupTest {
     }
 
     @Test
+    fun `rotation goes past a backup that cannot be deleted and keeps it out of the count`() = runTest(dispatcher) {
+        enable(keep = 3)
+        val mine = (1..4).map { folder.add("PrivateDiary-old-$it.pdbak") }
+        settings.values[BackupKeys.AUTO_DOCS] = mine.joinToString("\n")
+        folder.undeletable += mine[0]
+        handOff()
+        assertEquals(AutoBackupRunner.Outcome.DONE, runner.runOnce())
+        assertTrue(folder.exists(mine[0]), "stuck: still listed, never counted")
+        assertFalse(folder.exists(mine[1]), "the next oldest goes instead")
+        assertTrue(folder.exists(mine[2]) && folder.exists(mine[3]))
+        val listed = settings.values.getValue(BackupKeys.AUTO_DOCS).split("\n")
+        assertEquals(listOf(mine[0], mine[2], mine[3], folder.uriOf("PrivateDiary-20270115-0800.pdbak")), listed)
+    }
+
+    @Test
+    fun `turning it on for another folder forgets the backups of the old one`() = runTest(dispatcher) {
+        val setup = AutoBackupSetup(settings, folder) { wall }
+        val old = folder.add("PrivateDiary-old.pdbak")
+        val other = "content://tree/elsewhere"
+        val foreign = "$other/doc/PrivateDiary-elsewhere.pdbak"
+        settings.values[BackupKeys.AUTO_DOCS] = listOf(foreign, old).joinToString("\n")
+        setup.enable(tree, AutoBackupPeriod.DAILY, 3, Reauthenticated())
+        assertEquals(old, settings.values[BackupKeys.AUTO_DOCS], "a document of another folder is never rotated")
+        setup.enable(other, AutoBackupPeriod.DAILY, 3, Reauthenticated())
+        assertNull(settings.values[BackupKeys.AUTO_DOCS])
+    }
+
+    @Test
     fun `the 60 s deadline stops the backup at its next write and deletes the document`() = runTest(dispatcher) {
         enable()
         val given = handOff()
@@ -160,7 +239,10 @@ class AutoBackupTest {
     fun `the watchdog expires a run that hangs, and the next run cleans up and reports it`() = runTest(dispatcher) {
         enable()
         val given = handOff()
-        engine.duringWrite = { watchdog.fireAll() } // the deadline fires while a call hangs
+        engine.duringWrite = { // the deadline fires while a call hangs
+            elapsed += TempDekVault.LIFETIME_MS
+            ticker.tick()
+        }
         assertEquals(AutoBackupRunner.Outcome.FAILED, runner.runOnce())
         assertTrue(given.all { it == 0.toByte() }, "expired: the DEK is wiped")
         assertTrue(folder.names().isEmpty(), "its document is deleted at once")
@@ -170,6 +252,107 @@ class AutoBackupTest {
         assertEquals(AutoBackupRunner.Outcome.DONE, runner.runOnce())
         assertNull(settings.values[BackupKeys.AUTO_ERROR], "a later success clears the report")
     }
+
+    @Test
+    fun `a lock before the backup is listed keeps the checked document and records no success`() =
+        runTest(dispatcher) {
+            enable()
+            handOff()
+            settings.beforeWrite = { if (it == BackupKeys.AUTO_DOCS) settings.locked = true }
+            assertFailsWith<SessionLockedException> { runner.runOnce() }
+            val name = "PrivateDiary-20270115-0800.pdbak"
+            assertEquals(listOf(name), folder.names(), "checked in full: never deleted by the bookkeeping")
+            assertNull(settings.values[BackupKeys.AUTO_LAST])
+            assertNull(settings.values[BackupKeys.LAST_BACKUP], "no success the app could not finish recording")
+            val document = folder.uriOf(name)
+            assertEquals(BackupKeys.AUTO_PENDING_CHECKED + document, settings.values[BackupKeys.AUTO_PENDING])
+            settings.beforeWrite = {}
+            settings.locked = false
+            settings.values[BackupKeys.AUTO_LAST] = wall.toString() // not due: only the clean-up runs
+            handOff()
+            assertEquals(AutoBackupRunner.Outcome.NOT_DUE, runner.runOnce())
+            assertTrue(folder.exists(document), "the next run takes the checked backup in, never deletes it")
+            assertEquals(document, settings.values[BackupKeys.AUTO_DOCS])
+            assertNull(settings.values[BackupKeys.AUTO_PENDING])
+            assertNull(settings.values[BackupKeys.AUTO_ERROR], "nothing was interrupted")
+        }
+
+    @Test
+    fun `a checked marker left from a folder no longer used is dropped, not listed`() = runTest(dispatcher) {
+        enable()
+        val elsewhere = "content://tree/elsewhere/doc/PrivateDiary-20270101-0800.pdbak"
+        settings.values[BackupKeys.AUTO_PENDING] = BackupKeys.AUTO_PENDING_CHECKED + elsewhere
+        settings.values[BackupKeys.AUTO_LAST] = wall.toString() // not due: only the clean-up runs
+        handOff()
+        assertEquals(AutoBackupRunner.Outcome.NOT_DUE, runner.runOnce())
+        assertNull(settings.values[BackupKeys.AUTO_DOCS], "rotation here never touches the old folder")
+        assertNull(settings.values[BackupKeys.AUTO_PENDING])
+        assertNull(settings.values[BackupKeys.AUTO_ERROR])
+    }
+
+    @Test
+    fun `a lock before the checked marker is written deletes the document and records nothing`() =
+        runTest(dispatcher) {
+            enable()
+            handOff()
+            var markerWrites = 0 // set for the .tmp, then the checked marker: lock at the checked marker
+            settings.beforeWrite = { if (it == BackupKeys.AUTO_PENDING && ++markerWrites == 2) settings.locked = true }
+            assertEquals(AutoBackupRunner.Outcome.FAILED, runner.runOnce())
+            assertTrue(folder.names().isEmpty(), "not committed yet: the renamed document is deleted")
+            assertNull(settings.values[BackupKeys.LAST_BACKUP])
+            assertNull(settings.values[BackupKeys.AUTO_DOCS])
+        }
+
+    @Test
+    fun `a lock once the backup is listed keeps it for good, and the next run leaves it alone`() =
+        runTest(dispatcher) {
+            enable()
+            handOff()
+            var markerWrites = 0 // set for the .tmp, then the checked marker, then dropped: lock at the drop
+            settings.beforeWrite = { if (it == BackupKeys.AUTO_PENDING && ++markerWrites == 3) settings.locked = true }
+            assertFailsWith<SessionLockedException> { runner.runOnce() }
+            val document = folder.uriOf("PrivateDiary-20270115-0800.pdbak")
+            assertEquals(document, settings.values[BackupKeys.AUTO_DOCS])
+            settings.beforeWrite = {}
+            settings.values[BackupKeys.AUTO_LAST] = wall.toString() // not due: only the clean-up runs
+            handOff()
+            assertEquals(AutoBackupRunner.Outcome.NOT_DUE, runner.runOnce())
+            assertTrue(folder.exists(document), "a listed backup is the app's, never an unfinished one")
+            assertNull(settings.values[BackupKeys.AUTO_PENDING])
+            assertNull(settings.values[BackupKeys.AUTO_ERROR], "nothing was interrupted")
+        }
+
+    @Test
+    fun `a lock during rotation keeps the new backup and the old ones not yet deleted`() = runTest(dispatcher) {
+        enable(keep = 3)
+        val mine = (1..4).map { folder.add("PrivateDiary-old-$it.pdbak") }
+        settings.values[BackupKeys.AUTO_DOCS] = mine.joinToString("\n")
+        handOff()
+        var docsWrites = 0
+        settings.beforeWrite = { if (it == BackupKeys.AUTO_DOCS && ++docsWrites == 2) settings.locked = true }
+        assertFailsWith<SessionLockedException> { runner.runOnce() }
+        assertTrue(folder.exists(folder.uriOf("PrivateDiary-20270115-0800.pdbak")))
+        assertEquals(wall.toString(), settings.values[BackupKeys.LAST_BACKUP], "recorded before rotating")
+        assertFalse(folder.exists(mine[0]))
+        assertTrue(folder.exists(mine[1]) && folder.exists(mine[2]) && folder.exists(mine[3]))
+    }
+
+    @Test
+    fun `a run that hangs through deep sleep is expired at the first tick after waking, KEKs included`() =
+        runTest(dispatcher) {
+            enable()
+            val given = handOff()
+            var keksWipedAtDeadline = false
+            engine.duringWrite = {
+                elapsed += DEEP_SLEEP_MS
+                ticker.tick() // the phone wakes while the provider call still hangs
+                keksWipedAtDeadline = engine.keysWereWipedAfterUse()
+            }
+            assertEquals(AutoBackupRunner.Outcome.FAILED, runner.runOnce())
+            assertTrue(given.all { it == 0.toByte() })
+            assertTrue(keksWipedAtDeadline, "the KEKs are wiped at the deadline, not when the hanging call returns")
+            assertTrue(folder.names().isEmpty())
+        }
 
     @Test
     fun `a document left by a killed run is deleted and reported by the next one`() = runTest(dispatcher) {
@@ -241,6 +424,20 @@ class AutoBackupTest {
         }
 
     @Test
+    fun `turning it on gives the folder back when it cannot be saved, and the old folder when it is replaced`() =
+        runTest(dispatcher) {
+            val setup = AutoBackupSetup(settings, folder) { wall }
+            settings.beforeWrite = { if (it == BackupKeys.AUTO_CONFIG) throw IOException("test: database error") }
+            assertFailsWith<IOException> { setup.enable(tree, AutoBackupPeriod.DAILY, 7, Reauthenticated()) }
+            assertFalse(tree in folder.kept, "not turned on: no permission kept for nothing")
+            settings.beforeWrite = {}
+            setup.enable(tree, AutoBackupPeriod.DAILY, 7, Reauthenticated())
+            val other = "content://tree/elsewhere"
+            setup.enable(other, AutoBackupPeriod.DAILY, 7, Reauthenticated())
+            assertEquals(setOf(other), folder.kept)
+        }
+
+    @Test
     fun `the reminder is due with no backup or none in 14 days`() = runTest(dispatcher) {
         val setup = AutoBackupSetup(settings, folder) { wall }
         assertTrue(setup.reminderDue())
@@ -260,22 +457,28 @@ class AutoBackupTest {
     }
 }
 
-/** Scheduled actions run only when the test fires them. */
-internal class FakeWatchdog : Watchdog {
-    private val actions = mutableListOf<() -> Unit>()
+/** A timer that ticks only when the test says one period of awake time passed (it never ticks in deep sleep). */
+internal class FakeTicker : Ticker {
+    private val ticks = mutableListOf<() -> Unit>()
 
-    override fun schedule(delayMs: Long, action: () -> Unit): AutoCloseable {
-        actions += action
-        return AutoCloseable { actions -= action }
+    override fun every(periodMs: Long, tick: () -> Unit): AutoCloseable {
+        ticks += tick
+        return AutoCloseable { ticks -= tick }
     }
 
-    fun fireAll() = actions.toList().forEach { it() }
+    fun tick() = ticks.toList().forEach { it() }
 }
+
+/** Three hours: a phone asleep in a pocket, screen off, no job started. */
+private const val DEEP_SLEEP_MS = 3L * 60 * 60 * 1000
 
 /** settings_secure that refuses reads and writes once [locked] (the environment expired or closed). */
 internal class LockableSettings : SecureSettingsStore {
     val values = mutableMapOf<String, String>()
     var locked = false
+
+    /** Called with the key before every put and remove: a test locks here to cut a run at that exact write. */
+    var beforeWrite: (String) -> Unit = {}
 
     private fun open() {
         if (locked) throw SessionLockedException()
@@ -284,11 +487,13 @@ internal class LockableSettings : SecureSettingsStore {
     override suspend fun get(key: String): String? = values[key].also { open() }
 
     override suspend fun put(key: String, value: String) {
+        beforeWrite(key)
         open()
         values[key] = value
     }
 
     override suspend fun remove(key: String) {
+        beforeWrite(key)
         open()
         values.remove(key)
     }
@@ -391,4 +596,6 @@ internal class FakeFolder : BackupFolder {
     val kept = mutableSetOf<String>()
 
     override fun folderName(treeUri: String): String = "Backups"
+
+    override fun contains(treeUri: String, documentUri: String) = documentUri.startsWith("$treeUri/doc/")
 }

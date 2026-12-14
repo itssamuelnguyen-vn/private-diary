@@ -9,6 +9,7 @@ import app.privatediary.shared.model.BackupManifest
 import app.privatediary.shared.model.BackupSettings
 import app.privatediary.shared.model.BackupTag
 import app.privatediary.shared.model.BackupTemplate
+import java.io.IOException
 import java.io.InputStream
 
 /** What a restore did (shown to the user). */
@@ -119,7 +120,7 @@ class RestoreSink(
     override fun attachment(info: BackupAttachmentInfo, data: InputStream) {
         checkpoint()
         if (info.entryId !in restoredEntries) return // its entry stayed local
-        val plaintext = data.readBytes()
+        val plaintext = readExactly(data, info.size)
         try {
             val stored = files.write(info.id, plaintext)
             newFileNames += stored.fileName
@@ -133,6 +134,27 @@ class RestoreSink(
             plaintext.wipe()
         }
         images++
+    }
+
+    /**
+     * Reads the image into one array of its declared size (the reader checked it is at most 32 MiB), so no growing
+     * buffer leaves copies of the plaintext behind (review 4b-3/4b-4 #13e). The reader checks the size and SHA-256
+     * itself; a stream that ends early is an error here. The array is wiped on failure.
+     */
+    private fun readExactly(data: InputStream, size: Long): ByteArray {
+        val plaintext = ByteArray(Math.toIntExact(size))
+        var read = 0
+        try {
+            while (read < plaintext.size) {
+                val n = data.read(plaintext, read, plaintext.size - read)
+                if (n < 0) throw IOException("Image shorter than its declared size")
+                read += n
+            }
+        } catch (e: IOException) {
+            plaintext.wipe()
+            throw e
+        }
+        return plaintext
     }
 
     override fun commit() = Unit // the caller's transaction commits once the reader returned
