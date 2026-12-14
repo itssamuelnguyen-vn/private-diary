@@ -313,6 +313,33 @@ ScreenOff riêng; rồi `fiveThousandEntriesListQuickly` trên bản `benchmark`
   15 ngày thì nhắc "Đã hơn 14 ngày chưa backup".
 - [ ] `adb logcat` lúc khoá và lúc backup tự động chạy: không có nội dung, tiêu đề, tag, khoá hay mật khẩu nào.
 
+## Sửa review 4b-3/4b-4 (`fix/review-4b-3-4b-4`, 2026-12-14)
+
+Đã viết, có unit test trên JVM, biên dịch; chưa chạy trên máy. Chạy cùng buổi với các mục 4b ở trên, chỉ dữ liệu thử.
+Thời điểm DEK bị xoá (review #2) không quan sát được trên máy mà không thêm log (cấm log khoá): phần đó chỉ được kiểm
+bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ kiểm hành vi nhìn thấy được.
+
+- [ ] Ngủ sâu sau khi khoá (review #2): đến hạn backup, khoá máy rồi ngay lập tức
+  `adb shell dumpsys deviceidle force-idle`; chờ 5 phút; `adb shell dumpsys deviceidle unforce`; mở khoá. Không crash,
+  không còn file `.tmp` trong thư mục; nếu việc chạy sau hạn chót thì không có backup mới và lần khoá đến hạn sau vẫn
+  chạy bình thường.
+- [ ] Khoá giữa lúc ghi sổ (review #1): nhật ký thử vừa đủ lớn để backup tự động chạy gần 60 giây; khoá nhiều lần khi
+  đến hạn. Mỗi lần mở khoá: hoặc có bản mới và "Lần backup tự động gần nhất" đúng giờ, hoặc không có bản mới và màn
+  Backup báo lỗi; không bao giờ "vừa xong" mà thư mục không có bản đó.
+- [ ] Đổi thư mục (review #3): giữ 3; tắt backup tự động, bật lại với một thư mục khác, tạo đủ 4 bản ở thư mục mới
+  (đổi giờ máy): bản cũ nhất của thư mục mới bị xoá; các bản ở thư mục cũ vẫn nguyên.
+- [ ] Chờ sau lỗi cần người dùng (review #4): thu hồi quyền thư mục rồi khoá khi đến hạn: màn Backup báo "không dùng
+  được thư mục" kèm giờ; khoá thêm vài lần trong ngày: giờ lỗi không đổi (không chạy lại trong 24 giờ). Bật lại với
+  một thư mục: lần khoá kế tiếp có backup.
+- [ ] Khoá giữa lúc kiểm file khôi phục (review #6): backup vài trăm bài có ảnh, "Khôi phục từ backup…", nhập mật khẩu
+  rồi bấm nút nguồn khi đang kiểm; mở khoá: phải chọn lại file, không crash.
+- [ ] Thời gian đóng CSDL khi khôi phục (review #7): "Thay thế" với nhật ký thử vài nghìn bài (sau
+  `fiveThousandEntriesListQuickly`) và một ảnh lớn; bấm nút nguồn ngay khi lượt 2 bắt đầu; mở khoá lại: nhật ký mở
+  được, không có lỗi "database is locked". Nếu lỗi: ghi lại để sửa (chờ lâu hơn cho transaction khôi phục, hoặc xoá
+  theo lô).
+- [ ] `data/RestoreInstrumentedTest` chạy lại sau review #13e (ảnh đọc vào mảng đúng kích thước): ảnh khôi phục vẫn
+  khớp từng byte.
+
 ## Desktop — cần ngồi trước laptop
 
 Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,

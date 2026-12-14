@@ -341,7 +341,7 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
 - Sai mật khẩu: sau 5 lần sai, khoá 30 giây; từ đó mỗi lần sai tiếp thì gấp đôi (tối đa 1 giờ). Bộ đếm và mốc thời gian lưu trong DataStore.
   - Bộ đếm được tăng và ghi xuống đĩa **trước** khi chạy Argon2id, và chỉ reset khi mở khoá thành công (bằng mật khẩu, vân tay hay recovery key), nên tắt app giữa chừng không lách được.
   - Thời gian khoá đo bằng `SystemClock.elapsedRealtime`, không bao giờ dùng giờ hệ thống (người dùng tự chỉnh được). Mốc lưu kèm `Settings.Global.BOOT_COUNT`; nếu máy đã khởi động lại (BOOT_COUNT khác, hoặc `elapsedRealtime` nhỏ hơn mốc) thì thời gian khoá được tính lại đủ từ đầu kể từ lúc đó: khởi động lại máy chỉ làm khoá lâu hơn.
-  - Tính vào bộ đếm: mật khẩu ở màn hình khoá, mật khẩu cũ ở màn hình đổi mật khẩu (nếu không, người cầm máy đã mở khoá dò được mật khẩu qua màn hình đổi mật khẩu), mật khẩu nhập lại khi bật vân tay (6.3), mật khẩu nhập lại để hiện lại recovery key trong onboarding (4.1), mật khẩu app nhập lại trước mỗi backup thủ công (7.3), và mật khẩu nhập ở "Kiểm tra file backup" khi file mang salt của mật khẩu app hiện tại (7.4). Không tính recovery key sai (256 bit, không dò được; lỗi gõ bị phát hiện trước khi dẫn xuất khoá), và recovery key vẫn dùng được khi đang bị khoá.
+  - Tính vào bộ đếm: mật khẩu ở màn hình khoá, mật khẩu cũ ở màn hình đổi mật khẩu (nếu không, người cầm máy đã mở khoá dò được mật khẩu qua màn hình đổi mật khẩu), mật khẩu nhập lại khi bật vân tay (6.3), mật khẩu nhập lại để hiện lại recovery key trong onboarding (4.1), mật khẩu app nhập lại trước mỗi backup thủ công và khi bật backup tự động (7.3), và mật khẩu nhập ở "Kiểm tra file backup" hoặc khi khôi phục, khi file mang salt của mật khẩu app hiện tại (7.4, 7.5; review 4b-3/4b-4 #13a). Không tính recovery key sai (256 bit, không dò được; lỗi gõ bị phát hiện trước khi dẫn xuất khoá), và recovery key vẫn dùng được khi đang bị khoá.
   - Kiểm tra khoá, tăng và ghi bộ đếm nằm trong một giao dịch DataStore duy nhất: hai lần thử song song (hai cửa sổ) đều bị tính. File bộ đếm hỏng được thay bằng trạng thái "đang bị khoá" (5 lần sai, mốc mới), không bao giờ về 0.
 - Tuỳ chọn "Xoá toàn bộ dữ liệu sau 20 lần sai": mặc định TẮT, khi bật phải cảnh báo rõ.
 - Không hiển thị bất kỳ thông tin nào về nhật ký (số bài, ngày viết gần nhất...).
@@ -932,6 +932,17 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
     không làm gì (lần khoá sau thử lại). Nhật ký lớn không kịp backup trong 60 giây thì backup tự động luôn bị dừng; khi
     đó dùng backup thủ công. Hai kết nối CSDL (phiên của app và của backup) có thể mở cùng lúc nếu người dùng mở khoá
     ngay; SQLite xử lý việc khoá, backup chỉ đọc nhật ký.
+  - **Ghi sổ sau khi kiểm (review 4b-3/4b-4 #1):** kiểm đạt rồi thì tài liệu không bao giờ bị xoá nữa. Dấu đang ghi đi
+    theo tên mới ngay sau khi đổi tên. Thứ tự ghi sổ: thêm vào danh sách tài liệu (từ đây tài liệu là của backup tự
+    động), gỡ dấu, thời điểm backup, rồi mới xoay vòng. App khoá, hết hạn hay bị huỷ giữa lúc ghi sổ thì lần chạy dừng
+    mà không ghi thành công dở dang: chưa vào danh sách thì lần sau xoá tài liệu và báo "bị dừng giữa chừng"; đã vào
+    danh sách thì lần sau chỉ gỡ dấu. Backup thủ công: gỡ dấu là điểm chốt; ghi "lần backup gần nhất" và trả quyền nằm
+    sau đó, lỗi ở đây không xoá bản backup (dòng "lần backup gần nhất" chỉ giữ giá trị cũ).
+  - **Giới hạn đã biết (review 4b-3/4b-4 #10, #11):** tài liệu `.tmp` được tạo trước khi ghi dấu, nên tiến trình chết
+    đúng giữa hai bước để lại một file rỗng app không biết; provider không đổi tên được mà cũng không xoá được `.tmp`
+    rỗng vừa tạo thì file đó ở lại. Xoay vòng xoá theo URI đã lưu: với provider dùng đường dẫn làm định danh, nếu người
+    dùng tự xoá một bản tự động rồi đặt vào thư mục một file khác **cùng tên**, xoay vòng có thể xoá file đó. Cả ba
+    hiếm, không lộ dữ liệu; chưa sửa.
   - WorkManager tự thêm `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE`: cả bốn bị
     gỡ khỏi manifest (chủ dự án quyết định 2026-12-07; mục 2.4 không đổi), vì app chỉ xếp một việc chạy ngay qua
     JobScheduler, không ràng buộc mạng, không chạy lại sau khi khởi động máy, không dịch vụ nền.
@@ -966,7 +977,9 @@ Nút "Kiểm tra file backup": giải mã toàn bộ, xác minh `TAG_FINAL`, đ�
   tài liệu qua cùng lớp kiểm thế hệ khoá như lượt 2: app khoá giữa lúc kiểm thì dừng ở lần đọc kế tiếp, không giải mã
   thêm gì (review 4b-3/4b-4 #6). Nhật ký trống
   (không bài, tag, mẫu bài) thì chỉ có nút "Khôi phục"; còn lại chọn Gộp hoặc Thay thế (gõ `THAY THẾ`, so sau NFC,
-  không phân biệt hoa thường, khoảng trắng thừa bỏ qua).
+  không phân biệt hoa thường, khoảng trắng thừa bỏ qua). "Nhật ký trống" được tính lúc lượt 1 và không kiểm lại trong
+  transaction; hiện không có gì ghi vào nhật ký giữa hai lúc đó. **Giai đoạn 6 (đồng bộ) phải kiểm lại trong
+  transaction** và từ chối nếu nhật ký không còn trống (review 4b-3/4b-4 #13f).
 - **Gộp (quyết định G):** bài theo `id`; bài trong backup thay bài trên máy (kèm tag và ảnh của nó) chỉ khi
   `updated_at` mới hơn hẳn; bằng nhau thì giữ bản trên máy; bài chỉ có trên máy giữ nguyên. Tag trong backup trùng `id`
   hoặc trùng tên theo `TagNames.key` với tag trên máy thì dùng tag trên máy (giữ tên trên máy). Mẫu bài trùng `id` giữ
