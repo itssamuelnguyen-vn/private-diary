@@ -36,6 +36,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,11 +44,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.privatediary.R
 import app.privatediary.security.SecureDatePickerDialog
@@ -65,6 +68,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 private const val MAX_WIDTH_DP = 720
+private const val PICKER_MAX_FONT_SCALE = 1.3f
 
 /**
  * Editor (SPEC 4.4, docs/design/android-ui.md section 5.5; photos and templates come in phase 3). Top bar: back
@@ -322,5 +326,17 @@ private fun DatePick(current: LocalDate, onPicked: (LocalDate) -> Unit, onClose:
             ) { Text(stringResource(R.string.action_confirm)) }
         },
         dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.action_cancel)) } },
-    ) { DatePicker(state, modifier = Modifier.testTag(UiTags.DATE_PICKER)) }
+    ) {
+        // UI review 2026-12-15: at the largest font sizes Material's picker cut its big headline date and pushed the
+        // next-month arrow off the dialog. Above [PICKER_MAX_FONT_SCALE] the headline is dropped and the picker's
+        // text stops growing (the day grid stays legible); the chosen day is still announced by TalkBack.
+        val density = LocalDensity.current
+        val large = density.fontScale > PICKER_MAX_FONT_SCALE
+        CompositionLocalProvider(
+            LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(PICKER_MAX_FONT_SCALE)),
+        ) {
+            val tag = Modifier.testTag(UiTags.DATE_PICKER)
+            if (large) DatePicker(state, tag, headline = null, showModeToggle = false) else DatePicker(state, tag)
+        }
+    }
 }

@@ -20,14 +20,11 @@ object DiaryIcons {
     val Check: ImageVector by lazy { icon("check", "M5 12.5l4.5 4.5L19 7.5") }
     val Plus: ImageVector by lazy { icon("plus", "M12 5v14M5 12h14") }
     val More: ImageVector by lazy { icon("more", DOT_TOP, DOT_MIDDLE, DOT_BOTTOM, filled = true) }
-    val Settings: ImageVector by lazy {
-        icon(
-            "settings",
-            "M4 7h9M18 7h2M4 17h3M12 17h8",
-            "M15.5 4.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5Z",
-            "M9.5 14.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5Z",
-        )
-    }
+    /**
+     * A gear: on a phone the desktop's slider shape reads as "filter" (UI review 2026-12-15). Eight teeth on r 7.2–9.3
+     * around a circle of r 3.
+     */
+    val Settings: ImageVector by lazy { icon("settings", GEAR, "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6Z") }
     val Edit: ImageVector by lazy { icon("edit", "M15.5 4.5l4 4L9 19H5v-4Z", "M13.5 6.5l4 4") }
     val Delete: ImageVector by lazy {
         icon("delete", "M4.5 7h15M10 4h4", "M6.5 7l1 12a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1l1-12", "M10 11v5.5M14 11v5.5")
@@ -113,6 +110,11 @@ object DiaryIcons {
         icon("info", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18Z", "M12 11v5.5M12 7.5h0.01")
     }
 
+    private const val GEAR =
+        "M19.03 10.43 L21.22 10.79 L21.22 13.21 L19.03 13.57 L18.08 15.86 L19.37 17.67 L17.67 19.37 L15.86 18.08 " +
+            "L13.57 19.03 L13.21 21.22 L10.79 21.22 L10.43 19.03 L8.14 18.08 L6.33 19.37 L4.63 17.67 L5.92 15.86 " +
+            "L4.97 13.57 L2.78 13.21 L2.78 10.79 L4.97 10.43 L5.92 8.14 L4.63 6.33 L6.33 4.63 L8.14 5.92 " +
+            "L10.43 4.97 L10.79 2.78 L13.21 2.78 L13.57 4.97 L15.86 5.92 L17.67 4.63 L19.37 6.33 L18.08 8.14 Z"
     private const val STAR =
         "M12 3.5l2.6 5.3 5.8 0.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-0.8Z"
     private const val EYE_OUTLINE = "M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"

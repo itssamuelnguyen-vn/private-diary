@@ -7,6 +7,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -85,6 +87,21 @@ class EditorScreenTest {
         compose.onNodeWithTag(UiTags.DATE_PICKER).assertExists()
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithTag(UiTags.DATE_PICKER).assertExists()
+    }
+
+    @Test
+    fun atTheLargestFontTheDatePickerKeepsItsMonthArrowsInside() {
+        val vm = vm(runBlocking { entries.create(title = "", body = "") }.id)
+        compose.setContent { Themed(fontScale = 2f) { EditorScreen(vm, onDone = {}) } }
+        compose.onNodeWithTag(UiTags.EDITOR_DATE).performClick()
+        val picker = compose.onNodeWithTag(UiTags.DATE_PICKER).fetchSemanticsNode().boundsInRoot
+        val arrows = compose.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag(UiTags.DATE_PICKER)))
+            .fetchSemanticsNodes()
+        assertTrue(arrows.isNotEmpty())
+        for (node in arrows) {
+            val b = node.boundsInRoot
+            assertTrue(b.right <= picker.right + 1f && b.left >= picker.left - 1f, "a picker control sticks out: $b")
+        }
     }
 
     @Test
