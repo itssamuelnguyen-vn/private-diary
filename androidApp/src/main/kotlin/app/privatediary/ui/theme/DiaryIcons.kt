@@ -106,10 +106,14 @@ object DiaryIcons {
     val Backup: ImageVector by lazy {
         icon("backup", "M12 15.5V5M7.5 9.5 12 5l4.5 4.5", "M5 15v3.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V15")
     }
+    val Box: ImageVector by lazy { icon("box", BOX) }
+    val BoxChecked: ImageVector by lazy { icon("box_checked", BOX, "M8 12.2l2.8 2.8 5.2-5.6") }
     val Info: ImageVector by lazy {
         icon("info", "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18Z", "M12 11v5.5M12 7.5h0.01")
     }
 
+    private const val BOX =
+        "M6 4.5h12a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V6A1.5 1.5 0 0 1 6 4.5Z"
     private const val GEAR =
         "M19.03 10.43 L21.22 10.79 L21.22 13.21 L19.03 13.57 L18.08 15.86 L19.37 17.67 L17.67 19.37 L15.86 18.08 " +
             "L13.57 19.03 L13.21 21.22 L10.79 21.22 L10.43 19.03 L8.14 18.08 L6.33 19.37 L4.63 17.67 L5.92 15.86 " +

@@ -247,4 +247,6 @@
     <string name="tool_rule">Line</string>
     <string name="editor_tag_remove">Remove tag %1$s</string>
     <string name="editor_favorite_on">Add to favorites</string>
+    <string name="markdown_task_done">Done</string>
+    <string name="markdown_task_open">Not done</string>
 </resources>

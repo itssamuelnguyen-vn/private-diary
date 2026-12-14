@@ -79,6 +79,7 @@ fun SecureAlertDialog(
     confirmButton: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     dismissButton: @Composable (() -> Unit)? = null,
+    icon: @Composable (() -> Unit)? = null,
     title: @Composable (() -> Unit)? = null,
     text: @Composable (() -> Unit)? = null,
 ) {
@@ -90,6 +91,7 @@ fun SecureAlertDialog(
         },
         modifier = modifier,
         dismissButton = dismissButton,
+        icon = icon,
         title = title,
         text = text,
         properties = secureDialogProperties(),
