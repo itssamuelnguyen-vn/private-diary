@@ -92,14 +92,14 @@
     <string name="editor_done">Xong</string>
     <string name="editor_undo">Hoàn tác</string>
     <string name="editor_redo">Làm lại</string>
-    <string name="editor_mode_view">Xem</string>
+    <string name="editor_mode_view">Xem trước</string>
     <string name="editor_mode_edit">Sửa</string>
-    <string name="editor_focus_on">Tập trung</string>
-    <string name="editor_focus_off">Thoát tập trung</string>
+    <string name="editor_focus_on">Chế độ tập trung</string>
+    <string name="editor_focus_off">Thoát chế độ tập trung</string>
     <plurals name="editor_words">
         <item quantity="other">%1$d từ</item>
     </plurals>
-    <string name="editor_tag_hint">Thêm tag</string>
+    <string name="editor_tag_hint">+ Thêm tag</string>
     <string name="editor_tag_new">Tạo tag \"%1$s\"</string>
     <string name="view_edit">Sửa</string>
     <string name="view_unfavorite">Bỏ yêu thích</string>
@@ -244,4 +244,13 @@
     <string name="timeline_empty">Chưa có bài nào. Viết dòng đầu tiên?</string>
     <string name="timeline_empty_filtered">Không có bài nào khớp bộ lọc.</string>
     <string name="timeline_more_tags">+%1$d</string>
+    <string name="tool_bold">Đậm</string>
+    <string name="tool_italic">Nghiêng</string>
+    <string name="tool_heading">Tiêu đề</string>
+    <string name="tool_list">Danh sách</string>
+    <string name="tool_checklist">Danh sách việc</string>
+    <string name="tool_quote">Trích dẫn</string>
+    <string name="tool_rule">Đường kẻ</string>
+    <string name="editor_tag_remove">Bỏ tag %1$s</string>
+    <string name="editor_favorite_on">Thêm vào yêu thích</string>
 </resources>

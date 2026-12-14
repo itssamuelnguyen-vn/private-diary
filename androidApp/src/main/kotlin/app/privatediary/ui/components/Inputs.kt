@@ -11,11 +11,14 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.platform.testTag
@@ -133,18 +136,42 @@ fun ContentTextField(
     textStyle: TextStyle = TextStyle.Default,
     imeAction: ImeAction = ImeAction.Default,
     onKeyboardAction: KeyboardActionHandler? = null,
+    plain: Boolean = false,
 ) {
+    val lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine()
+    val keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = imeAction)
     NoPersonalizedLearning {
-        OutlinedTextField(
-            state = state,
-            modifier = modifier.testTag(tag),
-            label = label?.let { { Text(it) } },
-            placeholder = placeholder?.let { { Text(it) } },
-            textStyle = textStyle,
-            lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = imeAction),
-            onKeyboardAction = onKeyboardAction,
-        )
+        if (plain) {
+            // The editor's title and body (docs/design/android-ui.md section 5.5): no border, the page is the field.
+            TextField(
+                state = state,
+                modifier = modifier.testTag(tag),
+                placeholder = placeholder?.let { { Text(it, style = textStyle) } },
+                textStyle = textStyle,
+                lineLimits = lineLimits,
+                keyboardOptions = keyboard,
+                onKeyboardAction = onKeyboardAction,
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    disabledContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    disabledIndicatorColor = Color.Transparent,
+                ),
+            )
+        } else {
+            OutlinedTextField(
+                state = state,
+                modifier = modifier.testTag(tag),
+                label = label?.let { { Text(it) } },
+                placeholder = placeholder?.let { { Text(it) } },
+                textStyle = textStyle,
+                lineLimits = lineLimits,
+                keyboardOptions = keyboard,
+                onKeyboardAction = onKeyboardAction,
+            )
+        }
     }
 }
 

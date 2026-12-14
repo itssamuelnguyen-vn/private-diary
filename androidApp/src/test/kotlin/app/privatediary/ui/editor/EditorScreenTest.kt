@@ -2,14 +2,19 @@ package app.privatediary.ui.editor
 
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
-import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.text.TextRange
@@ -18,15 +23,18 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.ui.FakeEntryStore
 import app.privatediary.ui.FakeTagStore
+import app.privatediary.ui.Themed
 import app.privatediary.ui.UiTags
 import app.privatediary.ui.awaitIdleUntil
+import app.privatediary.ui.isOnScreen
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 /** SPEC 4.4, 1.5, 9.1 on the JVM (Robolectric): back saves, focus mode, toolbar, IME flag, no saveable content. */
 @RunWith(AndroidJUnit4::class)
@@ -58,11 +66,58 @@ class EditorScreenTest {
         val vm = vm(runBlocking { entries.create(title = "t", body = "b") }.id)
         compose.setContent { EditorScreen(vm, onDone = {}) }
         compose.onNodeWithTag(UiTags.EDITOR_TOOLBAR).assertExists()
+        compose.onNodeWithTag(UiTags.TOP_BAR_MORE).performClick()
         compose.onNodeWithTag(UiTags.EDITOR_FOCUS).performClick()
         for (tag in listOf(UiTags.EDITOR_TOOLBAR, UiTags.EDITOR_TITLE, UiTags.EDITOR_DATE, UiTags.EDITOR_TAG_INPUT)) {
             assertEquals(0, compose.onAllNodesWithTag(tag).fetchSemanticsNodes().size, "$tag in focus mode")
         }
         compose.onNodeWithTag(UiTags.EDITOR_BODY).assertExists()
+        compose.onNodeWithTag(UiTags.EDITOR_FOCUS_EXIT).performClick()
+        compose.onNodeWithTag(UiTags.EDITOR_TOOLBAR).assertExists()
+    }
+
+    @Test
+    fun theDatePickerStaysOpenAcrossARecreation() {
+        val vm = vm(runBlocking { entries.create(title = "", body = "") }.id)
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { Themed { EditorScreen(vm, onDone = {}) } }
+        compose.onNodeWithTag(UiTags.EDITOR_DATE).performClick()
+        compose.onNodeWithTag(UiTags.DATE_PICKER).assertExists()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithTag(UiTags.DATE_PICKER).assertExists()
+    }
+
+    @Test
+    fun atTheLargestFontEveryActionIsReachable() {
+        val vm = vm(runBlocking { entries.create(title = "t", body = "b") }.id)
+        compose.setContent { Themed(fontScale = 2f) { EditorScreen(vm, onDone = {}) } }
+        val actions = listOf(
+            UiTags.EDITOR_BACK,
+            UiTags.EDITOR_UNDO,
+            UiTags.EDITOR_REDO,
+            UiTags.EDITOR_PREVIEW,
+            UiTags.TOP_BAR_MORE,
+        )
+        for (tag in actions) {
+            assertTrue(compose.isOnScreen(tag), "$tag off screen at 200 %")
+        }
+        compose.onNodeWithTag(UiTags.EDITOR_TOOLBAR).performScrollToNode(hasTestTag(UiTags.TOOL_RULE))
+        assertTrue(compose.isOnScreen(UiTags.TOOL_RULE), "the last format button cannot be reached")
+    }
+
+    @Test
+    @Config(qualifiers = "+vi")
+    fun moodsAreMoonsNamedForTalkBackAndToggle() {
+        val vm = vm(runBlocking { entries.create(title = "", body = "") }.id)
+        compose.setContent { Themed { EditorScreen(vm, onDone = {}) } }
+        compose.onNodeWithContentDescription("Vui").performClick()
+        compose.runOnIdle { assertEquals(4, vm.mood) }
+        compose.onNodeWithContentDescription("Vui").assertIsSelected().performClick()
+        compose.runOnIdle { assertEquals(null, vm.mood) }
+        for (tag in listOf(UiTags.TOOL_BOLD, UiTags.TOOL_LIST, UiTags.EDITOR_UNDO, UiTags.EDITOR_BACK)) {
+            val node = compose.onNodeWithTag(tag).fetchSemanticsNode()
+            assertTrue(node.config.contains(SemanticsProperties.ContentDescription), "$tag has no description")
+        }
     }
 
     @Test

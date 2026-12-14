@@ -26,7 +26,9 @@ import app.privatediary.R
 import app.privatediary.security.SecureAlertDialog
 import app.privatediary.ui.UiTags
 import app.privatediary.ui.components.MarkdownView
-import app.privatediary.ui.editor.moodEmoji
+import app.privatediary.ui.components.DateLabels
+import app.privatediary.ui.components.MoodMoon
+import app.privatediary.ui.components.rememberDateLabels
 
 /** SPEC 4.5: rendered Markdown; Edit, Favourite, Delete (to the trash). No "share" (1.0); export in phase 3. */
 @Composable
@@ -34,6 +36,7 @@ fun EntryScreen(vm: EntryViewModel, onEdit: () -> Unit, onBack: () -> Unit) {
     LaunchedEffect(vm) { vm.reload() }
     var confirmDelete by remember { mutableStateOf(false) }
     val e = vm.entry
+    val dates = rememberDateLabels()
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp).testTag(UiTags.VIEW_SCREEN),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -52,10 +55,16 @@ fun EntryScreen(vm: EntryViewModel, onEdit: () -> Unit, onBack: () -> Unit) {
                 }
             }
             if (e != null) {
-                Text(
-                    listOf(e.entryDate, moodEmoji(e.mood)).joinToString("  "),
-                    style = MaterialTheme.typography.labelLarge,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        DateLabels.parse(e.entryDate)?.let { dates.long(it) }.orEmpty(),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    e.mood?.let { MoodMoon(it) }
+                }
                 if (e.title.isNotBlank()) Text(e.title, style = MaterialTheme.typography.headlineSmall)
                 if (vm.tags.isNotEmpty()) Text(vm.tags.joinToString(" · ") { it.name })
                 MarkdownView(e.body, Modifier.weight(1f).fillMaxWidth())

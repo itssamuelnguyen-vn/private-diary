@@ -20,8 +20,11 @@ class NoHardcodedUiTextTest {
     /** A string literal, token by token from the start of the line, so text between two literals is never read. */
     private val literal = Regex(""""((?:[^"\\\n]|\\.)*)"""")
 
-    /** A symbol or emoji (Unicode So/Sm, or the emoji planes). */
-    private val symbol = Regex("""[\p{So}\p{Sm}\x{1F300}-\x{1FAFF}]""")
+    /**
+     * A symbol or emoji used as an icon: Unicode So (★ ☰ ☐ ❝ …), the emoji planes, and "×". Other math symbols
+     * (`>`, `+`, `=`) are Markdown syntax or code, not icons.
+     */
+    private val symbol = Regex("""[\p{So}\x{1F300}-\x{1FAFF}×]""")
 
     private fun code(file: File): List<Pair<Int, String>> {
         var inBlock = false
@@ -68,9 +71,7 @@ class NoHardcodedUiTextTest {
          * The test fails when an entry disappears too, so this list only shrinks.
          */
         val KNOWN: Map<String, Int> = sortedMapOf(
-            "editor/EditorScreen.kt" to 6,
-            "editor/MarkdownToolbar.kt" to 3,
-            "onboarding/OnboardingScreens.kt" to 2,
+            "onboarding/OnboardingScreens.kt" to 1,
         )
     }
 }

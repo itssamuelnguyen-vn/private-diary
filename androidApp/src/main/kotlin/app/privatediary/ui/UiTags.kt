@@ -184,4 +184,7 @@ object UiTags {
     const val TOP_BAR_BACK = "top_bar_back"
     const val TOP_BAR_MORE = "top_bar_more"
     const val EMPTY_STATE = "empty_state"
+    const val EDITOR_FOCUS_EXIT = "editor_focus_exit"
+    const val DATE_PICKER = "date_picker"
+    const val DATE_PICKER_CONFIRM = "date_picker_confirm"
 }
