@@ -282,4 +282,8 @@
         <item quantity="other">%1$d photos</item>
     </plurals>
     <string name="date_unknown">—</string>
+    <plurals name="restore_expired_skipped">
+        <item quantity="one">Skipped %1$d entry that had been in the trash for over 30 days (deleted for good).</item>
+        <item quantity="other">Skipped %1$d entries that had been in the trash for over 30 days (deleted for good).</item>
+    </plurals>
 </resources>

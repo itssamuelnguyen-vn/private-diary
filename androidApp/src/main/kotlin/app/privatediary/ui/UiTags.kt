@@ -194,4 +194,5 @@ object UiTags {
     const val SETTINGS_LANGUAGE = "settings_language"
     const val THEME_PREFIX = "theme_"
     const val LANGUAGE_PREFIX = "language_"
+    const val RESTORE_EXPIRED_SKIPPED = "restore_expired_skipped"
 }

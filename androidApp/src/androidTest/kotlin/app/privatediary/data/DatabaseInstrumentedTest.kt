@@ -196,6 +196,40 @@ class DatabaseInstrumentedTest {
         assertNotNull(entries.get(recent.id))
     }
 
+    @Test
+    fun purgedEntriesLeaveTheSearchIndexAndTheTrash() = runBlocking<Unit> {
+        val old = entries.create(title = "chuyenbien", body = "quahan")
+        val recent = entries.create(title = "nuibac", body = "conhan")
+        entries.moveToTrash(old.id)
+        now += 29L * DAY_MS
+        entries.moveToTrash(recent.id)
+        now += 2L * DAY_MS
+        // Past its 30 days but not purged yet (the hourly purge has not run): already gone from the trash list.
+        assertEquals(listOf(recent.id), entries.trash().map { it.id })
+        lockAndWait()
+        unlock()
+        holder.withDb { } // opening runs the purge
+        assertEquals(1, holder.withDb { it.searchDao().ftsRows() }, "the purged entry's FTS row is gone")
+        entries.restore(recent.id)
+        assertTrue(entries.search("chuyenbien").isEmpty(), "a purged entry can still be found by search")
+        assertEquals(listOf(recent.id), entries.search("nuibac").map { it.id })
+    }
+
+    /**
+     * Records the SQLCipher default the app relies on today: `secure_delete` is not set by the app (SQLite's default
+     * is off). Freed pages stay encrypted with the database key either way. If this fails, the build turns it on:
+     * update SPEC 3.1 (fix/trash-purge, owner's decision pending on whether to turn it on).
+     */
+    @Test
+    fun secureDeleteIsOffAsDocumented() = runBlocking<Unit> {
+        holder.withDb { db ->
+            db.query("PRAGMA secure_delete", emptyArray()).use {
+                assertTrue(it.moveToFirst())
+                assertEquals(0, it.getInt(0))
+            }
+        }
+    }
+
     // --- Full-text search (SPEC 3.3) ---
 
     @Test

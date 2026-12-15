@@ -67,20 +67,31 @@ interface EntryDao {
 /** The trash (SPEC 3.1, 4.11). */
 @Dao
 interface TrashDao {
-    @Query("SELECT ${EntryQueries.SUMMARY_COLUMNS} FROM entries WHERE is_deleted = 1 ORDER BY deleted_at DESC")
-    suspend fun trash(): List<EntrySummary>
+    /**
+     * The trash (SPEC 4.11): only entries trashed at or after [cutoff] ([TrashPolicy.purgeCutoff]). One past its 30
+     * days is gone for the user even before the purge deletes the row (UI audit 2026-12-14 #24).
+     */
+    @Query(
+        "SELECT ${EntryQueries.SUMMARY_COLUMNS} FROM entries WHERE is_deleted = 1 AND deleted_at >= :cutoff " +
+            "ORDER BY deleted_at DESC",
+    )
+    suspend fun trash(cutoff: Long): List<EntrySummary>
 
     @Query("UPDATE entries SET is_deleted = 1, deleted_at = :at WHERE id = :id AND is_deleted = 0")
     suspend fun moveToTrash(id: String, at: Long): Int
 
-    @Query("UPDATE entries SET is_deleted = 0, deleted_at = NULL WHERE id = :id AND is_deleted = 1")
-    suspend fun restore(id: String): Int
+    /** Only an entry still within its 30 days (review #7: a trash screen left open past them brings nothing back). */
+    @Query(
+        "UPDATE entries SET is_deleted = 0, deleted_at = NULL " +
+            "WHERE id = :id AND is_deleted = 1 AND deleted_at >= :cutoff",
+    )
+    suspend fun restore(id: String, cutoff: Long): Int
 
     /** Only an entry already in the trash can be deleted for good. */
     @Query("DELETE FROM entries WHERE id = :id AND is_deleted = 1")
     suspend fun deleteTrashed(id: String): Int
 
-    @Query("DELETE FROM entries WHERE is_deleted = 1 AND deleted_at < :cutoff")
+    @Query("DELETE FROM entries WHERE is_deleted = 1 AND (deleted_at IS NULL OR deleted_at < :cutoff)")
     suspend fun purgeTrashedBefore(cutoff: Long): Int
 }
 
