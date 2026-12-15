@@ -483,6 +483,57 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
 - [ ] `logcat` trong lúc nhập không có tiêu đề, nội dung hay mật khẩu; `grep -r` trên thư mục dữ liệu không thấy chữ
   của bài đã nhập.
 
+## Giai đoạn 3a: ảnh trong bài (`phase-3a`, 2026-12-15)
+
+- [ ] `data/photo/PhotoPipelineInstrumentedTest` (ImageDecoder và bộ nén của máy): JPEG tạo trong code có EXIF hướng 6
+  và GPS ra ảnh đã xoay đứng (đỏ trên, xanh dưới), cạnh dài 2560, không còn khối `Exif`; PNG có vùng trong suốt ra WebP
+  giữ trong suốt, không phóng to ảnh nhỏ; PNG đục ra JPEG; ảnh quá 16384 px bị từ chối từ header; file cắt cụt bị từ
+  chối; giải mã để hiển thị đúng kích thước và bitmap xoá được.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.photo.PhotoPipelineInstrumentedTest"`
+- [ ] `data/photo/NoPlaintextImageOnDiskInstrumentedTest`: sau khi thêm 3 ảnh (JPEG có EXIF, PNG trong suốt, PNG đục)
+  và giải mã cả ba để hiển thị, không file nào trong `cacheDir`, `codeCacheDir`, `filesDir`, `noBackupFilesDir`, thư
+  mục CSDL, cache ngoài bắt đầu bằng `FF D8 FF`, `RIFF....WEBP`, `‰PNG`, hay chứa một đoạn của ảnh đã nén lại.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.photo.NoPlaintextImageOnDiskInstrumentedTest"`
+- [ ] `data/AttachmentDbInstrumentedTest` (SQLCipher thật): dòng ảnh và khoá còn nguyên sau khi khoá/mở; ảnh thứ 21 bị
+  từ chối trong transaction; không thêm ảnh vào bài trong thùng rác; xoá hẳn bài thì dòng ảnh đi theo; dòng thời gian
+  có ảnh đầu tiên, lọc "Có ảnh", kế hoạch truy vấn không có `TEMP B-TREE` với SQLite của SQLCipher.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.AttachmentDbInstrumentedTest"`
+- [ ] Hiệu năng (mục 10.4), bản `benchmark`: `AttachmentDbInstrumentedTest#fiveThousandEntriesWithPhotosListQuickly`
+  (trang 50 bài trong 5 000 bài, một phần ba có 3 ảnh) trung vị < 100 ms; chạy lại cả
+  `DatabaseInstrumentedTest#fiveThousandEntriesListQuickly` (cột ảnh đầu tiên mới thêm vào mọi truy vấn của dòng thời
+  gian). Ghi số đo vào đây.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullBenchmarkAndroidTest -PtestBuildType=benchmark -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.AttachmentDbInstrumentedTest#fiveThousandEntriesWithPhotosListQuickly"`
+- [ ] Kiểm tay, cuộn dòng thời gian có ảnh thu nhỏ (khoảng 50 bài có ảnh, bản release): cuộn mượt, ảnh thu nhỏ hiện dần,
+  không giật; `adb shell dumpsys meminfo app.privatediary` khi đang xem ảnh toàn màn hình rồi sau khi khoá (bộ nhớ đồ
+  hoạ giảm lại).
+- [ ] Hiệu năng sao lưu (mục 10.4): 1 000 bài + 500 ảnh thật (thêm qua trình soạn, khoảng 1–2 MB mỗi ảnh) → "Sao lưu
+  ngay" < 60 giây. Ghi thời gian và kích thước file.
+- [ ] Photo Picker (Android 16): nút ảnh ở thanh định dạng mở hộp chọn ảnh hệ thống, không có hộp thoại xin quyền đọc
+  thư viện ảnh; chọn nhiều ảnh được tới số chỗ còn lại (ví dụ bài có 18 ảnh thì chỉ chọn được 2); còn 1 chỗ thì hộp chọn
+  một ảnh; đủ 20 ảnh thì nút mờ.
+- [ ] Photo Picker và tự khoá: mở hộp chọn, đứng quá 30 giây rồi chọn ảnh. App đã khoá, ảnh **không** được thêm; mở
+  khoá: dòng thời gian báo "App đã tự khoá khi bạn còn ở hộp chọn file…" một lần. Tự khoá không bị kéo dài khi hộp chọn
+  đang mở.
+- [ ] Khoá giữa lúc thêm ảnh: chọn 10 ảnh lớn rồi tắt màn hình ngay khi "Đang thêm ảnh…" hiện. Mở khoá: dòng thời gian
+  báo "Đã dừng thêm ảnh vì app khoá…" một lần; bài có đúng số ảnh đã thêm xong, mỗi ảnh mở được; `run-as
+  app.privatediary ls -l no_backup/att` không có file nào thừa sau lần mở khoá kế tiếp quá 10 phút (dọn file mồ côi).
+- [ ] `adb shell am force-stop app.privatediary` giữa lúc thêm ảnh: mở lại, ảnh đã thêm xong còn; file mồ côi được dọn
+  ở lần mở khoá sau 10 phút.
+- [ ] HEIC (ảnh chụp từ camera của máy, nếu máy lưu HEIF): thêm được, lưu thành JPEG, xoay đúng; ảnh chụp dọc (EXIF hướng
+  6) hiện đứng ở dòng thời gian, lưới ảnh và màn xem ảnh. Ảnh PNG chụp màn hình ra JPEG; ảnh PNG có nền trong suốt ra
+  WebP.
+- [ ] Ảnh lớn: ảnh panorama hoặc ảnh 50–200 MP (nếu có): ảnh vượt 100 MP hay 16384 px bị báo "quá lớn", app không
+  crash, không hết bộ nhớ.
+- [ ] Xoá ảnh: "×" trên ảnh trong trình soạn → hộp hỏi → "Bỏ ảnh": ảnh biến mất, file `.bin` của nó không còn trong
+  `no_backup/att` (`run-as`).
+- [ ] Màn xem ảnh: bấm ảnh trong lưới mở đúng ảnh đó, vuốt sang ảnh kế, chụm hai ngón phóng to, kéo khi đã phóng to;
+  khi chưa phóng to thì vuốt ngang chuyển ảnh. Khoá app khi đang xem ảnh (tắt màn hình): mở khoá về dòng thời gian,
+  không crash (bitmap đã bị xoá và thu hồi).
+- [ ] Bộ lọc "Có ảnh" ở dòng thời gian chỉ còn bài có ảnh; ảnh thu nhỏ 56 dp ở góc phải thẻ bài.
+- [ ] TalkBack: nút "Thêm ảnh", "Bỏ ảnh 1", ô ảnh trong lưới ("Ảnh 1", "Xem ảnh lớn") đọc đúng.
+- [ ] Sao lưu rồi khôi phục (Thay thế) một nhật ký có ảnh thêm từ trình soạn: ảnh mở được, đúng thứ tự.
+- [ ] `adb logcat` khi thêm, xem, xoá ảnh: không có tiêu đề, nội dung hay đường dẫn ảnh.
+
 ## Desktop — cần ngồi trước laptop
 
 Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,
