@@ -58,13 +58,13 @@ class DatabaseHolder(
     private val purgeRetryMs: Long = PURGE_RETRY_MS,
     private val closeWaitMs: Long = CLOSE_WAIT_MS,
     private val attachmentsDir: File? = null,
-) : DiaryDatabaseFile {
+) : DiaryDatabaseFile, DatabaseAccess {
     private val guard = Any()
     private var current: OpenDatabase? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Runs [block] on an IO thread with the open database. Throws [SessionLockedException] while locked. */
-    suspend fun <T> withDb(block: suspend (DiaryDatabase) -> T): T =
+    override suspend fun <T> withDb(block: suspend (DiaryDatabase) -> T): T =
         withContext(Dispatchers.IO) {
             val open = acquire()
             try {
