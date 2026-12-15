@@ -1,6 +1,10 @@
 package app.privatediary.ui.editor
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,36 +57,43 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.privatediary.R
+import app.privatediary.domain.PickerGate
 import app.privatediary.security.SecureDatePickerDialog
 import app.privatediary.ui.UiTags
 import app.privatediary.ui.components.ContentTextField
 import app.privatediary.ui.components.IconAction
+import app.privatediary.ui.components.LocalAppPickers
 import app.privatediary.ui.components.MarkdownView
 import app.privatediary.ui.components.MenuEntry
 import app.privatediary.ui.components.OverflowMenu
 import app.privatediary.ui.components.rememberDateLabels
+import app.privatediary.ui.photos.PhotoLoader
 import app.privatediary.ui.theme.Diary
 import app.privatediary.ui.theme.DiaryIcons
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import kotlin.math.max
 
 private const val MAX_WIDTH_DP = 720
 private const val PICKER_MAX_FONT_SCALE = 1.3f
 
 /**
- * Editor (SPEC 4.4, docs/design/android-ui.md section 5.5; photos and templates come in phase 3). Top bar: back
- * (saves, then leaves), the short date (opens the date picker), undo, redo, preview, ⋮ (focus mode, favourite).
- * Borderless Lora title and body; the format bar is docked right above the keyboard (`imePadding`, SPEC 1.5). Back
- * and the back gesture save before leaving. Only booleans (focus, preview, date picker open) are saveable state;
- * never the text (SPEC 4.4).
+ * Editor (SPEC 4.4, docs/design/android-ui.md section 5.5; templates come in phase 3d). Top bar: back (saves, then
+ * leaves), the short date (opens the date picker), undo, redo, preview, ⋮ (focus mode, favourite). Borderless Lora
+ * title and body; the photos of the entry under the tags; the format bar, ending with the photo button (system
+ * Photo Picker, no gallery permission), is docked right above the keyboard (`imePadding`, SPEC 1.5). Back and the
+ * back gesture save before leaving. Only booleans (focus, preview, date picker open) and the id of the photo being
+ * removed are saveable state; never the text (SPEC 4.4).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditorScreen(vm: EditorViewModel, onDone: () -> Unit) {
+fun EditorScreen(vm: EditorViewModel, loader: PhotoLoader, onDone: () -> Unit) {
     var focus by rememberSaveable { mutableStateOf(false) }
     var preview by rememberSaveable { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf(false) }
+    var removing by rememberSaveable { mutableStateOf<String?>(null) }
+    val pickPhotos = rememberPhotoPicker(vm.photos)
     val leave = { vm.saveAndLeave(onDone) }
     BackHandler(onBack = leave)
 
@@ -102,7 +113,10 @@ fun EditorScreen(vm: EditorViewModel, onDone: () -> Unit) {
             )
         },
         bottomBar = {
-            if (!preview && vm.loaded) MarkdownToolbar(vm.body, Modifier.navigationBarsPadding().imePadding())
+            if (!preview && vm.loaded) {
+                val photo = PhotoTool(enabled = vm.photos.left > 0 && !vm.photos.adding, onClick = pickPhotos)
+                MarkdownToolbar(vm.body, Modifier.navigationBarsPadding().imePadding(), photo)
+            }
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
@@ -119,12 +133,49 @@ fun EditorScreen(vm: EditorViewModel, onDone: () -> Unit) {
                         vm.body.text.toString(),
                         Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
                     )
-                    else -> EditorFields(vm, Modifier.weight(1f))
+                    else -> EditorFields(vm, loader, onRemovePhoto = { removing = it }, Modifier.weight(1f))
                 }
             }
         }
     }
     if (picking) DatePick(vm.date, onPicked = { vm.changeDate(it) }, onClose = { picking = false })
+    removing?.let { id ->
+        RemovePhotoDialog(
+            onConfirm = {
+                vm.photos.remove(id)
+                removing = null
+            },
+            onDismiss = { removing = null },
+        )
+    }
+}
+
+/**
+ * The system Photo Picker (SPEC 4.4: no permission to read the gallery), for as many photos as the entry can still
+ * take: several at once, or one when a single place is left. Opened through [PickerGate] (OPEN kind): the auto-lock
+ * is never extended while it is open, and photos picked across a lock are dropped.
+ */
+@Composable
+private fun rememberPhotoPicker(photos: EditorPhotos): () -> Unit {
+    val gate = LocalAppPickers.current?.gate
+    val onResult = { uris: List<Uri> ->
+        // gate is null only in the JVM screen tests (no Activity-level pickers there).
+        if (gate?.delivered() != false) photos.add(uris.map(Uri::toString))
+    }
+    val many = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(max(2, photos.left)),
+    ) { onResult(it) }
+    val one = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        onResult(listOfNotNull(uri))
+    }
+    return {
+        val left = photos.left
+        if (left > 0) {
+            gate?.expect(PickerGate.Kind.OPEN) {}
+            val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            if (left > 1) many.launch(request) else one.launch(request)
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -190,7 +241,12 @@ private fun EditorTopBar(
 }
 
 @Composable
-private fun EditorFields(vm: EditorViewModel, modifier: Modifier) {
+private fun EditorFields(
+    vm: EditorViewModel,
+    loader: PhotoLoader,
+    onRemovePhoto: (String) -> Unit,
+    modifier: Modifier,
+) {
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             MoodPicker(vm.mood, vm::changeMood, Modifier.weight(1f))
@@ -214,6 +270,7 @@ private fun EditorFields(vm: EditorViewModel, modifier: Modifier) {
             plain = true,
         )
         TagEditor(vm)
+        EditorPhotoStrip(vm.photos, loader, onRemovePhoto)
         ContentTextField(
             vm.body,
             UiTags.EDITOR_BODY,

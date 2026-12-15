@@ -6,6 +6,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
@@ -24,7 +27,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.ui.FakeEntryStore
+import app.privatediary.ui.FakePhotoActions
 import app.privatediary.ui.FakeTagStore
+import app.privatediary.ui.NoPhotoLoader
 import app.privatediary.ui.Themed
 import app.privatediary.ui.UiTags
 import app.privatediary.ui.awaitIdleUntil
@@ -46,16 +51,19 @@ class EditorScreenTest {
 
     private val tags = FakeTagStore()
     private val entries = FakeEntryStore(tags = tags)
+    private val photos = FakePhotoActions()
 
     private fun vm(id: String?) =
-        EditorViewModel(id, entries, tags, AutosaveRegistry(), SavedStateHandle(), io = Dispatchers.Unconfined)
+        EditorViewModel(
+            id, entries, tags, AutosaveRegistry(), SavedStateHandle(), photos, io = Dispatchers.Unconfined,
+        )
 
     @Test
     fun backSavesBeforeLeaving() {
         val e = runBlocking { entries.create(title = "", body = "") }
         var left = false
         val vm = vm(e.id)
-        compose.setContent { EditorScreen(vm, onDone = { left = true }) }
+        compose.setContent { EditorScreen(vm, NoPhotoLoader, onDone = { left = true }) }
         compose.onNodeWithTag(UiTags.EDITOR_BODY).performTextInput("gõ rồi bấm back")
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
@@ -66,7 +74,7 @@ class EditorScreenTest {
     @Test
     fun focusModeHidesEverythingButTheText() {
         val vm = vm(runBlocking { entries.create(title = "t", body = "b") }.id)
-        compose.setContent { EditorScreen(vm, onDone = {}) }
+        compose.setContent { EditorScreen(vm, NoPhotoLoader, onDone = {}) }
         compose.onNodeWithTag(UiTags.EDITOR_TOOLBAR).assertExists()
         compose.onNodeWithTag(UiTags.TOP_BAR_MORE).performClick()
         compose.onNodeWithTag(UiTags.EDITOR_FOCUS).performClick()
@@ -82,7 +90,7 @@ class EditorScreenTest {
     fun theDatePickerStaysOpenAcrossARecreation() {
         val vm = vm(runBlocking { entries.create(title = "", body = "") }.id)
         val restoration = StateRestorationTester(compose)
-        restoration.setContent { Themed { EditorScreen(vm, onDone = {}) } }
+        restoration.setContent { Themed { EditorScreen(vm, NoPhotoLoader, onDone = {}) } }
         compose.onNodeWithTag(UiTags.EDITOR_DATE).performClick()
         compose.onNodeWithTag(UiTags.DATE_PICKER).assertExists()
         restoration.emulateSavedInstanceStateRestore()
@@ -92,7 +100,7 @@ class EditorScreenTest {
     @Test
     fun atTheLargestFontTheDatePickerKeepsItsMonthArrowsInside() {
         val vm = vm(runBlocking { entries.create(title = "", body = "") }.id)
-        compose.setContent { Themed(fontScale = 2f) { EditorScreen(vm, onDone = {}) } }
+        compose.setContent { Themed(fontScale = 2f) { EditorScreen(vm, NoPhotoLoader, onDone = {}) } }
         compose.onNodeWithTag(UiTags.EDITOR_DATE).performClick()
         val picker = compose.onNodeWithTag(UiTags.DATE_PICKER).fetchSemanticsNode().boundsInRoot
         val arrows = compose.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag(UiTags.DATE_PICKER)))
@@ -107,7 +115,7 @@ class EditorScreenTest {
     @Test
     fun atTheLargestFontEveryActionIsReachable() {
         val vm = vm(runBlocking { entries.create(title = "t", body = "b") }.id)
-        compose.setContent { Themed(fontScale = 2f) { EditorScreen(vm, onDone = {}) } }
+        compose.setContent { Themed(fontScale = 2f) { EditorScreen(vm, NoPhotoLoader, onDone = {}) } }
         val actions = listOf(
             UiTags.EDITOR_BACK,
             UiTags.EDITOR_UNDO,
@@ -126,7 +134,7 @@ class EditorScreenTest {
     @Config(qualifiers = "+vi")
     fun moodsAreMoonsNamedForTalkBackAndToggle() {
         val vm = vm(runBlocking { entries.create(title = "", body = "") }.id)
-        compose.setContent { Themed { EditorScreen(vm, onDone = {}) } }
+        compose.setContent { Themed { EditorScreen(vm, NoPhotoLoader, onDone = {}) } }
         compose.onNodeWithContentDescription("Vui").performClick()
         compose.runOnIdle { assertEquals(4, vm.mood) }
         compose.onNodeWithContentDescription("Vui").assertIsSelected().performClick()
@@ -140,7 +148,7 @@ class EditorScreenTest {
     @Test
     fun toolbarBoldsTheSelectionAndUndoRemovesIt() {
         val vm = vm(runBlocking { entries.create(title = "", body = "hôm nay") }.id)
-        compose.setContent { EditorScreen(vm, onDone = {}) }
+        compose.setContent { EditorScreen(vm, NoPhotoLoader, onDone = {}) }
         compose.onNodeWithTag(UiTags.EDITOR_BODY).performTextInputSelection(TextRange(4, 7))
         compose.onNodeWithTag(UiTags.TOOL_BOLD).performClick()
         compose.runOnIdle { assertEquals("hôm **nay**", vm.body.text.toString()) }
@@ -152,7 +160,7 @@ class EditorScreenTest {
     fun textSurvivesRecreationWithoutAnySaveableContent() {
         val vm = vm(runBlocking { entries.create(title = "", body = "") }.id)
         val restoration = StateRestorationTester(compose)
-        restoration.setContent { EditorScreen(vm, onDone = {}) }
+        restoration.setContent { EditorScreen(vm, NoPhotoLoader, onDone = {}) }
         compose.onNodeWithTag(UiTags.EDITOR_BODY).performTextInput("không nằm trong saved state")
         restoration.emulateSavedInstanceStateRestore()
         compose.runOnIdle { assertEquals("không nằm trong saved state", vm.body.text.toString()) }
@@ -165,7 +173,7 @@ class EditorScreenTest {
         compose.setContent {
             val view = LocalView.current
             SideEffect { hostView = view }
-            EditorScreen(vm, onDone = {})
+            EditorScreen(vm, NoPhotoLoader, onDone = {})
         }
         for (tag in listOf(UiTags.EDITOR_TITLE, UiTags.EDITOR_BODY, UiTags.EDITOR_TAG_INPUT)) {
             compose.onNodeWithTag(tag).performClick()
@@ -174,5 +182,71 @@ class EditorScreenTest {
             compose.runOnUiThread { checkNotNull(checkNotNull(hostView).onCreateInputConnection(info)) }
             assertTrue(info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0, tag)
         }
+    }
+
+    @Test
+    fun `the photo button is disabled once the entry has 20 photos`() {
+        val id = runBlocking { entries.create(title = "t", body = "b") }.id
+        photos.fill(id, 20)
+        val vm = vm(id)
+        compose.setContent { EditorScreen(vm, NoPhotoLoader, onDone = {}) }
+        compose.awaitIdleUntil { vm.loaded }
+        compose.onNodeWithTag(UiTags.TOOL_PHOTO).assertIsNotEnabled()
+        assertEquals(0, vm.photos.left)
+    }
+
+    @Test
+    fun `the photo button is enabled while the entry has room`() {
+        val id = runBlocking { entries.create(title = "t", body = "b") }.id
+        photos.fill(id, 19)
+        val vm = vm(id)
+        compose.setContent { EditorScreen(vm, NoPhotoLoader, onDone = {}) }
+        compose.awaitIdleUntil { vm.loaded }
+        compose.onNodeWithTag(UiTags.TOOL_PHOTO).assertIsEnabled()
+        assertEquals(1, vm.photos.left)
+    }
+
+    @Test
+    @Config(qualifiers = "+vi")
+    fun `the strip shows the photos and removing one asks first`() {
+        val id = runBlocking { entries.create(title = "t", body = "b") }.id
+        photos.fill(id, 2)
+        val vm = vm(id)
+        compose.setContent { EditorScreen(vm, NoPhotoLoader, onDone = {}) }
+        compose.awaitIdleUntil { vm.loaded }
+        compose.onNodeWithText("2/20 ảnh").assertExists()
+        compose.onNodeWithTag(UiTags.EDITOR_PHOTO_PREFIX + "1").assertExists()
+        assertEquals(0, compose.onAllNodesWithTag(UiTags.EDITOR_PHOTO_PREFIX + "2").fetchSemanticsNodes().size)
+        compose.onNodeWithTag(UiTags.EDITOR_PHOTO_REMOVE_PREFIX + "0").performClick()
+        assertEquals(2, photos.photos.size, "removed without asking")
+        compose.onNodeWithTag(UiTags.DIALOG_CONFIRM).performClick()
+        compose.awaitIdleUntil { vm.photos.list.size == 1 }
+        assertEquals(1, photos.photos.size)
+    }
+
+    @Test
+    fun `a new entry is created before its first photo`() {
+        val vm = vm(null)
+        compose.setContent { EditorScreen(vm, NoPhotoLoader, onDone = {}) }
+        compose.awaitIdleUntil { vm.loaded }
+        vm.photos.add(listOf("content://picker/1"))
+        compose.awaitIdleUntil { vm.photos.list.size == 1 }
+        val entry = entries.rows.values.single()
+        assertEquals(entry.id, photos.photos.single().entryId)
+    }
+
+    @Test
+    @Config(qualifiers = "+vi")
+    fun `photos refused for the limit are reported`() {
+        val id = runBlocking { entries.create(title = "t", body = "b") }.id
+        photos.fill(id, 19)
+        val vm = vm(id)
+        compose.setContent { EditorScreen(vm, NoPhotoLoader, onDone = {}) }
+        compose.awaitIdleUntil { vm.loaded }
+        vm.photos.add(listOf("content://picker/1", "content://picker/2"))
+        compose.awaitIdleUntil { vm.photos.list.size == 20 }
+        compose.onNodeWithTag(UiTags.EDITOR_PHOTO_REPORT).assertExists()
+        compose.onNodeWithText("1 ảnh không thêm vì mỗi bài có tối đa 20 ảnh.", substring = true).assertExists()
+        compose.onNodeWithTag(UiTags.TOOL_PHOTO).assertIsNotEnabled()
     }
 }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +30,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -50,6 +52,9 @@ import app.privatediary.ui.components.MenuEntry
 import app.privatediary.ui.components.MoodMoon
 import app.privatediary.ui.components.OverflowMenu
 import app.privatediary.ui.components.rememberDateLabels
+import app.privatediary.ui.photos.EncryptedPhoto
+import app.privatediary.ui.photos.PhotoLoader
+import app.privatediary.ui.photos.PhotoSizes
 import app.privatediary.ui.theme.Diary
 import app.privatediary.ui.theme.DiaryIcons
 import java.time.LocalDate
@@ -67,12 +72,21 @@ class TimelineNav(
     val onTrash: () -> Unit,
 )
 
+/** The thumbnails of the cards and what to tell the user once after an unlock (phase 3a). */
+class TimelinePhotos(
+    val loader: PhotoLoader,
+    val onWithPhotos: () -> Unit,
+    val notices: @Composable () -> Unit = {},
+)
+
 /**
  * SPEC 4.3, docs/design/android-ui.md section 5.3. No bottom bar until calendar, search and stats exist (phase 3):
- * the top bar leads to Settings and, in its ⋮ menu, to the tags and the trash. Photos come in phase 3.
+ * the top bar leads to Settings and, in its ⋮ menu, to the tags and the trash. Cards show the first photo's
+ * thumbnail; the "Có ảnh" chip keeps only entries with photos (phase 3a). [notices] are one-time notices shown above
+ * the list after an unlock (a picker or photos stopped by the lock).
  */
 @Composable
-fun TimelineScreen(vm: TimelineViewModel, nav: TimelineNav) {
+fun TimelineScreen(vm: TimelineViewModel, nav: TimelineNav, loader: PhotoLoader, notices: @Composable () -> Unit) {
     val items = vm.items.collectAsLazyPagingItems()
     TimelineContent(
         filter = vm.filter,
@@ -83,6 +97,7 @@ fun TimelineScreen(vm: TimelineViewModel, nav: TimelineNav) {
         onFavorites = vm::toggleFavorites,
         onTag = vm::toggleTag,
         nav = nav,
+        photos = TimelinePhotos(loader, vm::toggleWithPhotos, notices),
     )
 }
 
@@ -98,6 +113,7 @@ internal fun TimelineContent(
     onFavorites: () -> Unit,
     onTag: (String) -> Unit,
     nav: TimelineNav,
+    photos: TimelinePhotos,
 ) {
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
@@ -135,10 +151,13 @@ internal fun TimelineContent(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.widthIn(max = MAX_WIDTH_DP.dp).fillMaxSize()) {
+                Column(Modifier.padding(horizontal = 16.dp)) { photos.notices() }
                 val filtered = filter != TimelineFilter()
-                if (tags.isNotEmpty() || filtered || count > 0) FilterBar(filter, tags, onFavorites, onTag)
+                if (tags.isNotEmpty() || filtered || count > 0) {
+                    FilterBar(filter, tags, Filters(onFavorites, photos.onWithPhotos, onTag))
+                }
                 when {
-                    count > 0 -> Entries(count, itemAt, nav.onOpen)
+                    count > 0 -> Entries(count, itemAt, nav.onOpen, photos.loader)
                     !loaded -> Unit
                     filtered -> EmptyState(DiaryIcons.Book, stringResource(R.string.timeline_empty_filtered))
                     else -> EmptyState(DiaryIcons.Book, stringResource(R.string.timeline_empty)) {
@@ -156,7 +175,7 @@ internal fun TimelineContent(
 }
 
 @Composable
-private fun Entries(count: Int, itemAt: (Int) -> TimelineItem?, onOpen: (String) -> Unit) {
+private fun Entries(count: Int, itemAt: (Int) -> TimelineItem?, onOpen: (String) -> Unit, loader: PhotoLoader) {
     val dates = rememberDateLabels()
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag(UiTags.TIMELINE_LIST),
@@ -174,22 +193,24 @@ private fun Entries(count: Int, itemAt: (Int) -> TimelineItem?, onOpen: (String)
                         .padding(top = 16.dp, bottom = 4.dp, start = 4.dp)
                         .testTag(UiTags.MONTH_HEADER_PREFIX + item.month.key),
                 )
-                is TimelineItem.Card -> EntryCard(item, dates, onOpen)
+                is TimelineItem.Card -> EntryCard(item, dates, onOpen, loader)
                 null -> Unit
             }
         }
     }
 }
 
+private class Filters(val onFavorites: () -> Unit, val onWithPhotos: () -> Unit, val onTag: (String) -> Unit)
+
 @Composable
-private fun FilterBar(filter: TimelineFilter, tags: List<TagEntity>, onFavorites: () -> Unit, onTag: (String) -> Unit) {
+private fun FilterBar(filter: TimelineFilter, tags: List<TagEntity>, on: Filters) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         FilterChip(
             selected = filter.favoritesOnly,
-            onClick = onFavorites,
+            onClick = on.onFavorites,
             label = { Text(stringResource(R.string.favorite)) },
             leadingIcon = {
                 Icon(
@@ -201,10 +222,17 @@ private fun FilterBar(filter: TimelineFilter, tags: List<TagEntity>, onFavorites
             },
             modifier = Modifier.testTag(UiTags.FILTER_FAVORITES),
         )
+        FilterChip(
+            selected = filter.withPhotos,
+            onClick = on.onWithPhotos,
+            label = { Text(stringResource(R.string.timeline_filter_photos)) },
+            leadingIcon = { Icon(DiaryIcons.Image, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            modifier = Modifier.testTag(UiTags.FILTER_PHOTOS),
+        )
         tags.forEach { tag ->
             FilterChip(
                 selected = filter.tagId == tag.id,
-                onClick = { onTag(tag.id) },
+                onClick = { on.onTag(tag.id) },
                 label = { Text(tag.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.widthIn(max = 200.dp).testTag(UiTags.FILTER_TAG_PREFIX + tag.name),
             )
@@ -213,7 +241,7 @@ private fun FilterBar(filter: TimelineFilter, tags: List<TagEntity>, onFavorites
 }
 
 @Composable
-private fun EntryCard(item: TimelineItem.Card, dates: DateLabels, onOpen: (String) -> Unit) {
+private fun EntryCard(item: TimelineItem.Card, dates: DateLabels, onOpen: (String) -> Unit, loader: PhotoLoader) {
     val e = item.entry
     val excerpt = PlainExcerpt.of(e.preview)
     val date = DateLabels.parse(e.entryDate)
@@ -250,6 +278,16 @@ private fun EntryCard(item: TimelineItem.Card, dates: DateLabels, onOpen: (Strin
                     )
                 }
                 CardFooter(item.tags, e.origin == ORIGIN_DESKTOP)
+            }
+            e.firstPhotoId?.let { photoId ->
+                EncryptedPhoto(
+                    photoId,
+                    PhotoSizes.THUMBNAIL,
+                    loader,
+                    contentDescription = null,
+                    modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp))
+                        .testTag(UiTags.TIMELINE_THUMB_PREFIX + e.id),
+                )
             }
         }
     }

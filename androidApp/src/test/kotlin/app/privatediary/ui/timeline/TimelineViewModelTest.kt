@@ -8,6 +8,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -58,5 +59,10 @@ class TimelineViewModelTest {
             toggleFavorites()
         }
         assertEquals(emptyList(), both.items.asSnapshot().render())
+        // Phase 3a: "Có ảnh" keeps only the entries that have a photo.
+        entries.firstPhotos[c.id] = "ph1"
+        val withPhotos = vm().apply { toggleWithPhotos() }
+        assertEquals(listOf("# 2026-11", "c [Việc]"), withPhotos.items.asSnapshot().render())
+        assertTrue(withPhotos.filter.withPhotos)
     }
 }

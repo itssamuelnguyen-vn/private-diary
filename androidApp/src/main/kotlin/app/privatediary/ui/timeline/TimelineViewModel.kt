@@ -87,6 +87,8 @@ class TimelineViewModel(
 
     fun toggleTag(tagId: String) = applyFilter(filter.copy(tagId = if (filter.tagId == tagId) null else tagId))
 
+    fun toggleWithPhotos() = applyFilter(filter.copy(withPhotos = !filter.withPhotos))
+
     private fun applyFilter(value: TimelineFilter) {
         filter = value
         filterFlow.value = value

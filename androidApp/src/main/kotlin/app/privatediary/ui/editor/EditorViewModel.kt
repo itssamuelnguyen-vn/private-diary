@@ -16,6 +16,7 @@ import app.privatediary.data.db.TagEntity
 import app.privatediary.data.wordCount
 import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.domain.Autosaver
+import app.privatediary.domain.PhotoActions
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +44,7 @@ private data class EditorSnapshot(
  * ([KEY_ENTRY_ID]); the title and body live in [TextFieldState]s held here (never `rememberSaveable`), loaded from
  * the store and autosaved 2 s after the last change through [Autosaver], which the lock flushes before the database
  * closes (SPEC 6.6). A new entry is created at its first text: leaving an untouched new entry leaves nothing.
+ * The photos are in [photos] (phase 3a); the entry is created before its first photo.
  */
 class EditorViewModel(
     initialId: String?,
@@ -50,6 +52,7 @@ class EditorViewModel(
     private val tagStore: TagStore,
     private val registry: AutosaveRegistry,
     private val savedState: SavedStateHandle,
+    photoActions: PhotoActions,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     val title = TextFieldState()
@@ -73,6 +76,9 @@ class EditorViewModel(
     private var entryId: String? = savedState.get<String>(KEY_ENTRY_ID) ?: initialId
     private val createMutex = Mutex()
     private val saver = Autosaver<EditorSnapshot>(viewModelScope, io) { save(it) }
+
+    /** The photos of the entry (SPEC 4.4). */
+    val photos = EditorPhotos(viewModelScope, photoActions, io) { ensureEntry(current, force = true) }
 
     init {
         registry.register(saver)
@@ -99,6 +105,7 @@ class EditorViewModel(
         mood = entry.mood
         favorite = entry.isFavorite
         tags = withContext(io) { tagStore.tagsOf(id) }
+        photos.load(id)
     }
 
     private suspend fun save(snapshot: EditorSnapshot) {

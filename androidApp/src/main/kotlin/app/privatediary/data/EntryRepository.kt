@@ -66,7 +66,7 @@ class EntryRepository(
     private val newId: () -> String = { Uuid7.generate(clock()) },
 ) : EntryStore {
     override fun timeline(filter: TimelineFilter): PagingSource<Int, EntrySummary> =
-        holder.pagingSource { it.entryDao().timeline(filter.favoritesOnly, filter.tagId) }
+        holder.pagingSource { it.entryDao().timeline(filter.favoritesOnly, filter.tagId, filter.withPhotos) }
 
     override suspend fun create(
         title: String,

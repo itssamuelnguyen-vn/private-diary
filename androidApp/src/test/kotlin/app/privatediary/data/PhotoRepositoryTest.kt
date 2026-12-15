@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.sqlite.db.SimpleSQLiteQuery
 import app.privatediary.data.db.DiaryDatabase
+import app.privatediary.data.db.EntryQueries
 import app.privatediary.domain.NewPhoto
 import app.privatediary.domain.PhotoInsert
 import kotlin.test.assertContentEquals
@@ -129,5 +131,20 @@ class PhotoRepositoryTest {
         repo.insert(photo("a"), 20) {}
         sql.execSQL("DELETE FROM entries WHERE id = 'e1'")
         assertEquals(0, count("SELECT count(*) FROM attachments"))
+    }
+
+    @Test
+    fun `the timeline names the first photo of each entry and filters by photos`() = runBlocking {
+        entry("e1")
+        entry("e2")
+        repo.insert(photo("b"), 20) {}
+        repo.insert(photo("a"), 20) {}
+        val page = db.entryDao().page(50).associateBy { it.id }
+        assertEquals("b", page.getValue("e1").firstPhotoId, "the photo at position 0 comes first")
+        assertNull(page.getValue("e2").firstPhotoId)
+        val withPhotos = sql.query(SimpleSQLiteQuery(EntryQueries.TIMELINE, arrayOf<Any?>(0, null, 1))).use { c ->
+            buildList { while (c.moveToNext()) add(c.getString(c.getColumnIndexOrThrow("id"))) }
+        }
+        assertEquals(listOf("e1"), withPhotos)
     }
 }

@@ -1,11 +1,15 @@
 package app.privatediary.ui.entry
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,6 +32,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -36,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import app.privatediary.R
 import app.privatediary.data.db.EntryEntity
 import app.privatediary.data.db.TagEntity
+import app.privatediary.domain.PhotoInfo
 import app.privatediary.security.SecureAlertDialog
 import app.privatediary.ui.UiTags
 import app.privatediary.ui.components.DateLabels
@@ -47,18 +54,27 @@ import app.privatediary.ui.components.MoodMoon
 import app.privatediary.ui.components.OverflowMenu
 import app.privatediary.ui.components.moodName
 import app.privatediary.ui.components.rememberDateLabels
+import app.privatediary.ui.photos.EncryptedPhoto
+import app.privatediary.ui.photos.PhotoLoader
+import app.privatediary.ui.photos.PhotoSizes
 import app.privatediary.ui.theme.Diary
 import app.privatediary.ui.theme.DiaryIcons
 
 private const val MAX_WIDTH_DP = 640
+private const val GRID_COLUMNS = 3
+
+/** Where the entry view leads. [onPhoto] opens the full-screen viewer at a photo's index. */
+class EntryNav(val onEdit: () -> Unit, val onBack: () -> Unit, val onPhoto: (Int) -> Unit)
 
 /**
- * SPEC 4.5, docs/design/android-ui.md section 5.4: rendered Markdown in Lora; top bar with back, favourite, edit and a
- * ⋮ menu holding Delete (to the trash, after a confirmation that survives rotation). No "share" (1.0); export in
- * phase 3.
+ * SPEC 4.5, docs/design/android-ui.md section 5.4: rendered Markdown in Lora, then the photo grid (tap: full screen,
+ * phase 3a); top bar with back, favourite, edit and a ⋮ menu holding Delete (to the trash, after a confirmation that
+ * survives rotation). No "share" (1.0); export in phase 3.
  */
 @Composable
-fun EntryScreen(vm: EntryViewModel, onEdit: () -> Unit, onBack: () -> Unit) {
+fun EntryScreen(vm: EntryViewModel, loader: PhotoLoader, nav: EntryNav) {
+    val onEdit = nav.onEdit
+    val onBack = nav.onBack
     LaunchedEffect(vm) { vm.reload() }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val e = vm.entry
@@ -88,7 +104,7 @@ fun EntryScreen(vm: EntryViewModel, onEdit: () -> Unit, onBack: () -> Unit) {
             Modifier.fillMaxSize().padding(padding).testTag(UiTags.VIEW_SCREEN),
             contentAlignment = Alignment.TopCenter,
         ) {
-            if (e != null) EntryBody(e, vm.tags)
+            if (e != null) EntryBody(e, vm.tags) { PhotoGrid(vm.photos, loader, nav.onPhoto) }
         }
     }
     if (confirmDelete) DeleteDialog(onConfirm = { vm.moveToTrash(onBack) }, onDismiss = { confirmDelete = false })
@@ -96,7 +112,7 @@ fun EntryScreen(vm: EntryViewModel, onEdit: () -> Unit, onBack: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EntryBody(e: EntryEntity, tags: List<TagEntity>) {
+private fun EntryBody(e: EntryEntity, tags: List<TagEntity>, photos: @Composable () -> Unit) {
     val dates = rememberDateLabels()
     val c = Diary.colors
     Column(
@@ -136,7 +152,34 @@ private fun EntryBody(e: EntryEntity, tags: List<TagEntity>) {
             }
         }
         MarkdownView(e.body, Modifier.fillMaxWidth(), scrollable = false)
+        photos()
         EntryFooter(e)
+    }
+}
+
+/** The photos, three to a row, square, in their order (SPEC 4.5); a tap opens the viewer at that photo. */
+@Composable
+private fun PhotoGrid(photos: List<PhotoInfo>, loader: PhotoLoader, onPhoto: (Int) -> Unit) {
+    if (photos.isEmpty()) return
+    val open = stringResource(R.string.view_photo_open)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        photos.chunked(GRID_COLUMNS).forEachIndexed { row, cells ->
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                cells.forEachIndexed { column, photo ->
+                    val index = row * GRID_COLUMNS + column
+                    EncryptedPhoto(
+                        photo.id,
+                        PhotoSizes.GRID,
+                        loader,
+                        stringResource(R.string.photo_description, index + 1),
+                        Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(8.dp))
+                            .clickable(onClickLabel = open, role = Role.Button) { onPhoto(index) }
+                            .testTag(UiTags.VIEW_PHOTO_PREFIX + index),
+                    )
+                }
+                repeat(GRID_COLUMNS - cells.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
     }
 }
 

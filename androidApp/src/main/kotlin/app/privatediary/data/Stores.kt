@@ -6,8 +6,12 @@ import app.privatediary.data.db.EntrySummary
 import app.privatediary.data.db.TagEntity
 import java.time.LocalDate
 
-/** Timeline filters (SPEC 4.3). "With photos" comes with photos in phase 3. */
-data class TimelineFilter(val favoritesOnly: Boolean = false, val tagId: String? = null)
+/** Timeline filters (SPEC 4.3): favourites, one tag, with photos (phase 3a). */
+data class TimelineFilter(
+    val favoritesOnly: Boolean = false,
+    val tagId: String? = null,
+    val withPhotos: Boolean = false,
+)
 
 /**
  * What the UI needs from the entries (SPEC 4.3-4.5, 4.11). Implemented by [EntryRepository] (SQLCipher); an

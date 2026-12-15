@@ -23,6 +23,8 @@ data class EntrySummary(
     @ColumnInfo(name = "word_count") val wordCount: Int,
     @ColumnInfo(name = "origin") val origin: String = "android",
     @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,
+    /** The first photo of the entry (SPEC 4.3: its thumbnail on the card), or null. */
+    @ColumnInfo(name = "first_photo_id") val firstPhotoId: String? = null,
 ) {
     override fun toString() = "EntrySummary(id=$id)"
 }
@@ -45,9 +47,12 @@ interface EntryDao {
     @Query("SELECT count(*) FROM entries")
     suspend fun count(): Int
 
-    /** Timeline (SPEC 4.3), newest first; optional filters: favourites only, one tag. Room invalidates it on writes. */
+    /**
+     * Timeline (SPEC 4.3), newest first; optional filters: favourites only, one tag, with photos only. Room
+     * invalidates it on writes.
+     */
     @Query(EntryQueries.TIMELINE)
-    fun timeline(favoritesOnly: Boolean, tagId: String?): PagingSource<Int, EntrySummary>
+    fun timeline(favoritesOnly: Boolean, tagId: String?, withPhotos: Boolean): PagingSource<Int, EntrySummary>
 
     @Query(
         "UPDATE entries SET is_favorite = :favorite, updated_at = :now, version = version + 1 " +
@@ -113,19 +118,32 @@ interface SearchDao {
 }
 
 object EntryQueries {
+    /**
+     * The id of the first photo of the entry (SPEC 4.3: the card's thumbnail): the lowest `position`, then the lowest
+     * id, as the photo grid orders them. Aggregates instead of ORDER BY ... LIMIT 1, so nothing is sorted (SPEC
+     * 10.4); both read idx_attachments_entry. [FIRST_PHOTO_OF_E] is the same for the alias `e` of the search.
+     */
+    private const val FIRST_PHOTO =
+        "(SELECT min(a.id) FROM attachments a WHERE a.entry_id = entries.id AND a.position = " +
+            "(SELECT min(b.position) FROM attachments b WHERE b.entry_id = entries.id)) AS first_photo_id"
+    private const val FIRST_PHOTO_OF_E =
+        "(SELECT min(a.id) FROM attachments a WHERE a.entry_id = e.id AND a.position = " +
+            "(SELECT min(b.position) FROM attachments b WHERE b.entry_id = e.id)) AS first_photo_id"
+
     /** The columns of [EntrySummary], for every query Room maps to it. */
     const val SUMMARY_COLUMNS: String =
         "id, entry_date, created_at, title, substr(body, 1, 200) AS preview, mood, is_favorite, word_count, origin, " +
-            "deleted_at"
+            "deleted_at, $FIRST_PHOTO"
 
     /** Newest first: the order of every timeline query, and of the index that serves it. */
     private const val NEWEST_FIRST = "ORDER BY entry_date DESC, created_at DESC, id DESC"
 
-    /** Timeline (SPEC 4.3) with its optional filters: favourites only, one tag. */
+    /** Timeline (SPEC 4.3) with its optional filters: favourites only, one tag, with photos only. */
     const val TIMELINE: String =
         "SELECT $SUMMARY_COLUMNS FROM entries " +
             "WHERE is_deleted = 0 AND (:favoritesOnly = 0 OR is_favorite = 1) " +
             "AND (:tagId IS NULL OR id IN (SELECT entry_id FROM entry_tags WHERE tag_id = :tagId)) " +
+            "AND (:withPhotos = 0 OR EXISTS (SELECT 1 FROM attachments p WHERE p.entry_id = entries.id)) " +
             NEWEST_FIRST
 
     /** First page, newest first. */
@@ -140,7 +158,7 @@ object EntryQueries {
     /** Full-text search: the same columns as [SUMMARY_COLUMNS] (checked by EntryQueriesTest; Room cannot check it). */
     const val SEARCH =
         "SELECT e.id, e.entry_date, e.created_at, e.title, substr(e.body, 1, 200) AS preview, e.mood, " +
-            "e.is_favorite, e.word_count, e.origin, e.deleted_at " +
+            "e.is_favorite, e.word_count, e.origin, e.deleted_at, $FIRST_PHOTO_OF_E " +
             "FROM entries_fts JOIN entries e ON e.rowid = entries_fts.rowid " +
             "WHERE entries_fts MATCH ? AND e.is_deleted = 0 ORDER BY bm25(entries_fts) LIMIT ?"
 }

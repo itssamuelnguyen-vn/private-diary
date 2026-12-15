@@ -21,10 +21,12 @@ import app.privatediary.data.db.TagEntity
 import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.ui.editor.EditorScreen
 import app.privatediary.ui.editor.EditorViewModel
+import app.privatediary.ui.entry.EntryNav
 import app.privatediary.ui.entry.EntryScreen
 import app.privatediary.ui.entry.EntryViewModel
 import app.privatediary.ui.timeline.MonthKey
 import app.privatediary.ui.timeline.TimelineContent
+import app.privatediary.ui.timeline.TimelinePhotos
 import app.privatediary.ui.timeline.TimelineItem
 import app.privatediary.ui.timeline.TimelineNav
 import java.time.LocalDate
@@ -91,18 +93,21 @@ class LanguageSwitchTest {
         val nav = TimelineNav({}, {}, {}, {}, {})
         val card = TimelineItem.Card(EntrySummary(e.id, "2026-12-13", 0, "t", "b", 4, true, 1, "desktop"), emptyList())
         val list = listOf(TimelineItem.Month(MonthKey(2026, 12)), card)
-        val entryVm = EntryViewModel(e.id, entries, tags, Dispatchers.Unconfined)
-        val editorVm =
-            EditorViewModel(e.id, entries, tags, AutosaveRegistry(), SavedStateHandle(), io = Dispatchers.Unconfined)
+        val photos = FakePhotoActions()
+        val entryVm = EntryViewModel(e.id, entries, tags, photos, Dispatchers.Unconfined)
+        val editorVm = EditorViewModel(
+            e.id, entries, tags, AutosaveRegistry(), SavedStateHandle(), photos, io = Dispatchers.Unconfined,
+        )
         var step by mutableIntStateOf(0)
         compose.setContent {
             Themed {
                 when (step) {
                     0 -> TimelineContent(
                         TimelineFilter(), listOf(TagEntity("x", "x")), 2, true, { list[it] }, {}, {}, nav,
+                        TimelinePhotos(NoPhotoLoader, {}),
                     )
-                    1 -> EntryScreen(entryVm, {}, {})
-                    else -> EditorScreen(editorVm, onDone = {})
+                    1 -> EntryScreen(entryVm, NoPhotoLoader, EntryNav({}, {}, {}))
+                    else -> EditorScreen(editorVm, NoPhotoLoader, onDone = {})
                 }
             }
         }

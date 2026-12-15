@@ -337,4 +337,31 @@
     <string name="import_failed_storage">The entries could not be saved. Your diary is unchanged.</string>
     <string name="import_interrupted">The app locked, so the import stopped. Your diary is unchanged; import it again.</string>
     <string name="import_again">Choose a package again</string>
+    <!-- Photos in entries (phase 3a, SPEC 4.3-4.5) -->
+    <string name="editor_add_photo">Add photo</string>
+    <string name="editor_photos_count">%1$d/%2$d photos</string>
+    <string name="editor_photos_adding">Adding photos…</string>
+    <string name="editor_photo_remove">Remove photo %1$d</string>
+    <string name="editor_photo_remove_action">Remove photo</string>
+    <string name="editor_photo_remove_confirm">Remove this photo from the entry? It is deleted from the diary for good.</string>
+    <plurals name="editor_photos_not_images">
+        <item quantity="one">%1$d photo could not be read and was not added.</item>
+        <item quantity="other">%1$d photos could not be read and were not added.</item>
+    </plurals>
+    <plurals name="editor_photos_too_large">
+        <item quantity="one">%1$d photo is too large (at most 64 MB, 16384 px a side, 100 megapixels) and was not added.</item>
+        <item quantity="other">%1$d photos are too large (at most 64 MB, 16384 px a side, 100 megapixels) and were not added.</item>
+    </plurals>
+    <plurals name="editor_photos_over_limit">
+        <item quantity="one">%1$d photo was not added: an entry holds at most 20 photos.</item>
+        <item quantity="other">%1$d photos were not added: an entry holds at most 20 photos.</item>
+    </plurals>
+    <string name="editor_photos_entry_gone">The entry was deleted, so no photo could be added.</string>
+    <string name="action_understood">Got it</string>
+    <string name="photo_description">Photo %1$d</string>
+    <string name="view_photo_open">View photo</string>
+    <string name="viewer_title">Photos</string>
+    <string name="viewer_counter">%1$d/%2$d</string>
+    <string name="timeline_filter_photos">With photos</string>
+    <string name="photos_stopped_by_lock">Adding photos stopped because the app locked. Photos already added stay in the entry; add the missing ones again.</string>
 </resources>

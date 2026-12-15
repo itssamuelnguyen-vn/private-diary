@@ -6,6 +6,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.ui.FakeEntryStore
+import app.privatediary.ui.FakePhotoActions
 import app.privatediary.ui.FakeTagStore
 import java.time.LocalDate
 import kotlin.test.AfterTest
@@ -44,7 +45,8 @@ class EditorViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.vm(id: String?, saved: SavedStateHandle = SavedStateHandle()) =
-        EditorViewModel(id, entries, tags, registry, saved, io = dispatcher).also { advanceUntilIdle() }
+        EditorViewModel(id, entries, tags, registry, saved, FakePhotoActions(), io = dispatcher)
+            .also { advanceUntilIdle() }
 
     private fun type(state: androidx.compose.foundation.text.input.TextFieldState, text: String) {
         state.setTextAndPlaceCursorAtEnd(text)

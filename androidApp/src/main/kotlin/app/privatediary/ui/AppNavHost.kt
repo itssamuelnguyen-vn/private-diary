@@ -5,7 +5,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.toRoute
 import app.privatediary.data.EntryStore
@@ -27,6 +26,7 @@ import app.privatediary.domain.VerifyBackup
 import app.privatediary.domain.OnboardingInteractor
 import app.privatediary.domain.AutoBackupSetup
 import app.privatediary.domain.ImportPackage
+import app.privatediary.domain.PhotoActions
 import app.privatediary.domain.Restore
 import app.privatediary.domain.PasswordPolicy
 import app.privatediary.domain.UnlockInteractor
@@ -34,10 +34,9 @@ import app.privatediary.security.BiometricUnlock
 import app.privatediary.security.MonotonicClock
 import app.privatediary.security.SessionManager
 import app.privatediary.security.SessionState
-import app.privatediary.ui.editor.EditorScreen
-import app.privatediary.ui.editor.EditorViewModel
-import app.privatediary.ui.entry.EntryScreen
-import app.privatediary.ui.entry.EntryViewModel
+import app.privatediary.ui.components.PickerLockNotice
+import app.privatediary.ui.photos.PhotoLoader
+import app.privatediary.ui.photos.PhotosStoppedNotice
 import app.privatediary.ui.settings.SettingsNav
 import app.privatediary.ui.settings.SettingsScreen
 import app.privatediary.ui.settings.SettingsSources
@@ -99,13 +98,16 @@ import org.koin.compose.koinInject
 @Serializable internal data object EnableBiometricSettings
 @Serializable internal data class EntryView(val id: String)
 
+/** The photos of entry [entryId], full screen, starting at [index] (SPEC 4.5): ids only, never image data. */
+@Serializable internal data class PhotoViewer(val entryId: String, val index: Int)
+
 /** [id] null: a new entry. Only the id is ever in a route or saved state, never content (SPEC 4.4). */
 @Serializable internal data class Editor(val id: String? = null)
 @Serializable internal data object Tags
 @Serializable internal data object Trash
 
 /** The services the screens need, resolved once from Koin. */
-private class Deps(
+internal class Deps(
     val session: SessionManager,
     val onboarding: OnboardingInteractor,
     val unlock: UnlockInteractor,
@@ -124,6 +126,8 @@ private class Deps(
     val importPackage: ImportPackage,
     val autoBackup: AutoBackupSetup,
     val themes: ThemePreferenceStore,
+    val photos: PhotoActions,
+    val photoLoader: PhotoLoader,
 )
 
 /** [nav] is a parameter only so the instrumented tests can inspect the back stack. */
@@ -133,6 +137,7 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
+        koinInject(), koinInject(),
     )
     // Not lifecycle-aware on purpose (finding 6): the state must be current even while the app is in the background.
     val state by deps.session.state.collectAsState()
@@ -276,23 +281,15 @@ private fun NavGraphBuilder.unlockedGraph(nav: NavHostController, deps: Deps, st
                     onTags = { nav.navigate(Tags) },
                     onTrash = { nav.navigate(Trash) },
                 ),
-            )
+                deps.photoLoader,
+            ) {
+                // The first screen after an unlock: a picker or photos left by the lock are reported here, once.
+                PickerLockNotice()
+                PhotosStoppedNotice(deps.photos::takeStoppedNotice)
+            }
         }
     }
-    composable<EntryView> { entry ->
-        Protected(state) {
-            val id = entry.toRoute<EntryView>().id
-            val vm = viewModel { EntryViewModel(id, deps.entries, deps.tags) }
-            EntryScreen(vm, onEdit = { nav.navigate(Editor(id)) }, onBack = { nav.popBackStack() })
-        }
-    }
-    composable<Editor> { entry ->
-        Protected(state) {
-            val id = entry.toRoute<Editor>().id
-            val vm = viewModel { EditorViewModel(id, deps.entries, deps.tags, deps.autosave, createSavedStateHandle()) }
-            EditorScreen(vm, onDone = { nav.popBackStack() })
-        }
-    }
+    entryGraph(nav, deps, state)
     composable<Tags> {
         Protected(state) {
             val vm = viewModel { TagsViewModel(deps.tags) }
@@ -376,7 +373,7 @@ private fun NavGraphBuilder.unlockedSettingsGraph(nav: NavHostController, deps: 
  * screens get their ViewModels inside this block: once locked, nothing touches the (destroyed) entry's store.
  */
 @Composable
-private fun Protected(state: SessionState, content: @Composable () -> Unit) {
+internal fun Protected(state: SessionState, content: @Composable () -> Unit) {
     if (state == SessionState.Unlocked) content()
 }
 

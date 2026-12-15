@@ -1,0 +1,51 @@
+package app.privatediary.ui
+
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
+import app.privatediary.security.SessionState
+import app.privatediary.ui.editor.EditorScreen
+import app.privatediary.ui.editor.EditorViewModel
+import app.privatediary.ui.entry.EntryNav
+import app.privatediary.ui.entry.EntryScreen
+import app.privatediary.ui.entry.EntryViewModel
+import app.privatediary.ui.photos.PhotoViewerScreen
+import app.privatediary.ui.photos.PhotoViewerViewModel
+
+/** One entry: view, its photos full screen, editor (SPEC 4.4, 4.5). */
+internal fun NavGraphBuilder.entryGraph(nav: NavHostController, deps: Deps, state: SessionState) {
+    composable<EntryView> { entry ->
+        Protected(state) {
+            val id = entry.toRoute<EntryView>().id
+            val vm = viewModel { EntryViewModel(id, deps.entries, deps.tags, deps.photos) }
+            EntryScreen(
+                vm,
+                deps.photoLoader,
+                EntryNav(
+                    onEdit = { nav.navigate(Editor(id)) },
+                    onBack = { nav.popBackStack() },
+                    onPhoto = { nav.navigate(PhotoViewer(id, it)) },
+                ),
+            )
+        }
+    }
+    composable<PhotoViewer> { entry ->
+        Protected(state) {
+            val route = entry.toRoute<PhotoViewer>()
+            val vm = viewModel { PhotoViewerViewModel(route.entryId, deps.photos) }
+            PhotoViewerScreen(vm, route.index, deps.photoLoader, onBack = { nav.popBackStack() })
+        }
+    }
+    composable<Editor> { entry ->
+        Protected(state) {
+            val id = entry.toRoute<Editor>().id
+            val vm = viewModel {
+                EditorViewModel(id, deps.entries, deps.tags, deps.autosave, createSavedStateHandle(), deps.photos)
+            }
+            EditorScreen(vm, deps.photoLoader, onDone = { nav.popBackStack() })
+        }
+    }
+}
