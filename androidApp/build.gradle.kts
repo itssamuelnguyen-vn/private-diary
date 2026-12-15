@@ -86,6 +86,8 @@ android {
 
     testOptions {
         unitTests.all {
+            // Java 25 warns about native access (Robolectric's native runtime) unless the test JVM allows it.
+            it.jvmArgs("--enable-native-access=ALL-UNNAMED")
             it.useJUnit()
             // Bounded, so the heaps of CI (Gradle, Kotlin daemon, test JVMs) fit the runner's RAM; also kind to the
             // laptop. Without it a test JVM may take a quarter of the machine's RAM.

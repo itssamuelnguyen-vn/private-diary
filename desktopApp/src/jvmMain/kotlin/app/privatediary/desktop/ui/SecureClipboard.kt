@@ -39,6 +39,7 @@ class SecureClipboard(
         }
     }
 
+    @Deprecated("Deprecated in Compose's Clipboard; kept because the interface still requires it.")
     override val nativeClipboard: java.awt.datatransfer.Clipboard get() = system
 
     private fun textOf(transferable: java.awt.datatransfer.Transferable): String? = try {
