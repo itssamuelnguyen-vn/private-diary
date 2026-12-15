@@ -40,6 +40,8 @@ class OutboxExporter(
     private val sodium: SodiumPrimitives = Sodium.primitives,
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val appVersion: String = APP_VERSION,
+    /** Argon2id parameters of the transfer password; the app always uses [DEFAULT_PARAMS] (tests pass lighter ones). */
+    val transferParams: KdfParams = DEFAULT_PARAMS,
 ) {
     private val writer = PackageWriter(sodium)
 
@@ -54,7 +56,7 @@ class OutboxExporter(
         store: OutboxStore,
         target: Path,
         transferPassword: CharSequence,
-        params: KdfParams = DEFAULT_PARAMS,
+        params: KdfParams = transferParams,
     ): ExportReceipt {
         val drafts = store.readyDrafts()
         val identity = store.identity

@@ -111,6 +111,7 @@ class OutboxExportTest {
     @Test
     fun `desktop exports use the SPEC desktop KDF parameters by default`() {
         assertEquals(KdfParams.DESKTOP, OutboxExporter.DEFAULT_PARAMS)
+        assertEquals(KdfParams.DESKTOP, OutboxExporter().transferParams, "the app's exporter uses the desktop params")
     }
 
     @Test
