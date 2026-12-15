@@ -196,7 +196,12 @@ class ImportPackage(
     suspend fun run(): Result {
         val taken = synchronized(guard) { pending.also { pending = null } } ?: return Result.NotOpened
         val needed = requiredBytes(taken.opened.summary)
-        val available = withContext(io) { space.availableBytes() }
+        val available = try {
+            withContext(io) { space.availableBytes() }
+        } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) { // rethrown: the key is wiped first
+            taken.opened.close() // review phase-5d #1: an error or a cancellation here must not keep PK
+            throw t
+        }
         return if (available < needed) {
             // Nothing written: the checked package stays (unless a lock wiped it meanwhile), to try again.
             synchronized(guard) { if (pending == null) pending = taken else taken.opened.close() }

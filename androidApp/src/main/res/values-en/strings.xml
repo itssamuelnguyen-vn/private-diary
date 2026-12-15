@@ -321,7 +321,7 @@
     </plurals>
     <string name="import_no_space">Not enough free space to import this package: it needs about %1$d MB and the phone has %2$d MB. Nothing was written. Free up some space, then tap save again.</string>
     <string name="import_done">Imported: %1$s added, %2$s already here skipped, %3$s.</string>
-    <string name="import_delete_question">Delete the package file from this phone? The package is protected only by the transfer password: anyone with the file who guesses the password can read its entries. The entries are safe in your diary now.</string>
+    <string name="import_delete_question">Delete the package file? It is deleted where you picked it from (phone storage, SD card, USB or Google Drive). The package is protected only by the transfer password: anyone with the file who guesses the password can read its entries. The entries are safe in your diary now.</string>
     <string name="import_delete">Delete package file</string>
     <string name="import_keep">Keep it</string>
     <string name="import_deleted">The package file was deleted.</string>

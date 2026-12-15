@@ -1,7 +1,5 @@
 package app.privatediary.domain
 
-import app.privatediary.security.FakeClock
-import app.privatediary.security.InMemoryAttemptStore
 import app.privatediary.security.SessionLockedException
 import app.privatediary.security.SessionManager
 import app.privatediary.shared.crypto.CryptoException
@@ -34,8 +32,8 @@ class ImportPackageTest {
     private val transactions = FakeRestoreTransactions(store, session)
     private val files = FakeAttachmentStore()
     private val documents = FakeDocuments()
-    private val attempts = InMemoryAttemptStore()
     private var free = Long.MAX_VALUE
+    private var spaceError: RuntimeException? = null
     private val pkg = FakePackage(
         listOf(pkgItem("i1", att = listOf("a1")), pkgItem("i2")),
         mapOf(pkgImage("a1", "i1") to byteArrayOf(1, 2, 3)),
@@ -43,7 +41,8 @@ class ImportPackageTest {
     private val reader = FakePackageReader(pkg)
     private var ids = 0
     private val import = ImportPackage(
-        reader, documents, transactions, files, StoreSettings(store, session), session, { free }, dispatcher,
+        reader, documents, transactions, files, StoreSettings(store, session), session,
+        { spaceError?.let { throw it } ?: free }, dispatcher,
         newId = { "new-${ids++}" },
     )
     private val uri = "content://test/PrivateDiary-20261215-0900.pdpkg"
@@ -89,13 +88,29 @@ class ImportPackageTest {
         assertEquals(0, reader.opens)
     }
 
+    /**
+     * Not counted toward the lock screen (SPEC 4.2, plan decision 4): [ImportPackage] is given no password gate or
+     * attempt store at all (see its constructor), so this only checks the result and that the package stays closed.
+     */
     @Test
-    fun `a wrong transfer password is reported and does not count toward the lock screen`() = runTest(dispatcher) {
+    fun `a wrong transfer password is reported and keeps nothing`() = runTest(dispatcher) {
         unlock()
         documents.create(uri, "p.pdpkg", byteArrayOf(1))
         reader.openError = PackageException.WrongPassword()
         assertEquals(ImportPackage.OpenResult.WrongPassword, import.open(uri, password()))
-        assertEquals(app.privatediary.security.AttemptRecord.NONE, attempts.stored, "no lock-screen try counted")
+        assertEquals(ImportPackage.Result.NotOpened, import.run())
+    }
+
+    @Test
+    fun `the package key is wiped when measuring the free space fails`() = runTest(dispatcher) {
+        // Review phase-5d #1: run() took the package out before measuring; an error or a cancellation there left
+        // the key unwiped.
+        unlock()
+        opened()
+        spaceError = IllegalStateException("test: StatFs failed")
+        assertFailsWith<IllegalStateException> { import.run() }
+        assertTrue(reader.opened.single().closed, "the package key was not wiped")
+        assertNull(store.settings[ImportPackage.PENDING_KEY])
     }
 
     @Test

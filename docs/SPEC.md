@@ -535,7 +535,8 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
   - Khoá app, rời màn hình hay lỗi ở lượt 2: rollback, xoá file ảnh vừa ghi; tiến trình bị giết: SQLite rollback, file
     sót lại được dọn ở lần mở CSDL sau. Sau khi mở khoá, Cài đặt báo một lần "Lần nhập gói chuyển trước bị dừng giữa
     chừng… Nhật ký giữ nguyên".
-  - Sau khi nhập xong, app **hỏi** "Xoá file gói khỏi máy?" (gói chỉ được bảo vệ bằng mật khẩu chuyển giao). Chỉ khi
+  - Sau khi nhập xong, app **hỏi** "Xoá file gói?" (file bị xoá ở đúng nơi người dùng đã chọn nó, kể cả USB hay Drive;
+    gói chỉ được bảo vệ bằng mật khẩu chuyển giao; review phase-5d #4). Chỉ khi
     người dùng đồng ý mới xoá bằng `DocumentsContract.deleteDocument`; nơi lưu không cho xoá thì hiện hướng dẫn tự xoá
     kèm tên file (và các bản đã chép đi nơi khác). Không bao giờ tự xoá khi chưa được đồng ý.
   - Số ảnh mỗi bài: nhận đúng như gói (reader không chặn 20 ảnh/bài; app desktop chặn khi lưu bản nháp). Đổi luật định

@@ -469,8 +469,10 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
   thoại qua USB (Downloads), Google Drive và Telegram; nhập từng cách. Ghi thời gian mở gói (Argon2id 256 MiB) và thời
   gian lưu.
 - [ ] Xem trước: danh sách đúng bài, bài đã có được đánh dấu, không hiện tên/mã máy laptop; TalkBack đọc được danh sách.
-- [ ] Sau khi nhập: câu hỏi "Xoá file gói khỏi máy?"; "Giữ lại" thì file còn; "Xoá" thì file mất (Downloads); với một
+- [ ] Sau khi nhập: câu hỏi "Xoá file gói?"; "Giữ lại" thì file còn; "Xoá" thì file mất (Downloads); với một
   nơi không cho xoá (ví dụ Drive chỉ đọc) thì hiện hướng dẫn kèm tên file.
+  Mở gói từ Google Drive hay USB rồi chọn "Xoá": xác nhận file bị xoá ở đúng nơi đó (Drive, USB), như câu hỏi đã nói
+  (review phase-5d #4).
 - [ ] Khoá giữa chừng: tắt màn hình lúc đang mở gói (Argon2id), lúc đang xem danh sách, lúc đang lưu; mở khoá lại:
   nhật ký không đổi, có thông báo ở Cài đặt (khi đang lưu); `run-as` không thấy file `.bin` mới nào sót.
 - [ ] `adb shell am force-stop` lúc đang lưu một gói lớn; mở lại: nhật ký không đổi, có thông báo, file mồ côi được dọn.

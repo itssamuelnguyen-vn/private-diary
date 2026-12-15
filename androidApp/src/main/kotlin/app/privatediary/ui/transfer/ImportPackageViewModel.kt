@@ -43,7 +43,7 @@ sealed interface ImportStep {
     data object Interrupted : ImportStep
 }
 
-/** The answer to "Xoá file gói khỏi máy?" and what came of it. */
+/** The answer to "Xoá file gói?" and what came of it. */
 sealed interface Deletion {
     data object Kept : Deletion
 
@@ -103,7 +103,7 @@ class ImportPackageViewModel(private val import: ImportPackage) : ViewModel() {
         }
     }
 
-    /** The user said yes to "Xoá file gói khỏi máy?". */
+    /** The user said yes to "Xoá file gói?". */
     fun deletePackage() {
         val done = step as? ImportStep.Done ?: return
         if (done.deletion != null) return

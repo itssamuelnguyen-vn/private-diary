@@ -268,7 +268,7 @@ Luồng khôi phục: các bước (chọn file → nhập mật khẩu → tóm
 Mở từ Cài đặt → Dữ liệu → "Nhập gói chuyển" (cả hai flavor). Cùng khung với "Sao lưu và khôi phục": gợi ý → "Chọn gói
 chuyển…" → ô "Mật khẩu chuyển giao" (`PasswordField`) → tóm tắt (số bài, số ảnh, khoảng ngày), danh sách xem trước có
 chiều cao giới hạn (tiêu đề, ngày, số tag, số ảnh, "đã có, bỏ qua") → nút "Lưu N bài vào nhật ký" (tắt khi không có bài
-mới) → kết quả và câu hỏi "Xoá file gói khỏi máy?" (nút đỏ "Xoá file gói", nút viền "Giữ lại"). Không hiện mã máy gửi.
+mới) → kết quả và câu hỏi "Xoá file gói?" (nút đỏ "Xoá file gói", nút viền "Giữ lại"). Không hiện mã máy gửi.
 
 ### 5.13 Hộp thoại
 

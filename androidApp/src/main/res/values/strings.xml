@@ -323,7 +323,7 @@
     </plurals>
     <string name="import_no_space">Không đủ chỗ trống để nhập gói: cần khoảng %1$d MB, máy còn %2$d MB. Chưa có gì được ghi. Hãy giải phóng bộ nhớ rồi bấm lưu lại.</string>
     <string name="import_done">Đã nhập: thêm %1$s, bỏ qua %2$s đã có, %3$s.</string>
-    <string name="import_delete_question">Xoá file gói khỏi máy? Gói chỉ được bảo vệ bằng mật khẩu chuyển giao: ai có file và đoán được mật khẩu đều đọc được các bài trong đó. Bài đã nằm an toàn trong nhật ký.</string>
+    <string name="import_delete_question">Xoá file gói? File bị xoá ở đúng nơi bạn đã chọn nó (bộ nhớ máy, thẻ nhớ, USB hay Google Drive). Gói chỉ được bảo vệ bằng mật khẩu chuyển giao: ai có file và đoán được mật khẩu đều đọc được các bài trong đó. Bài đã nằm an toàn trong nhật ký.</string>
     <string name="import_delete">Xoá file gói</string>
     <string name="import_keep">Giữ lại</string>
     <string name="import_deleted">Đã xoá file gói.</string>
