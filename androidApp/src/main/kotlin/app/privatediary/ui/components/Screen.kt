@@ -89,7 +89,12 @@ fun Screen(
             ) {
                 if (hero) AppIcon(Modifier.align(Alignment.CenterHorizontally))
                 if (step != null) {
-                    Text(step, style = MaterialTheme.typography.labelMedium, color = Diary.colors.muted)
+                    Text(
+                        step,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Diary.colors.muted,
+                        modifier = if (hero) Modifier.align(Alignment.CenterHorizontally) else Modifier,
+                    )
                 }
                 Text(
                     title,

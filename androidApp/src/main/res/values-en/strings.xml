@@ -77,7 +77,7 @@
     <string name="settings_title">Settings</string>
     <string name="timeline_new">Write</string>
     <string name="timeline_from_laptop">from laptop</string>
-    <string name="favorite">Favourite</string>
+    <string name="favorite">Favorite</string>
     <string name="editor_title_hint">Title</string>
     <string name="editor_body_hint">How was today?</string>
     <string name="editor_done">Done</string>
@@ -264,7 +264,7 @@
     <string name="settings_language">Language</string>
     <string name="language_system">System</string>
     <string-array name="tag_color_names">
-        <item>No colour</item>
+        <item>No color</item>
         <item>Red</item>
         <item>Orange</item>
         <item>Yellow</item>

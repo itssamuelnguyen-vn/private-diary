@@ -41,7 +41,6 @@ internal fun AutoBackupSection(vm: AutoBackupViewModel) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         vm.folderPicked(uri?.toString())
     }
-    Text(stringResource(R.string.auto_title))
     if (vm.failed) ErrorText(stringResource(R.string.auto_failed), UiTags.AUTO_BACKUP_ERROR)
     when (val step = vm.step) {
         AutoStep.Status -> vm.status?.let { Status(vm, it) }
