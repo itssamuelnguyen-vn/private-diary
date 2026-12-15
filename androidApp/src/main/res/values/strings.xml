@@ -288,6 +288,13 @@
         <item quantity="other">%1$d ảnh</item>
     </plurals>
     <string name="date_unknown">—</string>
+    <string name="picker_lock_deleted">App đã tự khoá khi bạn còn ở hộp chọn nơi lưu, nên bản sao lưu bị huỷ; file rỗng “%1$s” đã được xoá. Hãy tạo lại.</string>
+    <string name="picker_lock_not_deleted">App đã tự khoá khi bạn còn ở hộp chọn nơi lưu, nên bản sao lưu bị huỷ, nhưng không xoá được file rỗng “%1$s”. Hãy tự xoá file đó: nó không dùng được.</string>
+    <string name="picker_lock_cancelled">App đã tự khoá khi bạn còn ở hộp chọn file, nên việc đang làm bị huỷ. Hãy chọn lại.</string>
+    <string name="picker_lock_kept">App đã tự khoá khi bạn còn ở hộp chọn nơi lưu, nên bản sao lưu bị huỷ. File “%1$s” bạn chọn để ghi đè vẫn giữ nguyên, không bị xoá.</string>
+    <string name="backup_failed_untouched">Không tạo được bản sao lưu. File “%1$s” bạn chọn để ghi đè vẫn giữ nguyên.</string>
+    <string name="backup_interrupted_now_untouched">Sao lưu bị dừng vì app khoá. File “%1$s” bạn chọn để ghi đè vẫn giữ nguyên.</string>
+    <string name="backup_interrupted_untouched">Lần sao lưu trước chưa xong (app bị khoá hoặc bị tắt). File “%1$s” bạn chọn để ghi đè vẫn giữ nguyên.</string>
     <plurals name="restore_expired_skipped">
         <item quantity="other">Bỏ qua %1$d bài đã nằm trong thùng rác quá 30 ngày (đã xoá hẳn).</item>
     </plurals>

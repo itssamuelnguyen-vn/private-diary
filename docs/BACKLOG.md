@@ -4,6 +4,30 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 định) và cách biết là xong. Khi làm xong: đánh dấu `[x]`, ghi ngày và commit/PR. Việc kiểm trên máy thật vẫn ghi ở
 `docs/PENDING-DEVICE.md`; ở đây chỉ ghi việc đã dời khỏi đó hoặc việc không thuộc giai đoạn nào.
 
+## Sau buổi cắm máy kế tiếp
+
+- [ ] **Bật `PRAGMA secure_delete = ON` (Android).** Chủ dự án chọn ON (2026-12-15). Làm ở nhánh riêng, SAU khi
+  `DatabaseInstrumentedTest.secureDeleteIsOffAsDocumented` đã xác nhận trạng thái hiện tại trên máy. Việc cần làm:
+  `PRAGMA secure_delete = ON` mỗi lần mở CSDL (cùng chỗ `cipher_memory_security`), có test; sau mỗi lượt dọn thùng
+  rác có xoá bài: `INSERT INTO entries_fts(entries_fts) VALUES('optimize')` rồi `PRAGMA wal_checkpoint(TRUNCATE)`, để
+  dấu vết bài đã xoá không còn trong chỉ mục FTS5 và file WAL; ghi vào SPEC 3.1 và 6.x. Xong khi: test instrumented đọc
+  lại `secure_delete = 1`, sau lượt dọn có xoá thì WAL bị cắt về 0 và `optimize` chạy; ghi chi phí đo được.
+- [ ] **`ExportFlowTest` (desktop) hết 10 giây chờ khi chạy cả bộ `check`.** Thấy 2 lần ngày 2026-12-15 (hai test khác
+  nhau, đều chờ bước xuất gói chạy Argon2id); chạy riêng thì qua. Hướng sửa: cho test dùng tham số Argon2 nhẹ (như
+  `TEST_KDF` ở `shared`), **không** nới thời gian chờ. Xong khi: `check` đầy đủ chạy 3 lần liền không hết giờ.
+
+- [ ] **Sửa trước Giai đoạn 7: file sao lưu có sẵn có thể bị xoá trước khi bản mới bắt đầu ghi** (kiểm lại review
+  fix-trash-purge-and-picker #1, 2026-12-15). `ManualBackup` gỡ dấu "file có sẵn chưa bị ghi" (`UntouchedMark.writingOver`)
+  ngay *trước* `openOutput("wt")`. Nếu `openOutput` ném lỗi, hoặc tiến trình bị giết đúng giữa hai bước, nhánh Failed
+  hay `takeInterrupted` xoá một file cũ chưa bị ghi đè. Khe rất hẹp. Hướng sửa: mở luồng ghi trước, gỡ dấu ngay sau
+  khi mở được (khi đó nội dung cũ đã bị cắt), và ghi rõ trường hợp tiến trình chết giữa hai bước (file rỗng còn lại,
+  báo "không dùng được"). Xong khi: có test cho `openOutput` ném lỗi (file cũ giữ nguyên) và test tiến trình chết sau
+  khi mở.
+- [ ] **Bước quét file ảnh mồ côi lúc mở CSDL chạy cả khi lượt dọn thùng rác báo bận** (kiểm lại review #5,
+  2026-12-15). Hôm nay vô hại: lúc mở CSDL chưa có gì ghi file ảnh song song. Nếu sau này có (ảnh trong trình soạn,
+  đồng bộ), chỉ còn 10 phút ân hạn che. Hướng sửa: chỉ quét khi mở CSDL không bận, hoặc khoá ghi file ảnh trong lúc
+  quét. Xong khi: có test cho trường hợp lượt dọn bận thì không quét (hoặc quét an toàn).
+
 ## Làm ngay sau đợt giao diện Android
 
 - [ ] **Thùng rác giữ bài quá hạn 30 ngày (Android).** Khảo sát giao diện 2026-12-14 (`docs/design/android-ui-audit.md`

@@ -44,4 +44,11 @@ interface BackupDocuments {
 
     /** The name the provider shows for [uri], or null. */
     fun displayName(uri: String): String?
+
+    /**
+     * The size in bytes the provider reports for [uri], or null when it does not say. Only an exactly empty document
+     * is known to be the one a save picker just created: a non-empty one is an existing file the user chose to
+     * overwrite (review fix-trash-purge-and-picker #1).
+     */
+    fun size(uri: String): Long? = null
 }

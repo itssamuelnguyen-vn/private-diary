@@ -1,5 +1,8 @@
 package app.privatediary.ui.backup
 
+import app.privatediary.ui.components.PickerLockNotice
+import app.privatediary.ui.components.LocalAppPickers
+import app.privatediary.domain.PickerGate
 import app.privatediary.ui.theme.Diary
 import app.privatediary.ui.components.NoticeKind
 import app.privatediary.ui.components.NoticeBox
@@ -45,13 +48,19 @@ import app.privatediary.ui.components.clearSecret
  */
 @Composable
 fun RestoreScreen(vm: RestoreViewModel, afterSetup: Boolean, onDone: () -> Unit, onBack: (() -> Unit)?) {
+    val pickers = LocalAppPickers.current
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        pickers?.gate?.delivered()
         vm.picked(uri?.toString())
     }
     Screen(stringResource(R.string.restore_title), tag = UiTags.RESTORE_SCREEN, onBack = onBack) {
+        PickerLockNotice()
         if (afterSetup) NoticeBox(stringResource(R.string.restore_after_setup), NoticeKind.NOTE)
         when (val step = vm.step) {
-            RestoreStep.Idle -> PickFile(afterSetup, onPick = { open.launch(arrayOf(MIME, "*/*")) }, onDone)
+            RestoreStep.Idle -> PickFile(afterSetup, onPick = {
+                pickers?.gate?.expect(PickerGate.Kind.OPEN) {}
+                open.launch(arrayOf(BACKUP_MIME, "*/*"))
+            }, onDone)
             is RestoreStep.AskSecret -> AskSecret(vm, step)
             RestoreStep.Checking, RestoreStep.Running -> {
                 CircularProgressIndicator(Modifier.testTag(UiTags.RESTORE_BUSY))

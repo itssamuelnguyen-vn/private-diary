@@ -29,6 +29,7 @@ import app.privatediary.domain.AutoBackupScheduler
 import app.privatediary.domain.AutoBackupSetup
 import app.privatediary.domain.AutoBackupTrigger
 import app.privatediary.domain.BackupDocuments
+import app.privatediary.domain.PickerGate
 import app.privatediary.domain.BackupFolder
 import app.privatediary.domain.TempDekVault
 import app.privatediary.domain.Watchdog
@@ -132,6 +133,8 @@ val appModule = module {
         AndroidBackupEngine({ RoomBackupSource(holder, files, version, System::currentTimeMillis) })
     }
     single<BackupDocuments> { SafBackupDocuments(androidContext().contentResolver) }
+    // SPEC 7.3: pickers across an auto-lock (fix/autolock-during-picker).
+    single { PickerGate(get(), get()) }
     single { ManualBackup(get(), get(), get(), get(), get(), get(), Dispatchers.IO) }
     // Reads the whole file inside the gate: on the IO pool, with the lock screen's attempt count (SPEC 4.2).
     single { VerifyBackup(get(), get(), get(), PasswordGate(get(), Dispatchers.IO), Dispatchers.IO) }

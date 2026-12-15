@@ -43,10 +43,10 @@ sealed interface CreateStep {
     class Done(val summary: BackupSummary) : CreateStep
 
     /** The backup into [name] failed; its document was deleted unless [deleted] is false. */
-    data class Failed(val name: String?, val deleted: Boolean) : CreateStep
+    data class Failed(val name: String?, val deleted: Boolean, val untouched: Boolean = false) : CreateStep
 
     /** The app locked during the backup into [name]. */
-    data class Interrupted(val name: String?, val deleted: Boolean) : CreateStep
+    data class Interrupted(val name: String?, val deleted: Boolean, val untouched: Boolean = false) : CreateStep
 
     /** Something failed before any document was picked. */
     data object Error : CreateStep
@@ -193,8 +193,9 @@ class BackupViewModel(
             // A copy went stale meanwhile: the document is deleted; start again from the password.
             is ManualBackup.Result.NeedsKeys ->
                 if (result.deleted) CreateStep.AskPassword() else CreateStep.Failed(null, deleted = false)
-            is ManualBackup.Result.Failed -> CreateStep.Failed(result.name, result.deleted)
-            is ManualBackup.Result.Interrupted -> CreateStep.Interrupted(result.name, result.deleted)
+            is ManualBackup.Result.Failed -> CreateStep.Failed(result.name, result.deleted, result.untouched)
+            is ManualBackup.Result.Interrupted ->
+                CreateStep.Interrupted(result.name, result.deleted, result.untouched)
         }
     }
 
