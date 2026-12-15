@@ -6,6 +6,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -156,6 +158,12 @@ class FlowsInstrumentedTest {
             unlockWith(TestApp.randomPassword())
             compose.waitUntil(15_000) {
                 runBlocking { TestApp.get<FailedAttempts>().failures() } == it + 1
+            }
+            // The counter goes up before Argon2id (review 1b #3) while the field stays disabled until Argon2id ends:
+            // wait for the field to be enabled again (or for the lockout after the fifth try) before typing.
+            if (it < 4) {
+                val ready = hasTestTag(UiTags.LOCK_PASSWORD) and isEnabled()
+                compose.waitUntil(15_000) { compose.onAllNodes(ready).fetchSemanticsNodes().isNotEmpty() }
             }
         }
         compose.waitForTag(UiTags.LOCKOUT)

@@ -244,10 +244,12 @@ OnboardingKey 1/1, ScreenOff 2/2, **Flows 5/6**, **StartupCases 7/8**. Hai test 
 - [ ] `FlowsInstrumentedTest.fiveWrongPasswordsLockTheScreenWithACountdown`: "Failed to perform text input… (is
   enabled)" ở lần gõ sai kế tiếp. Dự đoán: test chỉ chờ bộ đếm tăng, mà bộ đếm tăng **trước** Argon2id (review 1b
   #3) trong khi ô nhập bị tắt suốt lúc Argon2id chạy; test gõ quá sớm (phụ thuộc tốc độ máy; 2026-12-05 đạt). Sửa: chờ
-  ô mật khẩu bật lại trước khi gõ.
+  ô mật khẩu bật lại trước khi gõ. **Đã sửa test** (`fix/instrumented-tests`, 2026-12-15): sau mỗi lần sai, chờ ô
+  `LOCK_PASSWORD` bật lại rồi mới gõ. Chạy lại ở buổi cắm máy sau.
 - [ ] `StartupCasesInstrumentedTest.databaseWithoutKeyfileExplainsAndDeletesOnlyAfterTheWordIsTyped`: test còn khẳng
   định "backup restore is hidden until phase 4b", nhưng 4b-3 đã thêm nút "Khôi phục từ backup" ở màn mất khoá (quyết
-  định F). Sửa: test kiểm nút có mặt và chỉ bật sau khi gõ `XOÁ`.
+  định F). Sửa: test kiểm nút có mặt và chỉ bật sau khi gõ `XOÁ`. **Đã sửa test** (`fix/instrumented-tests`,
+  2026-12-15): nút "Khôi phục từ backup" tắt trước khi gõ, vẫn tắt với `XOA`, bật với `XOÁ`. Chạy lại ở buổi cắm máy sau.
 
 **Kiểm bằng lệnh, đạt:**
 
@@ -268,7 +270,8 @@ OnboardingKey 1/1, ScreenOff 2/2, **Flows 5/6**, **StartupCases 7/8**. Hai test 
 - App tự khoá sau 30 giây khi người dùng còn ở hộp chọn nơi lưu (tạo một thư mục mới là đủ lâu): kết quả bị bỏ và còn
   lại file 0 byte. Đúng giới hạn đã ghi ở SPEC 7.3, nhưng người dùng thật dễ gặp; cân nhắc tạm hoãn tự khoá khi app tự
   mở hộp chọn của hệ thống.
-- Bấm vào chữ "Dùng recovery key thay cho mật khẩu" không bật ô tick (phải bấm đúng ô vuông).
+- Bấm vào chữ "Dùng recovery key thay cho mật khẩu" không bật ô tick (phải bấm đúng ô vuông). **Đã sửa** trong đợt
+  giao diện Android (`CheckRow`, PR #59); kiểm lại trên máy.
 
 **Lần sau, để đỡ tốn thời gian:**
 
