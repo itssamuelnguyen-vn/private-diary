@@ -529,7 +529,8 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
     báo số MB cần và còn, trước khi ghi bất cứ gì (kể cả dấu thao tác dở), và cho bấm lại sau khi giải phóng chỗ.
   - Lượt 2 trong **một** transaction, sau khi dấu `package_import_pending` đã commit; dấu được gỡ trong transaction.
     Mỗi bài: `origin = 'desktop'`, `origin_device` NULL, `version` 1, `word_count` tính trên máy, không ở thùng rác,
-    giữ `created_at`/`updated_at` của gói. Chỉ thêm mới: `item_id` đã có (kể cả trong thùng rác) thì bỏ qua cả bài lẫn
+    giữ `created_at` của gói; giữ `updated_at` của gói nhưng không bao giờ muộn hơn giờ điện thoại lúc nhập (lớn hơn thì
+    hạ bằng giờ điện thoại; review phase-5d #2: đồng hồ laptop chạy nhanh không được làm bản cũ thắng khi Gộp sau này). Chỉ thêm mới: `item_id` đã có (kể cả trong thùng rác) thì bỏ qua cả bài lẫn
     ảnh. Tag khớp bằng `TagNames.key`; tag mới lấy id mới và cách viết của gói. Ảnh lấy **id mới** (id do bên gửi chọn
     mà trùng một ảnh đã có thì không được làm hỏng cả lần nhập) và khoá file mới, ghi file trước khi chèn dòng.
   - Khoá app, rời màn hình hay lỗi ở lượt 2: rollback, xoá file ảnh vừa ghi; tiến trình bị giết: SQLite rollback, file

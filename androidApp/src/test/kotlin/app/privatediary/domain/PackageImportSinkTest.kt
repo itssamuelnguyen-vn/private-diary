@@ -13,7 +13,8 @@ class PackageImportSinkTest {
     private val store = FakeRestoreStore()
     private val files = FakeAttachmentStore()
     private var ids = 0
-    private val sink = PackageImportSink(store, files, checkpoint = {}, newId = { "new-${ids++}" })
+    private val now = 1_000L
+    private val sink = PackageImportSink(store, files, checkpoint = {}, newId = { "new-${ids++}" }, now = now)
 
     private fun play(pkg: FakePackage) = pkg.playInto(sink, null) {}
 
@@ -28,6 +29,18 @@ class PackageImportSinkTest {
         assertEquals(false, e.isDeleted)
         assertEquals(listOf(4, 5, 6), listOf(e.mood, e.createdAt.toInt(), e.updatedAt.toInt()))
         assertEquals(ImportReport(1, 0, 0, 0), sink.report())
+    }
+
+    @Test
+    fun `an updated_at later than the phone's clock is lowered to it, created_at is kept`() {
+        // Review phase-5d #2: a laptop clock running ahead would otherwise let an older backup win a later Gộp
+        // over an edit made on the phone (the editor sets updated_at from the phone's clock).
+        val ahead = pkgItem("ahead").copy(createdAt = now + 500, updatedAt = now + 900)
+        val behind = pkgItem("behind").copy(createdAt = 2, updatedAt = now - 1)
+        play(FakePackage(listOf(ahead, behind)))
+        assertEquals(now, store.entries.getValue("ahead").updatedAt)
+        assertEquals(now + 500, store.entries.getValue("ahead").createdAt, "created_at is kept as sent")
+        assertEquals(now - 1, store.entries.getValue("behind").updatedAt, "a past updated_at is kept")
     }
 
     @Test

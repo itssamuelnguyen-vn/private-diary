@@ -29,7 +29,9 @@ data class ImportReport(
  * - Add only: an item whose id is already in `entries` (also in the trash) is skipped with its images; never
  *   overwritten, so a package sent twice is harmless and a sender who knows an entry's id cannot change it.
  * - The phone sets what the package does not carry: `origin = 'desktop'`, `origin_device` NULL (the manifest's
- *   `device_id` is not authenticated, SPEC 5.4), `version` 1, `word_count`, not deleted.
+ *   `device_id` is not authenticated, SPEC 5.4), `version` 1, `word_count`, not deleted. `created_at` is kept;
+ *   `updated_at` too, but never later than the phone's clock [now] (review phase-5d #2: a laptop clock running
+ *   ahead must not let an older copy win a later Gộp over an edit made on the phone).
  * - Tags by [TagNames.key] (trim, NFC, lower case; never SQL `COLLATE NOCASE`): an existing tag keeps its name; a
  *   new one gets a new id and the package's spelling.
  * - Images get a NEW id (an id chosen by the sender that is already on the phone must not abort the whole import)
@@ -41,6 +43,8 @@ class PackageImportSink(
     private val files: AttachmentStore,
     private val checkpoint: () -> Unit,
     private val newId: () -> String,
+    /** The phone's time when the import started. */
+    private val now: Long,
 ) : PackageSink {
     private val newFileNames = mutableListOf<String>()
     private val tagsByKey = HashMap<String, String>()
@@ -108,7 +112,7 @@ class PackageImportSink(
         entryDate = entryDate,
         tzOffsetMin = tzOffsetMin,
         createdAt = createdAt,
-        updatedAt = updatedAt,
+        updatedAt = minOf(updatedAt, now),
         title = title,
         body = body,
         mood = mood,
