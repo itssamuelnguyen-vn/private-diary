@@ -128,6 +128,8 @@ class SecretFieldsAccessibilityTest {
     fun anOrdinaryServiceGetsNoTextFromThePasswordNodeOrItsEvents() {
         showPassword()
         val info = nodeInfo(UiTags.PASSWORD)
+        // isSensitiveData in effect (review recheck): an ordinary service gets no node, or one marked sensitive.
+        assertTrue(info == null || info.isAccessibilityDataSensitive, "the node is not withheld from ordinary services")
         assertFalse(exposed(info).contains("kiwi"), "password text reachable by accessibility: ${exposed(info)}")
         assertFalse(eventTexts().contains("kiwi"), "password text in accessibility events: ${eventTexts()}")
     }
