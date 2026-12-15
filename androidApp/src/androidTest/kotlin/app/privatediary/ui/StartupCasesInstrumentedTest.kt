@@ -2,6 +2,7 @@ package app.privatediary.ui
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -121,15 +122,19 @@ class StartupCasesInstrumentedTest {
         launch()
         compose.waitForTag(UiTags.KEY_MISSING)
         assertFalse(present(UiTags.INTRO_CONTINUE), "not onboarding over an old diary")
-        assertFalse(present(UiTags.KEY_MISSING_RESTORE), "backup restore is hidden until phase 4b")
         assertTrue(dbFile.exists(), "nothing is deleted by itself")
         assertTrue(File(attachments, "old.bin").exists())
         assertTrue(hasBioKey())
 
+        // SPEC 7.5, decision F (phase 4b-3): "restore from a backup" is there, and like the wipe it is enabled only
+        // once the word is typed, since it also deletes the old data first.
         compose.onNodeWithTag(UiTags.KEY_MISSING_WIPE).assertIsNotEnabled()
+        compose.onNodeWithTag(UiTags.KEY_MISSING_RESTORE).assertIsNotEnabled()
         compose.onNodeWithTag(UiTags.KEY_MISSING_CONFIRM).performTextReplacement("XOA")
         compose.onNodeWithTag(UiTags.KEY_MISSING_WIPE).assertIsNotEnabled()
+        compose.onNodeWithTag(UiTags.KEY_MISSING_RESTORE).assertIsNotEnabled()
         compose.onNodeWithTag(UiTags.KEY_MISSING_CONFIRM).performTextReplacement("XO\u00C1")
+        compose.onNodeWithTag(UiTags.KEY_MISSING_RESTORE).assertIsEnabled()
         compose.onNodeWithTag(UiTags.KEY_MISSING_WIPE).performClick()
 
         compose.waitForTag(UiTags.INTRO_CONTINUE)
