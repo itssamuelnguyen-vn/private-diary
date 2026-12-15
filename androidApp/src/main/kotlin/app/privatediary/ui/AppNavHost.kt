@@ -26,6 +26,7 @@ import app.privatediary.domain.StartupCheck
 import app.privatediary.domain.VerifyBackup
 import app.privatediary.domain.OnboardingInteractor
 import app.privatediary.domain.AutoBackupSetup
+import app.privatediary.domain.ImportPackage
 import app.privatediary.domain.Restore
 import app.privatediary.domain.PasswordPolicy
 import app.privatediary.domain.UnlockInteractor
@@ -65,6 +66,8 @@ import app.privatediary.ui.backup.AutoBackupViewModel
 import app.privatediary.ui.backup.BackupScreen
 import app.privatediary.ui.backup.RestoreScreen
 import app.privatediary.ui.backup.RestoreViewModel
+import app.privatediary.ui.transfer.ImportPackageScreen
+import app.privatediary.ui.transfer.ImportPackageViewModel
 import app.privatediary.ui.backup.BackupViewModel
 import app.privatediary.ui.backup.VerifyBackupViewModel
 import app.privatediary.ui.settings.ChangePasswordScreen
@@ -92,6 +95,7 @@ import org.koin.compose.koinInject
 @Serializable internal data object ChangePassword
 @Serializable internal data object Backup
 @Serializable internal data class RestoreBackup(val afterSetup: Boolean = false)
+@Serializable internal data object ImportTransferPackage
 @Serializable internal data object EnableBiometricSettings
 @Serializable internal data class EntryView(val id: String)
 
@@ -117,6 +121,7 @@ private class Deps(
     val verifyBackup: VerifyBackup,
     val kekCopies: KekCopyKeeper,
     val restore: Restore,
+    val importPackage: ImportPackage,
     val autoBackup: AutoBackupSetup,
     val themes: ThemePreferenceStore,
 )
@@ -126,7 +131,7 @@ private class Deps(
 fun AppNavHost(nav: NavHostController = rememberNavController()) {
     val deps = Deps(
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
-        koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
+        koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
     )
     // Not lifecycle-aware on purpose (finding 6): the state must be current even while the app is in the background.
@@ -329,6 +334,7 @@ private fun NavGraphBuilder.unlockedSettingsGraph(nav: NavHostController, deps: 
                     deps.themes,
                     backupInterrupted = deps.manualBackup::hasInterrupted,
                     restoreInterrupted = deps.restore::takeInterrupted,
+                    importInterrupted = deps.importPackage::takeInterrupted,
                     lastBackup = deps.autoBackup::lastBackup,
                 ),
                 SettingsNav(
@@ -339,8 +345,16 @@ private fun NavGraphBuilder.unlockedSettingsGraph(nav: NavHostController, deps: 
                     onEnableBio = { nav.navigate(EnableBiometricSettings) },
                     onTags = { nav.navigate(Tags) },
                     onTrash = { nav.navigate(Trash) },
+                    onImport = { nav.navigate(ImportTransferPackage) },
                 ),
             )
+        }
+    }
+    // Phase 5d: import a transfer package (SPEC 5.4), in both flavors.
+    composable<ImportTransferPackage> {
+        Protected(state) {
+            val vm = viewModel { ImportPackageViewModel(deps.importPackage) }
+            ImportPackageScreen(vm, onBack = { nav.popBackStack() })
         }
     }
     composable<ChangePassword> {

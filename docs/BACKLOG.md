@@ -62,6 +62,13 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   đã gửi", sau khi bỏ ảnh) theo `docs/PENDING-DEVICE.md`; ghi kết quả, ngày và máy ở đó. Xong khi cả bốn mục đạt trên
   laptop. Nguồn: PR #36, #40, #42, chủ dự án ngày 2026-12-06.
 
+## Giai đoạn 3
+
+- [ ] **Mở `.pdpkg` trực tiếp từ app khác** (chủ dự án, 2026-12-15): nhận intent `VIEW`/`SEND` cho file gói (từ
+  Telegram, Drive, trình quản lý file) và đi thẳng vào màn "Nhập gói chuyển". Khi app đang khoá: chỉ giữ URI trong RAM
+  tới khi mở khoá (không ghi ra đĩa, không đọc gói trước khi mở khoá), rồi mở màn nhập; khoá lại hay tiến trình chết
+  thì bỏ URI. Xong khi: có test cho cả hai trường hợp (đang mở khoá, đang khoá) và mục kiểm trên máy.
+
 ## Giai đoạn 7: gia cố và phát hành
 
 - [ ] **Cảnh báo khi hiện khoá khôi phục mà có dịch vụ trợ năng đang bật (Android).** Màn hiển thị 14 nhóm là chữ

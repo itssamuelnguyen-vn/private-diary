@@ -459,6 +459,28 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
 - [ ] Kiểm hộp chọn có hỏi "Ghi đè?" và trả về file cũ thật không (DocumentsUI của Android 16); ghi kết quả vào đây.
 - [ ] Bấm nhanh hai lần "Chọn nơi lưu…": chỉ một hộp chọn mở ra.
 
+## Giai đoạn 5d: nhập gói chuyển (`phase-5d`, 2026-12-15)
+
+- [ ] `data/PackageImportInstrumentedTest` (SQLCipher, libsodium, FTS5 thật): nhập gói do `PackageWriter` viết, tìm
+  "quy nhon" ra bài, ảnh đọc lại đúng từng byte; nhập lại không thêm gì; gói `device` bị từ chối; khoá giữa lượt 2 thì
+  CSDL và thư mục ảnh như cũ, báo sau khi mở khoá.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.PackageImportInstrumentedTest"`
+- [ ] Kiểm tay, gói thật: xuất trên laptop (mật khẩu chuyển giao thật, tham số desktop 256 MiB/ops 3), chép sang điện
+  thoại qua USB (Downloads), Google Drive và Telegram; nhập từng cách. Ghi thời gian mở gói (Argon2id 256 MiB) và thời
+  gian lưu.
+- [ ] Xem trước: danh sách đúng bài, bài đã có được đánh dấu, không hiện tên/mã máy laptop; TalkBack đọc được danh sách.
+- [ ] Sau khi nhập: câu hỏi "Xoá file gói khỏi máy?"; "Giữ lại" thì file còn; "Xoá" thì file mất (Downloads); với một
+  nơi không cho xoá (ví dụ Drive chỉ đọc) thì hiện hướng dẫn kèm tên file.
+- [ ] Khoá giữa chừng: tắt màn hình lúc đang mở gói (Argon2id), lúc đang xem danh sách, lúc đang lưu; mở khoá lại:
+  nhật ký không đổi, có thông báo ở Cài đặt (khi đang lưu); `run-as` không thấy file `.bin` mới nào sót.
+- [ ] `adb shell am force-stop` lúc đang lưu một gói lớn; mở lại: nhật ký không đổi, có thông báo, file mồ côi được dọn.
+- [ ] Hết chỗ: thử với máy gần đầy (hoặc gói ảnh lớn): báo "cần khoảng … MB, máy còn … MB", không có gì được ghi.
+- [ ] Bản `offline` có mục "Nhập gói chuyển" và nhập được.
+- [ ] Gói 10 000 bài (tạo bằng `PackageWriter` trong test JVM tạm, không commit): thời gian mở, cuộn danh sách mượt,
+  thời gian lưu, bộ nhớ (`dumpsys meminfo`).
+- [ ] `logcat` trong lúc nhập không có tiêu đề, nội dung hay mật khẩu; `grep -r` trên thư mục dữ liệu không thấy chữ
+  của bài đã nhập.
+
 ## Desktop — cần ngồi trước laptop
 
 Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,

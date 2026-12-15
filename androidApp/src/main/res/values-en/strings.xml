@@ -293,4 +293,48 @@
         <item quantity="one">Skipped %1$d entry that had been in the trash for over 30 days (deleted for good).</item>
         <item quantity="other">Skipped %1$d entries that had been in the trash for over 30 days (deleted for good).</item>
     </plurals>
+    <!-- Phase 5d: import a transfer package (SPEC 5.4) -->
+    <string name="settings_import">Import transfer package</string>
+    <string name="settings_import_supporting">Entries written on the laptop (.pdpkg file)</string>
+    <string name="settings_import_interrupted">The last package import stopped half-way (the app locked or was closed). Your diary is unchanged; import it again.</string>
+    <string name="import_title">Import transfer package</string>
+    <string name="import_pick_hint">Choose the .pdpkg file exported on the laptop. The app checks the whole package and shows you the list of entries before saving; entries already on this phone are skipped, never overwritten.</string>
+    <string name="import_pick">Choose a transfer package…</string>
+    <string name="import_checking">Opening and checking the package…</string>
+    <string name="import_running">Saving the entries into your diary…</string>
+    <string name="import_password">Transfer password</string>
+    <string name="import_open">Open package</string>
+    <string name="import_summary">The package has %1$s, %2$s, from %3$s to %4$s.</string>
+    <plurals name="import_already_here">
+        <item quantity="one">%1$d entry already on this phone will be skipped.</item>
+        <item quantity="other">%1$d entries already on this phone will be skipped.</item>
+    </plurals>
+    <string name="import_line_skipped">already here, skipped</string>
+    <string name="import_untitled">(No title)</string>
+    <plurals name="import_count_tags">
+        <item quantity="one">%1$d tag</item>
+        <item quantity="other">%1$d tags</item>
+    </plurals>
+    <plurals name="import_confirm">
+        <item quantity="one">Save %1$d entry into the diary</item>
+        <item quantity="other">Save %1$d entries into the diary</item>
+    </plurals>
+    <string name="import_no_space">Not enough free space to import this package: it needs about %1$d MB and the phone has %2$d MB. Nothing was written. Free up some space, then tap save again.</string>
+    <string name="import_done">Imported: %1$s added, %2$s already here skipped, %3$s.</string>
+    <string name="import_delete_question">Delete the package file from this phone? The package is protected only by the transfer password: anyone with the file who guesses the password can read its entries. The entries are safe in your diary now.</string>
+    <string name="import_delete">Delete package file</string>
+    <string name="import_keep">Keep it</string>
+    <string name="import_deleted">The package file was deleted.</string>
+    <string name="import_kept">The package file stays where it is.</string>
+    <string name="import_not_deleted">The file “%1$s” could not be deleted (its storage does not let the app delete it). Delete it yourself in the Files app or wherever you copied it, and also the copies on USB, Drive or other computers.</string>
+    <string name="import_wrong_password">Wrong transfer password.</string>
+    <string name="import_no_memory">This phone does not have enough memory to open the package. Close some apps and try again.</string>
+    <string name="import_for_paired_phone">This package is encrypted for a paired phone, and pairing is not available yet. Export it again on the laptop with a transfer password.</string>
+    <string name="import_newer">The package was made by a newer version of the app. Update the app on this phone.</string>
+    <string name="import_damaged">This file is not a transfer package of this app, or it is damaged or was changed. No entry was saved.</string>
+    <string name="import_unreadable">The file could not be read. No entry was saved.</string>
+    <string name="import_failed_damaged">The package is damaged or changed after it was checked. Your diary is unchanged.</string>
+    <string name="import_failed_storage">The entries could not be saved. Your diary is unchanged.</string>
+    <string name="import_interrupted">The app locked, so the import stopped. Your diary is unchanged; import it again.</string>
+    <string name="import_again">Choose a package again</string>
 </resources>

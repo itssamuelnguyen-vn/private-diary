@@ -213,7 +213,7 @@ CREATE TABLE entries (
   deleted_at      INTEGER,
   word_count      INTEGER NOT NULL DEFAULT 0,   -- số từ của tiêu đề + nội dung (chuỗi chữ cái/chữ số liền nhau)
   origin          TEXT NOT NULL,               -- 'android' | 'desktop' | 'import'
-  origin_device   TEXT,                        -- device_id của máy desktop nếu có
+  origin_device   TEXT,                        -- device_id của máy desktop đã ghép đôi (giai đoạn 6); NULL khi nhập .pdpkg (device_id trong gói chưa xác thực, mục 5.4)
   version         INTEGER NOT NULL DEFAULT 1   -- tăng mỗi lần sửa
 );
 CREATE INDEX idx_entries_date    ON entries(entry_date);
@@ -425,7 +425,7 @@ Tạo backup thủ công, bật backup tự động, kiểm tra một file backu
 
 ### 4.14 Thiết bị đã ghép đôi (chỉ flavor `full`)
 
-Danh sách máy desktop (tên, ngày ghép, lần đồng bộ cuối), nút "Ghép đôi máy mới", "Nhận bài ngay", "Huỷ ghép đôi". Nút "Nhập file .pdpkg" có ở cả hai flavor. Chi tiết ở mục 8.
+Danh sách máy desktop (tên, ngày ghép, lần đồng bộ cuối), nút "Ghép đôi máy mới", "Nhận bài ngay", "Huỷ ghép đôi". Nút "Nhập file .pdpkg" có ở cả hai flavor: từ giai đoạn 5d nằm ở Cài đặt → Dữ liệu → "Nhập gói chuyển" (màn này chỉ có ở `full` và làm ở giai đoạn 6, khi đó thêm lối vào thứ hai). Chi tiết ở mục 8.
 
 ### 4.15 Cài đặt
 
@@ -515,6 +515,34 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
 - **Xuất trên desktop (giai đoạn 5b).** Chỉ kiểu mật khẩu chuyển giao; kiểu tới điện thoại đã ghép đôi làm ở giai đoạn 6. Gói gồm mọi bài Sẵn sàng, Argon2id với tham số desktop (256 MiB, ops 3). Mật khẩu chuyển giao theo **cùng luật với mật khẩu chính** (mục 4.1, 5.1): tối thiểu 10 ký tự đếm sau chuẩn hoá NFC và điểm zxcvbn ≥ 3 (từ 5c, kiểm cả ở lõi lẫn màn hình xuất gói; tên máy tính là từ yếu). Lý do: gói đi qua kênh không tin cậy (USB, Google Drive, Telegram), ai lấy được file đều dò mật khẩu ngoại tuyến không giới hạn, không có bộ đếm sai nào chặn được; Argon2id chỉ làm chậm mỗi lần thử, nên độ mạnh mật khẩu là hàng rào chính. Gói được ghi vào `<tên>.part` (tạo mới; đã có file `.part` thì từ chối như file đích đã có), fsync rồi đổi tên; không bao giờ ghi đè file đã có; lỗi giữa chừng thì xoá `.part`. Ảnh được giải mã từng cái một trong RAM và xoá ngay sau khi writer đọc xong. Mỗi lần xuất trả về một biên nhận (`item_id` và số phiên bản `revision` của từng bài; `revision` tăng mỗi lần sửa nội dung hoặc ảnh). "Đánh dấu đã gửi" có hai bước: bước hỏi liệt kê bài sẽ huỷ, bài đã sửa hoặc chuyển về Nháp sau khi xuất (được giữ lại) và bài không còn nữa; bước xác nhận chỉ dùng được một lần, chỉ trên đúng outbox đó, và chỉ huỷ bài vẫn Sẵn sàng với đúng `revision` đã xuất (kiểm lại ngay lúc huỷ), nên chữ viết thêm sau khi xuất không bao giờ mất. File gói vẫn chứa mọi bài đã huỷ, chỉ được bảo vệ bằng mật khẩu chuyển giao, nên bước hỏi cũng cho biết file vừa xuất còn nằm nguyên chỗ cũ và chưa đổi (cùng kích thước và thời điểm sửa) hay không; nếu còn, người dùng có thể chọn xoá luôn file đó khi xác nhận (kiểm lại ngay lúc xoá; file đã bị chuyển đi hay thay thế thì không bao giờ bị xoá). Bản đã chép sang USB, Drive hay máy khác thì người dùng tự xoá. **Đánh dấu đã gửi và khoá app** (như "Huỷ và khoá app", mục 5.3): xác nhận xong thì hộp hỏi và biên nhận xuất gói bỏ ngay; mỗi bài sẽ huỷ thành một việc huỷ chờ (UUID và `revision` đã xuất, vẫn chỉ huỷ khi còn Sẵn sàng đúng `revision` đó), file gói (nếu chọn xoá) thành một việc xoá chờ (đường dẫn và dấu kích thước/thời điểm, không có nội dung nhật ký); các bài đó rời danh sách ngay và không mở được. Bài đang mở trong khung soạn thảo mà có chữ chưa lưu thì được giữ (đã khác bản đã xuất); bài đang mở mà sẽ bị huỷ thì khung soạn thảo bỏ ngay. Bước lưu lúc khoá làm nốt các việc này trước khi outbox đóng; việc lỗi được giữ qua lúc khoá và thử lại ngay sau khi mở khoá; vẫn lỗi thì báo "Chưa huỷ được bài" (bài hiện lại trong danh sách) hoặc "Chưa xoá được file gói" (người dùng tự xoá), dải thông báo không tự ẩn.
 - **Màn hình (5c).** Hộp thoại xuất (khung hộp thoại của `docs/design/desktop-ui.md` mục 7; Esc = Huỷ, Enter = nút chính khi được phép, chạy khi nhả phím và chỉ cho lần nhấn bắt đầu trong hộp thoại; phím lặp và phím giữ từ trước không bao giờ xác nhận): số bài Sẵn sàng, danh sách các bài sẽ gửi (ngày, tiêu đề, số từ, số ảnh), gợi ý lưu thẳng ra USB, mật khẩu chuyển giao gõ hai lần (nút xuất chỉ bật khi đạt luật), rồi chọn nơi lưu (tên mặc định `PrivateDiary-YYYYMMDD-HHmm.pdpkg`). Biên nhận của lần xuất chỉ nằm trong RAM của phiên đang mở. "Đánh dấu đã gửi" liệt kê tiêu đề các bài sẽ huỷ, số bài được giữ (đã sửa sau khi xuất) và số bài không còn; ô "Xoá luôn file gói trên máy này" mặc định **bật** khi file còn nguyên chỗ cũ. Khi ô này bật thì không còn gì để lấy lại các bài, nên Enter không xác nhận được hộp thoại và tiêu điểm mặc định ở "Huỷ"; hộp xác nhận "Huỷ bản nháp" cũng vậy.
 - Định dạng `.pdpkg` giống `.pdbak` (mục 7.2), chỉ khác `magic` là `PDPK` và trường `wrap`.
+- **Hiện thực 5d (nhập trên Android, 2026-12-15).** Cài đặt → Dữ liệu → "Nhập gói chuyển", cả hai flavor. Làm như
+  khôi phục 4b (mục 7.5), dùng lại transaction, dấu thao tác dở và bước dọn file mồ côi:
+  - Chọn file qua `PickerGate` (mục 7.3). Đọc header trước: gói `device` bị từ chối ngay, không chạy Argon2id, kèm
+    hướng dẫn xuất lại bằng mật khẩu chuyển giao (cặp khoá X25519 của điện thoại có từ giai đoạn 6).
+  - Mật khẩu chuyển giao gõ sai **không** tính vào bộ đếm của màn hình khoá (mục 4.2 không liệt kê ô này; file có thể
+    bị dò ngoài app). Argon2id thiếu bộ nhớ (`CryptoException.KdfFailed`) được báo riêng.
+  - Lượt 1 cho danh sách xem trước (chỉ trong RAM): mỗi dòng có ngày, tiêu đề, số tag, số ảnh; bài đã có trên máy được
+    đánh dấu "đã có, bỏ qua" (kiểm lại trong transaction); `device_id` của gói không bao giờ được hiện. Khoá app lúc
+    đang xem thì khoá gói (PK) và các hash bị xoá; phải chọn lại file.
+  - Trước lượt 2: so dung lượng trống của thư mục dữ liệu app với kích thước gói khai báo (ảnh theo manifest cộng 1/32
+    cho phần mã hoá, chữ của `items.jsonl` nhân 4 cho dòng, chỉ mục FTS và WAL, cộng biên 64 MiB); thiếu thì từ chối,
+    báo số MB cần và còn, trước khi ghi bất cứ gì (kể cả dấu thao tác dở), và cho bấm lại sau khi giải phóng chỗ.
+  - Lượt 2 trong **một** transaction, sau khi dấu `package_import_pending` đã commit; dấu được gỡ trong transaction.
+    Mỗi bài: `origin = 'desktop'`, `origin_device` NULL, `version` 1, `word_count` tính trên máy, không ở thùng rác,
+    giữ `created_at`/`updated_at` của gói. Chỉ thêm mới: `item_id` đã có (kể cả trong thùng rác) thì bỏ qua cả bài lẫn
+    ảnh. Tag khớp bằng `TagNames.key`; tag mới lấy id mới và cách viết của gói. Ảnh lấy **id mới** (id do bên gửi chọn
+    mà trùng một ảnh đã có thì không được làm hỏng cả lần nhập) và khoá file mới, ghi file trước khi chèn dòng.
+  - Khoá app, rời màn hình hay lỗi ở lượt 2: rollback, xoá file ảnh vừa ghi; tiến trình bị giết: SQLite rollback, file
+    sót lại được dọn ở lần mở CSDL sau. Sau khi mở khoá, Cài đặt báo một lần "Lần nhập gói chuyển trước bị dừng giữa
+    chừng… Nhật ký giữ nguyên".
+  - Sau khi nhập xong, app **hỏi** "Xoá file gói khỏi máy?" (gói chỉ được bảo vệ bằng mật khẩu chuyển giao). Chỉ khi
+    người dùng đồng ý mới xoá bằng `DocumentsContract.deleteDocument`; nơi lưu không cho xoá thì hiện hướng dẫn tự xoá
+    kèm tên file (và các bản đã chép đi nơi khác). Không bao giờ tự xoá khi chưa được đồng ý.
+  - Số ảnh mỗi bài: nhận đúng như gói (reader không chặn 20 ảnh/bài; app desktop chặn khi lưu bản nháp). Đổi luật định
+    dạng là việc của `shared`, cần review riêng.
+  - **Giới hạn đã biết:** không ghi `received_items` (bảng này cần `peer_id` của máy đã ghép đôi), nên bài đã bị xoá
+    hẳn khỏi thùng rác sẽ quay lại nếu người dùng nhập lại đúng gói cũ (có bước xem trước). Xoá file gói sau khi nhập
+    (câu hỏi ở trên) làm giảm rủi ro này. Mỗi ảnh nằm trọn trong RAM khi nhập (tối đa 32 MiB), như khi khôi phục.
 
 **Định dạng `.pdpkg` (giai đoạn 5a).** Cùng lớp vỏ với `.pdbak`: `magic "PDPK"` | `version` u16 = 1 | `hdr_len` u32 | header JSON (tối đa 64 KiB, kiểm trước khi đọc) | secretstream header | các chunk 64 KiB, chunk cuối `TAG_FINAL`, không byte thừa sau đó. Toàn bộ phần đầu (magic, version, hdr_len, header JSON, gồm cả `wrap`) là AD của chunk đầu tiên. Mỗi gói có một khoá ngẫu nhiên PK 32 B, bọc theo đúng một trong hai cách:
 
@@ -532,7 +560,7 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
 - Quy tắc tên file, đọc hai lượt và giới hạn chống zip bomb như mục 7.1–7.2 (mỗi ảnh 32 MiB, `items.jsonl` 2 GiB, mỗi dòng 16 MiB, tổng 32 GiB). Reader và writer dùng chung một bộ kiểm tra, nên desktop không tạo được gói mà điện thoại từ chối:
   - `item_id` là UUID chữ thường, không trùng; `entry_date` là ngày có thật (`YYYY-MM-DD`, parse bằng `LocalDate`, từ chối `2026-02-31`); `mood` rỗng hoặc 1–5; `tz_offset_min` trong khoảng ±1080 phút; `created_at`, `updated_at` ≥ 0.
   - Tên tag: cắt khoảng trắng hai đầu; từ chối nếu rỗng, dài hơn 64 ký tự (đếm sau NFC) hoặc có ký tự điều khiển hay ký tự vô hình (loại Unicode `Cc`, `Cf` như U+200B, U+202E, U+FEFF; `Zl`, `Zp`; surrogate lẻ), để không có tag trông giống hệt tag khác hay hiển thị đảo ngược; các tag trùng nhau không phân biệt hoa thường (và dạng Unicode) được gộp, giữ cách viết đầu tiên nguyên từng ký tự.
-  - Khoá so sánh tag là `TagNames.key` trong `shared`: cắt khoảng trắng, NFC, rồi chuyển chữ thường (`Locale.ROOT`). Khi nhập gói (giai đoạn 5b), điện thoại khớp tag của gói với tag đã có bằng đúng khoá này, **không** dùng `COLLATE NOCASE` của SQL (chỉ gộp chữ hoa/thường ASCII, nên "Đà Lạt"/"đà lạt" và bản NFC/NFD sẽ thành tag trùng). Tên lưu vào CSDL vẫn giữ nguyên cách viết.
+  - Khoá so sánh tag là `TagNames.key` trong `shared`: cắt khoảng trắng, NFC, rồi chuyển chữ thường (`Locale.ROOT`). Khi nhập gói (giai đoạn 5d), điện thoại khớp tag của gói với tag đã có bằng đúng khoá này, **không** dùng `COLLATE NOCASE` của SQL (chỉ gộp chữ hoa/thường ASCII, nên "Đà Lạt"/"đà lạt" và bản NFC/NFD sẽ thành tag trùng). Tên lưu vào CSDL vẫn giữ nguyên cách viết.
   - Ảnh: `kind = image`, `mime` là `image/jpeg` hoặc `image/webp`; `width`, `height` rỗng hoặc 1–16384; `position` ≥ 0; `created_at` ≥ 0; mọi `attachment_id` của một bài phải có trong manifest và thuộc đúng bài đó, mỗi ảnh chỉ thuộc một bài, không có ảnh nào thừa; kích thước và SHA-256 phải khớp.
 - Golden file: `shared/src/jvmTest/resources/fixtures/pdpkg-v1-pass.pdpkg` và `pdpkg-v1-device.pdpkg` (tham số KDF tối thiểu; mật khẩu và cặp khoá X25519 là fixture công khai ghi trong test). Lệnh sinh lại không bao giờ ghi đè file đã có.
 - **Giới hạn đã biết:** `crypto_box_seal` không xác thực bên gửi; ai có khoá công khai của điện thoại đều tạo được gói hợp lệ. Giảm thiểu: bắt buộc xem trước danh sách bài khi nhập. Xem xét chuyển sang `crypto_box` (xác thực khoá desktop) ở Giai đoạn 6. Cho tới khi đó:
@@ -1344,7 +1372,7 @@ Dự án chia thành 8 giai đoạn (0–7). Mỗi giai đoạn có sản phẩm
 - **Đã làm (5b, 2026-12-04): lõi app desktop, chưa có giao diện**, test hết trên JVM: thư mục dữ liệu và cảnh báo OneDrive (logic), khoá một tiến trình, `desktop_keyfile.json` và bộ đếm sai mật khẩu, danh tính thiết bị, `OutboxStore` mã hoá (crypto-shredding, chịu được tắt đột ngột), `DesktopSession` và tự khoá (rảnh 5 phút, interface sự kiện Win+L và ngủ), xuất `.pdpkg` bằng mật khẩu chuyển giao và "Đánh dấu đã gửi" hai bước (mục 5.3–5.5, 6.5).
 - **Đã làm (5c, 2026-12-04):** giao diện Compose Desktop (thiết lập kèm cảnh báo không có recovery key, màn hình khoá, cảnh báo OneDrive, các màn hình của bảng khởi động, soạn thảo hai cột, phím tắt, tự lưu, xem trước Markdown, ảnh, xuất gói và "Đánh dấu đã gửi", cài đặt), zxcvbn ≥ 3 ở lõi cho mật khẩu chính và mật khẩu chuyển giao, DPAPI (mục `dpapi`, mục 5.1, 6.5), phần nối Windows qua JNA (chặn chụp màn hình, Win+L, ngủ, tắt màn hình, clipboard, đổi tên bền), xử lý ảnh, bản portable (thay cho MSI, mục 5.6) và cờ JVM của bản phân phối, review 5b #4, #6, #7b. Chi tiết ở mục 5.1–5.6, 6.5, 9.2, 9.3. Việc cần người ngồi trước laptop: `docs/PENDING-DEVICE.md`, mục "Desktop — cần ngồi trước laptop".
 - **Còn lại sau 5c:** người dùng tự cài bản portable trên laptop chính (`tool/build_portable.ps1`, rồi `install.ps1`) và chạy mọi mục desktop của `docs/PENDING-DEVICE.md`, sau đó tick các mục 9.2. Ký số để quay lại MSI (cách A, mục 5.6) khi chủ dự án quyết định. Review 5b #9 (rollback một bản nháp) vẫn để cho phiên bản định dạng sau.
-- **5d (giai đoạn con riêng): nhập `.pdpkg` trên Android** (chọn file, xem trước danh sách, ghi Room trong một transaction, `origin = 'desktop'`, chỉ thêm mới, khớp tag bằng `TagNames.key`; mục 5.4). Cần điện thoại thật. Thứ tự: chạy hết `docs/PENDING-DEVICE.md` trên điện thoại → giai đoạn 4b → 5d.
+- **5d (giai đoạn con riêng): nhập `.pdpkg` trên Android** (chọn file, xem trước danh sách, ghi Room trong một transaction, `origin = 'desktop'`, chỉ thêm mới, khớp tag bằng `TagNames.key`; mục 5.4). Cần điện thoại thật. Thứ tự: chạy hết `docs/PENDING-DEVICE.md` trên điện thoại → giai đoạn 4b → 5d. **Đã làm code (2026-12-15)**, như 4b: viết code trước, kiểm trên máy ở buổi cắm máy (mục 5.4 "Hiện thực 5d"; PENDING-DEVICE "Giai đoạn 5d").
 - **Đã làm sớm (5a, 2026-12-04):** định dạng `.pdpkg` trong module `shared` (JVM thuần): mô hình `OutboxItem` trong `shared/model`, writer/reader hai lượt dùng chung lớp vỏ với `.pdbak` (tách ra `shared/container`; định dạng `.pdbak` không đổi, golden `backup-v1.pdbak` vẫn đọc được), hai cách bọc khoá (mật khẩu chuyển giao và `crypto_box_seal` tới điện thoại đã ghép đôi), kiểm tra bài và tag, golden file `pdpkg-v1-pass.pdpkg` và `pdpkg-v1-device.pdpkg` (mục 5.4). **Còn lại cho 5b:** app desktop (thiết lập, soạn thảo, outbox mã hoá, xuất gói), phần nhập trên Android (chọn file, xem trước danh sách, ghi Room trong một transaction, `origin = 'desktop'`; chuyển sang 5d), giao diện, đóng gói `.msi`.
 
 **Giai đoạn 6**

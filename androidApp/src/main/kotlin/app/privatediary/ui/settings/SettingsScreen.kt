@@ -59,6 +59,7 @@ class SettingsNav(
     val onEnableBio: () -> Unit,
     val onTags: () -> Unit,
     val onTrash: () -> Unit,
+    val onImport: () -> Unit = {},
 )
 
 /** What Settings reads (backup state, the theme choice). */
@@ -68,6 +69,8 @@ class SettingsSources(
     val backupInterrupted: suspend () -> Boolean,
     val restoreInterrupted: suspend () -> Boolean,
     val lastBackup: suspend () -> Long?,
+    /** An import of a transfer package stopped half-way (SPEC 5.4): true once. */
+    val importInterrupted: suspend () -> Boolean = { false },
 )
 
 /**
@@ -95,6 +98,7 @@ fun SettingsScreen(sources: SettingsSources, nav: SettingsNav) {
         SettingsGroup(stringResource(R.string.settings_group_data)) {
             PickerLockNotice()
             BackupEntry(sources.backupInterrupted, sources.restoreInterrupted, sources.lastBackup, nav.onBackup)
+            ImportEntry(sources.importInterrupted, nav.onImport)
             SettingsItem(DiaryIcons.Tag, stringResource(R.string.tags_title), UiTags.SETTINGS_TAGS, nav.onTags)
             SettingsItem(DiaryIcons.Delete, stringResource(R.string.trash_title), UiTags.SETTINGS_TRASH, nav.onTrash)
         }
@@ -280,6 +284,27 @@ private fun LastBackupReminder(at: Long?) {
             stringResource(R.string.settings_backup_reminder),
             NoticeKind.REMINDER,
             tag = UiTags.SETTINGS_BACKUP_REMINDER,
+        )
+    }
+}
+
+/** "Nhập gói chuyển" (SPEC 5.4, phase 5d), in both flavors; and, once, an import that stopped half-way. */
+@Composable
+private fun ImportEntry(importInterrupted: suspend () -> Boolean, onImport: () -> Unit) {
+    var stopped by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { stopped = falseWhenLocked(importInterrupted) }
+    SettingsItem(
+        DiaryIcons.Backup,
+        stringResource(R.string.settings_import),
+        UiTags.SETTINGS_IMPORT,
+        onImport,
+        supporting = stringResource(R.string.settings_import_supporting),
+    )
+    if (stopped) {
+        NoticeBox(
+            stringResource(R.string.settings_import_interrupted),
+            NoticeKind.WARNING,
+            tag = UiTags.SETTINGS_IMPORT_INTERRUPTED,
         )
     }
 }

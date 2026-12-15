@@ -50,7 +50,8 @@ class PackageReader(
      * First pass over the whole of [input]: unwraps PK with [secret] and checks everything; calls no sink. Throws
      * [PackageException] (WrongSecretKind, WrongPassword, NotForThisDevice, Corrupted, BadArchive, TooLarge,
      * ManifestMismatch, AttachmentMismatch, InvalidItem, and the header errors of [wrapMethod]); a damaged ZIP inside
-     * the stream is BadArchive. Only a read error of [input] itself escapes as `IOException`. Security: the
+     * the stream is BadArchive. Only a read error of [input] itself escapes as `IOException`, and Argon2id failing to
+     * get its memory as `CryptoException.KdfFailed` (phase 5d: the phone reports it). Security: the
      * returned [VerifiedPackage.key] holds PK; close it after [read]. [VerifiedPackage.preview] is the confirmation
      * list (SPEC 5.4), returned only when everything passed; show it, and call [read] only after the user confirmed.
      */
@@ -137,6 +138,7 @@ class PackageReader(
         private var check: PackageContentCheck? = null
         private val attachmentsSeen = HashSet<String>()
         private var items = 0
+        private var itemBytes = 0L
         private var firstDate: String? = null
         private var lastDate: String? = null
         private var manifestHash = ByteArray(0)
@@ -183,6 +185,7 @@ class PackageReader(
                 for (line in generateSequence { lines.next() }.filter { it.isNotEmpty() }) {
                     ensureThat(items < limits.maxItems) { PackageException.TooLarge("item count") }
                     checkSameAsPassOne(Sha256(sodium).hash(line))
+                    itemBytes += line.size
                     val item = content.item(decodeAndWipe(line, OutboxItem.serializer(), "items"))
                     if (expected == null) preview += previewOf(item)
                     items++
@@ -257,7 +260,11 @@ class PackageReader(
 
         fun summary(): PackageSummary {
             val m = checkNotNull(manifest)
-            return PackageSummary(items, attachmentsSeen.size, firstDate, lastDate, m.createdAt, m.deviceId)
+            return PackageSummary(
+                items, attachmentsSeen.size, firstDate, lastDate, m.createdAt, m.deviceId,
+                attachmentBytes = m.attachments.sumOf { it.size },
+                itemBytes = itemBytes,
+            )
         }
 
         /** Decodes [bytes] (plaintext of the archive) and wipes them, whatever happens. */
