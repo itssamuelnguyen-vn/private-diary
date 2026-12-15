@@ -41,6 +41,17 @@ class TrashQueryTest {
         assertEquals(listOf("recent"), listed)
     }
 
+    @Test
+    fun `restoring from a trash screen left open past the 30 days brings nothing back`() {
+        // Review fix-trash-purge-and-picker #7.
+        val now = System.currentTimeMillis()
+        trashed("expired", now - 31 * DAY_MS)
+        trashed("recent", now - DAY_MS)
+        val cutoff = TrashPolicy.purgeCutoff(now)
+        assertEquals(0, runBlocking { db.trashDao().restore("expired", cutoff) })
+        assertEquals(1, runBlocking { db.trashDao().restore("recent", cutoff) })
+    }
+
     private companion object {
         const val DAY_MS = 24L * 60 * 60 * 1000
     }

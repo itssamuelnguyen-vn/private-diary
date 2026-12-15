@@ -54,29 +54,45 @@ internal class OpenDatabase(val database: DiaryDatabase, private val passphrase:
     override fun toString() = "OpenDatabase(***)"
 
     companion object {
-        private const val PURGE_SQL = "DELETE FROM entries WHERE is_deleted = 1 AND deleted_at < ?"
+        /** Expired: trashed before the cutoff, or trashed with no date at all (review #6: never listed otherwise). */
+        private const val EXPIRED = "is_deleted = 1 AND (deleted_at IS NULL OR deleted_at < ?)"
+        private const val PURGE_SQL = "DELETE FROM entries WHERE $EXPIRED"
 
-        /**
-         * Deletes the entries trashed before [cutoff] (SPEC 3.1). A database still busy after
-         * [DatabaseHolder.BUSY_TIMEOUT_MS], or any other SQLite error, never fails the unlock: false, try later.
-         */
-        fun purge(database: DiaryDatabase, cutoff: Long): Boolean = try {
-            database.openHelper.writableDatabase.execSQL(PURGE_SQL, arrayOf(cutoff))
-            true
-        } catch (expectedBusy: SQLiteException) {
-            false
-        }
+        /** Files of the photos of expired entries that no other row refers to (rows share no file today). */
+        private const val PURGED_FILES_SQL = "SELECT DISTINCT a.file_name FROM attachments a " +
+            "JOIN entries e ON e.id = a.entry_id WHERE e.$EXPIRED AND a.file_name NOT IN (" +
+            "SELECT b.file_name FROM attachments b JOIN entries f ON f.id = b.entry_id " +
+            "WHERE NOT (f.is_deleted = 1 AND (f.deleted_at IS NULL OR f.deleted_at < ?)))"
 
         /**
          * Deletes for good the entries trashed before [cutoff] (SPEC 4.11), with their tags, photo rows and FTS rows
-         * (cascades and the delete trigger), then their photo files: rows first (the DELETE commits on its own),
-         * files after, so a failure in between only leaves orphan files that a later sweep deletes (SPEC 3.4). Runs at
-         * every database open and hourly while open ([DatabaseHolder]). False when the database was busy: try later.
+         * (cascades and the delete trigger), then exactly their photo files: rows first, in one transaction that
+         * commits, files after, so a failure in between only leaves orphan files that the open-time sweep deletes
+         * (SPEC 3.4, 7.5). Never sweeps other files: it also runs hourly mid-session, where a writer may have a file
+         * on disk before its row (review fix-trash-purge-and-picker #5). False when the database was busy (or any
+         * other SQLite error): nothing deleted, try later; never fails the unlock.
          */
-        fun purgeTrash(database: DiaryDatabase, cutoff: Long, attachmentsDir: File?, now: Long): Boolean =
-            purge(database, cutoff).also { purged ->
-                if (purged && attachmentsDir != null) sweepOrphans(database, attachmentsDir, now)
+        fun purgeTrash(database: DiaryDatabase, cutoff: Long, attachmentsDir: File?): Boolean {
+            val files = try {
+                val sql = database.openHelper.writableDatabase
+                sql.beginTransaction()
+                try {
+                    val names = ArrayList<String>()
+                    sql.query(PURGED_FILES_SQL, arrayOf<Any?>(cutoff, cutoff)).use { c ->
+                        while (c.moveToNext()) names += c.getString(0)
+                    }
+                    sql.execSQL(PURGE_SQL, arrayOf<Any?>(cutoff))
+                    sql.setTransactionSuccessful()
+                    names
+                } finally {
+                    sql.endTransaction()
+                }
+            } catch (expectedBusy: SQLiteException) {
+                return false
             }
+            if (attachmentsDir != null) files.forEach { AttachmentSweep.deleteOne(attachmentsDir, it) }
+            return true
+        }
 
         /**
          * Safety addition 2 of the 4b plan: image files no row refers to are deleted at open, before the session

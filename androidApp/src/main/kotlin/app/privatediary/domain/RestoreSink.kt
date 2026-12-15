@@ -106,8 +106,8 @@ class RestoreSink(
     override fun entry(entry: BackupEntry) {
         checkpoint()
         // SPEC 4.11: an entry deleted for good on this phone must not come back with a backup. Its photos are skipped
-        // too, as for any entry not in [restoredEntries].
-        if (entry.isDeleted && (entry.deletedAt ?: Long.MAX_VALUE) < trashCutoff) {
+        // too, as for any entry not in [restoredEntries]. A trashed entry with no date counts as expired (review #6).
+        if (entry.isDeleted && (entry.deletedAt ?: Long.MIN_VALUE) < trashCutoff) {
             expiredSkipped++
             return
         }

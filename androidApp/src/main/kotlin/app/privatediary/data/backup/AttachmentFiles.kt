@@ -73,8 +73,9 @@ class AttachmentFiles(
 
 /**
  * Deletes attachment files that no row refers to (safety addition 2 of the 4b plan): left by a restore killed before
- * its commit, by the images a committed restore replaced, or by purged entries. Runs when the database opens, before
- * anything is written in that session, and after each hourly trash purge; only in the app's own attachment folder;
+ * its commit, by the images a committed restore replaced, or by purged entries. Runs only when the database opens,
+ * before anything is written in that session (the hourly purge deletes only its own files); only in the app's own
+ * attachment folder;
  * only `<name>.bin` files with a name the app could have made; and never a file changed in the last [graceMs] (one
  * being written right now, before its row is inserted).
  */
@@ -83,6 +84,16 @@ object AttachmentSweep {
 
     /** Ten minutes: far more than writing one image file and inserting its row. */
     const val GRACE_MS = 10L * 60 * 1000
+
+    /** Deletes the file of [fileName] (a purged row's), if it is a name the app could have made; best effort. */
+    fun deleteOne(dir: File, fileName: String) {
+        if (!SAFE_NAME.matches(fileName)) return
+        try {
+            File(dir, "$fileName.bin").delete()
+        } catch (expected: SecurityException) {
+            // Left for the open-time sweep.
+        }
+    }
 
     /** Returns how many files were deleted. [referenced] holds the `file_name` of every attachment row. */
     fun sweep(dir: File, referenced: Set<String>, now: Long, graceMs: Long = GRACE_MS): Int {

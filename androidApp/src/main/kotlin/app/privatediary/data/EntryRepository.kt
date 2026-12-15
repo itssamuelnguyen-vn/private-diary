@@ -129,7 +129,7 @@ class EntryRepository(
     }
 
     override suspend fun restore(id: String) {
-        holder.withDb { it.trashDao().restore(id) }
+        holder.withDb { it.trashDao().restore(id, TrashPolicy.purgeCutoff(clock())) }
     }
 
     override suspend fun trash(): List<EntrySummary> =

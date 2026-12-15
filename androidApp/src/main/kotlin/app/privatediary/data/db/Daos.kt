@@ -80,14 +80,18 @@ interface TrashDao {
     @Query("UPDATE entries SET is_deleted = 1, deleted_at = :at WHERE id = :id AND is_deleted = 0")
     suspend fun moveToTrash(id: String, at: Long): Int
 
-    @Query("UPDATE entries SET is_deleted = 0, deleted_at = NULL WHERE id = :id AND is_deleted = 1")
-    suspend fun restore(id: String): Int
+    /** Only an entry still within its 30 days (review #7: a trash screen left open past them brings nothing back). */
+    @Query(
+        "UPDATE entries SET is_deleted = 0, deleted_at = NULL " +
+            "WHERE id = :id AND is_deleted = 1 AND deleted_at >= :cutoff",
+    )
+    suspend fun restore(id: String, cutoff: Long): Int
 
     /** Only an entry already in the trash can be deleted for good. */
     @Query("DELETE FROM entries WHERE id = :id AND is_deleted = 1")
     suspend fun deleteTrashed(id: String): Int
 
-    @Query("DELETE FROM entries WHERE is_deleted = 1 AND deleted_at < :cutoff")
+    @Query("DELETE FROM entries WHERE is_deleted = 1 AND (deleted_at IS NULL OR deleted_at < :cutoff)")
     suspend fun purgeTrashedBefore(cutoff: Long): Int
 }
 

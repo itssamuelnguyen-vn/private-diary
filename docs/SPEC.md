@@ -405,12 +405,14 @@ Danh sách bài đã xoá kèm số ngày còn lại; Khôi phục / Xoá vĩnh 
 
 Hiện thực (fix/trash-purge, 2026-12-15): bài quá 30 ngày biến khỏi danh sách thùng rác ngay khi qua hạn (truy vấn lọc
 cùng mốc với việc dọn), không bao giờ hiện "Còn 0 ngày". Xoá hẳn chạy lúc mở CSDL (trước truy vấn đầu tiên) và mỗi giờ
-khi CSDL đang mở, không bao giờ khi đã đóng (mục 3.1, 6.6); mỗi lượt xoá dòng bài (kèm liên kết tag, dòng ảnh và dòng
-chỉ mục FTS5 qua cascade và trigger), lệnh DELETE commit, rồi mới xoá file ảnh không còn dòng nào trỏ tới (bước dọn file
-mồ côi, mục 7.5); lỗi giữa chừng chỉ để lại file mồ côi cho lượt sau. Khôi phục (Gộp hay Thay thế) bỏ qua bài đã nằm
-thùng rác quá 30 ngày tính tới lúc khôi phục, cùng ảnh của chúng, và báo số bài bị bỏ qua. `PRAGMA secure_delete` không
-được app đặt (mặc định của SQLite: tắt); trang đã giải phóng vẫn được mã hoá bằng khoá CSDL. Bật hay không: chờ chủ dự
-án quyết.
+khi CSDL đang mở, không bao giờ khi đã đóng (mục 3.1, 6.6); mỗi lượt, trong một transaction, lấy tên file ảnh của các bài
+quá hạn rồi xoá dòng bài (kèm liên kết tag, dòng ảnh và dòng chỉ mục FTS5 qua cascade và trigger) và commit; sau đó mới
+xoá đúng các file ảnh đó, không đụng file nào khác (lượt hằng giờ chạy giữa phiên). Lỗi giữa chừng chỉ để lại file mồ côi
+cho bước dọn file mồ côi lúc mở CSDL (mục 7.5), bước này chạy ở mọi lần mở kể cả khi lượt xoá hẳn bị bận. Bài có cờ đã xoá
+mà không có ngày xoá (chỉ có thể đến từ bản sao lưu bị sửa tay) được coi là đã quá hạn. Khôi phục (Gộp hay Thay thế) bỏ
+qua bài đã nằm thùng rác quá 30 ngày tính tới lúc khôi phục, cùng ảnh của chúng, và báo số bài bị bỏ qua; nút "Khôi phục"
+trong thùng rác cũng không đưa về bài đã quá hạn. `PRAGMA secure_delete` hiện không được app đặt (mặc định của SQLite:
+tắt); chủ dự án đã chọn bật ON, làm ở nhánh riêng sau buổi cắm máy (xem BACKLOG).
 
 ### 4.12 Nhắc nhở
 
@@ -1015,7 +1017,9 @@ Nút "Kiểm tra file backup": giải mã toàn bộ, xác minh `TAG_FINAL`, đ�
   xoá các file `<tên>.bin` trong `noBackupFilesDir/att/` không có dòng `attachments` nào trỏ tới (sót lại sau khi tiến
   trình bị giết, sau khi khôi phục thay ảnh, hoặc sau khi dọn thùng rác). Chỉ xét file tên đúng dạng app tạo, chỉ trong
   thư mục đó, và bỏ qua file sửa trong 10 phút gần nhất (một ảnh vừa ghi mà chưa kịp có dòng). Lỗi khi dọn không bao giờ
-  làm hỏng việc mở khoá; lần mở sau dọn tiếp.
+  làm hỏng việc mở khoá; lần mở sau dọn tiếp. Bước này chỉ chạy lúc mở CSDL (kể cả khi vòng dọn thùng rác bị bận);
+  vòng dọn thùng rác hằng giờ giữa phiên chỉ xoá đúng file của các bài nó vừa xoá hẳn, không quét cả thư mục (mục 4.11,
+  review fix-trash-purge-and-picker #5).
 - **Backup schema 1 khôi phục vào schema 2 (bổ sung an toàn 3):** schema 2 chỉ thêm chỉ mục, nội dung giống nhau;
   `schema_version` trong manifest chỉ để tham khảo, định dạng do `format` quyết định. Có test trên điện thoại.
 

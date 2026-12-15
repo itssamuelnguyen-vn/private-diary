@@ -142,8 +142,11 @@ class DatabaseHolder(
         val purged = try {
             // SPEC 6.3: a wrong key fails here, not at the first real query.
             database.query("SELECT count(*) FROM sqlite_master", emptyArray()).use { it.moveToFirst() }
-            // The trash purge runs before the first query of the session sees the data.
-            OpenDatabase.purgeTrash(database, TrashPolicy.purgeCutoff(clock()), attachmentsDir, clock())
+            // The trash purge runs before the first query of the session sees the data; then the full orphan sweep,
+            // even when the purge was busy (review #12), before the session writes anything.
+            OpenDatabase.purgeTrash(database, TrashPolicy.purgeCutoff(clock()), attachmentsDir).also {
+                if (attachmentsDir != null) OpenDatabase.sweepOrphans(database, attachmentsDir, clock())
+            }
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) { // rethrown: cleanup only
             database.close()
             pass.wipe()
@@ -161,7 +164,7 @@ class DatabaseHolder(
             delay(next)
             val cutoff = TrashPolicy.purgeCutoff(clock())
             val purged = withSameDatabase(open) {
-                OpenDatabase.purgeTrash(open.database, cutoff, attachmentsDir, clock())
+                OpenDatabase.purgeTrash(open.database, cutoff, attachmentsDir)
             } ?: return
             next = if (purged) purgeIntervalMs else purgeRetryMs
         }

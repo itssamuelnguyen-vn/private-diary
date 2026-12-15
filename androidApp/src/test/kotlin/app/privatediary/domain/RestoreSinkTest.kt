@@ -185,6 +185,16 @@ class RestoreSinkTest {
     }
 
     @Test
+    fun `a trashed entry without a date in the backup is treated as expired`() {
+        // Review fix-trash-purge-and-picker #6: restored, it would never be listed nor purged.
+        val ghost = entry("ghost").copy(isDeleted = true, deletedAt = null)
+        val s = sink(RestoreMode.REPLACE)
+        FakeBackup(entries = listOf(ghost)).playInto(s)
+        assertTrue(store.entries.isEmpty(), "a trashed entry without a date came back")
+        assertEquals(1, s.report().expiredSkipped)
+    }
+
+    @Test
     fun `merge never brings back an expired trash entry over the local copy, and keeps a recent one`() {
         local(entry("same", updatedAt = 5))
         val now = System.currentTimeMillis()
