@@ -16,6 +16,18 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   nhau, đều chờ bước xuất gói chạy Argon2id); chạy riêng thì qua. Hướng sửa: cho test dùng tham số Argon2 nhẹ (như
   `TEST_KDF` ở `shared`), **không** nới thời gian chờ. Xong khi: `check` đầy đủ chạy 3 lần liền không hết giờ.
 
+- [ ] **Sửa trước Giai đoạn 7: file sao lưu có sẵn có thể bị xoá trước khi bản mới bắt đầu ghi** (kiểm lại review
+  fix-trash-purge-and-picker #1, 2026-12-15). `ManualBackup` gỡ dấu "file có sẵn chưa bị ghi" (`UntouchedMark.writingOver`)
+  ngay *trước* `openOutput("wt")`. Nếu `openOutput` ném lỗi, hoặc tiến trình bị giết đúng giữa hai bước, nhánh Failed
+  hay `takeInterrupted` xoá một file cũ chưa bị ghi đè. Khe rất hẹp. Hướng sửa: mở luồng ghi trước, gỡ dấu ngay sau
+  khi mở được (khi đó nội dung cũ đã bị cắt), và ghi rõ trường hợp tiến trình chết giữa hai bước (file rỗng còn lại,
+  báo "không dùng được"). Xong khi: có test cho `openOutput` ném lỗi (file cũ giữ nguyên) và test tiến trình chết sau
+  khi mở.
+- [ ] **Bước quét file ảnh mồ côi lúc mở CSDL chạy cả khi lượt dọn thùng rác báo bận** (kiểm lại review #5,
+  2026-12-15). Hôm nay vô hại: lúc mở CSDL chưa có gì ghi file ảnh song song. Nếu sau này có (ảnh trong trình soạn,
+  đồng bộ), chỉ còn 10 phút ân hạn che. Hướng sửa: chỉ quét khi mở CSDL không bận, hoặc khoá ghi file ảnh trong lúc
+  quét. Xong khi: có test cho trường hợp lượt dọn bận thì không quét (hoặc quét an toàn).
+
 ## Làm ngay sau đợt giao diện Android
 
 - [ ] **Thùng rác giữ bài quá hạn 30 ngày (Android).** Khảo sát giao diện 2026-12-14 (`docs/design/android-ui-audit.md`
