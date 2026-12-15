@@ -26,7 +26,10 @@ import app.privatediary.ui.UiTags
 import app.privatediary.ui.theme.DiaryIcons
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentDataType
+import androidx.compose.ui.semantics.contentDataType
 import androidx.compose.ui.semantics.editableText
+import androidx.compose.ui.semantics.isSensitiveData
 import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -203,18 +206,24 @@ fun ContentTextField(
 private const val ACCESSIBILITY_MASK = "\u2022"
 
 /**
- * SPEC 9.1 (T3): a secret field never hands its text to accessibility. Compose (1.13) copies the typed text of a
- * secure field into the node an accessibility service reads, marked only as "password"; any service of another app
- * could read it (phone run 2026-12-14, `uiautomator dump`). This replaces it with one bullet per character, as
- * Android's own password fields do; editing actions stay, so TalkBack users can still type and delete. Known limit:
- * a screen-reader user cannot hear back what was typed (the recovery key included). Use only through [PasswordField]
- * and [RecoveryKeyField] (`SecureFieldsOnlyThroughWrappersTest`).
+ * SPEC 9.1 (T3, T4): a secret field never hands its text to accessibility or autofill. Compose (1.13) copies the
+ * typed text of a secure field into the node an accessibility service reads, marked only as "password"; any service
+ * of another app could read it (phone run 2026-12-14, `uiautomator dump`). This replaces it with one bullet per
+ * character, as Android's own password fields do; editing actions stay, so TalkBack users can still type and delete.
+ * Known limit: a screen-reader user cannot hear back what was typed (the recovery key included). Use only through
+ * [PasswordField] and [RecoveryKeyField] (`SecureFieldsOnlyThroughWrappersTest`).
  */
 private fun Modifier.secretForAccessibility(state: TextFieldState): Modifier = semantics {
     // Also on the recovery key input, whose text is visible on screen: accessibility services must still treat it
     // as a secret (no caching, no announcing it as text).
     password()
     editableText = AnnotatedString(ACCESSIBILITY_MASK.repeat(state.text.length))
+    // Android 14+: a service that is not an accessibility tool (automation, "password manager" services) gets an
+    // empty node and marked events; TalkBack, a tool, still works (review fix-password-a11y-exposure #3).
+    isSensitiveData = true
+    // Compose's own autofill reads the unmasked input: this field is never offered to an autofill service, whatever
+    // the window flags do for Compose's virtual nodes (review #4; the window also excludes autofill, SPEC 9.1).
+    contentDataType = ContentDataType.None
 }
 
 /**

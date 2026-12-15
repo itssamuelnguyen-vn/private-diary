@@ -424,8 +424,14 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
   (màn "Mở bằng khoá khôi phục"), ô đổi mật khẩu, ô mật khẩu sao lưu riêng.
 - [ ] Điện thoại, TalkBack bật: chạm vào ô mật khẩu đã gõ, TalkBack đọc là ô mật khẩu và số ký tự, không đọc chữ; vẫn
   gõ và xoá được bằng bàn phím khi TalkBack bật.
-- [ ] Laptop, Narrator bật (hoặc Accessibility Insights for Windows): ô mật khẩu ở màn khoá và ô mật khẩu chuyển giao
-  (xuất gói) không đọc ra nguyên văn, kể cả khi bấm con mắt để hiện mật khẩu.
+- [ ] Điện thoại, một dịch vụ autofill bên thứ ba bật (ví dụ trình quản lý mật khẩu): gõ mật khẩu ở màn khoá rồi
+  `adb shell dumpsys autofill`: không có phiên hay giá trị nào của `app.privatediary`; trình quản lý mật khẩu không đề
+  nghị lưu mật khẩu.
+- [ ] Laptop: Compose Desktop đưa trợ năng ra Windows qua Java Access Bridge (Narrator dùng UI Automation, có thể không
+  thấy gì nên không chứng minh được). Bật bằng `D:\dev\android-sdk\jbr\bin\jabswitch.exe -enable`, mở app, rồi dùng
+  `jaccessinspector.exe` (cùng thư mục): nút của ô mật khẩu màn khoá và ô mật khẩu chuyển giao (xuất gói) có vai trò
+  `password text` và `AccessibleText` chỉ là các dấu "•", kể cả khi bấm con mắt. Có thể kiểm thêm bằng NVDA (đọc Java
+  Access Bridge). Xong thì `jabswitch -disable` nếu trước đó tắt.
 
 ## Desktop — cần ngồi trước laptop
 

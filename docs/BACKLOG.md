@@ -45,7 +45,8 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   được (T3). Khi hiện khoá, nếu `AccessibilityManager` cho thấy có dịch vụ trợ năng đang bật thì hiện một cảnh báo ngắn
   (tắt các app trợ năng không tin cậy trước khi chép); không cảnh báo khi không có dịch vụ nào. Không đổi cách hiện
   khoá. Xong khi: test với `AccessibilityManager` bật/tắt, cảnh báo hiện đúng lúc. Nguồn: chủ dự án, 2026-12-15, khi
-  duyệt `fix/password-a11y-exposure`.
+  duyệt `fix/password-a11y-exposure`. Dùng chung bộ phát hiện dịch vụ trợ năng với mục 9.1 "Phát hiện dịch vụ accessibility bên thứ ba đang bật"
+  (cảnh báo trong Cài đặt, mục 4.15), không viết hai cách phát hiện (review fix-password-a11y-exposure #10).
 
 - [ ] **Narrator đọc tên 5 pha trăng (desktop).** Bật Narrator, dùng Tab đi tới từng nút tâm trạng: Narrator đọc
   "Rất tệ", "Không vui", "Bình thường", "Vui", "Rất vui" (`docs/design/desktop-ui.md` mục 5). Nguồn:

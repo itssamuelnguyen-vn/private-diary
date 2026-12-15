@@ -104,7 +104,7 @@ fun PasswordInput(
                 .let { m -> focusRequester?.let { m.focusRequester(it) } ?: m }
                 .semantics {
                     contentDescription = label
-                    // SPEC 9.1, 9.2: never hand the typed password to accessibility (Narrator, or any other client
+                    // SPEC 9.2: never hand the typed password to accessibility (Narrator, or any other client
                     // of the accessibility bridge): one bullet per character, editing actions kept. Known limit: a
                     // screen-reader user cannot hear back what was typed.
                     editableText = AnnotatedString(ACCESSIBILITY_MASK.repeat(state.text.length))
@@ -135,7 +135,7 @@ fun PasswordInput(
     }
 }
 
-/** One mask character per typed character, for accessibility (SPEC 9.1). */
+/** One mask character per typed character, for accessibility (SPEC 9.2). */
 private const val ACCESSIBILITY_MASK = "\u2022"
 
 /** Width of the strength word next to the 4 bars (relative to one bar). */
