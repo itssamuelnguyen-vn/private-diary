@@ -61,6 +61,13 @@ jobs:
           }
           $LASTEXITCODE = 0
 
+      # The heaps below must fit in this runner's RAM: printed so a smaller runner is noticed.
+      - name: Runner memory
+        shell: pwsh
+        run: |
+          $os = Get-CimInstance Win32_OperatingSystem
+          "Total RAM: {0:N1} GB, free: {1:N1} GB, CPUs: {2}" -f ($os.TotalVisibleMemorySize / 1MB), ($os.FreePhysicalMemory / 1MB), $env:NUMBER_OF_PROCESSORS
+
       # detekt (3 modules), Android Lint (warningsAsErrors), JVM unit tests, merged-manifest permission check,
       # and Gradle dependency verification.
       - name: gradlew check
