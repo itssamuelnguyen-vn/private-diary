@@ -44,6 +44,8 @@ kotlin {
 // Desktop golden files (phase 5b), only on purpose:
 // gradlew :desktopApp:jvmTest -PregenerateDesktopGolden --tests *DesktopGoldenTest*
 tasks.named<Test>("jvmTest") {
+    // Bounded, so the heaps of CI fit the runner's RAM (see the androidApp unit tests).
+    maxHeapSize = "1g"
     // A stuck test fails the run instead of waiting for CI's 45-minute job timeout (CI hang of 2026-12-06); the
     // whole desktop suite takes a few minutes.
     timeout.set(Duration.ofMinutes(25))

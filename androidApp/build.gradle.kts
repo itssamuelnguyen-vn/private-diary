@@ -85,7 +85,12 @@ android {
     }
 
     testOptions {
-        unitTests.all { it.useJUnit() }
+        unitTests.all {
+            it.useJUnit()
+            // Bounded, so the heaps of CI (Gradle, Kotlin daemon, test JVMs) fit the runner's RAM; also kind to the
+            // laptop. Without it a test JVM may take a quarter of the machine's RAM.
+            it.maxHeapSize = "1536m"
+        }
         // Robolectric + Compose UI tests on the JVM (phase 2b): they need the merged resources.
         unitTests.isIncludeAndroidResources = true
     }
