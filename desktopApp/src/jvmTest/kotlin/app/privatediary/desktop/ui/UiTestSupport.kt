@@ -7,6 +7,7 @@ import androidx.compose.ui.test.captureToImage
 import app.privatediary.desktop.FakeClock
 import app.privatediary.desktop.FakeWindowsAccountKey
 import app.privatediary.desktop.TEST_KDF
+import app.privatediary.desktop.outbox.OutboxExporter
 import app.privatediary.desktop.outbox.OutboxOptions
 import app.privatediary.desktop.outbox.OutboxStore
 import app.privatediary.desktop.security.DataDirectory
@@ -114,6 +115,9 @@ internal class TestDesktop(oneDrive: Boolean = false, asyncCleanup: Boolean = fa
         clipboard = clipboard,
         clock = clock,
         defaultDeviceName = "Laptop thử",
+        // Light Argon2id for the export flows (BACKLOG: ExportFlowTest timed out under a full check while 256 MiB
+        // Argon2id ran). The app itself always uses OutboxExporter.DEFAULT_PARAMS (OutboxExportTest checks it).
+        exporter = OutboxExporter(sodium = sodium, transferParams = TEST_KDF),
         zone = { ZoneOffset.ofHours(7) },
         today = { LocalDate.of(2026, 12, 4) },
     )

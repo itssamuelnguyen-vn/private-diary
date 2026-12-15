@@ -12,7 +12,7 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   rác có xoá bài: `INSERT INTO entries_fts(entries_fts) VALUES('optimize')` rồi `PRAGMA wal_checkpoint(TRUNCATE)`, để
   dấu vết bài đã xoá không còn trong chỉ mục FTS5 và file WAL; ghi vào SPEC 3.1 và 6.x. Xong khi: test instrumented đọc
   lại `secure_delete = 1`, sau lượt dọn có xoá thì WAL bị cắt về 0 và `optimize` chạy; ghi chi phí đo được.
-- [ ] **`ExportFlowTest` (desktop) hết 10 giây chờ khi chạy cả bộ `check`.** Thấy 2 lần ngày 2026-12-15 (hai test khác
+- [x] **`ExportFlowTest` (desktop) hết 10 giây chờ khi chạy cả bộ `check`.** Đã sửa (`chore/export-test-light-kdf`, 2026-12-15): môi trường test giao diện truyền `TEST_KDF` cho `OutboxExporter`; app vẫn dùng `KdfParams.DESKTOP` (có test). Thấy 2 lần ngày 2026-12-15 (hai test khác
   nhau, đều chờ bước xuất gói chạy Argon2id); chạy riêng thì qua. Hướng sửa: cho test dùng tham số Argon2 nhẹ (như
   `TEST_KDF` ở `shared`), **không** nới thời gian chờ. Xong khi: `check` đầy đủ chạy 3 lần liền không hết giờ.
 
