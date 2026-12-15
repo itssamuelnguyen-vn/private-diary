@@ -3,6 +3,7 @@ package app.privatediary.ui.entry
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -73,6 +74,11 @@ class EntryScreenTest {
         compose.setContent { Themed { EntryScreen(vm, onEdit = {}, onBack = {}) } }
         compose.awaitIdleUntil { vm.entry != null }
         compose.onNodeWithText("Chủ Nhật, 13 tháng 12, 2026").assertExists()
+        // The Markdown renderer parses off the composition: wait for the body before looking at the task boxes
+        // (a slower CI machine checked too early).
+        compose.awaitIdleUntil(timeoutMs = 10_000) {
+            compose.onAllNodesWithContentDescription("Đã xong").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithContentDescription("Đã xong").assertExists()
         compose.onNodeWithContentDescription("Chưa xong").assertExists()
         assertEquals(0, compose.onAllNodesWithText("[x]", substring = true).fetchSemanticsNodes().size)
