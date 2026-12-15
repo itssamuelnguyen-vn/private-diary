@@ -94,6 +94,16 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 
 ## Bảo trì build
 
+- [ ] **Cảnh báo deprecated còn lại** (rà `--warning-mode all`, 2026-12-15; `chore/gradle-deprecations` đã sửa cú pháp
+  `by registering`, cờ native access của JVM test và override clipboard). Còn lại, chưa sửa vì đổi hành vi:
+  - `createComposeRule()` (11 test desktop) → `androidx.compose.ui.test.junit4.v2.createComposeRule`: bản v2 dùng
+    `StandardTestDispatcher`, coroutine xếp hàng thay vì chạy ngay, nên phải xem lại từng test chờ (`waitUntil`).
+  - `BasicTextField(value, onValueChange)` ở `desktopApp/.../ui/main/EditorPane.kt:112, 131` → bản `TextFieldState`:
+    đổi cách soạn thảo (tự lưu, con trỏ, IME), cần test giao diện và kiểm tay trên laptop.
+  - Cảnh báo `tools:node="remove"` không có gì để gỡ khi gộp manifest của unit test (`processFullDebugUnitTestManifest`):
+    vô hại; các dòng `remove` là lớp chặn quyền của WorkManager/biometric cho bản thật, phải giữ.
+  - `sun.misc.Unsafe::arrayBaseOffset` từ `androidx.datastore` (protobuf): chờ thư viện cập nhật.
+
 - [ ] **Xử lý cảnh báo deprecated trước khi nâng Gradle 10.** Build hiện báo "Deprecated Gradle features were used in
   this build, making it incompatible with Gradle 10" (Gradle 9.9.3, thấy khi chạy `quickCheck` ngày 2026-12-06). Chạy
   `cmd.exe /c gradlew.bat quickCheck --warning-mode all` để liệt kê từng cảnh báo và nguồn của nó (script của repo hay

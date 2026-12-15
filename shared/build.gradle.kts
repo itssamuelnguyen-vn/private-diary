@@ -59,6 +59,8 @@ kotlin {
 
 // Backup streaming proof (phase 4a): BackupMemoryTest runs alone with a 128 MiB heap; the normal jvmTest skips it.
 tasks.named<Test>("jvmTest") {
+    // Java 25 warns about native access (JNA, libsodium, Robolectric) unless the test JVM allows it.
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     filter { excludeTestsMatching("*BackupMemoryTest") }
     // Golden file regeneration, only on purpose: gradlew :shared:jvmTest -PregenerateGolden --tests *BackupGoldenTest*
     if (project.hasProperty("regenerateGolden")) {
@@ -76,13 +78,14 @@ tasks.named<Test>("jvmTest") {
     }
 }
 
-val jvmBackupMemoryTest by tasks.registering(Test::class) {
+val jvmBackupMemoryTest = tasks.register<Test>("jvmBackupMemoryTest") {
     description = "Backup with 300 MB of attachments under a 128 MiB heap (streaming, SPEC 7.1)."
     group = "verification"
     val jvmTest = tasks.named<Test>("jvmTest").get()
     testClassesDirs = jvmTest.testClassesDirs
     classpath = jvmTest.classpath
     maxHeapSize = "128m"
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     filter { includeTestsMatching("*BackupMemoryTest") }
 }
 
