@@ -63,7 +63,7 @@ fun OutboxList(drafts: List<DraftSummary>, selectedId: String?, filter: OutboxFi
             val title = if (filter == OutboxFilter.ALL) S.LIST_TITLE_ALL.text else S.NAV_READY.text
             Text(title, style = AppTheme.type.heading, color = c.text, modifier = Modifier.testTag(UiTags.LIST_TITLE))
             val subtitle = if (filter == OutboxFilter.ALL) S.LIST_SUBTITLE_ALL else S.LIST_SUBTITLE_READY
-            Text(subtitle.format(drafts.size), style = AppTheme.type.small, color = c.muted)
+            Text(subtitle.plural(drafts.size), style = AppTheme.type.small, color = c.muted)
         }
         if (drafts.isEmpty()) {
             Text(
@@ -209,8 +209,8 @@ fun StateChip(draft: DraftSummary, modifier: Modifier = Modifier) {
 /** "2 ảnh · #biển #Đà Lạt": image count and the first tags, or null when there is neither. */
 private fun extras(draft: DraftSummary): String? {
     val parts = buildList {
-        if (draft.attachmentCount > 0) add(S.IMAGE_COUNT.format(draft.attachmentCount))
-        if (draft.tags.isNotEmpty()) add(draft.tags.take(MAX_TAGS).joinToString(" ") { "#$it" })
+        if (draft.attachmentCount > 0) add(S.IMAGE_COUNT.plural(draft.attachmentCount))
+        if (draft.tags.isNotEmpty()) add(draft.tags.take(MAX_TAGS).joinToString(" ") { S.TAG_CHIP.format(it) })
     }
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }

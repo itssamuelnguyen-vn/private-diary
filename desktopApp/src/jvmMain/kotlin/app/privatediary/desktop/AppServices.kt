@@ -1,5 +1,7 @@
 package app.privatediary.desktop
 
+import app.privatediary.desktop.ui.Strings
+import app.privatediary.desktop.ui.LanguagePreferenceStore
 import app.privatediary.desktop.outbox.DeviceNames
 import app.privatediary.desktop.outbox.OutboxOptions
 import app.privatediary.desktop.security.AutoLock
@@ -69,6 +71,9 @@ class AppServices private constructor() : AutoCloseable {
         val accountKey = if (windows) WindowsDpapi() else WindowsAccountKey.NONE
         val dataDirectory = locateDataDirectory()
         val themeFile = dataDirectory?.root?.resolve(ThemePreferenceStore.FILE_NAME)
+        val language = LanguagePreferenceStore(dataDirectory?.root?.resolve(LanguagePreferenceStore.FILE_NAME), fileOps)
+        // Before any window exists: every screen is drawn in the chosen language (Vietnamese by default).
+        Strings.use(language.read())
         return AppEnvironment(
             dataDirectory = dataDirectory,
             session = session,
@@ -81,6 +86,7 @@ class AppServices private constructor() : AutoCloseable {
             clipboard = clipboard,
             clock = clock,
             defaultDeviceName = defaultDeviceName(),
+            language = language,
             theme = ThemeController(ThemePreferenceStore(themeFile, fileOps), systemTheme),
         )
     }

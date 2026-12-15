@@ -217,7 +217,7 @@ private fun SaveInfo(state: EditorState, modifier: Modifier) {
         )
         Text(" · ", style = AppTheme.type.caption, color = c.muted)
         Text(
-            S.WORD_COUNT.format(state.wordCount),
+            S.WORD_COUNT.plural(state.wordCount),
             style = AppTheme.type.caption,
             color = c.muted,
             maxLines = 1,

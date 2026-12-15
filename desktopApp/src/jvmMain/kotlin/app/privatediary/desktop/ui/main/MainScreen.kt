@@ -1,5 +1,6 @@
 package app.privatediary.desktop.ui.main
 
+import app.privatediary.desktop.ui.settings.SettingsUiState
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -142,21 +143,29 @@ private fun MainDialogs(model: MainViewModel, platform: MainPlatform) {
     markSent?.let {
         MarkSentDialog(it, model.export::setDeletePackage, model.export::confirmMarkSent, model.export::cancelMarkSent)
     }
-    if (settings.open) {
-        SettingsDialog(
-            settings,
-            SettingsActions(
-                onDeviceName = model.settings::setDeviceName,
-                onSaveDeviceName = model.settings::saveDeviceName,
-                onPage = model.settings::showPage,
-                onChangePassword = model.settings::changePassword,
-                onEnableWindowsAccount = model.settings::enableWindowsAccount,
-                onDisableWindowsAccount = model.settings::disableWindowsAccount,
-                onTheme = model.settings::selectTheme,
-                onClose = model.settings::close,
-            ),
-        )
-    }
+    if (settings.open) SettingsHost(model, settings)
+}
+
+
+/** The settings dialog with its actions and the language choice. */
+@Composable
+private fun SettingsHost(model: MainViewModel, settings: SettingsUiState) {
+    val language by model.settings.languageSetting.state.collectAsState()
+    SettingsDialog(
+        settings,
+        SettingsActions(
+            onDeviceName = model.settings::setDeviceName,
+            onSaveDeviceName = model.settings::saveDeviceName,
+            onPage = model.settings::showPage,
+            onChangePassword = model.settings::changePassword,
+            onEnableWindowsAccount = model.settings::enableWindowsAccount,
+            onDisableWindowsAccount = model.settings::disableWindowsAccount,
+            onTheme = model.settings::selectTheme,
+            onClose = model.settings::close,
+            onLanguage = model.settings.languageSetting::select,
+        ),
+        language,
+    )
 }
 
 @Composable

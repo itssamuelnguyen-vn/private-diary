@@ -46,6 +46,7 @@ enum class S {
     ENABLE,
     EXPORTING,
     EXPORT_BODY,
+    EXPORT_BODY_ONE,
     EXPORT_BUTTON,
     EXPORT_CHOOSE_FILE,
     EXPORT_DONE,
@@ -62,6 +63,7 @@ enum class S {
     FORMAT_TASKS,
     HIDE_PASSWORD,
     IMAGE_COUNT,
+    IMAGE_COUNT_ONE,
     IMAGE_FILTER,
     IMAGE_NOT_READABLE,
     IMAGE_PICKER_FAILED,
@@ -74,7 +76,9 @@ enum class S {
     KEY_MISSING_BODY,
     KEY_MISSING_TITLE,
     LIST_SUBTITLE_ALL,
+    LIST_SUBTITLE_ALL_ONE,
     LIST_SUBTITLE_READY,
+    LIST_SUBTITLE_READY_ONE,
     LIST_TITLE_ALL,
     LOCKED_OUT,
     LOCKED_OUT_SHORT,
@@ -86,10 +90,13 @@ enum class S {
     MARKDOWN_REMOTE_IMAGE,
     MARK_SENT,
     MARK_SENT_BODY,
+    MARK_SENT_BODY_ONE,
     MARK_SENT_CHANGED,
+    MARK_SENT_CHANGED_ONE,
     MARK_SENT_CONFIRM,
     MARK_SENT_COPIES,
     MARK_SENT_GONE,
+    MARK_SENT_GONE_ONE,
     MARK_SENT_TITLE,
     MONTH_GROUP,
     MOOD,
@@ -170,8 +177,17 @@ enum class S {
     WEEKDAYS_SHORT,
     WINDOWS_ACCOUNT_FAILED,
     WORD_COUNT,
+    WORD_COUNT_ONE,
     WRITE_FAILED,
     WRONG_PASSWORD,
+
+    // Composed strings (docs/design/android-ui-audit.md D4) and the language setting (D1).
+    TAG_CHIP,
+    WITH_SHORTCUT,
+    LANGUAGE,
+    LANGUAGE_VI,
+    LANGUAGE_EN,
+    LANGUAGE_RESTART,
     ;
 
     val key: String get() = name.lowercase(Locale.ROOT)
@@ -179,9 +195,22 @@ enum class S {
     val text: String get() = Strings.bundle.getString(key)
 
     fun format(vararg args: Any): String = String.format(Strings.locale, text, *args)
+
+    /**
+     * [count] with the singular form when there is one (`<key>_one`, used for 1), else this string: "1 photo",
+     * "2 photos". Vietnamese has no plural, so its `_one` strings repeat the general form.
+     */
+    fun plural(count: Int): String {
+        val one = if (count == 1) entries.firstOrNull { it.key == key + ONE_SUFFIX } else null
+        return (one ?: this).format(count)
+    }
+
+    private companion object {
+        const val ONE_SUFFIX = "_one"
+    }
 }
 
-/** The string bundle in use: Vietnamese by default (SPEC 1.4). */
+/** The string bundle in use: Vietnamese by default (SPEC 1.4), English when chosen in Settings. */
 object Strings {
     const val BUNDLE: String = "i18n.strings"
 
@@ -190,6 +219,12 @@ object Strings {
 
     var bundle: ResourceBundle = load(locale)
         private set
+
+    /** Switches to [language] ("vi" or "en"); called once at start, before any window is drawn. */
+    fun use(language: String) {
+        locale = Locale.forLanguageTag(language)
+        bundle = load(locale)
+    }
 
     /** Loads [locale]'s file only, without falling back to the system language. */
     fun load(locale: Locale): ResourceBundle = ResourceBundle.getBundle(

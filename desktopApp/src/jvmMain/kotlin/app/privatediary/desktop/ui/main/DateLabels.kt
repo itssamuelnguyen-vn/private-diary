@@ -17,7 +17,8 @@ object DateLabels {
     fun short(date: LocalDate): String = S.DATE_SHORT.format(weekdayShort(date), date.dayOfMonth, date.monthValue)
 
     /** "THÁNG 12, 2026" (group label of the list). */
-    fun month(date: LocalDate): String = S.MONTH_GROUP.format(date.monthValue, date.year).uppercase(Strings.locale)
+    fun month(date: LocalDate): String =
+        date.format(DateTimeFormatter.ofPattern(S.MONTH_GROUP.text, Strings.locale)).uppercase(Strings.locale)
 
     /** "T7" (under the day number). */
     fun weekdayShort(date: LocalDate): String = S.WEEKDAYS_SHORT.text.split(',')[date.dayOfWeek.value - 1].trim()

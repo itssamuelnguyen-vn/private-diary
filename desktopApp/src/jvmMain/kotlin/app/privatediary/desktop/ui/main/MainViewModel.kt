@@ -72,7 +72,7 @@ class MainViewModel(
     val export = ExportViewModel(
         env.session, env.exporter, scope, io, { editor.save() }, ::titleOf, ::refresh, { discards.markSent(it) },
     )
-    val settings = SettingsViewModel(vault, env.session, env.theme, scope, io)
+    val settings = SettingsViewModel(vault, env.session, env.theme, scope, io, env.language)
 
     /** What the last lock passed on: the draft to open again, or text it could not save. */
     val afterUnlock = AfterUnlock()
