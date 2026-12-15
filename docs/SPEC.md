@@ -889,9 +889,15 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
     xoá được tài liệu dở.
   - **Ghi chú cho việc sau:** khi làm "Tạo recovery key mới", phải ghi mới bản sao `KEK_rec` (`rotateRecoveryKey` hiện
     xoá KEK_rec mới); nếu không, backup sẽ hỏi lại recovery key (vẫn an toàn nhờ phép kiểm với keyfile).
-  - **Giới hạn đã biết:** app tự khoá trong lúc người dùng còn ở hộp chọn nơi lưu (quá thời gian tự khoá, mục 6.6) thì
-    kết quả của hộp chọn bị bỏ, và tài liệu rỗng (0 byte) hộp chọn đã tạo còn lại mà app không biết; "Kiểm tra file
-    backup" báo nó không phải backup.
+  - **App tự khoá khi người dùng còn ở hộp chọn** (fix/autolock-during-picker, 2026-12-15): app vẫn khoá đúng thời gian
+    tự khoá (mục 6.6), không gia hạn, nên DEK không ở trong RAM lâu hơn. Hộp "Chọn nơi lưu" (tạo tài liệu rỗng ngay khi
+    người dùng chọn) được đăng ký ở cấp Activity, nên kết quả luôn về `PickerGate` kể cả khi màn Sao lưu đã bị bỏ: kết
+    quả của một phiên đã khoá kể từ lúc mở hộp chọn (hoặc không ai chờ) thì tài liệu vừa tạo bị xoá ngay (chỉ cần quyền
+    hộp chọn vừa cấp, không cần khoá), không bao giờ để lại file 0 byte. Hộp chọn không tạo gì (kiểm tra file, khôi phục,
+    chọn thư mục sao lưu tự động) bị bỏ dở thì không có gì để xoá. Cả hai trường hợp để lại một thông báo **chỉ trong
+    RAM** (có tên file, không có nội dung nhật ký), hiện một lần ở màn đầu tiên hỏi tới sau khi mở khoá (Cài đặt, Sao
+    lưu, Khôi phục). **Giới hạn còn lại:** Android giết tiến trình khi app ở nền thì kết quả không về: tài liệu rỗng có
+    thể còn và không có thông báo (như trước; "Kiểm tra file backup" báo nó không phải backup).
 - Giữ N bản gần nhất trong thư mục (mặc định 7), xoá bản cũ hơn.
 - Ghi ra file tạm trước, kiểm tra lại bằng cách giải mã toàn bộ, rồi mới đổi tên thành file chính thức.
 - Hiển thị "Lần backup gần nhất: …" trên trang Cài đặt; nhắc nếu đã quá 14 ngày chưa backup.

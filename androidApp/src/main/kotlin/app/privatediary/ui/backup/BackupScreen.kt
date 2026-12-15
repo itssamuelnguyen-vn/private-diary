@@ -1,5 +1,8 @@
 package app.privatediary.ui.backup
 
+import app.privatediary.ui.components.PickerLockNotice
+import app.privatediary.ui.components.LocalAppPickers
+import app.privatediary.domain.PickerGate
 import app.privatediary.ui.theme.DiaryIcons
 import app.privatediary.ui.components.rememberDateLabels
 import app.privatediary.ui.components.SettingsItem
@@ -55,23 +58,36 @@ fun BackupScreen(
     onRestore: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(MIME)) { uri ->
+    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BACKUP_MIME)) { uri ->
         vm.picked(uri?.toString())
     }
+    val pickers = LocalAppPickers.current
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        pickers?.gate?.delivered()
         verifyVm.verifyPicked(uri?.toString())
     }
     Screen(stringResource(R.string.backup_title), tag = UiTags.BACKUP_SCREEN, onBack = onBack) {
+        PickerLockNotice()
         vm.interruptedEarlier?.let {
             val text = if (it.deleted) R.string.backup_interrupted_deleted else R.string.backup_interrupted_kept
             NoticeBox(stringResource(text, fileName(it.name)), NoticeKind.WARNING, tag = UiTags.BACKUP_INTERRUPTED)
         }
         SectionCard(stringResource(R.string.backup_create_title)) {
-            CreateSection(vm, policy, onPick = { create.launch(vm.suggestedName()) })
+            CreateSection(vm, policy, onPick = {
+                if (pickers != null) {
+                    pickers.gate.expect(PickerGate.Kind.CREATE, vm::picked)
+                    pickers.saveDocument(vm.suggestedName())
+                } else {
+                    create.launch(vm.suggestedName())
+                }
+            })
         }
-        SectionCard(stringResource(R.string.auto_title)) { AutoBackupSection(autoVm) }
+        SectionCard(stringResource(R.string.auto_title)) { AutoBackupSection(autoVm, pickers?.gate) }
         SectionCard(stringResource(R.string.backup_verify_title)) {
-            VerifySection(verifyVm, onPick = { open.launch(arrayOf(MIME, "*/*")) })
+            VerifySection(verifyVm, onPick = {
+                pickers?.gate?.expect(PickerGate.Kind.OPEN) {}
+                open.launch(arrayOf(BACKUP_MIME, "*/*"))
+            })
         }
         SettingsItem(DiaryIcons.Backup, stringResource(R.string.backup_restore), UiTags.BACKUP_RESTORE, onRestore)
         NoticeBox(stringResource(R.string.backup_advice), NoticeKind.NOTE)
@@ -201,4 +217,5 @@ internal fun keyErrorText(error: KeyError): Int = when (error) {
     KeyError.RECOVERY_WRONG -> R.string.recovery_wrong
 }
 
-internal const val MIME = "application/octet-stream"
+/** MIME type of a backup file, for the pickers. */
+const val BACKUP_MIME = "application/octet-stream"

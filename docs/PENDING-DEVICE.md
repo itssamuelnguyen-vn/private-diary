@@ -433,6 +433,15 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
   `password text` và `AccessibleText` chỉ là các dấu "•", kể cả khi bấm con mắt. Có thể kiểm thêm bằng NVDA (đọc Java
   Access Bridge). Xong thì `jabswitch -disable` nếu trước đó tắt.
 
+## Tự khoá khi đang ở hộp chọn file (`fix/autolock-during-picker`, 2026-12-15)
+
+- [ ] Sao lưu thủ công → "Chọn nơi lưu…", chọn thư mục rồi đứng ở hộp chọn quá 30 giây (hoặc tạo thư mục mới), rồi lưu.
+  App đã khoá; trong thư mục đó **không còn** file 0 byte vừa tạo. Mở khoá, vào Cài đặt: thông báo "App đã tự khoá khi
+  bạn còn ở hộp chọn nơi lưu… file rỗng “…” đã được xoá" hiện một lần; vào lại thì không còn.
+- [ ] Khôi phục → "Chọn bản sao lưu…", đứng ở hộp chọn quá 30 giây rồi chọn file: sau khi mở khoá có thông báo "việc đang
+  làm bị huỷ", không có gì bị ghi.
+- [ ] Sao lưu thủ công bình thường (dưới 30 giây ở hộp chọn) vẫn chạy như trước.
+
 ## Desktop — cần ngồi trước laptop
 
 Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,

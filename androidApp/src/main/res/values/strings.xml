@@ -288,4 +288,7 @@
         <item quantity="other">%1$d ảnh</item>
     </plurals>
     <string name="date_unknown">—</string>
+    <string name="picker_lock_deleted">App đã tự khoá khi bạn còn ở hộp chọn nơi lưu, nên bản sao lưu bị huỷ; file rỗng “%1$s” đã được xoá. Hãy tạo lại.</string>
+    <string name="picker_lock_not_deleted">App đã tự khoá khi bạn còn ở hộp chọn nơi lưu, nên bản sao lưu bị huỷ, nhưng không xoá được file rỗng “%1$s”. Hãy tự xoá file đó: nó không dùng được.</string>
+    <string name="picker_lock_cancelled">App đã tự khoá khi bạn còn ở hộp chọn file, nên việc đang làm bị huỷ. Hãy chọn lại.</string>
 </resources>

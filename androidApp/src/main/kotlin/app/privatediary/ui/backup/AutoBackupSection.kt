@@ -1,5 +1,6 @@
 package app.privatediary.ui.backup
 
+import app.privatediary.domain.PickerGate
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
@@ -37,8 +38,9 @@ import java.time.format.FormatStyle
  * Turning it on asks the app password again (and the recovery key once if needed), then the folder.
  */
 @Composable
-internal fun AutoBackupSection(vm: AutoBackupViewModel) {
+internal fun AutoBackupSection(vm: AutoBackupViewModel, gate: PickerGate? = null) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        gate?.delivered()
         vm.folderPicked(uri?.toString())
     }
     if (vm.failed) ErrorText(stringResource(R.string.auto_failed), UiTags.AUTO_BACKUP_ERROR)
@@ -50,7 +52,10 @@ internal fun AutoBackupSection(vm: AutoBackupViewModel) {
         is AutoStep.PickFolder -> {
             Text(stringResource(R.string.auto_pick_hint))
             Button(
-                onClick = { pick.launch(null) },
+                onClick = {
+                    gate?.expect(PickerGate.Kind.OPEN) {}
+                    pick.launch(null)
+                },
                 modifier = Modifier.fillMaxWidth().testTag(UiTags.AUTO_BACKUP_PICK),
             ) { Text(stringResource(R.string.auto_pick)) }
             CancelButton(vm::cancel)

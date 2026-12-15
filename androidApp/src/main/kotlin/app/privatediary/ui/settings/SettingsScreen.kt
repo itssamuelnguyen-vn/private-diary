@@ -32,6 +32,7 @@ import app.privatediary.ui.components.ChoiceRow
 import app.privatediary.ui.components.ErrorText
 import app.privatediary.ui.components.NoticeBox
 import app.privatediary.ui.components.NoticeKind
+import app.privatediary.ui.components.PickerLockNotice
 import app.privatediary.ui.components.Screen
 import app.privatediary.ui.components.SettingsGroup
 import app.privatediary.ui.components.SettingsItem
@@ -92,6 +93,7 @@ fun SettingsScreen(sources: SettingsSources, nav: SettingsNav) {
             if (AppLanguage.isSupported) LanguageRow()
         }
         SettingsGroup(stringResource(R.string.settings_group_data)) {
+            PickerLockNotice()
             BackupEntry(sources.backupInterrupted, sources.restoreInterrupted, sources.lastBackup, nav.onBackup)
             SettingsItem(DiaryIcons.Tag, stringResource(R.string.tags_title), UiTags.SETTINGS_TAGS, nav.onTags)
             SettingsItem(DiaryIcons.Delete, stringResource(R.string.trash_title), UiTags.SETTINGS_TRASH, nav.onTrash)

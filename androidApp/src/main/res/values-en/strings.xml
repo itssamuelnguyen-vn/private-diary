@@ -282,4 +282,7 @@
         <item quantity="other">%1$d photos</item>
     </plurals>
     <string name="date_unknown">—</string>
+    <string name="picker_lock_deleted">The app locked itself while you were still choosing where to save, so the backup was cancelled; the empty file “%1$s” was deleted. Please make it again.</string>
+    <string name="picker_lock_not_deleted">The app locked itself while you were still choosing where to save, so the backup was cancelled, but the empty file “%1$s” could not be deleted. Delete it yourself: it is not usable.</string>
+    <string name="picker_lock_cancelled">The app locked itself while you were still in the file picker, so that step was cancelled. Please choose again.</string>
 </resources>
