@@ -28,6 +28,7 @@ import app.privatediary.desktop.ui.S
 import app.privatediary.desktop.ui.SecureClipboard
 import app.privatediary.desktop.ui.UiTags
 import app.privatediary.desktop.ui.editableText
+import app.privatediary.desktop.ui.masked
 import app.privatediary.desktop.ui.theme.AppColors
 import app.privatediary.desktop.ui.theme.AppTheme
 import kotlin.test.Test
@@ -103,7 +104,8 @@ class LockScreenTest {
         field.performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.X) } }
         rule.waitForIdle()
         assertTrue(sensitive.copies.isEmpty(), "a password field copied its text")
-        assertEquals("mật khẩu thử", field.editableText())
+        // Still all there, and still hidden from accessibility while shown on screen (SPEC 9.1).
+        assertEquals(masked("mật khẩu thử"), field.editableText())
         eye.performClick()
         eye.assert(hasContentDescription(S.SHOW_PASSWORD.text))
     }

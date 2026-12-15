@@ -728,7 +728,7 @@ DEK_desktop mã hoá outbox/index.bin, chứa:
 ### 6.6 Phiên làm việc và vệ sinh bộ nhớ
 
 - Khoá luôn nằm trong `ByteArray`, không bao giờ là `String`. Xoá bằng `sodium_memzero` (hoặc `fill(0)`) ngay khi không dùng.
-- Mật khẩu từ `TextField` của Compose là `String` (không xoá được). Chấp nhận giới hạn này nhưng: chuyển sang `ByteArray` ngay, xóa state của ô nhập sau khi dùng, không giữ trong ViewModel.
+- Mật khẩu từ `TextField` của Compose là `String` (không xoá được). Chấp nhận giới hạn này nhưng: chuyển sang `ByteArray` ngay, xóa state của ô nhập sau khi dùng, không giữ trong ViewModel. Giới hạn đã biết của Compose 1.13 (review fix-password-a11y-exposure #8): mỗi lần semantics của ô được tính lại (mỗi phím gõ), Compose tự tạo thêm hai `String` của chữ trong ô (`InputText`, `EditableText` trước khi bị che cho trợ năng, mục 9.1), nên số bản sao trong RAM tăng theo số phím gõ chứ không chỉ một; không xoá được (T8, ngoài phạm vi).
 - **Khoá app khi:** app vào nền quá thời gian cài đặt (`ProcessLifecycleOwner` `ON_STOP` + hẹn giờ), tắt màn hình (`ACTION_SCREEN_OFF`, khoá ngay), bấm nút khoá.
 - **Khi khoá:** lưu bản đang soạn → đóng Room → xoá DEK → xoá cache ảnh trong RAM của Coil → xoá back stack, về màn hình khoá → huỷ phiên đồng bộ đang chạy.
   - Thứ tự thực hiện (giai đoạn 2a): `lock()` chuyển sang Locked **ngay** trên luồng gọi (main), chạy các listener khoá (màn hình khoá hiện ra, back stack bị xoá); từ lúc đó mọi truy vấn CSDL mới bị từ chối (`SessionLockedException`). Sau đó, trên **một luồng riêng**, tuần tự: lưu (flush tự lưu) → đóng CSDL → xoá DEK. Bước lưu bị giới hạn 2 giây; quá hạn thì vẫn đóng CSDL và xoá DEK (chấp nhận mất vài chữ cuối). Chỉ chính các bước dọn dẹp này được dùng CSDL sau khi đã Locked. Mở khoá lại ngay: truy vấn đầu tiên chờ việc dọn dẹp lần trước xong rồi mới mở lại CSDL.
@@ -1121,6 +1121,17 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
   file cờ.
 - [ ] Mọi ô nhập nội dung có `IME_FLAG_NO_PERSONALIZED_LEARNING`. Compose không có tham số trực tiếp: dùng `InterceptPlatformTextInput` để thêm cờ vào `EditorInfo.imeOptions`. Kiểm tra thực tế bằng Gboard: biểu tượng ẩn danh phải hiện khi gõ trong app (T4)
 - [ ] Ô mật khẩu dùng `KeyboardType.Password`, tắt gợi ý và tự sửa (T4)
+- [ ] Ô bí mật không đưa chữ cho trợ năng hay autofill (T3, T4): mọi ô mật khẩu và ô nhập khoá khôi phục của Android
+  gửi cho trợ năng một dấu "•" cho mỗi ký tự thay cho nguyên văn, vẫn đánh dấu là mật khẩu và vẫn gõ/xoá được qua trợ
+  năng; đánh dấu `isSensitiveData` (Android 14+: dịch vụ không phải công cụ trợ năng nhận nút rỗng, TalkBack vẫn dùng
+  được) và `ContentDataType.None` (autofill của Compose bỏ qua ô, không phụ thuộc cờ autofill của cửa sổ). Lý do:
+  Compose 1.13 chép nguyên văn chữ của ô bí mật vào nút trợ năng (buổi chạy máy 2026-12-14, `uiautomator dump`). Mọi
+  ô bí mật chỉ được dựng qua `PasswordField`/`RecoveryKeyField`: test quét mọi source set của `androidApp` chặn ô bảo
+  mật, bàn phím mật khẩu, phép che mật khẩu hay `password()` ở chỗ khác (một ô thường không dùng những thứ đó thì test
+  không nhận ra được: review vẫn phải để ý). Giới hạn đã biết: người dùng trình đọc màn hình không nghe lại được nội
+  dung đã gõ (kể cả khoá khôi phục); trợ năng vẫn biết độ dài (số đơn vị UTF-16, emoji tính là 2), như ô mật khẩu của
+  Android. Màn **hiển thị** khoá khôi phục vẫn đọc được bằng trình đọc màn hình (cảnh báo khi có dịch vụ trợ năng đang
+  bật: `docs/BACKLOG.md`, Giai đoạn 7)
 - [ ] Tắt autofill cho toàn bộ app, **kể cả ô mật khẩu**: `importantForAutofill = NO_EXCLUDE_DESCENDANTS` trên view gốc, để trình quản lý mật khẩu của bên thứ ba không lưu được mật khẩu nhật ký (T3)
 - [ ] Khi copy từ app: gắn `ClipDescription.EXTRA_IS_SENSITIVE` (API 33+) và xoá clipboard sau 60 giây nếu nội dung chưa đổi (T3)
 - [ ] Thông báo không chứa nội dung, `VISIBILITY_SECRET` (T2, T3)
@@ -1143,6 +1154,10 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
 - [ ] Dữ liệu ở `%LOCALAPPDATA%\PrivateDiary\`, cảnh báo nếu nằm trong OneDrive (T7)
 - [ ] Không ghi nội dung rõ ra đĩa, kể cả file tạm, file log, file crash (T7)
 - [ ] `SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)` qua JNA cho mọi cửa sổ (chặn chụp và quay màn hình) (T7)
+- [ ] Ô mật khẩu không đưa chữ cho trợ năng (T3, T7): mọi ô mật khẩu desktop (khoá, thiết lập, đổi mật khẩu, bật DPAPI,
+  mật khẩu chuyển giao) đi qua `PasswordInput` và gửi cho cầu nối trợ năng Java (Java Access Bridge) một dấu "•" cho mỗi
+  ký tự, kể cả khi bấm con mắt để hiện mật khẩu; test quét `desktopApp` chặn ô bí mật ở chỗ khác. Cùng giới hạn như
+  mục 9.1
 - [ ] Khi copy: thêm clipboard format `ExcludeClipboardContentFromMonitorProcessing` (và `CanIncludeInClipboardHistory` = 0, `CanUploadToCloudClipboard` = 0) qua JNA để không vào lịch sử clipboard và clipboard đám mây; xoá clipboard sau 60 giây (T7)
 - [ ] Tự khoá khi rảnh 5 phút, khi khoá phiên Windows (`WTSRegisterSessionNotification`), khi máy ngủ (T7)
 - [ ] Cổng đồng bộ chỉ mở trong cửa sổ 120 giây, bind IP LAN cụ thể (T5)

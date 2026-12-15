@@ -69,6 +69,12 @@ internal class ComposeApp(
     }
 }
 
-/** The text held by an editable field (for a secure field: what the user typed, as Compose keeps it). */
+/** The text an editable field gives to accessibility (for a password field: one bullet per character, [masked]). */
 internal fun SemanticsNodeInteraction.editableText(): String =
     fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
+
+/**
+ * What a password field shows to accessibility: one bullet per typed character, never the text (SPEC 9.1). Tests of
+ * password fields compare with this instead of the typed text.
+ */
+internal fun masked(typed: String): String = "\u2022".repeat(typed.length)

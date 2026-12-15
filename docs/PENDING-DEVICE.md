@@ -426,6 +426,21 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
   `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.DatabaseInstrumentedTest"`
 - [ ] Kiểm tay: khôi phục một bản sao lưu thử có bài nằm thùng rác quá 30 ngày (kèm ảnh): màn kết quả báo "Bỏ qua 1 bài…",
   thùng rác không có bài đó, `run-as` thấy không có file `.bin` mới nào của ảnh đó.
+## Ô bí mật và trợ năng (`fix/password-a11y-exposure`, 2026-12-15)
+
+- [ ] Điện thoại, bản debug: gõ mật khẩu thử ở màn khoá, chạy `adb exec-out uiautomator dump /dev/tty`: nút của ô có
+  `password="true"` và `text` chỉ là các dấu "•" (đúng số ký tự), không có nguyên văn. Lặp lại ở ô nhập khoá khôi phục
+  (màn "Mở bằng khoá khôi phục"), ô đổi mật khẩu, ô mật khẩu sao lưu riêng.
+- [ ] Điện thoại, TalkBack bật: chạm vào ô mật khẩu đã gõ, TalkBack đọc là ô mật khẩu và số ký tự, không đọc chữ; vẫn
+  gõ và xoá được bằng bàn phím khi TalkBack bật.
+- [ ] Điện thoại, một dịch vụ autofill bên thứ ba bật (ví dụ trình quản lý mật khẩu): gõ mật khẩu ở màn khoá rồi
+  `adb shell dumpsys autofill`: không có phiên hay giá trị nào của `app.privatediary`; trình quản lý mật khẩu không đề
+  nghị lưu mật khẩu.
+- [ ] Laptop: Compose Desktop đưa trợ năng ra Windows qua Java Access Bridge (Narrator dùng UI Automation, có thể không
+  thấy gì nên không chứng minh được). Bật bằng `D:\dev\android-sdk\jbr\bin\jabswitch.exe -enable`, mở app, rồi dùng
+  `jaccessinspector.exe` (cùng thư mục): nút của ô mật khẩu màn khoá và ô mật khẩu chuyển giao (xuất gói) có vai trò
+  `password text` và `AccessibleText` chỉ là các dấu "•", kể cả khi bấm con mắt. Có thể kiểm thêm bằng NVDA (đọc Java
+  Access Bridge). Xong thì `jabswitch -disable` nếu trước đó tắt.
 
 ## Desktop — cần ngồi trước laptop
 
