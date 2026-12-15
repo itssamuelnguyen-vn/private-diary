@@ -98,7 +98,8 @@ class LockUxTest {
         assertEquals("", field.editableText(), "redo brought back deleted text in $tag")
         field.performTextInput("giữ-nguyên")
         field.ctrl(Key.Z)
-        assertEquals("giữ-nguyên", field.editableText(), "Ctrl+Z undid typing in $tag")
+        // Accessibility gets one bullet per character (SPEC 9.1): same length means nothing was undone.
+        assertEquals(masked("giữ-nguyên"), field.editableText(), "Ctrl+Z undid typing in $tag")
     }
 
     @Test
