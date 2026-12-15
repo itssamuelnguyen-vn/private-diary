@@ -298,4 +298,45 @@
     <plurals name="restore_expired_skipped">
         <item quantity="other">Bỏ qua %1$d bài đã nằm trong thùng rác quá 30 ngày (đã xoá hẳn).</item>
     </plurals>
+    <!-- Phase 5d: import a transfer package (SPEC 5.4, glossary: gói chuyển, mật khẩu chuyển giao) -->
+    <string name="settings_import">Nhập gói chuyển</string>
+    <string name="settings_import_supporting">Bài viết trên laptop (file .pdpkg)</string>
+    <string name="settings_import_interrupted">Lần nhập gói chuyển trước bị dừng giữa chừng (app khoá hoặc bị tắt). Nhật ký giữ nguyên; hãy nhập lại.</string>
+    <string name="import_title">Nhập gói chuyển</string>
+    <string name="import_pick_hint">Chọn file .pdpkg đã xuất trên laptop. App kiểm tra toàn bộ gói và cho bạn xem danh sách bài trước khi lưu; bài đã có trên điện thoại được bỏ qua, không bao giờ bị ghi đè.</string>
+    <string name="import_pick">Chọn gói chuyển…</string>
+    <string name="import_checking">Đang mở và kiểm tra gói…</string>
+    <string name="import_running">Đang lưu các bài vào nhật ký…</string>
+    <string name="import_password">Mật khẩu chuyển giao</string>
+    <string name="import_open">Mở gói</string>
+    <string name="import_summary">Gói có %1$s, %2$s, từ %3$s đến %4$s.</string>
+    <plurals name="import_already_here">
+        <item quantity="other">%1$d bài đã có trên điện thoại sẽ được bỏ qua.</item>
+    </plurals>
+    <string name="import_line_skipped">đã có, bỏ qua</string>
+    <string name="import_untitled">(Không có tiêu đề)</string>
+    <plurals name="import_count_tags">
+        <item quantity="other">%1$d tag</item>
+    </plurals>
+    <plurals name="import_confirm">
+        <item quantity="other">Lưu %1$d bài vào nhật ký</item>
+    </plurals>
+    <string name="import_no_space">Không đủ chỗ trống để nhập gói: cần khoảng %1$d MB, máy còn %2$d MB. Chưa có gì được ghi. Hãy giải phóng bộ nhớ rồi bấm lưu lại.</string>
+    <string name="import_done">Đã nhập: thêm %1$s, bỏ qua %2$s đã có, %3$s.</string>
+    <string name="import_delete_question">Xoá file gói? File bị xoá ở đúng nơi bạn đã chọn nó (bộ nhớ máy, thẻ nhớ, USB hay Google Drive). Gói chỉ được bảo vệ bằng mật khẩu chuyển giao: ai có file và đoán được mật khẩu đều đọc được các bài trong đó. Bài đã nằm an toàn trong nhật ký.</string>
+    <string name="import_delete">Xoá file gói</string>
+    <string name="import_keep">Giữ lại</string>
+    <string name="import_deleted">Đã xoá file gói.</string>
+    <string name="import_kept">File gói vẫn ở chỗ cũ.</string>
+    <string name="import_not_deleted">Không xoá được file “%1$s” (nơi lưu không cho app xoá). Hãy tự xoá file đó trong ứng dụng Tệp hoặc nơi bạn đã chép nó vào, và cả các bản đã chép sang USB, Drive hay máy khác.</string>
+    <string name="import_wrong_password">Sai mật khẩu chuyển giao.</string>
+    <string name="import_no_memory">Điện thoại không đủ bộ nhớ để mở gói này. Hãy đóng bớt ứng dụng rồi thử lại.</string>
+    <string name="import_for_paired_phone">Gói này được mã hoá cho điện thoại đã ghép đôi, mà tính năng ghép đôi chưa có. Hãy xuất lại gói trên laptop bằng mật khẩu chuyển giao.</string>
+    <string name="import_newer">Gói được tạo bởi phiên bản app mới hơn. Hãy cập nhật app trên điện thoại.</string>
+    <string name="import_damaged">File này không phải gói chuyển của app, hoặc đã bị hỏng hay bị sửa. Không có bài nào được lưu.</string>
+    <string name="import_unreadable">Không đọc được file. Không có bài nào được lưu.</string>
+    <string name="import_failed_damaged">Gói bị hỏng hoặc đã thay đổi sau khi kiểm tra. Nhật ký giữ nguyên.</string>
+    <string name="import_failed_storage">Không lưu được vào nhật ký. Nhật ký giữ nguyên.</string>
+    <string name="import_interrupted">App đã khoá nên việc nhập bị dừng. Nhật ký giữ nguyên; hãy nhập lại.</string>
+    <string name="import_again">Chọn lại gói</string>
 </resources>

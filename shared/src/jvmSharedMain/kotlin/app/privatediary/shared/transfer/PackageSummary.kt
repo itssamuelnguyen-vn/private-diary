@@ -15,4 +15,8 @@ data class PackageSummary(
     val lastDate: String?,
     val createdAt: Long,
     val deviceId: String,
+    /** Sum of the image sizes the manifest declares (checked against the bytes read). */
+    val attachmentBytes: Long = 0,
+    /** Bytes of the item lines (`items.jsonl`) read, an upper bound of the text an import stores. */
+    val itemBytes: Long = 0,
 )

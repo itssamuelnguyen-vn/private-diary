@@ -30,6 +30,9 @@ import app.privatediary.domain.AutoBackupSetup
 import app.privatediary.domain.AutoBackupTrigger
 import app.privatediary.domain.BackupDocuments
 import app.privatediary.domain.PickerGate
+import app.privatediary.domain.ImportPackage
+import app.privatediary.data.transfer.AndroidPackageImportReader
+import app.privatediary.data.transfer.StatFsFreeSpace
 import app.privatediary.domain.BackupFolder
 import app.privatediary.domain.TempDekVault
 import app.privatediary.domain.Watchdog
@@ -148,6 +151,19 @@ val appModule = module {
             get(),
             BackupPasswordTries(get(), get(), PasswordGate(get(), Dispatchers.IO), Dispatchers.IO),
             get(),
+            Dispatchers.IO,
+        )
+    }
+    // Phase 5d: import a transfer package (SPEC 5.4), written like a restore.
+    single {
+        ImportPackage(
+            AndroidPackageImportReader(),
+            get(),
+            RoomRestoreTransactions(get()),
+            get<AttachmentFiles>(),
+            get(),
+            get(),
+            StatFsFreeSpace(androidContext().noBackupFilesDir),
             Dispatchers.IO,
         )
     }

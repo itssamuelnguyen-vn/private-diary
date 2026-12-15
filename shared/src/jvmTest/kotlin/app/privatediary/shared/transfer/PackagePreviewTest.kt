@@ -6,6 +6,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 
@@ -28,6 +29,17 @@ class PackagePreviewTest {
             // Tags after merging; attachments of each item.
             assertEquals(listOf(2, 1), preview.map { p -> p.tagCount })
             assertEquals(listOf(2, 0), preview.map { p -> p.attachmentCount })
+        }
+    }
+
+    @Test
+    fun `reports the declared bytes of images and items, for the free-space check before an import`() {
+        // Phase 5d, owner's addition B: the phone compares these with its free space before pass 2 writes anything.
+        val source = samplePackage(1_000)
+        verifyPackage(writePackage(source, passwordWrap(pw)), passwordSecret(pw)).use {
+            assertEquals(source.attachments.keys.sumOf { a -> a.size }, it.summary.attachmentBytes)
+            val text = source.items.sumOf { i -> (i.title + i.body).encodeToByteArray().size.toLong() }
+            assertTrue(it.summary.itemBytes >= text, "item lines are at least their title and body")
         }
     }
 

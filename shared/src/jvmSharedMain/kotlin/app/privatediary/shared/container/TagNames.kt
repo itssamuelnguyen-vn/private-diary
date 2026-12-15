@@ -22,8 +22,8 @@ object TagNames {
 
     /**
      * The key two tag names are the same tag by: trimmed, NFC, then lower case with [Locale.ROOT]. "Đà Lạt", "đà lạt"
-     * and their NFD forms share one key. The phone (5b) matches incoming tags to its own with this key, never with
-     * SQL `COLLATE NOCASE` (ASCII only). Input: any string; output: the key, never stored or shown.
+     * and their NFD forms share one key. The phone (phase 5d) matches incoming tags to its own with this key, never
+     * with SQL `COLLATE NOCASE` (ASCII only). Input: any string; output: the key, never stored or shown.
      */
     fun key(name: String): String = Normalizer.normalize(name.trim(), Normalizer.Form.NFC).lowercase(Locale.ROOT)
 

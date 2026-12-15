@@ -6,7 +6,7 @@ import app.privatediary.shared.model.PackageManifest
 import java.io.InputStream
 
 /**
- * Where [PackageReader.read] puts the drafts (5b: Room, in ONE transaction, after the user confirmed the list).
+ * Where [PackageReader.read] puts the drafts (phase 5d: Room, in ONE transaction, after the user confirmed the list).
  *
  * Security: data arrives before the end of the file is authenticated. The sink keeps everything provisional until
  * [commit], called only after TAG_FINAL, no trailing bytes and every check passed; on any error [abort] is called
@@ -24,7 +24,7 @@ interface PackageSink {
 
     /**
      * [data] holds exactly the bytes whose size and SHA-256 matched the manifest. The sink MUST read all of [data]
-     * before it returns (for 5b: encrypt it to its provisional file now): the buffer behind it is wiped as soon as
+     * before it returns (phase 5d: encrypt it to its provisional file now): the buffer behind it is wiped as soon as
      * this call returns, and a later read throws `IOException`.
      */
     fun attachment(info: PackageAttachmentInfo, data: InputStream)

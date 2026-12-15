@@ -148,28 +148,28 @@ class RestoreSink(
         images++
     }
 
-    /**
-     * Reads the image into one array of its declared size (the reader checked it is at most 32 MiB), so no growing
-     * buffer leaves copies of the plaintext behind (review 4b-3/4b-4 #13e). The reader checks the size and SHA-256
-     * itself; a stream that ends early is an error here. The array is wiped on failure.
-     */
-    private fun readExactly(data: InputStream, size: Long): ByteArray {
-        val plaintext = ByteArray(Math.toIntExact(size))
-        var read = 0
-        try {
-            while (read < plaintext.size) {
-                val n = data.read(plaintext, read, plaintext.size - read)
-                if (n < 0) throw IOException("Image shorter than its declared size")
-                read += n
-            }
-        } catch (e: IOException) {
-            plaintext.wipe()
-            throw e
-        }
-        return plaintext
-    }
-
     override fun commit() = Unit // the caller's transaction commits once the reader returned
 
     override fun abort() = Unit // the caller's transaction rolls back; it deletes [newFiles]
+}
+
+/**
+ * Reads the image into one array of its declared size (the reader checked it is at most 32 MiB), so no growing
+ * buffer leaves copies of the plaintext behind (review 4b-3/4b-4 #13e). The reader checks the size and SHA-256
+ * itself; a stream that ends early is an error here. The array is wiped on failure.
+ */
+internal fun readExactly(data: InputStream, size: Long): ByteArray {
+    val plaintext = ByteArray(Math.toIntExact(size))
+    var read = 0
+    try {
+        while (read < plaintext.size) {
+            val n = data.read(plaintext, read, plaintext.size - read)
+            if (n < 0) throw IOException("Image shorter than its declared size")
+            read += n
+        }
+    } catch (e: IOException) {
+        plaintext.wipe()
+        throw e
+    }
+    return plaintext
 }

@@ -263,6 +263,13 @@ Top app bar "Sao lưu và khôi phục". Thẻ, mỗi thẻ một việc:
 Luồng khôi phục: các bước (chọn file → nhập mật khẩu → tóm tắt → Gộp/Thay thế → kết quả) dùng chung khung onboarding
 (nút ở thanh đáy). Tóm tắt dạng bảng nhỏ: số bài, số ảnh, "từ 14/12/2025 đến 14/12/2026".
 
+### 5.14 Nhập gói chuyển (giai đoạn 5d)
+
+Mở từ Cài đặt → Dữ liệu → "Nhập gói chuyển" (cả hai flavor). Cùng khung với "Sao lưu và khôi phục": gợi ý → "Chọn gói
+chuyển…" → ô "Mật khẩu chuyển giao" (`PasswordField`) → tóm tắt (số bài, số ảnh, khoảng ngày), danh sách xem trước có
+chiều cao giới hạn (tiêu đề, ngày, số tag, số ảnh, "đã có, bỏ qua") → nút "Lưu N bài vào nhật ký" (tắt khi không có bài
+mới) → kết quả và câu hỏi "Xoá file gói?" (nút đỏ "Xoá file gói", nút viền "Giữ lại"). Không hiện mã máy gửi.
+
 ### 5.13 Hộp thoại
 
 `SecureAlertDialog` theo M3: bo 28, nền `surface`, icon trong ô 40 dp nền `accentSoft` (hoặc `dangerSoft` cho hành động
