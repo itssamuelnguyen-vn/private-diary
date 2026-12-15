@@ -45,6 +45,7 @@ class ImportPackage(
     private val space: FreeSpace,
     private val io: CoroutineDispatcher,
     private val newId: () -> String = { Uuid7.generate() },
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     sealed interface Inspected {
         data object NeedsPassword : Inspected
@@ -228,7 +229,7 @@ class ImportPackage(
             // still stops the import: the guard sees the cancelled job at the next read or write and rolls back.
             val report = withContext(NonCancellable + io) {
                 transactions.inTransaction { store ->
-                    val writer = PackageImportSink(store, files, sessionGuard::check, newId).also { sink = it }
+                    val writer = PackageImportSink(store, files, sessionGuard::check, newId, clock()).also { sink = it }
                     GuardedInput(documents.openInput(uri), sessionGuard::check).use { reader.read(it, opened, writer) }
                     sessionGuard.check()
                     store.removeSetting(PENDING_KEY)
