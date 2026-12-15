@@ -67,8 +67,15 @@ interface EntryDao {
 /** The trash (SPEC 3.1, 4.11). */
 @Dao
 interface TrashDao {
-    @Query("SELECT ${EntryQueries.SUMMARY_COLUMNS} FROM entries WHERE is_deleted = 1 ORDER BY deleted_at DESC")
-    suspend fun trash(): List<EntrySummary>
+    /**
+     * The trash (SPEC 4.11): only entries trashed at or after [cutoff] ([TrashPolicy.purgeCutoff]). One past its 30
+     * days is gone for the user even before the purge deletes the row (UI audit 2026-12-14 #24).
+     */
+    @Query(
+        "SELECT ${EntryQueries.SUMMARY_COLUMNS} FROM entries WHERE is_deleted = 1 AND deleted_at >= :cutoff " +
+            "ORDER BY deleted_at DESC",
+    )
+    suspend fun trash(cutoff: Long): List<EntrySummary>
 
     @Query("UPDATE entries SET is_deleted = 1, deleted_at = :at WHERE id = :id AND is_deleted = 0")
     suspend fun moveToTrash(id: String, at: Long): Int

@@ -132,7 +132,8 @@ class EntryRepository(
         holder.withDb { it.trashDao().restore(id) }
     }
 
-    override suspend fun trash(): List<EntrySummary> = holder.withDb { it.trashDao().trash() }
+    override suspend fun trash(): List<EntrySummary> =
+        holder.withDb { it.trashDao().trash(TrashPolicy.purgeCutoff(clock())) }
 
     /** Deletes an entry for good; only from the trash (its tags and attachments rows cascade). */
     override suspend fun deleteForever(id: String) {

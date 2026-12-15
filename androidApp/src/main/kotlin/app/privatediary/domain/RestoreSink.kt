@@ -1,5 +1,6 @@
 package app.privatediary.domain
 
+import app.privatediary.data.TrashPolicy
 import app.privatediary.shared.backup.BackupSink
 import app.privatediary.shared.container.TagNames
 import app.privatediary.shared.crypto.wipe
@@ -19,6 +20,8 @@ data class RestoreReport(
     val keptLocal: Int,
     val attachments: Int,
     val settingsSkipped: Int,
+    /** Entries that were in the trash past their 30 days (SPEC 4.11): never restored, nor their photos. */
+    val expiredSkipped: Int = 0,
 )
 
 /**
@@ -42,7 +45,10 @@ class RestoreSink(
     private val files: AttachmentStore,
     private val mode: RestoreMode,
     private val checkpoint: () -> Unit,
+    /** Entries trashed before this time are past their 30 days ([TrashPolicy.purgeCutoff]): skipped. */
+    private val trashCutoff: Long,
 ) : BackupSink {
+    private var expiredSkipped = 0
     private val newFileNames = mutableListOf<String>()
     private val oldFileNames = mutableListOf<String>()
     private val tagIds = HashMap<String, String>()
@@ -61,7 +67,7 @@ class RestoreSink(
     /** Files of the images this restore replaced: delete them once it committed. */
     val oldFiles: List<String> get() = oldFileNames.toList()
 
-    fun report() = RestoreReport(added, replaced, keptLocal, images, settingsSkipped)
+    fun report() = RestoreReport(added, replaced, keptLocal, images, settingsSkipped, expiredSkipped)
 
     override fun begin(manifest: BackupManifest) {
         checkpoint()
@@ -99,6 +105,12 @@ class RestoreSink(
 
     override fun entry(entry: BackupEntry) {
         checkpoint()
+        // SPEC 4.11: an entry deleted for good on this phone must not come back with a backup. Its photos are skipped
+        // too, as for any entry not in [restoredEntries].
+        if (entry.isDeleted && (entry.deletedAt ?: Long.MAX_VALUE) < trashCutoff) {
+            expiredSkipped++
+            return
+        }
         val localUpdatedAt = store.entryUpdatedAt(entry.id)
         when {
             localUpdatedAt == null -> added++

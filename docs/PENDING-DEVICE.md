@@ -417,6 +417,16 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
 - [ ] Các instrumented test mở Cài đặt bằng icon trên thanh tiêu đề của dòng thời gian (`UiTags.TIMELINE_SETTINGS`)
   thay cho tab dưới: `FlowsInstrumentedTest`, `StartupCasesInstrumentedTest` (chạy cả class như mục "How to run").
 
+## Dọn thùng rác (`fix/trash-purge`, 2026-12-15)
+
+- [ ] `data/DatabaseInstrumentedTest.purgedEntriesLeaveTheSearchIndexAndTheTrash` (SQLCipher thật, FTS5): bài quá hạn
+  biến khỏi thùng rác trước cả khi dọn; sau khi dọn, dòng FTS5 mất và tìm kiếm không còn ra bài đó.
+- [ ] `data/DatabaseInstrumentedTest.secureDeleteIsOffAsDocumented`: ghi nhận `PRAGMA secure_delete` của bản SQLCipher
+  đóng gói (dự kiến 0). Nếu fail tức là đang bật: ghi lại và báo chủ dự án.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.DatabaseInstrumentedTest"`
+- [ ] Kiểm tay: khôi phục một bản sao lưu thử có bài nằm thùng rác quá 30 ngày (kèm ảnh): màn kết quả báo "Bỏ qua 1 bài…",
+  thùng rác không có bài đó, `run-as` thấy không có file `.bin` mới nào của ảnh đó.
+
 ## Desktop — cần ngồi trước laptop
 
 Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,

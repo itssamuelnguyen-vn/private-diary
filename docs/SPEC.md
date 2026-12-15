@@ -403,6 +403,15 @@ Tổng số bài, tổng số từ, chuỗi ngày viết liên tiếp (hiện t�
 
 Danh sách bài đã xoá kèm số ngày còn lại; Khôi phục / Xoá vĩnh viễn. Một worker hằng ngày xoá bài quá 30 ngày, nhưng chỉ chạy khi CSDL đang mở (ngay sau khi mở khoá).
 
+Hiện thực (fix/trash-purge, 2026-12-15): bài quá 30 ngày biến khỏi danh sách thùng rác ngay khi qua hạn (truy vấn lọc
+cùng mốc với việc dọn), không bao giờ hiện "Còn 0 ngày". Xoá hẳn chạy lúc mở CSDL (trước truy vấn đầu tiên) và mỗi giờ
+khi CSDL đang mở, không bao giờ khi đã đóng (mục 3.1, 6.6); mỗi lượt xoá dòng bài (kèm liên kết tag, dòng ảnh và dòng
+chỉ mục FTS5 qua cascade và trigger), lệnh DELETE commit, rồi mới xoá file ảnh không còn dòng nào trỏ tới (bước dọn file
+mồ côi, mục 7.5); lỗi giữa chừng chỉ để lại file mồ côi cho lượt sau. Khôi phục (Gộp hay Thay thế) bỏ qua bài đã nằm
+thùng rác quá 30 ngày tính tới lúc khôi phục, cùng ảnh của chúng, và báo số bài bị bỏ qua. `PRAGMA secure_delete` không
+được app đặt (mặc định của SQLite: tắt); trang đã giải phóng vẫn được mã hoá bằng khoá CSDL. Bật hay không: chờ chủ dự
+án quyết.
+
 ### 4.12 Nhắc nhở
 
 - Thông báo hằng ngày vào giờ chọn, dùng WorkManager (không cần quyền báo thức chính xác).

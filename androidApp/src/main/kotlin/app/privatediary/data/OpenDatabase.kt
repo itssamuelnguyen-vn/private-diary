@@ -68,6 +68,17 @@ internal class OpenDatabase(val database: DiaryDatabase, private val passphrase:
         }
 
         /**
+         * Deletes for good the entries trashed before [cutoff] (SPEC 4.11), with their tags, photo rows and FTS rows
+         * (cascades and the delete trigger), then their photo files: rows first (the DELETE commits on its own),
+         * files after, so a failure in between only leaves orphan files that a later sweep deletes (SPEC 3.4). Runs at
+         * every database open and hourly while open ([DatabaseHolder]). False when the database was busy: try later.
+         */
+        fun purgeTrash(database: DiaryDatabase, cutoff: Long, attachmentsDir: File?, now: Long): Boolean =
+            purge(database, cutoff).also { purged ->
+                if (purged && attachmentsDir != null) sweepOrphans(database, attachmentsDir, now)
+            }
+
+        /**
          * Safety addition 2 of the 4b plan: image files no row refers to are deleted at open, before the session
          * writes anything ([AttachmentSweep]). Never fails the unlock: what cannot be swept now is swept at a later
          * open.

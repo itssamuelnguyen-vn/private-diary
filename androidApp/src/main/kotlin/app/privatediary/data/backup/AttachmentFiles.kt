@@ -73,10 +73,10 @@ class AttachmentFiles(
 
 /**
  * Deletes attachment files that no row refers to (safety addition 2 of the 4b plan): left by a restore killed before
- * its commit, by the images a committed restore replaced, or by purged entries. Runs only when the database opens,
- * before anything is written in that session; only in the app's own attachment folder; only `<name>.bin` files with a
- * name the app could have made; and never a file changed in the last [graceMs] (one being written right now, before
- * its row is inserted).
+ * its commit, by the images a committed restore replaced, or by purged entries. Runs when the database opens, before
+ * anything is written in that session, and after each hourly trash purge; only in the app's own attachment folder;
+ * only `<name>.bin` files with a name the app could have made; and never a file changed in the last [graceMs] (one
+ * being written right now, before its row is inserted).
  */
 object AttachmentSweep {
     internal val SAFE_NAME = Regex("^[A-Za-z0-9_-]{1,64}$")
