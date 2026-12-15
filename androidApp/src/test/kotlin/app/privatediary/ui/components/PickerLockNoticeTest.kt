@@ -13,6 +13,8 @@ import app.privatediary.domain.PickerGate
 import app.privatediary.security.SessionManager
 import app.privatediary.ui.Themed
 import app.privatediary.ui.UiTags
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -27,7 +29,7 @@ class PickerLockNoticeTest {
     @Test
     fun theNoticeShowsOnceThenNeverAgain() {
         val documents = FakeDocuments().apply { create("content://doc/9", "z.pdbak") }
-        val gate = PickerGate(SessionManager(), documents)
+        val gate = PickerGate(SessionManager(), documents, CoroutineScope(Dispatchers.Unconfined))
         gate.onCreated("content://doc/9") // a result nobody waits for: deleted, noticed
         var screen by mutableIntStateOf(0)
         compose.setContent {

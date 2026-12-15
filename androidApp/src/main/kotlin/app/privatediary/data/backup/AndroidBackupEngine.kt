@@ -109,6 +109,15 @@ class SafBackupDocuments(private val resolver: ContentResolver) : BackupDocument
         null
     }
 
+    override fun size(uri: String): Long? = try {
+        resolver.query(uri.toUri(), arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null
+        }
+    } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
+        // Boundary with the provider: unknown, so the document is treated as one that holds data and kept.
+        null
+    }
+
     private companion object {
         const val READ_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
     }

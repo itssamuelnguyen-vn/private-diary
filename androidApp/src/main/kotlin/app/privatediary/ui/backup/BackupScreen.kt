@@ -69,14 +69,18 @@ fun BackupScreen(
     Screen(stringResource(R.string.backup_title), tag = UiTags.BACKUP_SCREEN, onBack = onBack) {
         PickerLockNotice()
         vm.interruptedEarlier?.let {
-            val text = if (it.deleted) R.string.backup_interrupted_deleted else R.string.backup_interrupted_kept
+            val text = when {
+                it.untouched -> R.string.backup_interrupted_untouched
+                it.deleted -> R.string.backup_interrupted_deleted
+                else -> R.string.backup_interrupted_kept
+            }
             NoticeBox(stringResource(text, fileName(it.name)), NoticeKind.WARNING, tag = UiTags.BACKUP_INTERRUPTED)
         }
         SectionCard(stringResource(R.string.backup_create_title)) {
             CreateSection(vm, policy, onPick = {
                 if (pickers != null) {
-                    pickers.gate.expect(PickerGate.Kind.CREATE, vm::picked)
-                    pickers.saveDocument(vm.suggestedName())
+                    val launch = pickers.gate.expect(PickerGate.Kind.CREATE, vm::picked)
+                    if (launch) pickers.saveDocument(vm.suggestedName())
                 } else {
                     create.launch(vm.suggestedName())
                 }
@@ -138,14 +142,22 @@ private fun CreateResult(step: CreateStep) {
             Text(summaryText(step.summary, R.string.backup_done), Modifier.testTag(UiTags.BACKUP_DONE))
         is CreateStep.Failed -> ErrorText(
             stringResource(
-                if (step.deleted) R.string.backup_failed_deleted else R.string.backup_failed_kept,
+                when {
+                    step.untouched -> R.string.backup_failed_untouched
+                    step.deleted -> R.string.backup_failed_deleted
+                    else -> R.string.backup_failed_kept
+                },
                 fileName(step.name),
             ),
             UiTags.BACKUP_ERROR,
         )
         is CreateStep.Interrupted -> ErrorText(
             stringResource(
-                if (step.deleted) R.string.backup_interrupted_now else R.string.backup_interrupted_now_kept,
+                when {
+                    step.untouched -> R.string.backup_interrupted_now_untouched
+                    step.deleted -> R.string.backup_interrupted_now
+                    else -> R.string.backup_interrupted_now_kept
+                },
                 fileName(step.name),
             ),
             UiTags.BACKUP_ERROR,

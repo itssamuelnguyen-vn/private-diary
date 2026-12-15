@@ -31,6 +31,8 @@ fun PickerLockNotice() {
                 stringResource(R.string.picker_lock_not_deleted, name)
             }
         }
+        is PickerGate.Notice.ExistingDocumentKept ->
+            stringResource(R.string.picker_lock_kept, notice.name ?: stringResource(R.string.backup_unknown_name))
         PickerGate.Notice.PickerCancelled -> stringResource(R.string.picker_lock_cancelled)
     }
     NoticeBox(text, NoticeKind.WARNING, tag = UiTags.PICKER_LOCK_NOTICE)

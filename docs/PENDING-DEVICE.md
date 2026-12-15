@@ -441,6 +441,11 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
 - [ ] Khôi phục → "Chọn bản sao lưu…", đứng ở hộp chọn quá 30 giây rồi chọn file: sau khi mở khoá có thông báo "việc đang
   làm bị huỷ", không có gì bị ghi.
 - [ ] Sao lưu thủ công bình thường (dưới 30 giây ở hộp chọn) vẫn chạy như trước.
+- [ ] Ghi đè file có sẵn: "Chọn nơi lưu…", chạm vào một file `.pdbak` đã có, chọn "Ghi đè" sau hơn 30 giây (app đã
+  khoá). Mở khoá: thông báo "File … bạn chọn để ghi đè vẫn giữ nguyên"; file cũ còn nguyên (`Kiểm tra file backup`
+  vẫn mở được). Lặp lại với "Mật khẩu sao lưu riêng" rồi bấm Huỷ: file cũ vẫn còn nguyên.
+- [ ] Kiểm hộp chọn có hỏi "Ghi đè?" và trả về file cũ thật không (DocumentsUI của Android 16); ghi kết quả vào đây.
+- [ ] Bấm nhanh hai lần "Chọn nơi lưu…": chỉ một hộp chọn mở ra.
 
 ## Desktop — cần ngồi trước laptop
 

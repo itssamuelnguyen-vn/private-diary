@@ -50,32 +50,41 @@ class ManualBackup(
         /** Written and checked in full. */
         class Done(val summary: BackupSummary) : Result
 
-        /** A KEK copy is missing or stale ([missing]); the document was deleted unless [deleted] is false. */
-        data class NeedsKeys(val missing: BackupKeks.Missing, val deleted: Boolean) : Result
+        /**
+         * A KEK copy is missing or stale ([missing]); the document was deleted unless [deleted] is false, or kept
+         * as it was ([untouched]: an existing file the user chose to overwrite, never written).
+         */
+        data class NeedsKeys(val missing: BackupKeks.Missing, val deleted: Boolean, val untouched: Boolean = false) :
+            Result
 
-        /** The app locked: the document was deleted (else the next unlock reports it). */
-        data class Interrupted(val name: String?, val deleted: Boolean) : Result
+        /** The app locked: the document was deleted (else the next unlock reports it), or kept [untouched]. */
+        data class Interrupted(val name: String?, val deleted: Boolean, val untouched: Boolean = false) : Result
 
-        /** Could not be written or did not verify; the document was deleted unless [deleted] is false. */
-        data class Failed(val name: String?, val deleted: Boolean) : Result
+        /** Could not be written or did not verify; deleted unless [deleted] is false, or kept [untouched]. */
+        data class Failed(val name: String?, val deleted: Boolean, val untouched: Boolean = false) : Result
     }
 
     /** A backup that did not finish earlier (killed or locked), reported once. */
-    data class Interrupted(val name: String?, val deleted: Boolean)
+    data class Interrupted(val name: String?, val deleted: Boolean, val untouched: Boolean = false)
 
     /**
      * The user picked [uri]: the marker (with the name the provider shows) is set and a persistable permission kept
      * before anything else, so the empty document the picker created is never left behind unknown. Returns the name.
      */
     suspend fun claim(uri: String): String? {
-        val name = withContext(io) {
+        val (name, size) = withContext(io) {
             documents.keep(uri)
-            documents.displayName(uri)
+            documents.displayName(uri) to documents.size(uri)
         }
+        // Review fix-trash-purge-and-picker #1: a document that is not known to be empty is an existing file the user
+        // chose to overwrite. It is never deleted before the backup starts writing over it.
+        untouched.claimed(uri, existing = size != 0L)
         settings.put(PENDING_KEY, uri)
         if (name != null) settings.put(PENDING_NAME_KEY, name) else settings.remove(PENDING_NAME_KEY)
         return name
     }
+
+    private val untouched = UntouchedMark(settings)
 
     /**
      * The user gave up after picking [uri], or the screen failed: its document is deleted (true when gone) and the
@@ -96,9 +105,10 @@ class ManualBackup(
     suspend fun takeInterrupted(): Interrupted? {
         val uri = settings.get(PENDING_KEY) ?: return null
         val name = settings.get(PENDING_NAME_KEY)
-        val deleted = delete(uri)
+        val kept = untouched.afterRestart(uri)
+        val deleted = delete(uri, keep = kept)
         clearMarker(uri) // reported now, whatever the delete did
-        return Interrupted(name, deleted)
+        return Interrupted(name, deleted, kept)
     }
 
     /**
@@ -112,16 +122,21 @@ class ManualBackup(
         val outcome = try {
             when (val keks = keeper.forBackup()) {
                 is BackupKeks.Ready -> keks.use { backUp(uri, it, separatePassword) }
-                is BackupKeks.Missing -> Result.NeedsKeys(keks, abandonAfter(uri))
+                is BackupKeks.Missing -> {
+                    val kept = untouched.holds(uri)
+                    Result.NeedsKeys(keks, abandonAfter(uri), kept)
+                }
             }
         } catch (e: CancellationException) {
             abandonAfter(uri)
             throw e
         } catch (expected: SessionLockedException) {
-            Result.Interrupted(name, abandonAfter(uri))
+            val kept = untouched.holds(uri)
+            Result.Interrupted(name, abandonAfter(uri), kept)
         } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
             // Boundary of the operation (BackupException, IOException, database and provider errors): reported.
-            Result.Failed(name, abandonAfter(uri))
+            val kept = untouched.holds(uri)
+            Result.Failed(name, abandonAfter(uri), kept)
         }
         if (outcome is Result.Done) recorded(uri)
         return outcome
@@ -139,6 +154,7 @@ class ManualBackup(
             val pass = separate ?: keks.pass
             val summary = withContext(io) {
                 val keys = BackupWrapKeys.FromKeks(pass.kek, pass.salt, pass.params, keks.recoveryKek)
+                untouched.writingOver(uri)
                 GuardedOutput(documents.openOutput(uri), guard::check).use { engine.write(it, keys) }
                 val check = BackupSecret.WithKeks(pass.kek, pass.salt, pass.params, keks.recoveryKek)
                 GuardedInput(documents.openInput(uri), guard::check).use { engine.verify(it, check) }
@@ -167,9 +183,12 @@ class ManualBackup(
         }
     }
 
-    /** Deletes [uri] (true when it is gone) and drops the marker if the database still allows it. */
+    /**
+     * Deletes [uri] (true when it is gone) and drops the marker if the database still allows it. An existing file the
+     * user chose to overwrite and that was never written is kept as it was (true: nothing unusable is left).
+     */
     private suspend fun abandonAfter(uri: String): Boolean = withContext(NonCancellable) {
-        val deleted = delete(uri)
+        val deleted = delete(uri, keep = untouched.holds(uri))
         try {
             clearMarker(uri)
         } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
@@ -179,17 +198,24 @@ class ManualBackup(
         deleted
     }
 
-    private suspend fun delete(uri: String): Boolean = withContext(NonCancellable + io) {
+    /** [keep]: an existing file never written ([UntouchedMark]): only the permission is given back. */
+    private suspend fun delete(uri: String, keep: Boolean = false): Boolean = withContext(NonCancellable + io) {
+        if (keep) {
+            documents.release(uri)
+            return@withContext true
+        }
         val result = documents.delete(uri)
         if (result != DeleteResult.FAILED) documents.release(uri)
         result != DeleteResult.FAILED
     }
+
 
     /** Drops the marker only if it still names [uri] (a later backup may have set its own, review 4b-2 #9). */
     private suspend fun clearMarker(uri: String) {
         if (settings.get(PENDING_KEY) == uri) {
             settings.remove(PENDING_KEY)
             settings.remove(PENDING_NAME_KEY)
+            untouched.clear()
         }
     }
 
@@ -199,6 +225,9 @@ class ManualBackup(
 
         /** settings_secure: its display name, so every report names the file. */
         const val PENDING_NAME_KEY = "manual_backup_pending_name"
+
+        /** settings_secure: the pending uri is an existing file chosen to overwrite and not written yet (keep it). */
+        const val PENDING_UNTOUCHED_KEY = "manual_backup_pending_untouched"
     }
 }
 
@@ -262,3 +291,36 @@ class VerifyBackup(
 
 /** How [BackupDocuments.delete] ended (review 4b-2 #1): a document already gone counts as deleted. */
 enum class DeleteResult { DELETED, GONE, FAILED }
+
+/**
+ * Review fix-trash-purge-and-picker #1: the uri [ManualBackup.claim] found not known to be empty (an existing file the
+ * user chose to overwrite) and not written yet: it is kept, never deleted. In RAM, and in settings_secure for the
+ * report after a process death.
+ */
+private class UntouchedMark(private val settings: SecureSettingsStore) {
+    private var uri: String? = null
+
+    suspend fun claimed(uri: String, existing: Boolean) {
+        this.uri = if (existing) uri else null
+        if (existing) settings.put(ManualBackup.PENDING_UNTOUCHED_KEY, uri) else clear()
+    }
+
+    fun holds(uri: String): Boolean = this.uri == uri
+
+    /** After a process death (RAM lost): from the persisted mark. */
+    suspend fun afterRestart(uri: String): Boolean = settings.get(ManualBackup.PENDING_UNTOUCHED_KEY) == uri
+
+    /**
+     * From here on the document's earlier content is lost (opened for writing with truncation): a failure deletes it.
+     * The persisted mark goes first; if that fails (locked), the RAM mark stays and the file is kept, unchanged.
+     */
+    suspend fun writingOver(uri: String) {
+        if (this.uri != uri) return
+        settings.remove(ManualBackup.PENDING_UNTOUCHED_KEY)
+        this.uri = null
+    }
+
+    suspend fun clear() {
+        settings.remove(ManualBackup.PENDING_UNTOUCHED_KEY)
+    }
+}

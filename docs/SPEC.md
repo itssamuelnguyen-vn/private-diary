@@ -891,13 +891,19 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
     xoá KEK_rec mới); nếu không, backup sẽ hỏi lại recovery key (vẫn an toàn nhờ phép kiểm với keyfile).
   - **App tự khoá khi người dùng còn ở hộp chọn** (fix/autolock-during-picker, 2026-12-15): app vẫn khoá đúng thời gian
     tự khoá (mục 6.6), không gia hạn, nên DEK không ở trong RAM lâu hơn. Hộp "Chọn nơi lưu" (tạo tài liệu rỗng ngay khi
-    người dùng chọn) được đăng ký ở cấp Activity, nên kết quả luôn về `PickerGate` kể cả khi màn Sao lưu đã bị bỏ: kết
-    quả của một phiên đã khoá kể từ lúc mở hộp chọn (hoặc không ai chờ) thì tài liệu vừa tạo bị xoá ngay (chỉ cần quyền
-    hộp chọn vừa cấp, không cần khoá), không bao giờ để lại file 0 byte. Hộp chọn không tạo gì (kiểm tra file, khôi phục,
-    chọn thư mục sao lưu tự động) bị bỏ dở thì không có gì để xoá. Cả hai trường hợp để lại một thông báo **chỉ trong
-    RAM** (có tên file, không có nội dung nhật ký), hiện một lần ở màn đầu tiên hỏi tới sau khi mở khoá (Cài đặt, Sao
-    lưu, Khôi phục). **Giới hạn còn lại:** Android giết tiến trình khi app ở nền thì kết quả không về: tài liệu rỗng có
-    thể còn và không có thông báo (như trước; "Kiểm tra file backup" báo nó không phải backup).
+    người dùng chọn) được đăng ký ở cấp Activity, nên kết quả luôn về `PickerGate` kể cả khi màn Sao lưu đã bị bỏ, và
+    cả khi Android đã giết tiến trình lúc app ở nền (bộ đăng ký kết quả của Activity được khôi phục). Kết quả của một
+    phiên đã khoá kể từ lúc mở hộp chọn (hoặc không ai chờ) được dọn ngay, không cần khoá, ở luồng IO: tài liệu chỉ bị
+    xoá khi provider báo đúng 0 byte; tài liệu có dữ liệu hoặc không rõ kích thước là file có sẵn người dùng chọn để ghi
+    đè (hộp chọn hỏi "Ghi đè?" rồi trả về đúng file đó), được **giữ nguyên** (review fix-trash-purge-and-picker #1).
+    Cùng quy tắc ở sao lưu thủ công: file có sẵn được chọn chỉ có thể bị xoá sau khi app đã bắt đầu ghi đè lên nó (khi
+    đó nội dung cũ đã mất); huỷ, thiếu khoá, khoá app hay tiến trình bị giết trước lúc đó đều giữ nguyên file và báo
+    "vẫn giữ nguyên". Mỗi lúc chỉ mở một hộp "Chọn nơi lưu" (bấm hai lần không mở hộp thứ hai). Hộp chọn không tạo gì
+    (kiểm tra file, khôi phục, chọn thư mục sao lưu tự động) bị bỏ dở thì không có gì để xoá. Mọi trường hợp để lại một
+    thông báo **chỉ trong RAM** (có tên file, không có nội dung nhật ký), hiện một lần ở màn đầu tiên hỏi tới sau khi
+    mở khoá (Cài đặt, Sao lưu, Khôi phục). **Giới hạn còn lại:** tiến trình bị giết trong vài mili giây giữa lúc hộp
+    chọn trả kết quả và lúc app ghi dấu sao lưu dở thì tài liệu rỗng có thể còn ("Kiểm tra file backup" báo nó không
+    phải backup).
 - Giữ N bản gần nhất trong thư mục (mặc định 7), xoá bản cũ hơn.
 - Ghi ra file tạm trước, kiểm tra lại bằng cách giải mã toàn bộ, rồi mới đổi tên thành file chính thức.
 - Hiển thị "Lần backup gần nhất: …" trên trang Cài đặt; nhắc nếu đã quá 14 ngày chưa backup.

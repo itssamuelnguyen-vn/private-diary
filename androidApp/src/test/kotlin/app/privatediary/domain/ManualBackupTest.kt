@@ -107,8 +107,66 @@ class ManualBackupTest {
         val result = assertIs<ManualBackup.Result.NeedsKeys>(backup.run(uri, Reauthenticated()))
         assertEquals(BackupKeks.Missing(needPassword = true, needRecoveryKey = true), result.missing)
         assertTrue(result.deleted)
+        assertFalse(result.untouched)
         assertFalse(documents.exists(uri))
         assertTrue(markerCleared())
+    }
+
+    /** Review fix-trash-purge-and-picker #1: the save picker returned an existing file the user chose to overwrite. */
+    private suspend fun pickExisting(): ByteArray {
+        val old = byteArrayOf(7, 7, 7)
+        documents.create(uri, name, old)
+        backup.claim(uri)
+        return old
+    }
+
+    @Test
+    fun `an existing file chosen to overwrite is never deleted before it is written`() = runTest(dispatcher) {
+        unlock()
+        val old = pickExisting()
+        val result = assertIs<ManualBackup.Result.NeedsKeys>(backup.run(uri, Reauthenticated()))
+        assertTrue(result.untouched, "not reported as untouched")
+        assertContentEquals(old, documents.content(uri), "the user's earlier backup was deleted or changed")
+        assertTrue(markerCleared())
+        assertFalse(uri in documents.kept, "the permission is given back")
+    }
+
+    @Test
+    fun `giving up after choosing an existing file keeps it`() = runTest(dispatcher) {
+        unlock()
+        val old = pickExisting()
+        assertTrue(backup.abandon(uri), "nothing unusable is left")
+        assertContentEquals(old, documents.content(uri))
+    }
+
+    @Test
+    fun `a file of unknown size is kept as if it held a backup`() = runTest(dispatcher) {
+        unlock()
+        documents.sizeUnknown = true
+        pick()
+        assertTrue(backup.abandon(uri), "nothing unusable is left")
+        assertTrue(documents.exists(uri))
+    }
+
+    @Test
+    fun `after a process death an existing file never written is kept and reported as untouched`() =
+        runTest(dispatcher) {
+            unlock()
+            val old = pickExisting()
+            val afterRestart = ManualBackup(keeper, engine, documents, settings, keyfiles, session, dispatcher)
+            val expected = ManualBackup.Interrupted(name, deleted = true, untouched = true)
+            assertEquals(expected, afterRestart.takeInterrupted())
+            assertContentEquals(old, documents.content(uri))
+        }
+
+    @Test
+    fun `an existing file is deleted once the backup has started writing over it`() = runTest(dispatcher) {
+        unlock()
+        keepBoth()
+        pickExisting()
+        engine.verifyError = BackupException.Corrupted("test")
+        assertEquals(ManualBackup.Result.Failed(name, deleted = true), backup.run(uri, Reauthenticated()))
+        assertFalse(documents.exists(uri), "a half-written file was left")
     }
 
     @Test
@@ -384,12 +442,20 @@ internal class FakeDocuments : BackupDocuments {
     var canDelete = true
     var unreadable = false
 
-    fun create(uri: String, name: String) {
-        docs[uri] = ByteArrayOutputStream()
+    /** The provider does not report sizes. */
+    var sizeUnknown = false
+
+    /** [content] non-empty: an existing file the user chose to overwrite in the save picker. */
+    fun create(uri: String, name: String, content: ByteArray = ByteArray(0)) {
+        docs[uri] = ByteArrayOutputStream().apply { write(content) }
         names[uri] = name
     }
 
     fun exists(uri: String) = uri in docs
+
+    fun content(uri: String): ByteArray? = docs[uri]?.toByteArray()
+
+    override fun size(uri: String): Long? = if (sizeUnknown) null else docs[uri]?.size()?.toLong()
 
     override fun openOutput(uri: String): OutputStream = docs[uri]?.also { it.reset() } ?: throw IOException("gone")
 

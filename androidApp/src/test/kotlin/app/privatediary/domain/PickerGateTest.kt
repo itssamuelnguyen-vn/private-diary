@@ -1,6 +1,8 @@
 package app.privatediary.domain
 
 import app.privatediary.security.SessionManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -15,7 +17,7 @@ import org.junit.Test
 class PickerGateTest {
     private val session = SessionManager()
     private val documents = FakeDocuments()
-    private val gate = PickerGate(session, documents)
+    private val gate = PickerGate(session, documents, CoroutineScope(Dispatchers.Unconfined))
     private val received = mutableListOf<String?>()
 
     private fun unlock() {
@@ -77,6 +79,50 @@ class PickerGateTest {
         documents.canDelete = false
         gate.onCreated("content://doc/4")
         assertEquals(PickerGate.Notice.CreatedDocumentDeleted("d.pdbak", deleted = false), gate.takeNotice())
+    }
+
+    @Test
+    fun `an existing backup chosen to overwrite is never deleted after a lock`() {
+        // Review fix-trash-purge-and-picker #1: the save picker returns an existing file when the user confirms
+        // "overwrite"; it is still the earlier backup, untouched.
+        unlock()
+        gate.expect(PickerGate.Kind.CREATE) { received += it }
+        session.lock()
+        documents.create("content://doc/6", "old.pdbak", byteArrayOf(1, 2, 3))
+        gate.onCreated("content://doc/6")
+        assertTrue(documents.exists("content://doc/6"), "the user's earlier backup was deleted")
+        assertEquals(PickerGate.Notice.ExistingDocumentKept("old.pdbak"), gate.takeNotice())
+    }
+
+    @Test
+    fun `a document of unknown size is kept`() {
+        documents.create("content://doc/7", "f.pdbak")
+        documents.sizeUnknown = true
+        gate.onCreated("content://doc/7")
+        assertTrue(documents.exists("content://doc/7"))
+        assertEquals(PickerGate.Notice.ExistingDocumentKept("f.pdbak"), gate.takeNotice())
+    }
+
+    @Test
+    fun `a second save picker is not opened while one is pending`() {
+        // Review #2: one result for two launches would be routed to the wrong one, or a good one deleted.
+        unlock()
+        assertTrue(gate.expect(PickerGate.Kind.CREATE) { received += it })
+        assertFalse(gate.expect(PickerGate.Kind.CREATE) { received += "second:$it" })
+        documents.create("content://doc/8", "g.pdbak")
+        gate.onCreated("content://doc/8")
+        assertEquals(listOf<String?>("content://doc/8"), received)
+    }
+
+    @Test
+    fun `an open picker launched after the save picker does not take its place`() {
+        unlock()
+        gate.expect(PickerGate.Kind.CREATE) { received += it }
+        gate.expect(PickerGate.Kind.OPEN) {}
+        documents.create("content://doc/9", "h.pdbak")
+        gate.onCreated("content://doc/9")
+        assertEquals(listOf<String?>("content://doc/9"), received, "the save result was dropped")
+        assertTrue(documents.exists("content://doc/9"))
     }
 
     @Test
