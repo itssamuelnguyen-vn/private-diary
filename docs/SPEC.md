@@ -1059,7 +1059,9 @@ Nút "Kiểm tra file backup": giải mã toàn bộ, xác minh `TAG_FINAL`, đ�
   xoá các file `<tên>.bin` trong `noBackupFilesDir/att/` không có dòng `attachments` nào trỏ tới (sót lại sau khi tiến
   trình bị giết, sau khi khôi phục thay ảnh, hoặc sau khi dọn thùng rác). Chỉ xét file tên đúng dạng app tạo, chỉ trong
   thư mục đó, và bỏ qua file sửa trong 10 phút gần nhất (một ảnh vừa ghi mà chưa kịp có dòng). Lỗi khi dọn không bao giờ
-  làm hỏng việc mở khoá; lần mở sau dọn tiếp. Bước này chỉ chạy lúc mở CSDL (kể cả khi vòng dọn thùng rác bị bận);
+  làm hỏng việc mở khoá; lần mở sau dọn tiếp. Bước này chỉ chạy lúc mở CSDL, và chỉ khi vòng dọn thùng rác lúc mở
+  không báo bận (Giai đoạn 3a, `BACKLOG`: CSDL bận nghĩa là có kết nối khác đang ghi, có thể đang có file ảnh nằm trên
+  đĩa trước dòng của nó; khi đó để lần mở sau quét, không chỉ trông vào 10 phút ân hạn);
   vòng dọn thùng rác hằng giờ giữa phiên chỉ xoá đúng file của các bài nó vừa xoá hẳn, không quét cả thư mục (mục 4.11,
   review fix-trash-purge-and-picker #5).
 - **Backup schema 1 khôi phục vào schema 2 (bổ sung an toàn 3):** schema 2 chỉ thêm chỉ mục, nội dung giống nhau;

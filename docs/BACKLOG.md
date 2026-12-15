@@ -23,8 +23,9 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   khi mở được (khi đó nội dung cũ đã bị cắt), và ghi rõ trường hợp tiến trình chết giữa hai bước (file rỗng còn lại,
   báo "không dùng được"). Xong khi: có test cho `openOutput` ném lỗi (file cũ giữ nguyên) và test tiến trình chết sau
   khi mở.
-- [ ] **Bước quét file ảnh mồ côi lúc mở CSDL chạy cả khi lượt dọn thùng rác báo bận** (kiểm lại review #5,
-  2026-12-15). Hôm nay vô hại: lúc mở CSDL chưa có gì ghi file ảnh song song. Nếu sau này có (ảnh trong trình soạn,
+- [x] **Bước quét file ảnh mồ côi lúc mở CSDL chạy cả khi lượt dọn thùng rác báo bận** (kiểm lại review #5,
+  2026-12-15). **Đã sửa 2026-12-15, nhánh `phase-3a`:** chỉ quét khi lượt dọn lúc mở không bận
+  (`OpenDatabase.cleanUpAtOpen`); test `PurgeTrashTest` (bận thì không quét, xong thì quét). Hôm nay vô hại: lúc mở CSDL chưa có gì ghi file ảnh song song. Nếu sau này có (ảnh trong trình soạn,
   đồng bộ), chỉ còn 10 phút ân hạn che. Hướng sửa: chỉ quét khi mở CSDL không bận, hoặc khoá ghi file ảnh trong lúc
   quét. Xong khi: có test cho trường hợp lượt dọn bận thì không quét (hoặc quét an toàn).
 
