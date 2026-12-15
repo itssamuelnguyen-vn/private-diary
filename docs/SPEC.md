@@ -158,7 +158,7 @@ Claude Code phải kiểm tra phiên bản mới nhất của từng thư viện
 | Khoá phần cứng | Android Keystore + `androidx.biometric` | Không có | Không dùng `androidx.security:security-crypto` (EncryptedSharedPreferences), đã ngừng phát triển ([nguồn](https://developer.android.com/reference/androidx/security/crypto/package-summary)) |
 | Serialize | kotlinx.serialization (JSON) | như Android |  |
 | QR | `zxing-android-embedded` (quét) | `zxing core` (sinh mã) | Không dùng ML Kit để không phụ thuộc Google Play Services |
-| Ảnh | Coil 3 + fetcher giải mã trong RAM, tắt disk cache | Compose image |  |
+| Ảnh | `android.graphics.ImageDecoder` của nền tảng (không thêm thư viện); ảnh đã giải mã chỉ nằm trong một LRU cache trong RAM | Compose image (Skia) | Quyết định 2026-12-15 (Giai đoạn 3a): không dùng Coil. `ImageDecoder` tự xoay theo EXIF, thu nhỏ khi giải mã; không cần `androidx.exifinterface` |
 | Markdown | `multiplatform-markdown-renderer` | như Android |  |
 | Độ mạnh mật khẩu | `zxcvbn4j` | `zxcvbn4j` |  |
 | Nền | WorkManager, Paging 3, DataStore (chỉ cài đặt không nhạy cảm) | Không có |  |
@@ -293,6 +293,12 @@ CREATE VIRTUAL TABLE entries_fts USING fts5(
 - Thư mục: `context.noBackupFilesDir/att/` (không bao giờ nằm trong bản auto-backup của Android).
 - Mỗi file: `att/<file_name>.bin`, mã hoá bằng `crypto_secretstream_xchacha20poly1305` với `file_key` của chính nó, chunk 64 KiB (chi tiết mục 6.4).
 - Xoá ảnh = xoá dòng trong CSDL (khoá mất) rồi xoá file.
+- **Hiện thực 3a (2026-12-15).** File được mã hoá và ghi (`AttachmentFiles.write`, khoá mới, tên ngẫu nhiên) **trước**
+  khi chèn dòng; tiến trình chết ở giữa thì chỉ còn file mồ côi, bước dọn lúc mở CSDL xoá sau 10 phút ân hạn (mục 7.5).
+  Xoá ảnh: xoá dòng và commit trước, rồi mới xoá file; lỗi ở bước xoá file để lại file mồ côi, cũng được dọn như trên.
+  Dòng mới có `kind = 'image'`, `position` = vị trí cuối + 1 của bài; thêm hay xoá ảnh tăng `version` và `updated_at`
+  của bài trong cùng transaction (ảnh là một phần của bài). Giới hạn 20 ảnh/bài được kiểm **trong transaction chèn**,
+  không chỉ ở hộp chọn ảnh; bài không còn hoặc đang ở thùng rác thì không nhận ảnh. Schema không đổi (vẫn 2).
 
 ### 3.5 Dữ liệu ngoài CSDL (đọc được trước khi mở khoá)
 
@@ -352,7 +358,7 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
 ### 4.3 Trang chính (Dòng thời gian)
 
 - Danh sách bài, mới nhất trên cùng, nhóm theo tháng; dùng Paging 3.
-- Thẻ bài: ngày, tiêu đề (hoặc dòng đầu nếu không có tiêu đề), 2 dòng trích, biểu tượng tâm trạng, tag, ảnh thu nhỏ đầu tiên, dấu "từ laptop" nếu `origin = desktop`.
+- Thẻ bài: ngày, tiêu đề (hoặc dòng đầu nếu không có tiêu đề), 2 dòng trích, biểu tượng tâm trạng, tag, ảnh thu nhỏ đầu tiên, dấu "từ laptop" nếu `origin = desktop`. (Ảnh thu nhỏ và chip "Có ảnh": Giai đoạn 3a, mục 4.5 "Hiện thực 3a".)
 - Nút nổi (FAB) viết bài mới; thanh lọc nhanh: Yêu thích, Có ảnh, theo tag.
 - Thanh điều hướng dưới: Dòng thời gian · Lịch · Tìm kiếm · Thống kê · Cài đặt. Quyết định 2026-12-14 (`docs/design/android-ui.md` §0): thanh này chỉ
   có khi đã có Lịch, Tìm kiếm và Thống kê (Giai đoạn 3); tới lúc đó dòng thời gian (tiêu đề "Nhật ký") có thanh tiêu
@@ -368,6 +374,24 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
 - Hoàn tác / làm lại trong phiên sửa; đếm số từ (tiêu đề + nội dung, như cột `word_count`); chế độ tập trung (ẩn mọi thứ trừ văn bản).
 - Chèn mẫu (template) khi tạo bài mới.
 - Thêm ảnh bằng **Photo Picker** của hệ thống (không xin quyền đọc thư viện ảnh). Quy trình: đọc vào RAM → xoay theo EXIF → thu nhỏ cạnh dài tối đa 2560 px → nén lại JPEG/WebP (việc này tự loại bỏ toàn bộ EXIF, kể cả GPS) → mã hoá → ghi file. Tối đa 20 ảnh mỗi bài.
+  - **Hiện thực 3a (2026-12-15).** Nút ảnh ở cuối thanh định dạng mở Photo Picker (`PickMultipleVisualMedia` với số chỗ
+    còn lại, `PickVisualMedia` khi còn 1 chỗ; đủ 20 ảnh thì nút mờ) qua `PickerGate` loại OPEN: tự khoá không bao giờ
+    được kéo dài khi hộp chọn đang mở, và kết quả trả về sau một lần khoá (kể cả khi đã mở khoá lại) bị bỏ, không thêm
+    vào bài của phiên mới. Bài mới được tạo (lưu) trước ảnh đầu tiên. Mỗi ảnh, ngoài luồng chính (`AddPhotos`): đọc
+    `content://` thẳng vào RAM, tối đa 64 MiB (mảng đệm bị xoá khi nới); `ImageDecoder` kiểm header (mỗi cạnh ≤ 16384
+    px, ≤ 100 megapixel, như desktop mục 5.2) rồi giải mã với kích thước đích (cạnh dài ≤ 2560, không phóng to),
+    `ALLOCATOR_SOFTWARE`, tự xoay theo EXIF; nén lại JPEG chất lượng 85, hoặc WebP 85 (`WEBP_LOSSY` từ API 30, `WEBP` ở
+    API 29) khi có điểm ảnh trong suốt; bộ nén không ghi EXIF, XMP hay GPS. Mã hoá bằng `AttachmentFiles.write` trước
+    khi chạm đĩa, rồi chèn dòng (`sha256` của bản đã nén lại, kích thước, rộng, cao). Không file tạm, không cache, không
+    ảnh thu nhỏ nào trên đĩa; mảng bản rõ bị xoá ngay khi dùng xong, bitmap bị `eraseColor(0)` rồi `recycle()`.
+  - **Khoá giữa chừng.** `SessionGuard` được kiểm trước mỗi lần đọc, giải mã, mã hoá, chèn và ngay trong transaction
+    chèn. Khoá hoặc huỷ (rời trình soạn): dừng ngay, xoá bản rõ, xoá file đã ghi mà dòng chưa commit (`NonCancellable`);
+    ảnh đã commit giữ nguyên. Lần chèn chạy `NonCancellable` để một dòng đã commit không bao giờ mất file. Dừng vì khoá
+    thì để lại một thông báo chỉ trong RAM, hiện một lần ở dòng thời gian sau khi mở khoá ("Đã dừng thêm ảnh vì app
+    khoá…"); rời trình soạn thì không báo. Mỗi ảnh đọc số ảnh của bài từ CSDL trước khi ghi file, nên CSDL của phiên
+    (và bước dọn file mồ côi lúc mở) luôn đã chạy xong trước khi có file mới.
+  - Dải ảnh trong trình soạn (dưới tag): "n/20 ảnh", ảnh thu nhỏ, nút "×" (hỏi lại bằng `SecureAlertDialog`, xoá vĩnh
+    viễn), tiến trình "Đang thêm ảnh…", và lý do ảnh không thêm được (không đọc được, quá lớn, quá 20 ảnh).
 - Mọi ô nhập đặt cờ không cho bàn phím học nội dung (mục 9.1).
 
 ### 4.5 Xem bài
@@ -375,6 +399,11 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
 - Hiển thị Markdown đã render, lưới ảnh (bấm để xem to, vuốt để chuyển).
 - Hành động: Sửa, Yêu thích, Xoá (vào thùng rác), Xuất bài này (Markdown/PDF, có cảnh báo "file xuất ra không được mã hoá").
 - Không có nút "Chia sẻ" tới app khác ở bản 1.0.
+- **Hiện thực 3a (2026-12-15).** Lưới ảnh 3 cột, ô vuông, sau nội dung bài. Bấm một ảnh mở route
+  `PhotoViewer(entryId, index)` (chỉ mang id, không dữ liệu ảnh): `HorizontalPager` toàn màn hình, chụm hai ngón để
+  phóng to (`transformable`), chỉ kéo được khi đã phóng to, chưa phóng to thì vuốt ngang chuyển ảnh. Ảnh chỉ được giải
+  mã trong RAM (mục 6.6). Dòng thời gian (4.3): ảnh thu nhỏ 56 dp của ảnh đầu tiên (`position` nhỏ nhất, rồi `id`)
+  trên thẻ bài, lấy bằng truy vấn con dùng `min()` để không sắp xếp gì (10.4); chip lọc "Có ảnh".
 
 ### 4.6 Lịch
 
@@ -762,7 +791,12 @@ DEK_desktop mã hoá outbox/index.bin, chứa:
 - Khoá luôn nằm trong `ByteArray`, không bao giờ là `String`. Xoá bằng `sodium_memzero` (hoặc `fill(0)`) ngay khi không dùng.
 - Mật khẩu từ `TextField` của Compose là `String` (không xoá được). Chấp nhận giới hạn này nhưng: chuyển sang `ByteArray` ngay, xóa state của ô nhập sau khi dùng, không giữ trong ViewModel. Giới hạn đã biết của Compose 1.13 (review fix-password-a11y-exposure #8): mỗi lần semantics của ô được tính lại (mỗi phím gõ), Compose tự tạo thêm hai `String` của chữ trong ô (`InputText`, `EditableText` trước khi bị che cho trợ năng, mục 9.1), nên số bản sao trong RAM tăng theo số phím gõ chứ không chỉ một; không xoá được (T8, ngoài phạm vi).
 - **Khoá app khi:** app vào nền quá thời gian cài đặt (`ProcessLifecycleOwner` `ON_STOP` + hẹn giờ), tắt màn hình (`ACTION_SCREEN_OFF`, khoá ngay), bấm nút khoá.
-- **Khi khoá:** lưu bản đang soạn → đóng Room → xoá DEK → xoá cache ảnh trong RAM của Coil → xoá back stack, về màn hình khoá → huỷ phiên đồng bộ đang chạy.
+- **Khi khoá:** lưu bản đang soạn → đóng Room → xoá DEK → xoá cache ảnh trong RAM → xoá back stack, về màn hình khoá → huỷ phiên đồng bộ đang chạy.
+  - Cache ảnh trong RAM (Giai đoạn 3a, thay cho Coil): `PhotoCache`, LRU tối đa 1/8 heap và 64 MiB, chỉ trong RAM.
+    Mỗi ảnh gắn với "lần khoá" (`lockGeneration`) lúc bắt đầu giải mã: ảnh giải mã xong sau một lần khoá bị bỏ ngay,
+    không bao giờ được hiện hay giữ lại. Cache bị xoá ở listener khoá và lần nữa ở bước đóng của việc khoá; bitmap bị
+    xoá điểm ảnh và thu hồi trên luồng chính, và màn hình không bao giờ vẽ một bitmap đã thu hồi. ViewModel của màn
+    ảnh bị bỏ cùng back stack, chỉ giữ id.
   - Thứ tự thực hiện (giai đoạn 2a): `lock()` chuyển sang Locked **ngay** trên luồng gọi (main), chạy các listener khoá (màn hình khoá hiện ra, back stack bị xoá); từ lúc đó mọi truy vấn CSDL mới bị từ chối (`SessionLockedException`). Sau đó, trên **một luồng riêng**, tuần tự: lưu (flush tự lưu) → đóng CSDL → xoá DEK. Bước lưu bị giới hạn 2 giây; quá hạn thì vẫn đóng CSDL và xoá DEK (chấp nhận mất vài chữ cuối). Chỉ chính các bước dọn dẹp này được dùng CSDL sau khi đã Locked. Mở khoá lại ngay: truy vấn đầu tiên chờ việc dọn dẹp lần trước xong rồi mới mở lại CSDL.
   - Bước đóng CSDL chờ các truy vấn đang chạy dở (ghi, nạp một trang của timeline, dọn thùng rác) xong rồi mới đóng thật, tối đa 2 giây; quá hạn thì vẫn đóng để luôn xoá được DEK. Lý do: đóng khi một transaction ghi còn đang chạy thì kết nối của nó không bao giờ được trả lại (Room thử mở lại CSDL bằng khoá đã xoá) và giữ khoá ghi, lần mở khoá sau gặp `database is locked` (thấy trên điện thoại ngày 2026-12-05). Mọi kết nối đặt `PRAGMA busy_timeout = 5000` (chờ tối đa 5 giây khi kết nối khác đang giữ khoá ghi) làm lưới an toàn.
   - CSDL mở lười ở truy vấn đầu tiên sau khi mở khoá, trên luồng IO: khoá SQLCipher = `kdf(DEK, id 1, "pdsqlcph")`, truyền dạng `x'<hex>'`, `PRAGMA cipher_memory_security = ON`; ngay khi mở thì xoá thật bài quá 30 ngày trong thùng rác, sau đó mỗi giờ khi CSDL còn mở. Việc dọn thùng rác lỗi (ví dụ CSDL vẫn bận sau `busy_timeout`) không bao giờ làm thất bại việc mở khoá: bỏ qua và thử lại sau 1 phút.
@@ -942,7 +976,9 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
     "vẫn giữ nguyên". Mỗi lúc chỉ mở một hộp "Chọn nơi lưu" (bấm hai lần không mở hộp thứ hai). Hộp chọn không tạo gì
     (kiểm tra file, khôi phục, chọn thư mục sao lưu tự động) bị bỏ dở thì không có gì để xoá. Mọi trường hợp để lại một
     thông báo **chỉ trong RAM** (có tên file, không có nội dung nhật ký), hiện một lần ở màn đầu tiên hỏi tới sau khi
-    mở khoá (Cài đặt, Sao lưu, Khôi phục). **Giới hạn còn lại:** tiến trình bị giết trong vài mili giây giữa lúc hộp
+    mở khoá (từ Giai đoạn 3a: dòng thời gian, màn đầu tiên sau khi mở khoá; và Cài đặt, Sao lưu, Khôi phục). Hộp chọn
+    không tạo gì báo kết quả cho `PickerGate.delivered()`, hàm này cho biết kết quả có dùng được không: chỉ khi hộp
+    chọn được mở trong chính phiên đang mở khoá (Giai đoạn 3a: ảnh chọn qua một lần khoá bị bỏ). **Giới hạn còn lại:** tiến trình bị giết trong vài mili giây giữa lúc hộp
     chọn trả kết quả và lúc app ghi dấu sao lưu dở thì tài liệu rỗng có thể còn ("Kiểm tra file backup" báo nó không
     phải backup).
 - Giữ N bản gần nhất trong thư mục (mặc định 7), xoá bản cũ hơn.
@@ -1189,7 +1225,8 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
   manifest (`tools:node="remove"`).
 - [ ] Quyền trong manifest sau khi merge khớp ĐÚNG bảng ở mục 2.4; có test CI đọc `merged manifest` và fail nếu xuất hiện quyền lạ (thư viện hay tự thêm quyền) (T3)
 - [ ] Thêm ảnh chỉ qua Photo Picker; không có `READ_MEDIA_IMAGES`; EXIF bị loại bỏ (T6)
-- [ ] Coil: tắt disk cache, chỉ memory cache, xoá khi khoá app; không có file ảnh rõ trong `cacheDir` (T1)
+- [ ] Ảnh chỉ giải mã trong RAM (`ImageDecoder`, `PhotoCache`; không dùng Coil, quyết định 2026-12-15): không có
+  cache đĩa, cache RAM xoá khi khoá app; không có file ảnh rõ trong `cacheDir` hay bất kỳ thư mục nào của app (T1)
 - [ ] Không dùng WebView ở bất kỳ đâu (render Markdown bằng Compose)
 - [ ] Bản release: `minifyEnabled true`, `debuggable false`, R8 xoá mọi lời gọi `Log.*` (`-assumenosideeffects`), không có Timber tree nào được cài (T3)
 - [ ] Không có SDK bên thứ ba gửi dữ liệu (analytics, crash, ads, Firebase); kiểm tra bằng `./gradlew :androidApp:dependencies` (T3)
@@ -1350,6 +1387,34 @@ Dự án chia thành 8 giai đoạn (0–7). Mỗi giai đoạn có sản phẩm
 - Ảnh đúng quy trình 4.4 và định dạng 6.4; không còn EXIF; không có file ảnh rõ trên đĩa.
 - Tìm kiếm bỏ dấu, lọc; lịch; ngày này năm xưa; thống kê; nhắc nhở không chứa nội dung; mẫu bài; trang Cài đặt đủ mục 4.15.
 - Đạt ngưỡng hiệu năng mục 10.4 với dữ liệu sinh tự động.
+- **Quyết định khi duyệt kế hoạch Giai đoạn 3 (2026-12-15).**
+  - Chia nhỏ và mức review (CONVENTION §5): 3a ảnh trong bài (review đầy đủ); 3b tìm kiếm (không review); 3c lịch,
+    ngày này năm xưa, thống kê, thanh điều hướng dưới (không review; việc xoá back stack của các tab khi khoá được review
+    cùng 3e-1); 3d nhắc nhở, mẫu bài, cài đặt hiển thị và viết (review gộp); 3e-1 cài đặt bảo mật (review đầy đủ); 3e-2
+    xuất Markdown, giới thiệu, quyền riêng tư, `settings.json` (review đầy đủ); 3f-1 giới hạn số tag trong `.pdpkg`
+    (review đầy đủ); 3f-2 mở `.pdpkg` từ app khác (review gộp). Thứ tự 3a → 3b → 3c → 3d → 3e-1 → 3e-2, 3f xen vào giữa.
+  - Không dùng Coil: giải mã bằng `ImageDecoder`, ảnh đã giải mã chỉ ở LRU cache trong RAM, xoá khi khoá (mục 2.2,
+    6.6, 9.1).
+  - Tự khoá không bao giờ được kéo dài khi hộp chọn đang mở (giữ nguyên `fix/autolock-during-picker`). Khi chọn thời
+    gian tự khoá "Ngay lập tức" (giao diện ở 3e-1), app hiện cảnh báo: ở chế độ này không thêm được ảnh và không lưu
+    được bản sao lưu ra file (hộp chọn mở ra là app khoá).
+  - `RECEIVE_BOOT_COMPLETED` được thêm lại (ở 3d) CHỈ để đặt lại lịch nhắc nhở; receiver của nó không bao giờ đụng tới
+    CSDL, tệp khoá hay khoá nào, có test bắt buộc điều đó; cập nhật SPEC, danh sách quyền cho phép và test của nó.
+  - Nhập lại mật khẩu, tính vào bộ đếm sai của màn khoá (4.2), cho: tạo khoá khôi phục mới, xoá toàn bộ dữ liệu, xuất
+    toàn bộ ra Markdown. "Xuất bài này" không cần mật khẩu, chỉ cảnh báo file xuất ra là bản rõ.
+  - "Xoá dữ liệu sau 20 lần sai": mặc định TẮT, bật thì cảnh báo nên sao lưu trước; cố định 20 lần.
+  - Khôi phục Thay thế áp dụng cài đặt trong bản sao lưu TRỪ những cài đặt gắn với máy (vân tay/khoá Keystore, thư mục
+    sao lưu tự động và quyền URI của nó); Gộp giữ cài đặt trên máy.
+  - Mặc định khác: "Xuất bài này" chỉ Markdown (không PDF); `font_scale` nằm trong `settings_secure`; bài nhập vào có
+    hơn 20 ảnh thì xem và bỏ ảnh được nhưng không thêm được; đạt mọi ngưỡng 10.4 trừ đồng bộ; thống kê không tính bài
+    trong thùng rác; màu tâm trạng trên lịch = trung bình làm tròn; ngày này năm xưa: 29/2 hiện vào 28/2 năm không
+    nhuận, không lấy bài trong thùng rác; thứ tự kết quả tìm: bm25 khi có chữ, ngày mới nhất trước khi chỉ có bộ lọc;
+    `.pdpkg` nhận từ app khác: MIME `application/octet-stream` rồi kiểm magic `PDPK`; giới hạn số tag không tăng phiên
+    bản định dạng; không có bước xin quyền thông báo trong onboarding (hỏi khi bật nhắc nhở); mẫu bài chèn tại con trỏ,
+    chỉ cho bài mới.
+- **Đã làm code 3a (2026-12-15), nhánh `phase-3a`:** ảnh trong bài (4.3, 4.4, 4.5 "Hiện thực 3a", 3.4, 6.6), bước dọn
+  file mồ côi chỉ chạy khi lượt dọn thùng rác lúc mở không bận (7.5, `BACKLOG`). Còn kiểm trên điện thoại:
+  `docs/PENDING-DEVICE.md`, mục "Giai đoạn 3a".
 
 **Giai đoạn 4**
 
