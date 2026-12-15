@@ -198,6 +198,18 @@ class AddPhotosTest {
     }
 
     @Test
+    fun `a photo that cannot be stored stops the work and leaves nothing behind`() = runBlocking {
+        setUp()
+        var writes = 0
+        files.afterWrite = { if (++writes == 2) throw java.io.IOException("disk full") }
+        val result = photos.add("e1", pick("a", "b", "c"))
+        assertEquals(AddPhotos.Result.Failed(added = 1), result)
+        assertEquals(listOf("p0"), store.rows.keys.toList())
+        assertEquals(setOf("file0"), files.plaintexts.keys)
+        assertFalse(photos.takeNotice(), "a write error is not a lock")
+    }
+
+    @Test
     fun `nothing is read while locked`() = runBlocking {
         setUp()
         session.lock()

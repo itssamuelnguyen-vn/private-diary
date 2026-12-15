@@ -363,4 +363,5 @@
     <string name="viewer_counter">%1$d/%2$d</string>
     <string name="timeline_filter_photos">Có ảnh</string>
     <string name="photos_stopped_by_lock">Đã dừng thêm ảnh vì app khoá. Ảnh đã thêm xong vẫn ở trong bài; hãy thêm lại những ảnh còn thiếu.</string>
+    <string name="editor_photos_failed">Không lưu được ảnh vào nhật ký (máy hết chỗ hoặc lỗi ghi). Ảnh đã thêm xong vẫn còn trong bài.</string>
 </resources>

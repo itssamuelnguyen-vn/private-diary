@@ -75,7 +75,12 @@ class FakeFiles : AttachmentStore {
     override fun write(attachmentId: String, plaintext: ByteArray): StoredAttachment {
         val name = "file${next++}"
         plaintexts[name] = plaintext.copyOf()
-        afterWrite()
+        try {
+            afterWrite()
+        } catch (e: java.io.IOException) {
+            plaintexts.remove(name) // as AttachmentFiles: a file not written completely is deleted
+            throw e
+        }
         return StoredAttachment(name, ByteArray(32) { 7 }) // TEST FIXTURE ONLY — not a real secret
     }
 

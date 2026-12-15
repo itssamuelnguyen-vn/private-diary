@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.privatediary.domain.PhotoActions
 import app.privatediary.domain.PhotoInfo
+import app.privatediary.security.SessionLockedException
 import kotlinx.coroutines.launch
 
 /**
@@ -18,6 +19,12 @@ class PhotoViewerViewModel(private val entryId: String, private val photos: Phot
         private set
 
     init {
-        viewModelScope.launch { list = photos.photos(entryId) }
+        viewModelScope.launch {
+            list = try {
+                photos.photos(entryId)
+            } catch (expected: SessionLockedException) {
+                emptyList() // locked meanwhile: this screen is about to be dropped (SPEC 6.6)
+            }
+        }
     }
 }

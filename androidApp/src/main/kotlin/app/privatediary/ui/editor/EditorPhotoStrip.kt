@@ -131,6 +131,7 @@ private fun reportLines(result: AddPhotos.Result): List<String> = when (result) 
         result.overLimit.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.editor_photos_over_limit, it, it) },
     )
     is AddPhotos.Result.EntryGone -> listOf(stringResource(R.string.editor_photos_entry_gone))
+    is AddPhotos.Result.Failed -> listOf(stringResource(R.string.editor_photos_failed))
     // The lock drops this screen; the notice is shown after the unlock (PhotosStoppedNotice).
     is AddPhotos.Result.Stopped -> emptyList()
 }

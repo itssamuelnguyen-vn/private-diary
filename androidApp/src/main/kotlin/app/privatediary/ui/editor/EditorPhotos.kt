@@ -8,6 +8,7 @@ import app.privatediary.domain.PhotoActions
 import app.privatediary.domain.PhotoInfo
 import app.privatediary.domain.PhotoSizing
 import app.privatediary.security.SessionLockedException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -54,7 +55,7 @@ class EditorPhotos(
                 unlessLocked {
                     val id = ensureEntry() ?: return@unlessLocked
                     entryId = id
-                    report = actions.add(id, uris)
+                    report = failSafe { actions.add(id, uris) } ?: AddPhotos.Result.Failed(0)
                     list = withContext(io) { actions.photos(id) }
                 }
             } finally {
@@ -68,7 +69,7 @@ class EditorPhotos(
         val id = entryId ?: return
         scope.launch {
             unlessLocked {
-                withContext(io) { actions.remove(photoId) }
+                failSafe { withContext(io) { actions.remove(photoId) } }
                 list = withContext(io) { actions.photos(id) }
             }
         }
@@ -76,6 +77,20 @@ class EditorPhotos(
 
     fun dismissReport() {
         report = null
+    }
+
+    /**
+     * Boundary of a screen action (CONVENTION 3.2): a database error (disk full, I/O) becomes null, never a crash; a
+     * lock and a cancellation go on as they are.
+     */
+    private suspend fun <T> failSafe(block: suspend () -> T): T? = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: SessionLockedException) {
+        throw e
+    } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) { // SQLite or I/O: reported, not rethrown
+        null
     }
 
     /** The app locked meanwhile: the editor is about to be dropped with the back stack (SPEC 6.6). */

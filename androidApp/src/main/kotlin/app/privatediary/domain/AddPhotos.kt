@@ -3,6 +3,7 @@ package app.privatediary.domain
 import app.privatediary.security.SessionLockedException
 import app.privatediary.security.SessionManager
 import app.privatediary.shared.crypto.wipe
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -49,6 +50,9 @@ class AddPhotos(
 
         /** The entry was deleted or moved to the trash meanwhile: [added] were stored before; the rest were not. */
         data class EntryGone(val added: Int) : Result
+
+        /** A photo could not be stored (disk full, write error): [added] were stored before; the rest were not. */
+        data class Failed(val added: Int) : Result
     }
 
     private enum class Outcome { ADDED, NOT_IMAGE, TOO_LARGE, FULL, NO_ENTRY }
@@ -80,6 +84,9 @@ class AddPhotos(
         } catch (expected: SessionLockedException) {
             stoppedByLock.set(true)
             Result.Stopped(tally.added)
+        } catch (expected: IOException) {
+            // The file of the photo that failed was deleted (or never written); a full disk stays full: stop.
+            Result.Failed(tally.added)
         } catch (e: CancellationException) {
             if (session.lockGeneration() != generation) stoppedByLock.set(true)
             throw e
