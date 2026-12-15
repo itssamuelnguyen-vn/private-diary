@@ -167,7 +167,7 @@ class StartupCasesInstrumentedTest {
         launch()
         unlockWith(installed.password)
         compose.waitForTag(UiTags.DB_MISSING, timeoutMs = 30_000)
-        assertFalse(present(UiTags.TAB_SETTINGS), "not the home screen")
+        assertFalse(present(UiTags.TIMELINE_SETTINGS), "not the home screen")
         assertFalse(dbFile.exists(), "no database is created without the user's consent")
 
         compose.onNodeWithTag(UiTags.DB_MISSING_CREATE).performClick()

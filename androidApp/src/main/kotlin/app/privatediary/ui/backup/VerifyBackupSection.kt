@@ -28,7 +28,6 @@ import app.privatediary.ui.components.clearSecret
 
 @Composable
 internal fun VerifySection(vm: VerifyBackupViewModel, onPick: () -> Unit) {
-    Text(stringResource(R.string.backup_verify_title))
     when (val step = vm.checkFile) {
         VerifyStep.Idle, is VerifyStep.Result, VerifyStep.RecoveryTypo -> {
             if (step is VerifyStep.Result) VerifyResult(step.result)

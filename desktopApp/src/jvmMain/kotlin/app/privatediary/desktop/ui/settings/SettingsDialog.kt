@@ -48,11 +48,11 @@ import app.privatediary.desktop.ui.wipe
  * account on replace the main page, with "Quay lại" and their own main button.
  */
 @Composable
-fun SettingsDialog(state: SettingsUiState, actions: SettingsActions) {
+fun SettingsDialog(state: SettingsUiState, actions: SettingsActions, language: LanguageUiState = LanguageUiState()) {
     when (state.page) {
         SettingsPage.MAIN -> SettingsFrame(state, actions, footer = {
             SecondaryButton(S.CLOSE.text, actions.onClose, UiTags.CLOSE, enabled = !state.busy)
-        }) { MainPage(state, actions) }
+        }) { MainPage(state, actions, language) }
         SettingsPage.CHANGE_PASSWORD -> ChangePasswordPage(state, actions)
         SettingsPage.ENABLE_WINDOWS_ACCOUNT -> EnableWindowsPage(state, actions)
     }
@@ -83,13 +83,14 @@ private fun SettingsFrame(
 }
 
 @Composable
-private fun MainPage(state: SettingsUiState, actions: SettingsActions) {
+private fun MainPage(state: SettingsUiState, actions: SettingsActions, language: LanguageUiState) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         FieldLabel(S.DEVICE_NAME.text)
         AppTextField(state.deviceName, actions.onDeviceName, UiTags.DEVICE_NAME, onSubmit = actions.onSaveDeviceName)
         LinkButton(S.SAVE_DEVICE_NAME.text, actions.onSaveDeviceName, UiTags.SAVE_DEVICE_NAME, enabled = !state.busy)
     }
     ThemeChoice(state.theme, actions.onTheme)
+    LanguageChoice(language.language, language.changed, actions.onLanguage)
     SecondaryButton(
         S.CHANGE_PASSWORD.text,
         { actions.onPage(SettingsPage.CHANGE_PASSWORD) },
@@ -150,6 +151,52 @@ private fun ThemeChoice(current: ThemeMode, onTheme: (ThemeMode) -> Unit) {
                     Text(themeLabel(mode), style = AppTheme.type.label, color = if (selected) c.text else c.muted)
                 }
             }
+        }
+    }
+}
+
+/** Vietnamese (default) or English (docs/design/android-ui-audit.md D1), applied at the next start. */
+@Composable
+private fun LanguageChoice(current: String, changed: Boolean, onLanguage: (String) -> Unit) {
+    val c = AppTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FieldLabel(S.LANGUAGE.text)
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(c.side).padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            for ((tag, label) in listOf("vi" to S.LANGUAGE_VI.text, "en" to S.LANGUAGE_EN.text)) {
+                val selected = current == tag
+                val interaction = remember { MutableInteractionSource() }
+                val shape = RoundedCornerShape(8.dp)
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .focusOutline(interaction, shape)
+                        .clip(shape)
+                        .background(if (selected) c.surface else Color.Transparent)
+                        .selectable(
+                            selected = selected,
+                            interactionSource = interaction,
+                            indication = null,
+                            role = Role.RadioButton,
+                            onClick = { onLanguage(tag) },
+                        )
+                        .padding(vertical = 7.dp)
+                        .testTag(UiTags.language(tag)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(label, style = AppTheme.type.label, color = if (selected) c.text else c.muted)
+                }
+            }
+        }
+        if (changed) {
+            Text(
+                S.LANGUAGE_RESTART.text,
+                style = AppTheme.type.small,
+                color = c.muted,
+                modifier = Modifier.testTag(UiTags.LANGUAGE_RESTART),
+            )
         }
     }
 }

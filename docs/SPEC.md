@@ -77,7 +77,10 @@ Mọi quyết định bảo mật trong SPEC phải chỉ ra được nó chốn
   - SDK Platform 37.1 (`platform-37.1_r01`) là API chính thức (`PreviewSdkInt=0`, không có codename), nhưng lúc kiểm tra `sdkmanager` chỉ phát hành nó ở kênh beta (`--channel=1`). Cài: `sdkmanager --channel=1 platforms/android-37.1`.
   - compileSdk chỉ quyết định API nào dùng được lúc biên dịch; `targetSdk` vẫn là 37, hành vi chạy không đổi. Khi Compose ổn định không còn đòi 37.1, hoặc 37.1 lên kênh ổn định, xem lại mục này.
 - Desktop: Windows 10/11 x64. Code viết đa nền tảng (JVM) để sau này build thêm macOS/Linux, nhưng 1.0 chỉ kiểm thử trên Windows.
-- Giao diện mặc định tiếng Việt, có sẵn file chuỗi tiếng Anh.
+- Giao diện mặc định tiếng Việt, có sẵn file chuỗi tiếng Anh. Android: `values/` tiếng Việt, `values-en/` tiếng Anh đầy đủ, `locales_config` (vi, en) cho "Ngôn ngữ của ứng
+  dụng" của Android (API 33+; API 29–32 theo ngôn ngữ hệ thống), `localeFilters` chỉ giữ vi và en. Mọi chuỗi hiển thị
+  nằm trong resource: Lint `HardcodedText`, `MissingTranslation`, `ExtraTranslation` là lỗi, `NoHardcodedUiTextTest`
+  quét code Compose. Ngày luôn theo ngôn ngữ đang dùng (`DateLabels`), không in ISO. Thuật ngữ: `docs/design/glossary.md`.
 - Một người dùng, một điện thoại chính, tối đa 3 máy desktop đã ghép đôi.
 
 ### 1.5 Tương thích Android 16 và Android 17
@@ -297,7 +300,7 @@ Chỉ được chứa thứ không nhạy cảm, lưu bằng DataStore thường
 
 | Khoá | Ví dụ | Vì sao được để ngoài |
 | --- | --- | --- |
-| `theme` | `system` | Màn hình khoá cần biết để vẽ |
+| `theme` | `system` | Màn hình khoá cần biết để vẽ. DataStore riêng `ui_settings` chỉ chứa khoá này (`system`/`light`/`dark`, giá trị lạ hoặc file hỏng = `system`) |
 | `lock_timeout_sec` | `30` | Cần biết khi app đang khoá |
 | `biometric_enabled` | `true` | Quyết định có hiện nút vân tay |
 | `failed_attempts`, `lockout_until` | `3`, epoch | Chống đoán mật khẩu |
@@ -311,7 +314,7 @@ File `keyfile.json` (mục 6.2) cũng nằm ngoài CSDL, nhưng chỉ chứa kho
 
 ## 4. App Android: tính năng theo màn hình
 
-App có 15 màn hình dưới đây, cộng 2 màn hình kiểm tra lúc khởi động ở mục 4.1 ("Không tìm thấy khoá", "Không tìm thấy dữ liệu nhật ký"); mỗi mục ghi rõ hành vi bắt buộc và các trường hợp biên mà Claude Code phải xử lý.
+App có 15 màn hình dưới đây, cộng 2 màn hình kiểm tra lúc khởi động ở mục 4.1 ("Không tìm thấy tệp khoá", "Không tìm thấy dữ liệu nhật ký"); mỗi mục ghi rõ hành vi bắt buộc và các trường hợp biên mà Claude Code phải xử lý.
 
 ### 4.1 Thiết lập lần đầu (Onboarding)
 
@@ -329,7 +332,7 @@ App có 15 màn hình dưới đây, cộng 2 màn hình kiểm tra lúc khởi 
 |---|---|---|
 | Có | Có | Màn hình khoá (4.2). |
 | Không | Không | Onboarding (bước 1). |
-| Không | Có | Màn hình giải thích: "Không tìm thấy khoá. Nhật ký cũ không thể mở được." Hai lựa chọn: "Khôi phục từ backup" (ẩn cho đến giai đoạn 4b) và "Xoá dữ liệu cũ, bắt đầu lại". Nút xoá chỉ bật khi người dùng gõ `XOÁ` hoặc `XÓA` (không phân biệt hoa thường; chuỗi gõ vào được chuẩn hoá NFC trước khi so, vì bộ gõ Telex có thể sinh dạng tổ hợp). Khi xác nhận: xoá CSDL (kèm `-wal`, `-shm`, `-journal`), thư mục ảnh `att/` (3.4) và khoá KEK_bio cũ trong Android Keystore (bỏ qua nếu không có), rồi mới vào onboarding. |
+| Không | Có | Màn hình giải thích: "Không tìm thấy tệp khoá. Nhật ký cũ không thể mở được." (thuật ngữ "tệp khoá", không nhầm với khoá khôi phục: `docs/design/glossary.md`) Hai lựa chọn: "Khôi phục từ backup" (ẩn cho đến giai đoạn 4b) và "Xoá dữ liệu cũ, bắt đầu lại". Nút xoá chỉ bật khi người dùng gõ `XOÁ` hoặc `XÓA` (không phân biệt hoa thường; chuỗi gõ vào được chuẩn hoá NFC trước khi so, vì bộ gõ Telex có thể sinh dạng tổ hợp). Khi xác nhận: xoá CSDL (kèm `-wal`, `-shm`, `-journal`), thư mục ảnh `att/` (3.4) và khoá KEK_bio cũ trong Android Keystore (bỏ qua nếu không có), rồi mới vào onboarding. |
 | Có | Không | Màn hình khoá như thường. Sau khi mở khoá: báo "Không tìm thấy dữ liệu nhật ký, có thể đã bị xoá", với hai lựa chọn "Tạo nhật ký trống" và "Khoá lại". CSDL trống chỉ được tạo khi người dùng chọn tạo. |
 
 App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và không crash ở bất kỳ ô nào của bảng. Hàm xoá từ chối chạy nếu có keyfile (nhật ký đó vẫn mở được).
@@ -351,7 +354,9 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
 - Danh sách bài, mới nhất trên cùng, nhóm theo tháng; dùng Paging 3.
 - Thẻ bài: ngày, tiêu đề (hoặc dòng đầu nếu không có tiêu đề), 2 dòng trích, biểu tượng tâm trạng, tag, ảnh thu nhỏ đầu tiên, dấu "từ laptop" nếu `origin = desktop`.
 - Nút nổi (FAB) viết bài mới; thanh lọc nhanh: Yêu thích, Có ảnh, theo tag.
-- Thanh điều hướng dưới: Dòng thời gian · Lịch · Tìm kiếm · Thống kê · Cài đặt.
+- Thanh điều hướng dưới: Dòng thời gian · Lịch · Tìm kiếm · Thống kê · Cài đặt. Quyết định 2026-12-14 (`docs/design/android-ui.md` §0): thanh này chỉ
+  có khi đã có Lịch, Tìm kiếm và Thống kê (Giai đoạn 3); tới lúc đó dòng thời gian (tiêu đề "Nhật ký") có thanh tiêu
+  đề với icon Cài đặt và menu ⋮ (Quản lý tag, Thùng rác), không có tab "Sắp có".
 
 ### 4.4 Trình soạn thảo
 
@@ -416,7 +421,7 @@ Danh sách máy desktop (tên, ngày ghép, lần đồng bộ cuối), nút "Gh
 | Nhóm | Mục |
 | --- | --- |
 | Bảo mật | Thời gian tự khoá (ngay lập tức / 30 giây / 1 phút / 5 phút, mặc định 30 giây); bật/tắt vân tay (bật phải nhập lại mật khẩu hiện tại, mục 6.3; tắt không cần); đổi mật khẩu; tạo recovery key mới; xoá dữ liệu sau N lần sai |
-| Hiển thị | Giao diện sáng/tối/theo hệ thống, cỡ chữ, ngày đầu tuần, ngôn ngữ |
+| Hiển thị | Giao diện sáng/tối/theo hệ thống (đã có từ đợt giao diện Android 2026-12: DataStore `ui_settings`, mục 3.5), cỡ chữ, ngày đầu tuần, ngôn ngữ (đã có: `LocaleManager`, API 33+; API 29–32 theo hệ thống, mục 1.4) |
 | Viết | Mẫu bài, tâm trạng bật/tắt, "Ngày này năm xưa" bật/tắt |
 | Nhắc nhở | Bật/tắt, giờ nhắc |
 | Dữ liệu | Backup & khôi phục, xuất Markdown (zip, không mã hoá, cảnh báo 2 bước), xoá toàn bộ dữ liệu (nhập mật khẩu để xác nhận) |
@@ -541,7 +546,7 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
 - Lỗi không mong muốn không bao giờ hiện hộp thoại lỗi Java rồi tắt app: lỗi của cửa sổ (thay `DefaultWindowExceptionHandlerFactory` của Compose, vốn hiện hộp thoại rồi đóng cửa sổ) và của mọi luồng khác (`Thread.setDefaultUncaughtExceptionHandler`) đều về `UnexpectedErrors`, cửa sổ hiện một dải thông báo (chỉ tên loại lỗi, không có message) ở đáy vùng viết, hoặc đáy cửa sổ ở màn hình khác, cho tới khi người dùng đóng, app chạy tiếp. Lỗi nhỏ (ảnh, hộp chọn file) dùng cùng dải nhưng tự ẩn sau 6 giây (dừng đếm khi rê chuột vào dải). Các thao tác gọi tới nền tảng (hộp chọn ảnh) bắt lỗi ngay tại ranh giới và báo trong màn hình đang dùng.
 - Nội dung copy từ app được đánh dấu để không vào lịch sử clipboard (`Win+V`) và clipboard đám mây, và bị xoá khỏi clipboard sau 60 giây (chi tiết mục 9.2). Mọi lệnh copy/cut của ô nhập và vùng chọn đi qua `LocalClipboard` của app (`SecureClipboard`). Việc xoá chỉ xảy ra nếu số thứ tự clipboard (`GetClipboardSequenceNumber`) chưa đổi, tức là clipboard vẫn giữ đúng bản sao đó; thứ người dùng copy sau đó ở app khác không bao giờ bị xoá.
 - Không ghi log nội dung; file log (nếu có) chỉ chứa mã lỗi và trạng thái.
-- **Giao diện (5c, `docs/design/desktop-ui.md`).** Chủ đề sáng/tối: Theo Windows (mặc định), Sáng, Tối. "Theo Windows" đọc `AppsUseLightTheme` (HKCU) và đọc lại mỗi khi cửa sổ ẩn nhận `WM_SETTINGCHANGE`, nên đổi ngay khi người dùng đổi trong Windows; thanh tiêu đề đổi theo qua `DwmSetWindowAttribute(DWMWA_USE_IMMERSIVE_DARK_MODE)`. Lựa chọn lưu trong `ui_settings.json` ở thư mục dữ liệu, **bản rõ** vì màn hình khoá cần nó trước khi có khoá: đúng hai trường `{"version":1,"theme":"system|light|dark"}`, không gì khác, và đọc chặt đúng như vậy: đúng hai khoá đó, `version` là số nguyên JSON 1 (không nhận `"1"` hay `1.0`), `theme` là một trong ba chuỗi; file thiếu, hỏng, quá 4 KiB, thừa hay thiếu khoá, phiên bản hay giá trị lạ đều đọc thành `system`; ghi atomic (`.tmp` → `MoveFileEx`). File này không chứa gì về nhật ký. Font Be Vietnam Pro và Lora đóng gói trong app (mục 9.3), không tải qua mạng.
+- **Giao diện (5c, `docs/design/desktop-ui.md`).** Chủ đề sáng/tối: Theo Windows (mặc định), Sáng, Tối. "Theo Windows" đọc `AppsUseLightTheme` (HKCU) và đọc lại mỗi khi cửa sổ ẩn nhận `WM_SETTINGCHANGE`, nên đổi ngay khi người dùng đổi trong Windows; thanh tiêu đề đổi theo qua `DwmSetWindowAttribute(DWMWA_USE_IMMERSIVE_DARK_MODE)`. Lựa chọn lưu trong `ui_settings.json` ở thư mục dữ liệu, **bản rõ** vì màn hình khoá cần nó trước khi có khoá: đúng hai trường `{"version":1,"theme":"system|light|dark"}`, không gì khác, và đọc chặt đúng như vậy: đúng hai khoá đó, `version` là số nguyên JSON 1 (không nhận `"1"` hay `1.0`), `theme` là một trong ba chuỗi; file thiếu, hỏng, quá 4 KiB, thừa hay thiếu khoá, phiên bản hay giá trị lạ đều đọc thành `system`; ghi atomic (`.tmp` → `MoveFileEx`). File này không chứa gì về nhật ký. Font Be Vietnam Pro và Lora đóng gói trong app (mục 9.3), không tải qua mạng. Ngôn ngữ (đợt giao diện 2026-12, `docs/design/android-ui-audit.md` D1): Tiếng Việt (mặc định) hoặc English, chọn trong Cài đặt, lưu ở file riêng `ui_language.json` (bản rõ, cùng thư mục, để `ui_settings.json` giữ nguyên định dạng hai trường): đúng `{"version":1,"language":"vi|en"}`, đọc chặt như trên, mọi trường hợp khác đọc thành `vi`; áp dụng ở lần mở app sau (mọi chuỗi được đọc lúc khởi động). Số nhiều tiếng Anh dùng khoá `<key>_one`.
 
 ### 5.6 Đóng gói
 
@@ -708,7 +713,7 @@ DEK_desktop mã hoá outbox/index.bin, chứa:
 |---|---|---|
 | Có | Có | Màn hình khoá. |
 | Không | Không | Thiết lập lần đầu. |
-| Không | Có | "Không tìm thấy khoá": outbox không bao giờ mở được nữa; chỉ xoá khi người dùng xác nhận. Hàm xoá từ chối chạy nếu còn keyfile. |
+| Không | Có | "Không tìm thấy tệp khoá": outbox không bao giờ mở được nữa; chỉ xoá khi người dùng xác nhận. Hàm xoá từ chối chạy nếu còn keyfile. |
 | Có | Không | Màn hình khoá; sau khi mở khoá hỏi "Tạo outbox trống" (danh tính mới, phải ghép đôi lại). Outbox đọc được, hoặc từ bản app mới hơn, không bao giờ bị thay. |
 
 ### 6.6 Phiên làm việc và vệ sinh bộ nhớ
@@ -1144,6 +1149,9 @@ Ghi chú hiện thực (5c): các mục trên đã có code và test trên JVM/W
 - [ ] JDK đóng gói (mục 5.6): Eclipse Temurin **25.0.5.1+2** (release `jdk-25.0.5.1+2`, 2026-11-17, build `25.0.5.1+2-LTS`), Windows x64 zip `OpenJDK25U-jdk_x64_windows_hotspot_25.0.5.1_2.zip`, SHA-256 `849d380ab0a64d9098e7d3a2de28beb73841c3b255c8284f019ccd8748c5eb5b`, khớp ở ba nguồn (API Adoptium, file `.sha256.txt` của release, digest GitHub của asset); `java.exe` và `jpackage.exe` có chữ ký Authenticode hợp lệ của Eclipse Foundation. Không nằm trong `verification-metadata.xml` (không phải dependency Gradle) (T3)
 - [ ] **Cập nhật JRE theo quý:** JRE nằm trong bản phân phối (thư mục `runtime\\` của bản portable, mục 5.6), nên app đã cài giữ nguyên JRE cũ cho tới khi cài bản mới. Mỗi khi Oracle/Adoptium phát hành bản vá bảo mật theo quý (Critical Patch Update, tháng 1, 4, 7, 10), phải: tải bản Temurin 25 mới nhất, kiểm SHA-256 ở cả ba nguồn và chữ ký Authenticode như trên, thay `D:\dev\jdk-temurin-25`, ghi phiên bản chính xác và SHA-256 mới vào mục 5.6 và mục này, tăng `appVersion` trong `desktopApp/build.gradle.kts`, build lại bản portable (`tool/build_portable.ps1`) và cài bằng `install.ps1` (bản mới nằm trong thư mục riêng, shortcut trỏ sang) (T8: lỗ hổng của JVM)
 - [ ] (Giai đoạn 7) Robolectric chạy offline với file `android-all` khai báo qua Gradle để được kiểm tra checksum. Hiện Robolectric tự tải `android-all-instrumented` từ Maven lúc chạy test, ngoài `verification-metadata.xml` (T3)
+- [ ] App Android đóng gói đúng các file font dưới đây (cùng SHA-256), đổi tên sang chữ thường vì `res/font` bắt buộc
+  (`androidApp/src/main/res/font/`, giấy phép ở `res/raw/ofl_bevietnampro.txt`, `res/raw/ofl_lora.txt`, giữ lại qua
+  `shrinkResources` bằng `res/raw/keep.xml`); `BundledFontsTest` của Android kiểm SHA-256 (T3)
 - [ ] Font đóng gói trong app desktop (`desktopApp/src/jvmMain/resources/fonts/`, giấy phép SIL OFL 1.1, file giấy phép `OFL-BeVietnamPro.txt` và `OFL-Lora.txt` nằm cạnh font; dùng nguyên file, không cắt bớt hay sửa, vì "Lora" là tên font dành riêng theo OFL). Tải qua HTTPS ngày 2026-12-05; `BundledFontsTest` kiểm SHA-256 dưới đây và kiểm mỗi file có glyph riêng cho "ặ ỡ ự Đ" (T3):
   - Be Vietnam Pro, repo `github.com/google/fonts` commit `4662aa00aa3cbe69de11428b65ead922c2ab9683`, thư mục `ofl/bevietnampro/` (bản gốc: `github.com/bettergui/BeVietnamPro` commit `804e62d81abb`, theo `upstream_info.md` của thư mục đó):
     - `BeVietnamPro-Regular.ttf` `cd1ef6e9d7db28ad5cdb88a65ccbe693870e60d340b791f349d248342b4fe4c3`

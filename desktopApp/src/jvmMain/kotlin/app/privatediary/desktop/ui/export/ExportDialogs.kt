@@ -87,7 +87,7 @@ fun ExportDialog(
         tag = UiTags.EXPORT_DIALOG,
         icon = AppIcons.Phone,
         title = S.EXPORT_TITLE.text,
-        description = if (done) null else S.EXPORT_BODY.format(state.readyCount),
+        description = if (done) null else S.EXPORT_BODY.plural(state.readyCount),
         onCancel = onClose,
         cancelEnabled = !state.busy,
         onConfirm = if (done) onMarkSent else submit,
@@ -169,8 +169,8 @@ private fun ReadyList(drafts: List<DraftSummary>) {
                     overflow = TextOverflow.Ellipsis,
                 )
                 val details = buildList {
-                    add(S.WORD_COUNT.format(draft.wordCount))
-                    if (draft.attachmentCount > 0) add(S.IMAGE_COUNT.format(draft.attachmentCount))
+                    add(S.WORD_COUNT.plural(draft.wordCount))
+                    if (draft.attachmentCount > 0) add(S.IMAGE_COUNT.plural(draft.attachmentCount))
                 }
                 Text(details.joinToString(" · "), style = AppTheme.type.caption, color = c.muted)
             }
@@ -226,7 +226,7 @@ fun MarkSentDialog(
         tag = UiTags.MARK_SENT_DIALOG,
         icon = AppIcons.Check,
         title = S.MARK_SENT_TITLE.text,
-        description = S.MARK_SENT_BODY.format(state.toDestroyTitles.size),
+        description = S.MARK_SENT_BODY.plural(state.toDestroyTitles.size),
         onCancel = onCancel,
         cancelEnabled = !state.busy,
         onConfirm = onConfirm,
@@ -253,8 +253,8 @@ fun MarkSentDialog(
         FramedList(state.toDestroyTitles) { title ->
             Text("• " + title.ifBlank { S.UNTITLED.text }, style = AppTheme.type.body, color = AppTheme.colors.text)
         }
-        if (state.changedCount > 0) Paragraph(S.MARK_SENT_CHANGED.format(state.changedCount))
-        if (state.goneCount > 0) Paragraph(S.MARK_SENT_GONE.format(state.goneCount))
+        if (state.changedCount > 0) Paragraph(S.MARK_SENT_CHANGED.plural(state.changedCount))
+        if (state.goneCount > 0) Paragraph(S.MARK_SENT_GONE.plural(state.goneCount))
         if (state.packageName != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(

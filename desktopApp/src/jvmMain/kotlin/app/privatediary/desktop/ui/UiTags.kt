@@ -120,6 +120,10 @@ object UiTags {
 
     fun theme(key: String): String = "theme_$key"
 
+    fun language(tag: String): String = "language_$tag"
+
+    const val LANGUAGE_RESTART: String = "language_restart"
+
     /** The eye button of the password field tagged [fieldTag]. */
     fun reveal(fieldTag: String): String = "${fieldTag}_reveal"
 

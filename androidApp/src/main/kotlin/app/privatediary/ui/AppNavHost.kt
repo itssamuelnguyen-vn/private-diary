@@ -37,10 +37,13 @@ import app.privatediary.ui.editor.EditorScreen
 import app.privatediary.ui.editor.EditorViewModel
 import app.privatediary.ui.entry.EntryScreen
 import app.privatediary.ui.entry.EntryViewModel
-import app.privatediary.ui.main.MainScaffold
+import app.privatediary.ui.settings.SettingsNav
 import app.privatediary.ui.settings.SettingsScreen
+import app.privatediary.ui.settings.SettingsSources
+import app.privatediary.ui.theme.ThemePreferenceStore
 import app.privatediary.ui.tags.TagsScreen
 import app.privatediary.ui.tags.TagsViewModel
+import app.privatediary.ui.timeline.TimelineNav
 import app.privatediary.ui.timeline.TimelineScreen
 import app.privatediary.ui.timeline.TimelineViewModel
 import app.privatediary.ui.trash.TrashScreen
@@ -85,6 +88,7 @@ import org.koin.compose.koinInject
 /** Keyfile without database (SPEC 4.1, 6.2): protected, shown right after the unlock. */
 @Serializable internal data object DatabaseMissing
 @Serializable internal data object Home
+@Serializable internal data object Settings
 @Serializable internal data object ChangePassword
 @Serializable internal data object Backup
 @Serializable internal data class RestoreBackup(val afterSetup: Boolean = false)
@@ -114,6 +118,7 @@ private class Deps(
     val kekCopies: KekCopyKeeper,
     val restore: Restore,
     val autoBackup: AutoBackupSetup,
+    val themes: ThemePreferenceStore,
 )
 
 /** [nav] is a parameter only so the instrumented tests can inspect the back stack. */
@@ -122,7 +127,7 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
     val deps = Deps(
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
-        koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
+        koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
     )
     // Not lifecycle-aware on purpose (finding 6): the state must be current even while the app is in the background.
     val state by deps.session.state.collectAsState()
@@ -248,7 +253,7 @@ private fun NavGraphBuilder.lockGraph(nav: NavHostController, deps: Deps) {
     }
     composable<RecoveryUnlock> {
         val vm = viewModel { RecoveryUnlockViewModel(deps.unlock) }
-        RecoveryUnlockScreen(vm, deps.policy)
+        RecoveryUnlockScreen(vm, deps.policy, onBack = { nav.popBackStack() })
     }
 }
 
@@ -257,28 +262,15 @@ private fun NavGraphBuilder.unlockedGraph(nav: NavHostController, deps: Deps, st
     composable<Home> {
         Protected(state) {
             val timelineVm = viewModel { TimelineViewModel(deps.entries, deps.tags) }
-            MainScaffold(
-                timeline = {
-                    TimelineScreen(
-                        timelineVm,
-                        onOpen = { nav.navigate(EntryView(it)) },
-                        onNew = { nav.navigate(Editor()) },
-                    )
-                },
-                settings = {
-                    SettingsScreen(
-                        deps.bio,
-                        backupInterrupted = deps.manualBackup::hasInterrupted,
-                        restoreInterrupted = deps.restore::takeInterrupted,
-                        lastBackup = deps.autoBackup::lastBackup,
-                        onBackup = { nav.navigate(Backup) },
-                        onLock = { deps.session.lock() },
-                        onChangePassword = { nav.navigate(ChangePassword) },
-                        onEnableBio = { nav.navigate(EnableBiometricSettings) },
-                        onTags = { nav.navigate(Tags) },
-                        onTrash = { nav.navigate(Trash) },
-                    )
-                },
+            TimelineScreen(
+                timelineVm,
+                TimelineNav(
+                    onOpen = { nav.navigate(EntryView(it)) },
+                    onNew = { nav.navigate(Editor()) },
+                    onSettings = { nav.navigate(Settings) },
+                    onTags = { nav.navigate(Tags) },
+                    onTrash = { nav.navigate(Trash) },
+                ),
             )
         }
     }
@@ -327,27 +319,34 @@ private fun NavGraphBuilder.databaseMissingGraph(nav: NavHostController, deps: D
 }
 
 private fun NavGraphBuilder.unlockedSettingsGraph(nav: NavHostController, deps: Deps, state: SessionState) {
+    backupGraph(nav, deps, state)
+    // Settings (SPEC 4.15), opened from the timeline's top bar.
+    composable<Settings> {
+        Protected(state) {
+            SettingsScreen(
+                SettingsSources(
+                    deps.bio,
+                    deps.themes,
+                    backupInterrupted = deps.manualBackup::hasInterrupted,
+                    restoreInterrupted = deps.restore::takeInterrupted,
+                    lastBackup = deps.autoBackup::lastBackup,
+                ),
+                SettingsNav(
+                    onBack = { nav.popBackStack() },
+                    onBackup = { nav.navigate(Backup) },
+                    onLock = { deps.session.lock() },
+                    onChangePassword = { nav.navigate(ChangePassword) },
+                    onEnableBio = { nav.navigate(EnableBiometricSettings) },
+                    onTags = { nav.navigate(Tags) },
+                    onTrash = { nav.navigate(Trash) },
+                ),
+            )
+        }
+    }
     composable<ChangePassword> {
         Protected(state) {
             val vm = viewModel { ChangePasswordViewModel(deps.unlock) }
             ChangePasswordScreen(vm, deps.policy, onDone = { nav.popBackStack() })
-        }
-    }
-    composable<Backup> {
-        Protected(state) {
-            val vm = viewModel { BackupViewModel(deps.manualBackup, deps.unlock, deps.kekCopies) }
-            val verifyVm = viewModel { VerifyBackupViewModel(deps.verifyBackup) }
-            val autoVm = viewModel {
-                AutoBackupViewModel(deps.autoBackup, deps.manualBackup, deps.unlock, deps.kekCopies)
-            }
-            BackupScreen(vm, verifyVm, autoVm, deps.policy, onRestore = { nav.navigate(RestoreBackup()) })
-        }
-    }
-    composable<RestoreBackup> { entry ->
-        Protected(state) {
-            val afterSetup = entry.toRoute<RestoreBackup>().afterSetup
-            val vm = viewModel { RestoreViewModel(deps.restore) }
-            RestoreScreen(vm, afterSetup, onDone = { if (afterSetup) nav.goTo(Home) else nav.popBackStack() })
         }
     }
     composable<EnableBiometricSettings> {
@@ -365,4 +364,38 @@ private fun NavGraphBuilder.unlockedSettingsGraph(nav: NavHostController, deps: 
 @Composable
 private fun Protected(state: SessionState, content: @Composable () -> Unit) {
     if (state == SessionState.Unlocked) content()
+}
+
+/** Backup and restore (SPEC 4.13, 7), opened from Settings. */
+private fun NavGraphBuilder.backupGraph(nav: NavHostController, deps: Deps, state: SessionState) {
+    composable<Backup> {
+        Protected(state) {
+            val vm = viewModel { BackupViewModel(deps.manualBackup, deps.unlock, deps.kekCopies) }
+            val verifyVm = viewModel { VerifyBackupViewModel(deps.verifyBackup) }
+            val autoVm = viewModel {
+                AutoBackupViewModel(deps.autoBackup, deps.manualBackup, deps.unlock, deps.kekCopies)
+            }
+            BackupScreen(
+                vm,
+                verifyVm,
+                autoVm,
+                deps.policy,
+                onRestore = { nav.navigate(RestoreBackup()) },
+                onBack = { nav.popBackStack() },
+            )
+        }
+    }
+    composable<RestoreBackup> { entry ->
+        Protected(state) {
+            val afterSetup = entry.toRoute<RestoreBackup>().afterSetup
+            val vm = viewModel { RestoreViewModel(deps.restore) }
+            RestoreScreen(
+                vm,
+                afterSetup,
+                onDone = { if (afterSetup) nav.goTo(Home) else nav.popBackStack() },
+                // After setup there is nothing to go back to: "Bỏ qua, dùng nhật ký trống" leads on.
+                onBack = if (afterSetup) null else ({ nav.popBackStack() }),
+            )
+        }
+    }
 }

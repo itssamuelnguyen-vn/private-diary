@@ -61,8 +61,6 @@
 
     <string name="home_lock">Lock now</string>
     <string name="home_change_password">Change password</string>
-    <string name="home_bio_enable">Enable fingerprint</string>
-    <string name="home_bio_disable">Disable fingerprint</string>
     <string name="bio_reauth_title">Turn on fingerprint</string>
     <string name="bio_reauth_body">Enter your current password to turn on fingerprint unlock. Wrong entries count as on the lock screen.</string>
     <string name="bio_reauth_submit">Continue with fingerprint</string>
@@ -77,30 +75,23 @@
     <!-- Phase 2b: diary screens (SPEC 4.3-4.5, 4.10, 4.11) -->
     <string name="action_cancel">Cancel</string>
     <string name="settings_title">Settings</string>
-    <string name="tab_timeline">Timeline</string>
-    <string name="tab_calendar">Calendar</string>
-    <string name="tab_search">Search</string>
-    <string name="tab_stats">Stats</string>
-    <string name="tab_settings">Settings</string>
-    <string name="coming_soon">Coming soon</string>
-    <string name="timeline_month">%1$d/%2$d</string>
     <string name="timeline_new">Write</string>
     <string name="timeline_from_laptop">from laptop</string>
-    <string name="favorite">Favourite</string>
+    <string name="favorite">Favorite</string>
     <string name="editor_title_hint">Title</string>
     <string name="editor_body_hint">How was today?</string>
     <string name="editor_done">Done</string>
     <string name="editor_undo">Undo</string>
     <string name="editor_redo">Redo</string>
-    <string name="editor_mode_view">View</string>
+    <string name="editor_mode_view">Preview</string>
     <string name="editor_mode_edit">Edit</string>
-    <string name="editor_focus_on">Focus</string>
-    <string name="editor_focus_off">Leave focus</string>
+    <string name="editor_focus_on">Focus mode</string>
+    <string name="editor_focus_off">Leave focus mode</string>
     <plurals name="editor_words">
         <item quantity="one">%1$d word</item>
         <item quantity="other">%1$d words</item>
     </plurals>
-    <string name="editor_tag_hint">Add a tag</string>
+    <string name="editor_tag_hint">+ Add tag</string>
     <string name="editor_tag_new">Create tag \"%1$s\"</string>
     <string name="view_edit">Edit</string>
     <string name="view_unfavorite">Unfavourite</string>
@@ -126,9 +117,9 @@
     <string name="markdown_remote_image">[remote image: not loaded]</string>
 
     <!-- Startup checks (SPEC 4.1, 6.2). The confirmation word stays XOÁ in every language. -->
-    <string name="key_missing_title">Key not found</string>
-    <string name="key_missing_body">Key not found. The old diary cannot be opened.</string>
-    <string name="key_missing_detail">The app\'s key file on this phone is gone. Without it, neither the password nor the recovery key can open the old diary. The app deletes nothing by itself.</string>
+    <string name="key_missing_title">Keyfile not found</string>
+    <string name="key_missing_body">Keyfile not found. The old diary cannot be opened.</string>
+    <string name="key_missing_detail">The app\'s keyfile on this phone is gone. Without it, neither the password nor the recovery key can open the old diary. The app deletes nothing by itself.</string>
     <string name="key_missing_restore">Restore from backup</string>
     <string name="key_missing_wipe_warning">Permanently delete the old diary and all its photos on this phone, then set up again. This cannot be undone.</string>
     <string name="key_missing_confirm_label">Type XOÁ to confirm</string>
@@ -153,7 +144,7 @@
     <string name="backup_need_password">Type the app password again before every backup.</string>
     <string name="backup_need_recovery_key">Type the recovery key once (this phone was set up before backups existed) so the backup also opens with it.</string>
     <string name="backup_separate_hint">Set a password for this backup file. It also opens with the recovery key.</string>
-    <string name="backup_done">Backup created and checked (entries: %1$d; images: %2$d; dates: %3$s – %4$s).</string>
+    <string name="backup_done">Backup created and checked: %1$s, %2$s, from %3$s to %4$s.</string>
     <string name="backup_failed_deleted">The backup failed; the unfinished file “%1$s” was deleted. Try again or choose another place.</string>
     <string name="backup_failed_kept">The backup failed and the unfinished file “%1$s” could not be deleted. Delete it yourself: it is not usable.</string>
     <string name="backup_interrupted_now">The backup stopped because the app locked; the unfinished file “%1$s” was deleted.</string>
@@ -168,7 +159,7 @@
     <string name="backup_verify_with_recovery">Use the recovery key instead of the password</string>
     <string name="backup_file_password">Password of the backup file</string>
     <string name="backup_verify_run">Check</string>
-    <string name="backup_verify_ok">The backup file is usable (entries: %1$d; images: %2$d; dates: %3$s – %4$s).</string>
+    <string name="backup_verify_ok">The backup file is usable: %1$s, %2$s, from %3$s to %4$s.</string>
     <string name="backup_verify_wrong">Wrong password or recovery key for this file.</string>
     <string name="backup_verify_newer">This file comes from a newer version of the app. Update the app.</string>
     <string name="backup_verify_damaged">This file is not a backup of this app, is cut short, or was changed.</string>
@@ -180,15 +171,15 @@
     <string name="restore_pick_hint">Choose a backup file (.pdbak) on the phone, a memory card, USB or the Google Drive/Dropbox app. The whole file is checked before the diary is touched.</string>
     <string name="restore_skip">Skip, use an empty diary</string>
     <string name="restore_check">Check the file</string>
-    <string name="restore_summary">The file is usable (entries: %1$d; images: %2$d; dates: %3$s – %4$s).</string>
+    <string name="restore_summary">The backup file is usable: %1$s, %2$s, from %3$s to %4$s.</string>
     <string name="restore_into_empty">Restore</string>
     <string name="restore_merge_hint">Merge: adds the entries of the backup; for an entry in both places, the one edited last stays. Merging can bring back entries deleted for good after the backup was made.</string>
     <string name="restore_merge">Merge into this diary</string>
-    <string name="restore_replace_warning">Replace: deletes every entry, tag, template and image here, then copies the backup in. Type THAY THẾ to confirm.</string>
+    <string name="restore_replace_warning">Replace: deletes every entry, tag, template and photo here, then copies the backup in. Type THAY THẾ to confirm.</string>
     <string name="restore_replace_label">Type THAY THẾ</string>
     <string name="restore_replace">Replace everything</string>
     <string name="restore_running">Restoring. If the app locks or you leave this screen, the restore stops and the diary stays as it was.</string>
-    <string name="restore_done">Restored (added: %1$d; replaced: %2$d; kept from this phone: %3$d; images: %4$d).</string>
+    <string name="restore_done">Restored: %1$s added, %2$s replaced, %3$s kept from this phone, %4$s.</string>
     <string name="restore_failed_damaged">This file is damaged or changed during the restore. The diary is unchanged.</string>
     <string name="restore_failed_unreadable">The file could not be read. The diary is unchanged.</string>
     <string name="restore_failed_storage">The diary could not be written (the storage may be full). The diary is unchanged.</string>
@@ -221,4 +212,74 @@
     <string name="settings_last_backup">Last backup: %1$s</string>
     <string name="settings_no_backup">No backup yet. Make one under Backup &amp; restore.</string>
     <string name="settings_backup_reminder">No backup for more than 14 days. Make a backup.</string>
+    <string name="date_long">EEEE, MMMM d, yyyy</string>
+    <string name="date_short_pattern">MMM d</string>
+    <string name="date_short">%1$s, %2$s</string>
+    <string name="date_numeric">MMM d, yyyy</string>
+    <string name="date_month_group">MMMM yyyy</string>
+    <string-array name="weekdays_short">
+        <item>Mon</item>
+        <item>Tue</item>
+        <item>Wed</item>
+        <item>Thu</item>
+        <item>Fri</item>
+        <item>Sat</item>
+        <item>Sun</item>
+    </string-array>
+    <string name="action_more">More options</string>
+    <string name="mood_1">Awful</string>
+    <string name="mood_2">Down</string>
+    <string name="mood_3">Okay</string>
+    <string name="mood_4">Good</string>
+    <string name="mood_5">Great</string>
+    <string name="timeline_title">Diary</string>
+    <string name="timeline_empty">No entries yet. Write the first line?</string>
+    <string name="timeline_empty_filtered">No entry matches the filter.</string>
+    <string name="timeline_more_tags">+%1$d</string>
+    <string name="tool_bold">Bold</string>
+    <string name="tool_italic">Italic</string>
+    <string name="tool_heading">Heading</string>
+    <string name="tool_list">List</string>
+    <string name="tool_checklist">Checklist</string>
+    <string name="tool_quote">Quote</string>
+    <string name="tool_rule">Line</string>
+    <string name="editor_tag_remove">Remove tag %1$s</string>
+    <string name="editor_favorite_on">Add to favorites</string>
+    <string name="markdown_task_done">Done</string>
+    <string name="markdown_task_open">Not done</string>
+    <string name="password_show">Show password</string>
+    <string name="password_hide">Hide password</string>
+    <string name="onboarding_step">Step %1$d of %2$d</string>
+    <string name="recovery_group_number">%1$d.</string>
+    <string name="lock_subtitle">Enter your password to open the diary</string>
+    <string name="lock_footer">Every entry is encrypted on this phone</string>
+    <string name="settings_group_security">Security</string>
+    <string name="settings_group_display">Display</string>
+    <string name="settings_group_data">Data</string>
+    <string name="settings_bio">Fingerprint unlock</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_language">Language</string>
+    <string name="language_system">System</string>
+    <string-array name="tag_color_names">
+        <item>No color</item>
+        <item>Red</item>
+        <item>Orange</item>
+        <item>Yellow</item>
+        <item>Green</item>
+        <item>Blue</item>
+        <item>Purple</item>
+        <item>Brown</item>
+    </string-array>
+    <plurals name="count_entries">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+    <plurals name="count_photos">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <string name="date_unknown">—</string>
 </resources>

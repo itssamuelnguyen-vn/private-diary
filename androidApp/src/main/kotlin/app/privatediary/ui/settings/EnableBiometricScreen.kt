@@ -1,5 +1,12 @@
 package app.privatediary.ui.settings
 
+import app.privatediary.ui.theme.DiaryIcons
+import app.privatediary.ui.theme.Diary
+import app.privatediary.ui.onboarding.OnboardingSteps
+import app.privatediary.ui.onboarding.onboardingStep
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -110,7 +117,17 @@ fun EnableBiometricScreen(
     }
     if (onboarding) BackHandler(onBack = onDone)
 
-    Screen(stringResource(if (onboarding) R.string.bio_title else R.string.bio_reauth_title)) {
+    Screen(
+        stringResource(if (onboarding) R.string.bio_title else R.string.bio_reauth_title),
+        onBack = if (onboarding) null else onDone,
+        step = if (onboarding) onboardingStep(OnboardingSteps.BIOMETRIC) else null,
+    ) {
+        Icon(
+            DiaryIcons.Fingerprint,
+            contentDescription = null,
+            tint = Diary.colors.accent,
+            modifier = Modifier.size(48.dp),
+        )
         val busy = enabling || vm.busy
         val current = proof
         if (current == null) {
@@ -130,8 +147,12 @@ fun EnableBiometricScreen(
         }
         error?.let { ErrorText(it, UiTags.BIO_ERROR) }
         if (busy) CircularProgressIndicator()
-        OutlinedButton(onClick = onDone, enabled = !busy, modifier = Modifier.fillMaxWidth().testTag(UiTags.BIO_SKIP)) {
-            Text(stringResource(if (onboarding) R.string.bio_later else R.string.action_back))
+        if (onboarding) {
+            OutlinedButton(
+                onClick = onDone,
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth().testTag(UiTags.BIO_SKIP),
+            ) { Text(stringResource(R.string.bio_later)) }
         }
     }
 }

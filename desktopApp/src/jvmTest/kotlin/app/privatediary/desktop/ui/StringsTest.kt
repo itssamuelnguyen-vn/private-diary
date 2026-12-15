@@ -31,4 +31,35 @@ class StringsTest {
         assertEquals("Nhật Ký", S.APP_TITLE.text)
         assertEquals("12 từ", S.WORD_COUNT.format(12))
     }
+
+    @Test
+    fun `english counts use the singular for one`() {
+        try {
+            Strings.use("en")
+            assertEquals("1 photo", S.IMAGE_COUNT.plural(1))
+            assertEquals("2 photos", S.IMAGE_COUNT.plural(2))
+            assertEquals("1 word", S.WORD_COUNT.plural(1))
+        } finally {
+            Strings.use("vi")
+        }
+    }
+
+    @Test
+    fun `every singular form exists in both languages`() {
+        val ones = S.entries.filter { it.key.endsWith("_one") }
+        assertEquals(8, ones.size)
+        for (one in ones) assertEquals(true, S.entries.any { it.key == one.key.removeSuffix("_one") }, one.key)
+    }
+
+    @Test
+    fun `month labels follow the language`() {
+        val date = java.time.LocalDate.of(2026, 12, 13)
+        assertEquals("THÁNG 12, 2026", app.privatediary.desktop.ui.main.DateLabels.month(date))
+        try {
+            Strings.use("en")
+            assertEquals("DECEMBER 2026", app.privatediary.desktop.ui.main.DateLabels.month(date))
+        } finally {
+            Strings.use("vi")
+        }
+    }
 }

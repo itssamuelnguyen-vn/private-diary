@@ -49,6 +49,9 @@ class AppEnvironment(
     val images: ImageNormalizer = ImageNormalizer(),
     val zone: () -> ZoneId = ZoneId::systemDefault,
     val today: () -> java.time.LocalDate = java.time.LocalDate::now,
+    /** App language (ui_language.json in the data directory), applied at the next start. */
+    val language: LanguagePreferenceStore =
+        LanguagePreferenceStore(dataDirectory?.root?.resolve(LanguagePreferenceStore.FILE_NAME)),
     /** Theme choice (ui_settings.json in the data directory) and Windows' mode. */
     val theme: ThemeController = ThemeController(
         ThemePreferenceStore(dataDirectory?.root?.resolve(ThemePreferenceStore.FILE_NAME)),

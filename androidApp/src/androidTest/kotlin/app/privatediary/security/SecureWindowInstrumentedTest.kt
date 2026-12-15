@@ -94,4 +94,20 @@ class SecureWindowInstrumentedTest {
         assertTrue(isSecure(params.flags), "dialog window without FLAG_SECURE")
         assertEquals(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS, root.importantForAutofill)
     }
+
+    @Test
+    fun dropdownMenusAreSecure() {
+        var menuView: View? = null
+        compose.setContent {
+            SecureDropdownMenu(expanded = true, onDismissRequest = {}) {
+                val view = LocalView.current
+                SideEffect { menuView = view }
+                Text("x")
+            }
+        }
+        compose.waitForIdle()
+        val root = assertNotNull(menuView).rootView
+        val params = root.layoutParams as WindowManager.LayoutParams
+        assertTrue(isSecure(params.flags), "menu popup window without FLAG_SECURE")
+    }
 }

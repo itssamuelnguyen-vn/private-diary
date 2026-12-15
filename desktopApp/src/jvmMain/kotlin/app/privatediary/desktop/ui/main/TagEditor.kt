@@ -81,7 +81,7 @@ private fun TagPill(name: String, onRemove: () -> Unit) {
             .testTag(UiTags.tag(name)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("#$name", style = AppTheme.type.small, color = c.accentInk)
+        Text(S.TAG_CHIP.format(name), style = AppTheme.type.small, color = c.accentInk)
         Spacer(Modifier.width(4.dp))
         val description = S.REMOVE_TAG.format(name)
         Box(

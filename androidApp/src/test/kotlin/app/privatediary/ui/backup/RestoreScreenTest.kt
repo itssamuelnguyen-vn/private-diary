@@ -69,7 +69,7 @@ class RestoreScreenTest {
         check(session.open(ByteArray(32) { 9 }, session.lockGeneration()))
         documents.create(uri, "b.pdbak")
         val vm = RestoreViewModel(restore)
-        compose.setContent { RestoreScreen(vm, afterSetup = false, onDone = {}) }
+        compose.setContent { RestoreScreen(vm, afterSetup = false, onDone = {}, onBack = {}) }
         vm.picked(uri)
         // TEST FIXTURE ONLY — not a real secret
         vm.withPassword(Password.fromChars("x".repeat(12)))

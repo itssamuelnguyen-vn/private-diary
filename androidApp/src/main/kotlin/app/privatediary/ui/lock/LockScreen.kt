@@ -1,5 +1,17 @@
 package app.privatediary.ui.lock
 
+import androidx.compose.foundation.layout.ColumnScope
+import app.privatediary.ui.theme.DiaryIcons
+import app.privatediary.ui.theme.Diary
+import app.privatediary.ui.components.LOCK_WIDTH
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.input.TextFieldState
 import app.privatediary.ui.components.clearSecret
@@ -52,7 +64,13 @@ fun LockScreen(vm: LockViewModel, onUseRecoveryKey: () -> Unit) {
         }
     }
 
-    Screen(stringResource(R.string.app_name), tag = UiTags.LOCK_SCREEN) {
+    Screen(stringResource(R.string.app_name), tag = UiTags.LOCK_SCREEN, hero = true, maxWidth = LOCK_WIDTH) {
+        Text(
+            stringResource(R.string.lock_subtitle),
+            color = Diary.colors.muted,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
         PasswordField(
             password,
             stringResource(R.string.password),
@@ -62,31 +80,48 @@ fun LockScreen(vm: LockViewModel, onUseRecoveryKey: () -> Unit) {
         )
         vm.message?.let { LockMessageText(it) }
         if (lockedOut) LockoutText(vm.lockoutRemainingMs)
-        if (vm.busy) CircularProgressIndicator()
+        if (vm.busy) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
         Button(
             onClick = submit,
             enabled = !vm.busy && !lockedOut,
-            modifier = Modifier.fillMaxWidth().testTag(UiTags.LOCK_SUBMIT),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(UiTags.LOCK_SUBMIT),
         ) { Text(stringResource(R.string.lock_unlock)) }
+        OtherWays(vm, startBio, onUseRecoveryKey)
+        Text(
+            stringResource(R.string.lock_footer),
+            style = MaterialTheme.typography.bodySmall,
+            color = Diary.colors.muted,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+/** Fingerprint, recovery key, and turning a broken fingerprint off (review finding 1). */
+@Composable
+private fun ColumnScope.OtherWays(vm: LockViewModel, startBio: (() -> Unit)?, onUseRecoveryKey: () -> Unit) {
         if (startBio != null) {
             OutlinedButton(
                 onClick = startBio,
                 enabled = !vm.busy,
-                modifier = Modifier.fillMaxWidth().testTag(UiTags.LOCK_USE_BIO),
-            ) { Text(stringResource(R.string.lock_use_bio)) }
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(UiTags.LOCK_USE_BIO),
+            ) {
+                Icon(DiaryIcons.Fingerprint, contentDescription = null, modifier = Modifier.size(20.dp))
+                Text(stringResource(R.string.lock_use_bio), modifier = Modifier.padding(start = 8.dp))
+            }
         }
+        TextButton(
+            onClick = onUseRecoveryKey,
+            modifier = Modifier.align(Alignment.CenterHorizontally).testTag(UiTags.LOCK_USE_RECOVERY),
+        ) { Text(stringResource(R.string.lock_use_recovery)) }
         if (vm.canDisableBio) {
             // Review finding 1: a broken fingerprint key can always be removed here, before unlocking.
             TextButton(
                 onClick = vm::disableBio,
                 enabled = !vm.busy,
-                modifier = Modifier.testTag(UiTags.LOCK_DISABLE_BIO),
+                modifier = Modifier.align(Alignment.CenterHorizontally).testTag(UiTags.LOCK_DISABLE_BIO),
             ) { Text(stringResource(R.string.lock_bio_disable)) }
         }
-        TextButton(onClick = onUseRecoveryKey, modifier = Modifier.testTag(UiTags.LOCK_USE_RECOVERY)) {
-            Text(stringResource(R.string.lock_use_recovery))
-        }
-    }
 }
 
 /**

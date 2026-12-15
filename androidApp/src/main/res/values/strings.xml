@@ -11,7 +11,7 @@
     <!-- Onboarding (SPEC 4.1) -->
     <string name="intro_title">Chào mừng</string>
     <string name="intro_body">Nhật ký chỉ nằm trên điện thoại này và luôn được mã hoá. Không có tài khoản, không có máy chủ, không có cloud.</string>
-    <string name="intro_warning">Quên mật khẩu và mất recovery key là mất dữ liệu vĩnh viễn: không ai, kể cả nhà phát triển, khôi phục được.</string>
+    <string name="intro_warning">Quên mật khẩu và mất khoá khôi phục (recovery key) là mất dữ liệu vĩnh viễn: không ai, kể cả nhà phát triển, khôi phục được.</string>
     <string name="create_password_title">Tạo mật khẩu</string>
     <string name="creating_keys">Đang tạo khoá…</string>
     <string name="password">Mật khẩu</string>
@@ -24,22 +24,22 @@
     <string name="strength_weak">Còn yếu: thêm từ hoặc ký tự khó đoán.</string>
     <string name="strength_ok">Đủ mạnh.</string>
     <string name="strength_strong">Rất mạnh.</string>
-    <string name="recovery_title">Recovery key</string>
+    <string name="recovery_title">Khoá khôi phục</string>
     <string name="recovery_reminder">Chép tay ra giấy và cất ở nơi an toàn. Không chụp ảnh, không lưu trên điện thoại này.</string>
-    <string name="recovery_loss_warning">Đây là cách duy nhất mở nhật ký khi quên mật khẩu. Recovery key chỉ hiện một lần.</string>
+    <string name="recovery_loss_warning">Đây là cách duy nhất mở nhật ký khi quên mật khẩu. Khoá khôi phục chỉ hiện một lần.</string>
     <string name="recovery_written">Tôi đã chép xong</string>
     <string name="confirm_title">Kiểm tra lại</string>
     <string name="confirm_body">Nhập lại hai nhóm dưới đây từ bản bạn vừa chép.</string>
     <string name="confirm_group">Nhóm số %1$d</string>
     <string name="confirm_mismatch">Không khớp. Xem lại bản đã chép.</string>
-    <string name="confirm_show_again">Xem lại recovery key</string>
+    <string name="confirm_show_again">Xem lại khoá khôi phục</string>
     <string name="bio_title">Mở khoá bằng vân tay</string>
     <string name="bio_body">Bạn có thể mở nhật ký bằng vân tay thay vì gõ mật khẩu. Mật khẩu vẫn cần khi thêm vân tay mới vào máy. Mã PIN của điện thoại không mở được nhật ký.</string>
     <string name="bio_enable">Bật vân tay</string>
     <string name="bio_later">Để sau</string>
     <string name="bio_enable_failed">Không bật được vân tay trên máy này.</string>
-    <string name="recovery_hidden">Recovery key đã được ẩn vì màn hình tắt hoặc app chuyển sang nền. Nhập mật khẩu vừa tạo để xem lại.</string>
-    <string name="recovery_show_again">Hiện lại recovery key</string>
+    <string name="recovery_hidden">Khoá khôi phục đã được ẩn vì màn hình tắt hoặc app chuyển sang nền. Nhập mật khẩu vừa tạo để xem lại.</string>
+    <string name="recovery_show_again">Hiện lại khoá khôi phục</string>
     <string name="create_keys_failed">Không tạo được khoá trên máy này (mã lỗi: %1$s).</string>
     <string name="confirm_save_failed">Không lưu được tệp khoá (mã lỗi: %1$s).</string>
     <string name="bio_prompt_title">Mở Nhật Ký</string>
@@ -55,12 +55,12 @@
     <string name="lock_bio_disable">Tắt mở khoá bằng vân tay</string>
     <string name="lock_bio_disabled">Đã tắt mở khoá bằng vân tay. Có thể bật lại sau khi mở khoá.</string>
     <string name="lock_use_bio">Dùng vân tay</string>
-    <string name="lock_use_recovery">Dùng recovery key</string>
-    <string name="recovery_unlock_title">Mở bằng recovery key</string>
+    <string name="lock_use_recovery">Dùng khoá khôi phục</string>
+    <string name="recovery_unlock_title">Mở bằng khoá khôi phục</string>
     <string name="recovery_unlock_body">Nhập 14 nhóm ký tự đã chép. Khoảng trắng, dấu gạch và chữ hoa/thường không quan trọng.</string>
-    <string name="recovery_key">Recovery key</string>
-    <string name="recovery_typo">Recovery key gõ sai (thiếu ký tự hoặc sai nhóm kiểm tra).</string>
-    <string name="recovery_wrong">Recovery key này không mở được nhật ký trên máy này.</string>
+    <string name="recovery_key">Khoá khôi phục</string>
+    <string name="recovery_typo">Khoá khôi phục gõ sai (thiếu ký tự hoặc sai nhóm kiểm tra).</string>
+    <string name="recovery_wrong">Khoá khôi phục này không mở được nhật ký trên máy này.</string>
     <string name="recovery_failed">Không lưu được mật khẩu mới.</string>
     <string name="recovery_interrupted">Đã đặt mật khẩu mới, nhưng app vừa bị khoá lại. Hãy mở khoá bằng mật khẩu mới.</string>
     <string name="recovery_new_password">Đặt mật khẩu mới ngay:</string>
@@ -68,8 +68,6 @@
     <!-- Temporary phase 1 home -->
     <string name="home_lock">Khoá ngay</string>
     <string name="home_change_password">Đổi mật khẩu</string>
-    <string name="home_bio_enable">Bật vân tay</string>
-    <string name="home_bio_disable">Tắt vân tay</string>
     <string name="bio_reauth_title">Bật vân tay</string>
     <string name="bio_reauth_body">Nhập mật khẩu hiện tại để bật mở khoá bằng vân tay. Lần nhập sai được tính như ở màn hình khoá.</string>
     <string name="bio_reauth_submit">Tiếp tục với vân tay</string>
@@ -84,13 +82,6 @@
     <!-- Phase 2b: diary screens (SPEC 4.3-4.5, 4.10, 4.11) -->
     <string name="action_cancel">Huỷ</string>
     <string name="settings_title">Cài đặt</string>
-    <string name="tab_timeline">Dòng thời gian</string>
-    <string name="tab_calendar">Lịch</string>
-    <string name="tab_search">Tìm kiếm</string>
-    <string name="tab_stats">Thống kê</string>
-    <string name="tab_settings">Cài đặt</string>
-    <string name="coming_soon">Sắp có</string>
-    <string name="timeline_month">Tháng %1$d, %2$d</string>
     <string name="timeline_new">Viết bài</string>
     <string name="timeline_from_laptop">từ laptop</string>
     <string name="favorite">Yêu thích</string>
@@ -99,14 +90,14 @@
     <string name="editor_done">Xong</string>
     <string name="editor_undo">Hoàn tác</string>
     <string name="editor_redo">Làm lại</string>
-    <string name="editor_mode_view">Xem</string>
+    <string name="editor_mode_view">Xem trước</string>
     <string name="editor_mode_edit">Sửa</string>
-    <string name="editor_focus_on">Tập trung</string>
-    <string name="editor_focus_off">Thoát tập trung</string>
+    <string name="editor_focus_on">Chế độ tập trung</string>
+    <string name="editor_focus_off">Thoát chế độ tập trung</string>
     <plurals name="editor_words">
         <item quantity="other">%1$d từ</item>
     </plurals>
-    <string name="editor_tag_hint">Thêm tag</string>
+    <string name="editor_tag_hint">+ Thêm tag</string>
     <string name="editor_tag_new">Tạo tag \"%1$s\"</string>
     <string name="view_edit">Sửa</string>
     <string name="view_unfavorite">Bỏ yêu thích</string>
@@ -131,10 +122,10 @@
     <string name="markdown_remote_image">[ảnh ngoài: không tải]</string>
 
     <!-- Startup checks (SPEC 4.1, 6.2): keyfile missing next to an old database, database missing next to a keyfile -->
-    <string name="key_missing_title">Không tìm thấy khoá</string>
-    <string name="key_missing_body">Không tìm thấy khoá. Nhật ký cũ không thể mở được.</string>
-    <string name="key_missing_detail">Tệp khoá của app trên máy này đã mất. Không có nó thì cả mật khẩu lẫn recovery key đều không mở được nhật ký cũ. App không tự xoá gì.</string>
-    <string name="key_missing_restore">Khôi phục từ backup</string>
+    <string name="key_missing_title">Không tìm thấy tệp khoá</string>
+    <string name="key_missing_body">Không tìm thấy tệp khoá. Nhật ký cũ không thể mở được.</string>
+    <string name="key_missing_detail">Tệp khoá của app trên máy này đã mất. Không có nó thì cả mật khẩu lẫn khoá khôi phục đều không mở được nhật ký cũ. App không tự xoá gì.</string>
+    <string name="key_missing_restore">Khôi phục từ bản sao lưu</string>
     <string name="key_missing_wipe_warning">Xoá vĩnh viễn nhật ký cũ và toàn bộ ảnh trên máy này, rồi thiết lập lại từ đầu. Không hoàn tác được.</string>
     <string name="key_missing_confirm_label">Gõ XOÁ để xác nhận</string>
     <string name="key_missing_wipe">Xoá dữ liệu cũ, bắt đầu lại</string>
@@ -145,85 +136,156 @@
     <string name="db_missing_create">Tạo nhật ký trống</string>
     <string name="db_missing_lock">Khoá lại</string>
     <string name="db_missing_failed">Không tạo được nhật ký (mã lỗi: %1$s).</string>
-    <string name="settings_backup">Backup &amp; khôi phục</string>
-    <string name="settings_backup_interrupted">Một lần backup trước chưa xong. Mở Backup &amp; khôi phục để xem.</string>
-    <string name="backup_title">Backup &amp; khôi phục</string>
-    <string name="backup_advice">Quy tắc 3–2–1: giữ 3 bản sao, trên 2 loại thiết bị, 1 bản ở nơi khác. File backup đã mã hoá, an toàn để đưa lên cloud nếu mật khẩu đủ mạnh.</string>
-    <string name="backup_create_title">Tạo backup</string>
-    <string name="backup_separate_password">Đặt mật khẩu backup riêng</string>
+    <string name="settings_backup">Sao lưu và khôi phục</string>
+    <string name="settings_backup_interrupted">Một lần sao lưu trước chưa xong. Mở Sao lưu và khôi phục để xem.</string>
+    <string name="backup_title">Sao lưu và khôi phục</string>
+    <string name="backup_advice">Quy tắc 3–2–1: giữ 3 bản sao, trên 2 loại thiết bị, 1 bản ở nơi khác. Bản sao lưu đã mã hoá, an toàn để đưa lên cloud nếu mật khẩu đủ mạnh.</string>
+    <string name="backup_create_title">Tạo bản sao lưu</string>
+    <string name="backup_separate_password">Đặt mật khẩu sao lưu riêng</string>
     <string name="backup_random_name">Đặt tên file ngẫu nhiên (tên không lộ ngày giờ)</string>
-    <string name="backup_create">Tạo backup</string>
+    <string name="backup_create">Tạo bản sao lưu</string>
     <string name="backup_pick_hint">Chọn nơi lưu: bộ nhớ máy, thẻ nhớ, USB hoặc app Google Drive/Dropbox.</string>
     <string name="backup_pick">Chọn nơi lưu…</string>
-    <string name="backup_need_password">Nhập lại mật khẩu app trước mỗi lần backup.</string>
-    <string name="backup_need_recovery_key">Nhập recovery key một lần (máy này cài trước khi có backup), để backup cũng mở được bằng recovery key.</string>
-    <string name="backup_separate_hint">Đặt mật khẩu riêng cho file backup này. File cũng mở được bằng recovery key.</string>
-    <string name="backup_done">Đã tạo và kiểm tra backup: %1$d bài, %2$d ảnh, từ %3$s đến %4$s.</string>
-    <string name="backup_failed_deleted">Không tạo được backup; file dở “%1$s” đã bị xoá. Thử lại hoặc chọn nơi lưu khác.</string>
-    <string name="backup_failed_kept">Không tạo được backup và không xoá được file dở “%1$s”. Hãy tự xoá file đó: nó không dùng được.</string>
-    <string name="backup_interrupted_now">Backup bị dừng vì app khoá; file dở “%1$s” đã bị xoá.</string>
-    <string name="backup_interrupted_now_kept">Backup bị dừng vì app khoá và không xoá được file dở “%1$s”. Hãy tự xoá file đó: nó không dùng được.</string>
-    <string name="backup_interrupted_deleted">Lần backup trước chưa xong (app bị khoá hoặc bị tắt); file dở “%1$s” đã được xoá.</string>
-    <string name="backup_interrupted_kept">Lần backup trước chưa xong (app bị khoá hoặc bị tắt) và không xoá được file dở “%1$s”. Hãy tự xoá file đó: nó không dùng được.</string>
-    <string name="backup_failed_nofile">Không tạo được backup. Thử lại sau.</string>
+    <string name="backup_need_password">Nhập lại mật khẩu app trước mỗi lần sao lưu.</string>
+    <string name="backup_need_recovery_key">Nhập khoá khôi phục một lần (máy này cài trước khi có sao lưu), để bản sao lưu cũng mở được bằng khoá khôi phục.</string>
+    <string name="backup_separate_hint">Đặt mật khẩu riêng cho bản sao lưu này. File cũng mở được bằng khoá khôi phục.</string>
+    <string name="backup_done">Đã tạo và kiểm tra bản sao lưu: %1$s, %2$s, từ %3$s đến %4$s.</string>
+    <string name="backup_failed_deleted">Không tạo được bản sao lưu; file dở “%1$s” đã bị xoá. Thử lại hoặc chọn nơi lưu khác.</string>
+    <string name="backup_failed_kept">Không tạo được bản sao lưu và không xoá được file dở “%1$s”. Hãy tự xoá file đó: nó không dùng được.</string>
+    <string name="backup_interrupted_now">Sao lưu bị dừng vì app khoá; file dở “%1$s” đã bị xoá.</string>
+    <string name="backup_interrupted_now_kept">Sao lưu bị dừng vì app khoá và không xoá được file dở “%1$s”. Hãy tự xoá file đó: nó không dùng được.</string>
+    <string name="backup_interrupted_deleted">Lần sao lưu trước chưa xong (app bị khoá hoặc bị tắt); file dở “%1$s” đã được xoá.</string>
+    <string name="backup_interrupted_kept">Lần sao lưu trước chưa xong (app bị khoá hoặc bị tắt) và không xoá được file dở “%1$s”. Hãy tự xoá file đó: nó không dùng được.</string>
+    <string name="backup_failed_nofile">Không tạo được bản sao lưu. Thử lại sau.</string>
     <string name="backup_unknown_name">không rõ tên</string>
     <string name="backup_locked_out">Nhập sai nhiều lần. Thử lại sau ít phút.</string>
-    <string name="backup_verify_title">Kiểm tra file backup</string>
-    <string name="backup_verify">Chọn file backup…</string>
-    <string name="backup_verify_with_recovery">Dùng recovery key thay cho mật khẩu</string>
-    <string name="backup_file_password">Mật khẩu của file backup</string>
+    <string name="backup_verify_title">Kiểm tra bản sao lưu</string>
+    <string name="backup_verify">Chọn bản sao lưu…</string>
+    <string name="backup_verify_with_recovery">Dùng khoá khôi phục thay cho mật khẩu</string>
+    <string name="backup_file_password">Mật khẩu của bản sao lưu</string>
     <string name="backup_verify_run">Kiểm tra</string>
-    <string name="backup_verify_ok">File backup dùng được: %1$d bài, %2$d ảnh, từ %3$s đến %4$s.</string>
-    <string name="backup_verify_wrong">Sai mật khẩu hoặc recovery key của file này.</string>
+    <string name="backup_verify_ok">Bản sao lưu dùng được: %1$s, %2$s, từ %3$s đến %4$s.</string>
+    <string name="backup_verify_wrong">Sai mật khẩu hoặc khoá khôi phục của file này.</string>
     <string name="backup_verify_newer">File này tạo từ phiên bản app mới hơn. Hãy cập nhật app.</string>
-    <string name="backup_verify_damaged">File này không phải backup của app, bị cắt cụt hoặc đã bị sửa.</string>
+    <string name="backup_verify_damaged">File này không phải bản sao lưu của app, bị cắt cụt hoặc đã bị sửa.</string>
     <string name="backup_verify_unreadable">Không đọc được file này.</string>
-    <string name="change_old_backups">Các backup cũ vẫn mở bằng mật khẩu cũ (hoặc recovery key).</string>
+    <string name="change_old_backups">Các bản sao lưu cũ vẫn mở bằng mật khẩu cũ (hoặc khoá khôi phục).</string>
     <!-- Phase 4b-3: restore (SPEC 7.5). -->
-    <string name="restore_title">Khôi phục từ backup</string>
-    <string name="restore_after_setup">Máy này vừa có mật khẩu và recovery key mới. Recovery key mới thay cho recovery key cũ trên máy này; các file backup cũ vẫn chỉ mở được bằng mật khẩu hoặc recovery key cũ của chúng.</string>
-    <string name="restore_pick_hint">Chọn file backup (.pdbak) trong bộ nhớ máy, thẻ nhớ, USB hoặc app Google Drive/Dropbox. App kiểm tra toàn bộ file trước khi đụng vào nhật ký.</string>
+    <string name="restore_title">Khôi phục từ bản sao lưu</string>
+    <string name="restore_after_setup">Máy này vừa có mật khẩu và khoá khôi phục mới. Khoá khôi phục mới thay cho khoá khôi phục cũ trên máy này; các bản sao lưu cũ vẫn chỉ mở được bằng mật khẩu hoặc khoá khôi phục cũ của chúng.</string>
+    <string name="restore_pick_hint">Chọn bản sao lưu (.pdbak) trong bộ nhớ máy, thẻ nhớ, USB hoặc app Google Drive/Dropbox. App kiểm tra toàn bộ file trước khi đụng vào nhật ký.</string>
     <string name="restore_skip">Bỏ qua, dùng nhật ký trống</string>
     <string name="restore_check">Kiểm tra file</string>
-    <string name="restore_summary">File dùng được: %1$d bài, %2$d ảnh, từ %3$s đến %4$s.</string>
+    <string name="restore_summary">Bản sao lưu dùng được: %1$s, %2$s, từ %3$s đến %4$s.</string>
     <string name="restore_into_empty">Khôi phục</string>
-    <string name="restore_merge_hint">Gộp: thêm các bài trong backup; bài có ở cả hai nơi thì giữ bản sửa sau cùng. Gộp có thể đưa lại bài đã xoá hẳn sau thời điểm backup.</string>
+    <string name="restore_merge_hint">Gộp: thêm các bài trong bản sao lưu; bài có ở cả hai nơi thì giữ bản sửa sau cùng. Gộp có thể đưa lại bài đã xoá hẳn sau thời điểm sao lưu.</string>
     <string name="restore_merge">Gộp vào nhật ký hiện tại</string>
-    <string name="restore_replace_warning">Thay thế: xoá toàn bộ bài, tag, mẫu bài và ảnh đang có, rồi chép nội dung backup vào. Gõ THAY THẾ để xác nhận.</string>
+    <string name="restore_replace_warning">Thay thế: xoá toàn bộ bài, tag, mẫu bài và ảnh đang có, rồi chép nội dung bản sao lưu vào. Gõ THAY THẾ để xác nhận.</string>
     <string name="restore_replace_label">Gõ THAY THẾ</string>
     <string name="restore_replace">Thay thế toàn bộ</string>
     <string name="restore_running">Đang khôi phục. Nếu app khoá hoặc bạn rời màn hình này, việc khôi phục dừng lại và nhật ký giữ nguyên.</string>
-    <string name="restore_done">Đã khôi phục: thêm %1$d bài, thay %2$d bài, giữ %3$d bài của máy, %4$d ảnh.</string>
+    <string name="restore_done">Đã khôi phục: thêm %1$s, thay %2$s, giữ %3$s của máy, %4$s.</string>
     <string name="restore_failed_damaged">File này hỏng hoặc đã thay đổi trong lúc khôi phục. Nhật ký giữ nguyên.</string>
     <string name="restore_failed_unreadable">Không đọc được file. Nhật ký giữ nguyên.</string>
     <string name="restore_failed_storage">Không ghi được vào nhật ký (có thể bộ nhớ đầy). Nhật ký giữ nguyên.</string>
     <string name="restore_interrupted">Khôi phục bị dừng vì app khoá hoặc bạn rời màn hình. Nhật ký giữ nguyên.</string>
     <string name="restore_again">Chọn lại file</string>
-    <string name="backup_restore">Khôi phục từ backup…</string>
+    <string name="backup_restore">Khôi phục từ bản sao lưu…</string>
     <string name="settings_restore_interrupted">Lần khôi phục trước bị dừng giữa chừng (app bị khoá hoặc bị tắt). Nhật ký giữ nguyên như trước khi khôi phục.</string>
-    <string name="intro_restore">Khôi phục từ backup</string>
-    <string name="intro_restore_hint">Có file backup từ máy cũ? Bấm “Khôi phục từ backup”: app tạo mật khẩu và recovery key mới cho máy này trước, rồi cho chọn file.</string>
-    <string name="key_missing_restore_hint">Khôi phục từ backup cũng xoá dữ liệu cũ ở trên: gõ XOÁ trước, rồi tạo mật khẩu mới và chọn file backup.</string>
+    <string name="intro_restore">Khôi phục từ bản sao lưu</string>
+    <string name="intro_restore_hint">Có bản sao lưu từ máy cũ? Bấm “Khôi phục từ bản sao lưu”: app tạo mật khẩu và khoá khôi phục mới cho máy này trước, rồi cho chọn file.</string>
+    <string name="key_missing_restore_hint">Khôi phục từ bản sao lưu cũng xoá dữ liệu cũ ở trên: gõ XOÁ trước, rồi tạo mật khẩu mới và chọn bản sao lưu.</string>
     <!-- Phase 4b-4: automatic backup, last backup (SPEC 7.3). -->
-    <string name="auto_title">Backup tự động</string>
-    <string name="auto_hint">Ngay trước khi app khoá, nếu đã đến hạn, app tự tạo một backup vào thư mục bạn chọn (thẻ nhớ, USB, thư mục của app Google Drive/Dropbox…). Backup mở được bằng mật khẩu app hoặc recovery key. Bật cần nhập lại mật khẩu app.</string>
-    <string name="auto_need_password">Nhập lại mật khẩu app để bật backup tự động.</string>
-    <string name="auto_pick_hint">Chọn thư mục lưu backup tự động. App chỉ xoá các file backup do chính nó tạo trong thư mục này, không đụng tới file khác.</string>
+    <string name="auto_title">Sao lưu tự động</string>
+    <string name="auto_hint">Ngay trước khi app khoá, nếu đã đến hạn, app tự tạo một bản sao lưu vào thư mục bạn chọn (thẻ nhớ, USB, thư mục của app Google Drive/Dropbox…). Bản sao lưu mở được bằng mật khẩu app hoặc khoá khôi phục. Bật cần nhập lại mật khẩu app.</string>
+    <string name="auto_need_password">Nhập lại mật khẩu app để bật sao lưu tự động.</string>
+    <string name="auto_pick_hint">Chọn thư mục cho các bản sao lưu tự động. App chỉ xoá các bản sao lưu do chính nó tạo trong thư mục này, không đụng tới file khác.</string>
     <string name="auto_pick">Chọn thư mục…</string>
-    <string name="auto_enable">Bật backup tự động…</string>
-    <string name="auto_disable">Tắt backup tự động</string>
+    <string name="auto_enable">Bật sao lưu tự động…</string>
+    <string name="auto_disable">Tắt sao lưu tự động</string>
     <string name="auto_on">Đang bật. Thư mục: %1$s</string>
-    <string name="auto_last">Lần backup tự động gần nhất: %1$s</string>
-    <string name="auto_never">Chưa có lần backup tự động nào. Backup đầu tiên chạy ở lần khoá app tới.</string>
+    <string name="auto_last">Lần sao lưu tự động gần nhất: %1$s</string>
+    <string name="auto_never">Chưa có lần sao lưu tự động nào. Lần sao lưu đầu tiên chạy ở lần khoá app tới.</string>
     <string name="auto_daily">Hằng ngày</string>
     <string name="auto_weekly">Hằng tuần</string>
     <string name="auto_keep">Số bản giữ lại (bản cũ hơn do app tạo sẽ bị xoá):</string>
     <string name="auto_failed">Không thực hiện được. Thử lại.</string>
-    <string name="auto_error_keys">Backup tự động lúc %1$s không chạy: cần nhập lại mật khẩu app. Tạo một backup thủ công (hoặc tắt rồi bật lại) là xong.</string>
-    <string name="auto_error_folder">Backup tự động lúc %1$s không dùng được thư mục (quyền bị thu hồi hoặc thẻ nhớ/USB đã rút). Tắt rồi bật lại để chọn thư mục.</string>
-    <string name="auto_error_failed">Backup tự động lúc %1$s bị lỗi; file dở đã bị xoá. App thử lại ở lần khoá sau.</string>
-    <string name="auto_error_interrupted">Backup tự động lúc %1$s bị dừng giữa chừng (quá thời gian hoặc app bị tắt); file dở đã bị xoá. App thử lại ở lần khoá sau.</string>
-    <string name="settings_last_backup">Lần backup gần nhất: %1$s</string>
-    <string name="settings_no_backup">Chưa có backup nào. Hãy tạo một backup trong Backup &amp; khôi phục.</string>
-    <string name="settings_backup_reminder">Đã hơn 14 ngày chưa backup. Hãy tạo backup.</string>
+    <string name="auto_error_keys">Sao lưu tự động lúc %1$s không chạy: cần nhập lại mật khẩu app. Sao lưu thủ công một lần (hoặc tắt rồi bật lại) là xong.</string>
+    <string name="auto_error_folder">Sao lưu tự động lúc %1$s không dùng được thư mục (quyền bị thu hồi hoặc thẻ nhớ/USB đã rút). Tắt rồi bật lại để chọn thư mục.</string>
+    <string name="auto_error_failed">Sao lưu tự động lúc %1$s bị lỗi; file dở đã bị xoá. App thử lại ở lần khoá sau.</string>
+    <string name="auto_error_interrupted">Sao lưu tự động lúc %1$s bị dừng giữa chừng (quá thời gian hoặc app bị tắt); file dở đã bị xoá. App thử lại ở lần khoá sau.</string>
+    <string name="settings_last_backup">Lần sao lưu gần nhất: %1$s</string>
+    <string name="settings_no_backup">Chưa có bản sao lưu nào. Hãy tạo một bản trong Sao lưu và khôi phục.</string>
+    <string name="settings_backup_reminder">Đã hơn 14 ngày chưa sao lưu. Hãy sao lưu ngay.</string>
+    <!-- Dates (docs/design/android-ui.md section 4): java.time patterns, never ISO on screen. -->
+    <string name="date_long">EEEE, d \'tháng\' M, yyyy</string>
+    <string name="date_short_pattern">d/M</string>
+    <string name="date_short">%1$s, %2$s</string>
+    <string name="date_numeric">d/M/yyyy</string>
+    <string name="date_month_group">\'Tháng\' M, yyyy</string>
+    <string-array name="weekdays_short">
+        <item>T2</item>
+        <item>T3</item>
+        <item>T4</item>
+        <item>T5</item>
+        <item>T6</item>
+        <item>T7</item>
+        <item>CN</item>
+    </string-array>
+    <string name="action_more">Thêm tuỳ chọn</string>
+    <string name="mood_1">Rất tệ</string>
+    <string name="mood_2">Không vui</string>
+    <string name="mood_3">Bình thường</string>
+    <string name="mood_4">Vui</string>
+    <string name="mood_5">Rất vui</string>
+    <string name="timeline_title">Nhật ký</string>
+    <string name="timeline_empty">Chưa có bài nào. Viết dòng đầu tiên?</string>
+    <string name="timeline_empty_filtered">Không có bài nào khớp bộ lọc.</string>
+    <string name="timeline_more_tags">+%1$d</string>
+    <string name="tool_bold">Đậm</string>
+    <string name="tool_italic">Nghiêng</string>
+    <string name="tool_heading">Tiêu đề</string>
+    <string name="tool_list">Danh sách</string>
+    <string name="tool_checklist">Danh sách việc</string>
+    <string name="tool_quote">Trích dẫn</string>
+    <string name="tool_rule">Đường kẻ</string>
+    <string name="editor_tag_remove">Bỏ tag %1$s</string>
+    <string name="editor_favorite_on">Thêm vào yêu thích</string>
+    <string name="markdown_task_done">Đã xong</string>
+    <string name="markdown_task_open">Chưa xong</string>
+    <string name="password_show">Hiện mật khẩu</string>
+    <string name="password_hide">Ẩn mật khẩu</string>
+    <string name="onboarding_step">Bước %1$d/%2$d</string>
+    <string name="recovery_group_number">%1$d.</string>
+    <string name="lock_subtitle">Nhập mật khẩu để mở nhật ký</string>
+    <string name="lock_footer">Mọi bài viết được mã hoá trên máy này</string>
+    <string name="settings_group_security">Bảo mật</string>
+    <string name="settings_group_display">Hiển thị</string>
+    <string name="settings_group_data">Dữ liệu</string>
+    <string name="settings_bio">Mở khoá bằng vân tay</string>
+    <string name="settings_theme">Giao diện</string>
+    <string name="theme_system">Theo hệ thống</string>
+    <string name="theme_light">Sáng</string>
+    <string name="theme_dark">Tối</string>
+    <string name="settings_language">Ngôn ngữ</string>
+    <string name="language_system">Theo hệ thống</string>
+    <string name="language_vi" translatable="false">Tiếng Việt</string>
+    <string name="language_en" translatable="false">English</string>
+    <string-array name="tag_color_names">
+        <item>Không màu</item>
+        <item>Đỏ</item>
+        <item>Cam</item>
+        <item>Vàng</item>
+        <item>Xanh lá</item>
+        <item>Xanh dương</item>
+        <item>Tím</item>
+        <item>Nâu</item>
+    </string-array>
+    <plurals name="count_entries">
+        <item quantity="other">%1$d bài</item>
+    </plurals>
+    <plurals name="count_photos">
+        <item quantity="other">%1$d ảnh</item>
+    </plurals>
+    <string name="date_unknown">—</string>
 </resources>

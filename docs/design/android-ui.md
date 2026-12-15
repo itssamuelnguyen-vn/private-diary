@@ -114,8 +114,8 @@ Mọi cỡ chữ tính bằng sp (theo cỡ chữ hệ thống, tới 200%). Kh�
   hoàn tác được (xoá vĩnh viễn, xoá tag) dùng nút `danger` như desktop-ui §7.
 - **Trạng thái rỗng:** icon 48 dp `muted` + một câu + (nếu có) một nút. Ví dụ dòng thời gian: "Chưa có bài nào. Viết
   dòng đầu tiên?" + nút "Viết bài".
-- **Ngày:** luôn định dạng theo ngôn ngữ đang dùng, không bao giờ in ISO. Dài: "Chủ Nhật, 14 tháng 12, 2026" / "Sunday,
-  December 14, 2026"; trên thẻ: số ngày + thứ viết tắt ("14" + "CN" / "Sun"); nhóm tháng: "THÁNG 12, 2026" /
+- **Ngày:** luôn định dạng theo ngôn ngữ đang dùng, không bao giờ in ISO. Dài: "Chủ Nhật, 13 tháng 12, 2026" / "Sunday,
+  December 13, 2026"; trên thẻ: số ngày + thứ viết tắt ("13" + "CN" / "Sun"); nhóm tháng: "THÁNG 12, 2026" /
   "DECEMBER 2026". Mẫu ngày nằm trong resource (như `DATE_LONG` của desktop), định dạng bằng `DateTimeFormatter` với
   locale của app.
 
@@ -181,7 +181,7 @@ chính và nút phụ ở thanh đáy cố định (§4).
 
 - **Top app bar:** back; phải: sao (bật/tắt, `gold`), sửa (bút), ⋮ (Xoá, Xuất bài này — Giai đoạn 3).
 - **Nội dung** (rộng tối đa 640 dp, lề 20):
-  1. Ngày dài "Chủ Nhật, 14 tháng 12, 2026" (`labelLarge`, `muted`) + pha trăng có chữ ("Vui").
+  1. Ngày dài "Chủ Nhật, 13 tháng 12, 2026" (`labelLarge`, `muted`) + pha trăng có chữ ("Vui").
   2. Tiêu đề (Lora `headlineMedium`).
   3. Tag (viên).
   4. Nội dung Markdown Lora 18/30. Checklist hiển thị bằng ô tick (chỉ xem); trích dẫn có vạch trái `accent`; tiêu đề
@@ -192,7 +192,7 @@ chính và nút phụ ở thanh đáy cố định (§4).
 
 ### 5.5 Viết bài
 
-- **Top app bar:** back (lưu rồi thoát; mô tả "Xong"); tiêu đề nhỏ là ngày ngắn "CN, 14/12" bấm được để mở hộp chọn
+- **Top app bar:** back (lưu rồi thoát; mô tả "Xong"); tiêu đề nhỏ là ngày ngắn "CN, 13/12" bấm được để mở hộp chọn
   ngày; phải: hoàn tác, làm lại, xem trước (mắt), ⋮ (Chế độ tập trung, Yêu thích, Xoá). Dòng "Đã lưu · 248 từ" nằm dưới
   app bar (`labelSmall`, `muted`), không chiếm hàng nút.
 - **Vùng viết** (cuộn):

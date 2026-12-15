@@ -1,5 +1,6 @@
 package app.privatediary.ui.lock
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.input.TextFieldState
 import app.privatediary.ui.components.clearSecret
@@ -73,11 +74,11 @@ class RecoveryUnlockViewModel(private val unlock: UnlockInteractor) : ViewModel(
 
 /** SPEC 4.2 "use recovery key" + SPEC 6.3: a new password must be set in the same step. */
 @Composable
-fun RecoveryUnlockScreen(vm: RecoveryUnlockViewModel, policy: PasswordPolicy) {
+fun RecoveryUnlockScreen(vm: RecoveryUnlockViewModel, policy: PasswordPolicy, onBack: () -> Unit) {
     val key = remember { TextFieldState() }
     val password = remember { TextFieldState() }
     val repeat = remember { TextFieldState() }
-    Screen(stringResource(R.string.recovery_unlock_title)) {
+    Screen(stringResource(R.string.recovery_unlock_title), onBack = onBack) {
         Text(stringResource(R.string.recovery_unlock_body))
         RecoveryKeyField(key, stringResource(R.string.recovery_key), UiTags.RECOVERY_INPUT, enabled = !vm.busy)
         when (vm.message) {
@@ -88,7 +89,7 @@ fun RecoveryUnlockScreen(vm: RecoveryUnlockViewModel, policy: PasswordPolicy) {
                 ErrorText(stringResource(R.string.recovery_interrupted), UiTags.RECOVERY_ERROR)
             null -> Unit
         }
-        Text(stringResource(R.string.recovery_new_password))
+        Text(stringResource(R.string.recovery_new_password), style = MaterialTheme.typography.titleMedium)
         val valid = newPasswordForm(password, repeat, policy, enabled = !vm.busy)
         if (vm.busy) CircularProgressIndicator()
         Button(

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The SIL OFL licence files must ship with the bundled fonts (SPEC 9.3) even though no code reads them yet:
+     keep them through shrinkResources. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@raw/ofl_bevietnampro,@raw/ofl_lora" />

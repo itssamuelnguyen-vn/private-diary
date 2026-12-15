@@ -1,5 +1,6 @@
 package app.privatediary.desktop.ui.settings
 
+import app.privatediary.desktop.ui.LanguagePreferenceStore
 import app.privatediary.desktop.outbox.DeviceNames
 import app.privatediary.desktop.outbox.OutboxException
 import app.privatediary.desktop.security.DesktopSession
@@ -50,6 +51,7 @@ class SettingsActions(
     val onDisableWindowsAccount: () -> Unit,
     val onTheme: (ThemeMode) -> Unit,
     val onClose: () -> Unit,
+    val onLanguage: (String) -> Unit = {},
 )
 
 /** Which form of the settings dialog is shown. */
@@ -78,7 +80,11 @@ class SettingsViewModel(
     private val theme: ThemeController,
     scope: CoroutineScope,
     io: CoroutineDispatcher,
+    language: LanguagePreferenceStore? = null,
 ) : ScreenModel(scope, io) {
+    /** The language choice (docs/design/android-ui-audit.md D1). */
+    val languageSetting: LanguageSetting = LanguageSetting(language, scope, io)
+
     private val mutableState = MutableStateFlow(SettingsUiState())
     val state: StateFlow<SettingsUiState> = mutableState.asStateFlow()
 
@@ -98,6 +104,7 @@ class SettingsViewModel(
                 windowsAccountEnabled = enabled,
                 theme = theme.mode.value,
             )
+            languageSetting.load()
         }
     }
 

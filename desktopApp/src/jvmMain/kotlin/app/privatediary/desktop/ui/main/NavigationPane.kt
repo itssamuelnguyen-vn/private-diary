@@ -131,7 +131,7 @@ private fun NewDraftButton(rail: Boolean, onNew: () -> Unit) {
     val colors = ButtonDefaults.buttonColors(containerColor = c.accent, contentColor = c.onAccent)
     val shape = RoundedCornerShape(CONTROL_RADIUS)
     if (rail) {
-        SecureTooltip(side = TooltipSide.END, text = "$label (${S.SHORTCUT_NEW.text})") {
+        SecureTooltip(side = TooltipSide.END, text = S.WITH_SHORTCUT.format(label, S.SHORTCUT_NEW.text)) {
             Button(
                 onClick = onNew,
                 shape = shape,

@@ -1,5 +1,8 @@
 package app.privatediary.ui.onboarding
 
+import app.privatediary.ui.theme.Diary
+import app.privatediary.ui.components.NoticeKind
+import app.privatediary.ui.components.NoticeBox
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -44,7 +47,7 @@ fun KeyMissingScreen(busy: Boolean, errorCode: String?, onWipe: () -> Unit, onRe
     Screen(stringResource(R.string.key_missing_title), tag = UiTags.KEY_MISSING) {
         Text(stringResource(R.string.key_missing_body), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.key_missing_detail))
-        Text(stringResource(R.string.key_missing_wipe_warning), color = MaterialTheme.colorScheme.error)
+        NoticeBox(stringResource(R.string.key_missing_wipe_warning), NoticeKind.WARNING)
         OutlinedTextField(
             state = typed,
             modifier = Modifier.fillMaxWidth().testTag(UiTags.KEY_MISSING_CONFIRM),
@@ -60,10 +63,13 @@ fun KeyMissingScreen(busy: Boolean, errorCode: String?, onWipe: () -> Unit, onRe
         Button(
             onClick = onWipe,
             enabled = confirmed,
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Diary.colors.danger,
+                contentColor = Diary.colors.onDanger,
+            ),
             modifier = Modifier.fillMaxWidth().testTag(UiTags.KEY_MISSING_WIPE),
         ) { Text(stringResource(R.string.key_missing_wipe)) }
-        Text(stringResource(R.string.key_missing_restore_hint))
+        Text(stringResource(R.string.key_missing_restore_hint), color = Diary.colors.muted)
         OutlinedButton(
             onClick = onRestore,
             enabled = confirmed,

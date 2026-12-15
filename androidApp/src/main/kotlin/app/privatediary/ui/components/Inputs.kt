@@ -11,11 +11,22 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import app.privatediary.R
+import app.privatediary.ui.UiTags
+import app.privatediary.ui.theme.DiaryIcons
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.platform.testTag
@@ -67,12 +78,24 @@ fun PasswordField(
     imeAction: ImeAction = ImeAction.Done,
     onKeyboardAction: KeyboardActionHandler? = null,
 ) {
+    // The eye shows the typed password on screen only (docs/design/android-ui.md section 5.1); it is never copied,
+    // saved or announced differently. Hidden again whenever the field leaves the screen.
+    var visible by remember { mutableStateOf(false) }
     NoPersonalizedLearning(noSuggestions = true) {
         OutlinedSecureTextField(
             state = state,
             modifier = modifier.fillMaxWidth().testTag(tag),
             enabled = enabled,
             label = { Text(label) },
+            textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
+            trailingIcon = {
+                IconAction(
+                    if (visible) DiaryIcons.EyeOff else DiaryIcons.Eye,
+                    stringResource(if (visible) R.string.password_hide else R.string.password_show),
+                    { visible = !visible },
+                    tag + UiTags.PASSWORD_EYE_SUFFIX,
+                )
+            },
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Password,
                 autoCorrectEnabled = false,
@@ -133,18 +156,42 @@ fun ContentTextField(
     textStyle: TextStyle = TextStyle.Default,
     imeAction: ImeAction = ImeAction.Default,
     onKeyboardAction: KeyboardActionHandler? = null,
+    plain: Boolean = false,
 ) {
+    val lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine()
+    val keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = imeAction)
     NoPersonalizedLearning {
-        OutlinedTextField(
-            state = state,
-            modifier = modifier.testTag(tag),
-            label = label?.let { { Text(it) } },
-            placeholder = placeholder?.let { { Text(it) } },
-            textStyle = textStyle,
-            lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = imeAction),
-            onKeyboardAction = onKeyboardAction,
-        )
+        if (plain) {
+            // The editor's title and body (docs/design/android-ui.md section 5.5): no border, the page is the field.
+            TextField(
+                state = state,
+                modifier = modifier.testTag(tag),
+                placeholder = placeholder?.let { { Text(it, style = textStyle) } },
+                textStyle = textStyle,
+                lineLimits = lineLimits,
+                keyboardOptions = keyboard,
+                onKeyboardAction = onKeyboardAction,
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    disabledContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    disabledIndicatorColor = Color.Transparent,
+                ),
+            )
+        } else {
+            OutlinedTextField(
+                state = state,
+                modifier = modifier.testTag(tag),
+                label = label?.let { { Text(it) } },
+                placeholder = placeholder?.let { { Text(it) } },
+                textStyle = textStyle,
+                lineLimits = lineLimits,
+                keyboardOptions = keyboard,
+                onKeyboardAction = onKeyboardAction,
+            )
+        }
     }
 }
 

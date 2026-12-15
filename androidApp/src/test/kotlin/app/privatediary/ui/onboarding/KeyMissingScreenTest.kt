@@ -46,7 +46,8 @@ class KeyMissingScreenTest {
     fun explainsAndOffersTheRestoreAfterTheWord() {
         show()
         compose.onNodeWithTag(UiTags.KEY_MISSING).assertExists()
-        compose.onNodeWithText("Không tìm thấy khoá. Nhật ký cũ không thể mở được.", substring = true).assertExists()
+        compose.onNodeWithText("Không tìm thấy tệp khoá. Nhật ký cũ không thể mở được.", substring = true)
+            .assertExists()
         restore().assertIsNotEnabled()
         type("XO\u00C1")
         restore().assertIsEnabled()

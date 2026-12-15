@@ -27,3 +27,26 @@ fun ComposeTestRule.awaitIdleUntil(timeoutMs: Long = 5_000, condition: () -> Boo
         Thread.sleep(10)
     }
 }
+
+/**
+ * Draws [content] in [DiaryTheme][app.privatediary.ui.theme.DiaryTheme] at [fontScale] (2f = the largest Android
+ * font size, SPEC 4.16), so a test can check that nothing is pushed off a phone-sized screen.
+ */
+@androidx.compose.runtime.Composable
+fun Themed(fontScale: Float = 1f, content: @androidx.compose.runtime.Composable () -> Unit) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides
+            androidx.compose.ui.unit.Density(density.density, fontScale),
+    ) {
+        app.privatediary.ui.theme.DiaryTheme(content = content)
+    }
+}
+
+/** True when the node with [tag] is fully inside the window (not pushed off the edge). */
+fun ComposeTestRule.isOnScreen(tag: String): Boolean {
+    val node = onAllNodesWithTag(tag).fetchSemanticsNodes().singleOrNull() ?: return false
+    val root = onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().first().boundsInRoot
+    val b = node.boundsInRoot
+    return b.width > 0f && b.left >= root.left && b.right <= root.right && b.top >= root.top && b.bottom <= root.bottom
+}
