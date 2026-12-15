@@ -417,6 +417,16 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
 - [ ] Các instrumented test mở Cài đặt bằng icon trên thanh tiêu đề của dòng thời gian (`UiTags.TIMELINE_SETTINGS`)
   thay cho tab dưới: `FlowsInstrumentedTest`, `StartupCasesInstrumentedTest` (chạy cả class như mục "How to run").
 
+## Ô bí mật và trợ năng (`fix/password-a11y-exposure`, 2026-12-15)
+
+- [ ] Điện thoại, bản debug: gõ mật khẩu thử ở màn khoá, chạy `adb exec-out uiautomator dump /dev/tty`: nút của ô có
+  `password="true"` và `text` chỉ là các dấu "•" (đúng số ký tự), không có nguyên văn. Lặp lại ở ô nhập khoá khôi phục
+  (màn "Mở bằng khoá khôi phục"), ô đổi mật khẩu, ô mật khẩu sao lưu riêng.
+- [ ] Điện thoại, TalkBack bật: chạm vào ô mật khẩu đã gõ, TalkBack đọc là ô mật khẩu và số ký tự, không đọc chữ; vẫn
+  gõ và xoá được bằng bàn phím khi TalkBack bật.
+- [ ] Laptop, Narrator bật (hoặc Accessibility Insights for Windows): ô mật khẩu ở màn khoá và ô mật khẩu chuyển giao
+  (xuất gói) không đọc ra nguyên văn, kể cả khi bấm con mắt để hiện mật khẩu.
+
 ## Desktop — cần ngồi trước laptop
 
 Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,

@@ -1112,6 +1112,13 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
   file cờ.
 - [ ] Mọi ô nhập nội dung có `IME_FLAG_NO_PERSONALIZED_LEARNING`. Compose không có tham số trực tiếp: dùng `InterceptPlatformTextInput` để thêm cờ vào `EditorInfo.imeOptions`. Kiểm tra thực tế bằng Gboard: biểu tượng ẩn danh phải hiện khi gõ trong app (T4)
 - [ ] Ô mật khẩu dùng `KeyboardType.Password`, tắt gợi ý và tự sửa (T4)
+- [ ] Ô bí mật không đưa chữ cho trợ năng (T3): mọi ô mật khẩu và ô nhập khoá khôi phục (Android) và ô mật khẩu
+  (desktop) gửi cho dịch vụ trợ năng một dấu "•" cho mỗi ký tự thay cho nguyên văn, vẫn đánh dấu là mật khẩu và vẫn
+  gõ/xoá được qua trợ năng. Lý do: Compose 1.13 chép nguyên văn chữ của ô bí mật vào nút trợ năng (buổi chạy máy
+  2026-12-14, `uiautomator dump`). Mọi ô bảo mật chỉ được dựng qua `PasswordField`/`RecoveryKeyField` (Android) và
+  `PasswordInput` (desktop); test quét mã nguồn chặn chỗ khác. Giới hạn đã biết: người dùng trình đọc màn hình không
+  nghe lại được nội dung đã gõ (kể cả khoá khôi phục). Màn **hiển thị** khoá khôi phục vẫn đọc được bằng trình đọc màn
+  hình (cảnh báo khi có dịch vụ trợ năng đang bật: `docs/BACKLOG.md`, Giai đoạn 7)
 - [ ] Tắt autofill cho toàn bộ app, **kể cả ô mật khẩu**: `importantForAutofill = NO_EXCLUDE_DESCENDANTS` trên view gốc, để trình quản lý mật khẩu của bên thứ ba không lưu được mật khẩu nhật ký (T3)
 - [ ] Khi copy từ app: gắn `ClipDescription.EXTRA_IS_SENSITIVE` (API 33+) và xoá clipboard sau 60 giây nếu nội dung chưa đổi (T3)
 - [ ] Thông báo không chứa nội dung, `VISIBILITY_SECRET` (T2, T3)
