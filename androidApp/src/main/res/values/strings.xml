@@ -68,8 +68,6 @@
     <!-- Temporary phase 1 home -->
     <string name="home_lock">Khoá ngay</string>
     <string name="home_change_password">Đổi mật khẩu</string>
-    <string name="home_bio_enable">Bật vân tay</string>
-    <string name="home_bio_disable">Tắt vân tay</string>
     <string name="bio_reauth_title">Bật vân tay</string>
     <string name="bio_reauth_body">Nhập mật khẩu hiện tại để bật mở khoá bằng vân tay. Lần nhập sai được tính như ở màn hình khoá.</string>
     <string name="bio_reauth_submit">Tiếp tục với vân tay</string>

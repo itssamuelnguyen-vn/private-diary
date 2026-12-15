@@ -61,8 +61,6 @@
 
     <string name="home_lock">Lock now</string>
     <string name="home_change_password">Change password</string>
-    <string name="home_bio_enable">Enable fingerprint</string>
-    <string name="home_bio_disable">Disable fingerprint</string>
     <string name="bio_reauth_title">Turn on fingerprint</string>
     <string name="bio_reauth_body">Enter your current password to turn on fingerprint unlock. Wrong entries count as on the lock screen.</string>
     <string name="bio_reauth_submit">Continue with fingerprint</string>
