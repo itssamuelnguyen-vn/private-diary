@@ -295,4 +295,7 @@
     <string name="backup_failed_untouched">Không tạo được bản sao lưu. File “%1$s” bạn chọn để ghi đè vẫn giữ nguyên.</string>
     <string name="backup_interrupted_now_untouched">Sao lưu bị dừng vì app khoá. File “%1$s” bạn chọn để ghi đè vẫn giữ nguyên.</string>
     <string name="backup_interrupted_untouched">Lần sao lưu trước chưa xong (app bị khoá hoặc bị tắt). File “%1$s” bạn chọn để ghi đè vẫn giữ nguyên.</string>
+    <plurals name="restore_expired_skipped">
+        <item quantity="other">Bỏ qua %1$d bài đã nằm trong thùng rác quá 30 ngày (đã xoá hẳn).</item>
+    </plurals>
 </resources>

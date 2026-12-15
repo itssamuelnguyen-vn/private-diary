@@ -1,5 +1,6 @@
 package app.privatediary.domain
 
+import app.privatediary.data.TrashPolicy
 import app.privatediary.security.SessionLockedException
 import app.privatediary.security.SessionManager
 import app.privatediary.shared.backup.BackupException
@@ -38,6 +39,7 @@ class Restore(
     private val tries: BackupPasswordTries,
     private val session: SessionManager,
     private val io: CoroutineDispatcher,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     sealed interface OpenResult {
         /** Checked in full. [diaryEmpty]: there is nothing to merge with or replace (a new phone). */
@@ -150,7 +152,8 @@ class Restore(
             // still stops the restore: the guard sees the cancelled job at the next read or write and rolls back.
             val report = withContext(NonCancellable + io) {
                 transactions.inTransaction { store ->
-                    val writer = RestoreSink(store, files, mode, sessionGuard::check).also { sink = it }
+                    val cutoff = TrashPolicy.purgeCutoff(clock())
+                    val writer = RestoreSink(store, files, mode, sessionGuard::check, cutoff).also { sink = it }
                     GuardedInput(documents.openInput(uri), sessionGuard::check).use { reader.read(it, opened, writer) }
                     sessionGuard.check()
                     store.removeSetting(PENDING_KEY)

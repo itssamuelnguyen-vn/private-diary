@@ -195,4 +195,5 @@ object UiTags {
     const val THEME_PREFIX = "theme_"
     const val LANGUAGE_PREFIX = "language_"
     const val PICKER_LOCK_NOTICE = "picker_lock_notice"
+    const val RESTORE_EXPIRED_SKIPPED = "restore_expired_skipped"
 }

@@ -289,4 +289,8 @@
     <string name="backup_failed_untouched">The backup could not be made. The file “%1$s” you chose to overwrite is unchanged.</string>
     <string name="backup_interrupted_now_untouched">The backup stopped because the app locked. The file “%1$s” you chose to overwrite is unchanged.</string>
     <string name="backup_interrupted_untouched">The last backup did not finish (the app locked or was closed). The file “%1$s” you chose to overwrite is unchanged.</string>
+    <plurals name="restore_expired_skipped">
+        <item quantity="one">Skipped %1$d entry that had been in the trash for over 30 days (deleted for good).</item>
+        <item quantity="other">Skipped %1$d entries that had been in the trash for over 30 days (deleted for good).</item>
+    </plurals>
 </resources>

@@ -1,5 +1,6 @@
 package app.privatediary.domain
 
+import app.privatediary.data.TrashPolicy
 import app.privatediary.security.SessionLockedException
 import app.privatediary.shared.model.BackupEntry
 import app.privatediary.shared.model.BackupSettings
@@ -19,11 +20,14 @@ import kotlin.test.assertTrue
  * (TagNames.key), keeps local templates and settings. Old image files are only listed for deletion: they go after the
  * commit, never inside the transaction.
  */
+private const val DAY_MS = 24L * 60 * 60 * 1000
+
 class RestoreSinkTest {
     private val store = FakeRestoreStore()
     private val files = FakeAttachmentStore()
 
-    private fun sink(mode: RestoreMode, checkpoint: () -> Unit = {}) = RestoreSink(store, files, mode, checkpoint)
+    private fun sink(mode: RestoreMode, checkpoint: () -> Unit = {}) =
+        RestoreSink(store, files, mode, checkpoint, TrashPolicy.purgeCutoff(System.currentTimeMillis()))
 
     private fun local(e: BackupEntry, vararg tagIds: String, fileName: String? = null) {
         store.insertEntry(e)
@@ -162,5 +166,44 @@ class RestoreSinkTest {
         val backup = FakeBackup(entries = listOf(entry("e1")), schemaVersion = 1)
         backup.playInto(sink(RestoreMode.REPLACE))
         assertEquals(setOf("e1"), store.entries.keys)
+    }
+
+    @Test
+    fun `an entry already past its 30 days in the trash is not restored, nor its photos`() {
+        // Deleted at the epoch: far beyond the 30 days of SPEC 4.11 at any time this test runs.
+        val expired = entry("old-trash", att = listOf("a-old")).copy(isDeleted = true, deletedAt = 1)
+        val fresh = entry("fresh")
+        val s = sink(RestoreMode.REPLACE)
+        FakeBackup(
+            entries = listOf(expired, fresh),
+            images = mapOf(image("a-old", "old-trash") to byteArrayOf(1, 2, 3)),
+        ).playInto(s)
+        assertEquals(setOf("fresh"), store.entries.keys, "a purged entry came back with the restore")
+        assertTrue(store.attachments.isEmpty(), "its photo was written")
+        assertTrue(s.newFiles.isEmpty(), "its photo file was written")
+        assertEquals(1, s.report().expiredSkipped)
+    }
+
+    @Test
+    fun `a trashed entry without a date in the backup is treated as expired`() {
+        // Review fix-trash-purge-and-picker #6: restored, it would never be listed nor purged.
+        val ghost = entry("ghost").copy(isDeleted = true, deletedAt = null)
+        val s = sink(RestoreMode.REPLACE)
+        FakeBackup(entries = listOf(ghost)).playInto(s)
+        assertTrue(store.entries.isEmpty(), "a trashed entry without a date came back")
+        assertEquals(1, s.report().expiredSkipped)
+    }
+
+    @Test
+    fun `merge never brings back an expired trash entry over the local copy, and keeps a recent one`() {
+        local(entry("same", updatedAt = 5))
+        val now = System.currentTimeMillis()
+        val expired = entry("same", updatedAt = 50).copy(isDeleted = true, deletedAt = 1)
+        val recent = entry("recent-trash").copy(isDeleted = true, deletedAt = now - DAY_MS)
+        val s = sink(RestoreMode.MERGE)
+        FakeBackup(entries = listOf(expired, recent)).playInto(s)
+        assertEquals(false, store.entries.getValue("same").isDeleted, "the local entry stays as it was")
+        assertEquals(true, store.entries.getValue("recent-trash").isDeleted, "a recent trash entry is restored")
+        assertEquals(1, s.report().expiredSkipped)
     }
 }
