@@ -25,9 +25,10 @@ Tài liệu này là nguồn sự thật duy nhất của dự án: xuất ra Ma
 - KHÔNG log nội dung nhật ký, mật khẩu, khoá, token dưới bất kỳ hình thức nào (kể cả bản debug).
 - KHÔNG hardcode khoá, salt, nonce. Mọi nonce sinh ngẫu nhiên mới cho mỗi lần mã hoá.
 - KHÔNG ghi bản rõ (plaintext) của nhật ký hoặc ảnh ra đĩa, kể cả file tạm, cache.
+- Ngoại lệ duy nhất cho quy tắc không ghi bản rõ: tính năng xuất Markdown (SPEC 4.15/4.5) — chỉ ghi vào nơi người dùng tự chọn qua SAF, ghi luồng thẳng, không qua tệp tạm/cache/thư mục app, sau cảnh báo và nhập lại mật khẩu.
 - Mọi hàm mã hoá/giải mã phải có unit test: round-trip, sai khoá, dữ liệu bị sửa, dữ liệu bị cắt cụt.
 - Máy chính là Android 16 (API 36); app phải chạy đầy đủ trên cả Android 16 và 17 (SPEC mục 1.5). Mọi API của Android 17 phải nằm sau if (Build.VERSION.SDK_INT >= 37). Mọi thư viện native phải căn trang 16 KB.
-- Trong lúc làm: mỗi commit phải qua `quickCheck` (`cmd.exe /c gradlew.bat quickCheck`: biên dịch, detekt, unit test mọi module, androidApp chỉ fullDebug, không Android Lint). Trước khi push hoặc mở PR: chạy `check` đầy đủ và sửa đến khi xanh. CI (`check`) là kiểm tra bắt buộc cuối cùng.
+- Trong lúc làm: mỗi commit phải qua `quickCheck` (`cmd.exe /c gradlew.bat quickCheck`: biên dịch, detekt, unit test mọi module, androidApp chỉ fullDebug, không Android Lint). Trước khi push hoặc mở PR chỉ cần `quickCheck` xanh; nếu có sửa `AndroidManifest.xml` hoặc `res/` thì chạy thêm lint trên máy (`cmd.exe /c gradlew.bat :androidApp:lintFullDebug`). `check` đầy đủ để CI chạy: đó là kiểm tra bắt buộc cuối cùng, chỉ merge khi CI xanh.
 - Kết thúc giai đoạn: báo cáo theo mục "Hoàn thành khi" của giai đoạn đó trong SPEC, liệt kê những gì CHƯA làm.
 ```
 
@@ -669,7 +670,7 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
 
 **Hiện thực (5c).**
 - Phím tắt bắt ở cấp cửa sổ (chạy dù ô nào đang có focus). `Ctrl+Enter` lưu rồi chuyển Nháp ↔ Sẵn sàng. `F11` bật/tắt chế độ tập trung (toàn màn hình, chỉ còn tiêu đề và nội dung, focus vào ô nội dung); `Esc` thoát.
-- Bản nháp mới chỉ được tạo trong outbox ở lần lưu đầu (một lần duy nhất, kể cả khi tự lưu và bước lưu lúc khoá chạy cùng lúc). Ngoài tự lưu 2 giây, bản nháp còn được lưu khi bấm `Ctrl+S`, trước khi mở bản nháp khác và trong bước lưu khi khoá (mục 5.5). Bản nháp mà điện thoại sẽ từ chối (ví dụ tag có ký tự ẩn) không được lưu: màn hình báo "Không lưu được" và giữ nguyên chữ.
+- Bản nháp mới chỉ được tạo trong outbox ở lần lưu đầu (một lần duy nhất, kể cả khi tự lưu và bước lưu lúc khoá chạy cùng lúc). Ngoài tự lưu 2 giây, bản nháp còn được lưu khi bấm `Ctrl+S`, trước khi mở bản nháp khác và trong bước lưu khi khoá (mục 5.5). Bản nháp mà điện thoại sẽ từ chối (ví dụ tag có ký tự ẩn) không được lưu: màn hình báo "Không lưu được" (cả trong chế độ tập trung) và giữ nguyên chữ. Khi đó app **không rời bài** (3f-1, review phase-3f-1 #2): bấm bài khác hay `Ctrl+N` thì ở lại và báo. Đóng cửa sổ khi có chữ chỉ còn trong RAM (bài không lưu được, chữ mà lần khoá trước chưa lưu được, hay ổ đĩa không trả lời trong 3 giây) thì hỏi "Đóng và bỏ chữ chưa lưu?", ở màn hình chính lẫn màn hình khoá; bấm X lần nữa không phải là đồng ý. Bản nháp mới chưa lưu được lần nào vẫn huỷ được.
 - Xem trước Markdown giống Android (4.5): không tải gì từ mạng (ảnh từ Internet hiện khung "không tải"), liên kết chỉ mở khi bấm và chỉ với http(s).
 - Ảnh: kéo thả từ Explorer hoặc chọn file → đọc vào RAM (tối đa 64 MiB) → Skia (có sẵn trong Compose Desktop, không thêm thư viện) giải mã và đọc hướng EXIF (`Codec.encodedOrigin`) → xoay thẳng → thu nhỏ cạnh dài còn 2560 px → nén lại JPEG chất lượng 85, hoặc WebP nếu ảnh có vùng trong suốt. Bộ mã hoá của Skia không ghi EXIF, XMP, GPS hay colour profile. Giới hạn nguồn: mỗi cạnh ≤ 16384 px, ≤ 100 megapixel. Bản rõ được xoá khỏi mảng ngay khi outbox đã mã hoá xong; ảnh thu nhỏ chỉ nằm trong RAM. **Bỏ ảnh và khoá app** (như "Huỷ và khoá app", mục 5.3): bấm "Bỏ" thì ảnh rời khung soạn thảo và ảnh thu nhỏ ngay; việc bỏ chờ dưới dạng (UUID bài, UUID ảnh), không có nội dung; ảnh đang chờ bỏ không hiện lại (mở bài, mở lại sau khi mở khoá, thêm ảnh khác). Bước lưu lúc khoá làm nốt việc bỏ trước khi lưu chữ; lỗi thì giữ qua lúc khoá và thử lại ngay sau khi mở khoá; vẫn lỗi thì ảnh hiện lại kèm thông báo "Chưa bỏ được ảnh" (không tự ẩn). File bản nháp đã ghi không còn ảnh là ảnh đã bị bỏ: xoá file ảnh lỗi thì outbox ghi vào danh sách dọn rác, xoá lại ở lần huỷ sau, khi đóng outbox và lần mở sau.
 - Tag gõ tự do (Enter hoặc dấu phẩy để thêm), không trùng (không phân biệt hoa thường); tâm trạng 1–5; yêu thích; ngày chọn bằng date picker.
@@ -692,7 +693,7 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
 - **Huỷ và khoá app:** đã xác nhận huỷ thì bài bị huỷ hẳn, kể cả khi app khoá ngay sau đó: khung soạn thảo bỏ bài ngay khi người dùng xác nhận, và từ lúc đó tới khi outbox huỷ xong bài không hiện trong danh sách, không mở được (kể cả mở lại sau khi mở khoá); bước lưu lúc khoá (mục 5.2) làm nốt việc huỷ còn dở và không bao giờ ghi lại bài đã huỷ. Việc huỷ lỗi loại gì thì bước lưu cũng vẫn ghi chữ đang gõ của bài khác (bài lỗi được giữ id như lỗi đĩa). Nếu huỷ thất bại (lỗi ghi đĩa) thì giữ id của bài (chỉ UUID, không có nội dung) qua lúc khoá và thử lại ngay sau khi mở khoá; vẫn lỗi thì báo người dùng ("Chưa huỷ được bài") và bài hiện lại trong danh sách.
 - **Giới hạn đã biết (review fix-discard-during-lock #4):** khi lệnh khoá app tới từ luồng khác (Win+L, hết giờ rảnh, máy ngủ) trùng với cú bấm "Huỷ" của hộp "Huỷ bản nháp?" trong khoảng vài micro giây, lần huỷ có thể không được làm mà không báo gì: bài còn trên đĩa với nội dung lần lưu trước (chữ gõ sau đó bị bỏ, vì người dùng đã chọn huỷ) và hiện lại trong danh sách sau khi mở khoá. Tương tự, một lần huỷ lỗi đĩa đúng lúc đó có thể không có thông báo "Chưa huỷ được bài", nhưng bài vẫn hiện lại trong danh sách. Không sửa: chặn hẳn cần một khoá chung giữa luồng giao diện và bước lưu lúc khoá; người dùng thấy bài còn trong danh sách và huỷ lại.
 - Thứ tự ghi, để tắt máy đột ngột ở bất kỳ bước nào cũng không mất bản nháp đã lưu (mỗi lần ghi đều atomic): tạo bản nháp = file bản nháp rồi `index.bin`; huỷ = `index.bin` rồi các file; thêm ảnh = file ảnh rồi file bản nháp; bỏ ảnh = file bản nháp rồi file ảnh. Lần mở sau xoá file `.tmp`, file không còn khoá trong `index.bin` và file ảnh mà bản nháp không liệt kê. Bản nháp còn khoá nhưng file hỏng hoặc mất thì hiện là "bị hỏng" và chỉ huỷ được.
-- Khi lưu, bản nháp được kiểm bằng đúng luật item của `.pdpkg` (`PackageWriter.checkItem`, mục 5.4), nên không lưu được bản nháp mà điện thoại sẽ từ chối. Giới hạn: 10 000 bản nháp; mỗi bản nháp 20 ảnh (JPEG/WebP, mỗi ảnh tối đa 32 MiB, cạnh 1–16384 px) và JSON tối đa 16 MiB.
+- Khi lưu, bản nháp được kiểm bằng đúng luật item của `.pdpkg` (`PackageWriter.checkItem`, mục 5.4), nên không lưu được bản nháp mà điện thoại sẽ từ chối. Giới hạn: 10 000 bản nháp; mỗi bản nháp 20 ảnh (JPEG/WebP, mỗi ảnh tối đa 32 MiB, cạnh 1–16384 px), 50 tag (mục 5.4) và JSON tối đa 16 MiB.
 - `item_id` chính là `entries.id` trên điện thoại, nên gửi lại nhiều lần vẫn an toàn.
 - **Giới hạn đã biết:** trên SSD, các bản cũ của `index.bin` (trước lần huỷ) có thể còn trong các khối chưa bị ghi đè. Chúng vẫn chứa khoá của bản nháp đã huỷ, mã hoá bằng DEK_desktop: người vừa khôi phục được dữ liệu cũ của SSD vừa biết mật khẩu desktop thì đọc được bản nháp đã huỷ. Giảm thiểu: BitLocker / Device Encryption (mục 9.2).
 - **Đổi tên bền trên Windows (5c, review 5b #4):** Windows không fsync được thư mục, nên mọi lần đổi tên của outbox, `attempts.json` và `desktop_keyfile.json` đi qua `MoveFileExW(MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)` (hàm chỉ trả về khi việc đổi tên đã xuống đĩa). Keyfile đi qua tham số `FileRename` tuỳ chọn của `GuardedFileStore` (mặc định giữ `Files.move` như cũ; Android không đổi).
@@ -739,6 +740,23 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
     hẳn khỏi thùng rác sẽ quay lại nếu người dùng nhập lại đúng gói cũ (có bước xem trước). Xoá file gói sau khi nhập
     (câu hỏi ở trên) làm giảm rủi ro này. Mỗi ảnh nằm trọn trong RAM khi nhập (tối đa 32 MiB), như khi khôi phục.
 
+- **Mở gói từ app khác (3f-2, 2026-12-16).** Telegram, Drive, trình quản lý file: "Mở bằng" (`VIEW`) hoặc "Chia sẻ" (`SEND`) một file
+  `.pdpkg` thì app đi thẳng tới bước mật khẩu của "Nhập gói chuyển". Cả hai flavor.
+  - **Activity trung chuyển** `ReceivePackageActivity` (9.1) giữ địa chỉ file trong RAM (`IncomingPackage`), chuyển quyền đọc cho
+    `MainActivity` (`ClipData` và `FLAG_GRANT_READ_URI_PERMISSION`, sống cùng Activity đó) rồi kết thúc. Chọn cách này thay cho `singleTask`:
+    `MainActivity` giữ nguyên cách khởi chạy, nên bấm icon app khi đang ở hộp chọn file không làm mất hộp chọn; `MainActivity`
+    không bao giờ đọc địa chỉ từ Intent (Android có thể giữ địa chỉ trong RAM của hệ thống, không ghi ra đĩa). Intent gửi đi giống hệt của
+    launcher, để chỉ có một `MainActivity`; ngay sau đó gửi lại một Intent sạch, vì Gần đây mở lại app bằng Intent cuối cùng, mà Intent có file
+    thì lúc đó đã mất quyền đọc (review phase-3f-2 #1). Nếu việc chuyển quyền đọc vướng trên máy thật thì chuyển sang `singleTask`.
+  - **App đang khoá:** chỉ giữ địa chỉ, không đọc gì của file tới khi mở khoá, rồi mở màn nhập. Khoá lại (kể cả tắt màn hình) hay tiến trình
+    chết thì bỏ; địa chỉ không bao giờ vào saved state hay đĩa. Riêng lần khoá xảy ra đúng lúc app quay lại vì file này (đã quá thời gian tự
+    khoá) thì không bỏ. Giới hạn đã biết: mọi lần khoá trước khi app hiện ra hẳn đều được tính như vậy, kể cả tắt màn hình đúng lúc app đang
+    khởi động; chỉ địa chỉ được giữ và vẫn phải mở khoá. Chữ mà lần khoá trước chưa lưu được hiện lại trước màn nhập (trừ khi xoay máy đúng lúc đó: chữ chờ tới lần khoá sau). Đang thiết lập lần đầu thì chờ tới khi có nhật ký; xoá toàn bộ dữ liệu thì bỏ.
+  - **Loại file:** chỉ `application/octet-stream`, loại mà Android gán cho đuôi lạ, nên app cũng hiện trong "Mở bằng" của file khác; file không
+    có magic `PDPK` bị từ chối ngay ở bước đọc header. Thứ không phải đúng một địa chỉ `content://` (nhiều file, chỉ có chữ) thì báo "Không nhận
+    được file này".
+  - **Đang nhập dở một gói** thì gói mới bị bỏ qua, có báo. Nhập xong **không** hỏi "Xoá file gói?": file nằm ở app khác, app chỉ nhắc tự xoá.
+
 **Định dạng `.pdpkg` (giai đoạn 5a).** Cùng lớp vỏ với `.pdbak`: `magic "PDPK"` | `version` u16 = 1 | `hdr_len` u32 | header JSON (tối đa 64 KiB, kiểm trước khi đọc) | secretstream header | các chunk 64 KiB, chunk cuối `TAG_FINAL`, không byte thừa sau đó. Toàn bộ phần đầu (magic, version, hdr_len, header JSON, gồm cả `wrap`) là AD của chunk đầu tiên. Mỗi gói có một khoá ngẫu nhiên PK 32 B, bọc theo đúng một trong hai cách:
 
 ```json
@@ -755,6 +773,7 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
 - Quy tắc tên file, đọc hai lượt và giới hạn chống zip bomb như mục 7.1–7.2 (mỗi ảnh 32 MiB, `items.jsonl` 2 GiB, mỗi dòng 16 MiB, tổng 32 GiB). Reader và writer dùng chung một bộ kiểm tra, nên desktop không tạo được gói mà điện thoại từ chối:
   - `item_id` là UUID chữ thường, không trùng; `entry_date` là ngày có thật (`YYYY-MM-DD`, parse bằng `LocalDate`, từ chối `2026-02-31`); `mood` rỗng hoặc 1–5; `tz_offset_min` trong khoảng ±1080 phút; `created_at`, `updated_at` ≥ 0.
   - Tên tag: cắt khoảng trắng hai đầu; từ chối nếu rỗng, dài hơn 64 ký tự (đếm sau NFC) hoặc có ký tự điều khiển hay ký tự vô hình (loại Unicode `Cc`, `Cf` như U+200B, U+202E, U+FEFF; `Zl`, `Zp`; surrogate lẻ), để không có tag trông giống hệt tag khác hay hiển thị đảo ngược; các tag trùng nhau không phân biệt hoa thường (và dạng Unicode) được gộp, giữ cách viết đầu tiên nguyên từng ký tự.
+  - **Số tag (3f-1, chủ dự án, 2026-12-16):** tối đa **50 tag mỗi bài** (đếm sau khi gộp) và **10 000 tag khác nhau mỗi gói** (so bằng `TagNames.key`, dùng lại một tag không tính thêm). Lý do: lượt nhập giữ mọi tag khác nhau trong RAM và thêm vào bảng `tags`, nên không có giới hạn thì một gói cố ý tạo ra làm app hết bộ nhớ. Reader từ chối ngay ở lượt 1, trước khi ghi gì; writer từ chối như nhau. Phiên bản định dạng **không** tăng (luật hẹp hơn, gói hợp lệ cũ vẫn đọc được; golden file giữ nguyên). Desktop báo ngay ở tag thứ 51. Bản nháp lưu từ trước có hơn 50 tag vẫn mở được, nhưng phải bớt tag mới lưu và gửi được; gói cũ như vậy thì điện thoại báo file hỏng, xuất lại sau khi bớt tag. Tên tag dài hơn 256 điểm mã bị từ chối **trước khi** chuẩn hoá NFC (64 ký tự không bao giờ dài hơn thế ở bất kỳ cách viết nào): NFC của một chuỗi dấu rất dài mất hàng giờ. **Giới hạn đã biết:** một dòng của `items.jsonl` (tối đa 16 MiB) được giải mã hết rồi mới đếm, nên một dòng cố ý nhồi hàng triệu tag vẫn tốn khoảng 150–200 MB RAM trong chốc lát (ước tính); máy có ít bộ nhớ thì app có thể tắt, chưa ghi gì nên không mất dữ liệu.
   - Khoá so sánh tag là `TagNames.key` trong `shared`: cắt khoảng trắng, NFC, rồi chuyển chữ thường (`Locale.ROOT`). Khi nhập gói (giai đoạn 5d), điện thoại khớp tag của gói với tag đã có bằng đúng khoá này, **không** dùng `COLLATE NOCASE` của SQL (chỉ gộp chữ hoa/thường ASCII, nên "Đà Lạt"/"đà lạt" và bản NFC/NFD sẽ thành tag trùng). Tên lưu vào CSDL vẫn giữ nguyên cách viết.
   - Ảnh: `kind = image`, `mime` là `image/jpeg` hoặc `image/webp`; `width`, `height` rỗng hoặc 1–16384; `position` ≥ 0; `created_at` ≥ 0; mọi `attachment_id` của một bài phải có trong manifest và thuộc đúng bài đó, mỗi ảnh chỉ thuộc một bài, không có ảnh nào thừa; kích thước và SHA-256 phải khớp.
 - Golden file: `shared/src/jvmTest/resources/fixtures/pdpkg-v1-pass.pdpkg` và `pdpkg-v1-device.pdpkg` (tham số KDF tối thiểu; mật khẩu và cặp khoá X25519 là fixture công khai ghi trong test). Lệnh sinh lại không bao giờ ghi đè file đã có.
@@ -1405,6 +1424,9 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
 - [ ] Khi copy từ app: gắn `ClipDescription.EXTRA_IS_SENSITIVE` (API 33+) và xoá clipboard sau 60 giây nếu nội dung chưa đổi (T3)
 - [ ] Thông báo không chứa nội dung, `VISIBILITY_SECRET` (T2, T3)
 - [ ] Chỉ Activity launcher được `exported="true"`; không có ContentProvider, Service, Receiver nào được export (T3).
+  Ngoại lệ (3f-2, chủ dự án duyệt 2026-12-16): `ReceivePackageActivity` nhận `VIEW`/`SEND` cho `.pdpkg` (mục 5.4). Activity này không vẽ gì
+  (`Theme.NoDisplay`, nên không cần `FLAG_SECURE`), không đọc file, không mở extra của app khác, chỉ nhận một địa chỉ `content://` không
+  phải của chính app, rồi kết thúc ngay. `MainActivity` không đọc Intent của app khác. Có test khẳng định chỉ hai Activity này được export.
   Ngoại lệ (review 4b-3/4b-4 #12): `SystemJobService` của WorkManager phải `exported="true"` để JobScheduler gọi được,
   và được bảo vệ bằng quyền `BIND_JOB_SERVICE` mà chỉ hệ thống có. `DiagnosticsReceiver` của WorkManager bị gỡ khỏi
   manifest (`tools:node="remove"`).
@@ -1589,8 +1611,8 @@ Dự án chia thành 8 giai đoạn (0–7). Mỗi giai đoạn có sản phẩm
   - `RECEIVE_BOOT_COMPLETED` được thêm lại (ở 3d) CHỈ để đặt lại lịch nhắc nhở; receiver của nó không bao giờ đụng tới
     CSDL, tệp khoá hay khoá nào, có test bắt buộc điều đó; cập nhật SPEC, danh sách quyền cho phép và test của nó.
   - Nhập lại mật khẩu, tính vào bộ đếm sai của màn khoá (4.2), cho: tạo khoá khôi phục mới, xoá toàn bộ dữ liệu, xuất
-    toàn bộ ra Markdown. "Xuất bài này" không cần mật khẩu, chỉ cảnh báo file xuất ra là bản rõ. **(3e-2 hiện đòi mật khẩu cho cả
-    hai, theo 8 điểm duyệt ngày 2026-12-16, mục 4.15; chờ chủ dự án chốt cho "Xuất bài này".)**
+    toàn bộ ra Markdown. "Xuất bài này" không cần mật khẩu, chỉ cảnh báo file xuất ra là bản rõ. **(Đổi ngày 2026-12-16, chủ dự
+    án: "Xuất bài này" cũng đòi mật khẩu, mục 4.15.)**
   - "Xoá dữ liệu sau 20 lần sai": mặc định TẮT, bật thì cảnh báo nên sao lưu trước; cố định 20 lần.
   - Khôi phục Thay thế áp dụng cài đặt trong bản sao lưu TRỪ những cài đặt gắn với máy (vân tay/khoá Keystore, thư mục
     sao lưu tự động và quyền URI của nó); Gộp giữ cài đặt trên máy.
@@ -1612,6 +1634,8 @@ Dự án chia thành 8 giai đoạn (0–7). Mỗi giai đoạn có sản phẩm
   dòng thời gian.
 - **Đã làm code 3e-2 (2026-12-16), nhánh `phase-3e-2`:** xuất Markdown (4.5, 4.15), cài đặt hiển thị trong backup (7.1, 7.5), nhóm
   Riêng tư và Giới thiệu (4.15, 9.1). Trang Cài đặt đủ mục 4.15. Còn kiểm trên điện thoại: `docs/PENDING-DEVICE.md`, mục "Giai đoạn 3e-2".
+- **Đã làm code 3f-2 (2026-12-16), nhánh `phase-3f-2`:** mở `.pdpkg` từ app khác (5.4, 9.1). Còn kiểm trên điện thoại:
+  `docs/PENDING-DEVICE.md`, mục "Giai đoạn 3f-2".
 
 **Giai đoạn 4**
 

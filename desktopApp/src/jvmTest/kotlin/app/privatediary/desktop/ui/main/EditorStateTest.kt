@@ -44,6 +44,19 @@ class EditorStateTest {
     }
 
     @Test
+    fun `the 51st tag is refused and said, until one is removed`() {
+        assertEquals(50, TAGS_PER_DRAFT)
+        val full = base.copy(tags = List(TAGS_PER_DRAFT) { "t$it" })
+        assertSame(full, full.apply(EditorChange.AddTag("T1")), "already there: nothing to refuse")
+        val refused = full.apply(EditorChange.AddTag("mới"))
+        assertEquals(full.copy(tagRefused = true), refused)
+        assertEquals(SaveStatus.SAVED, refused.saveStatus, "nothing changed, so nothing to save")
+        val room = refused.apply(EditorChange.RemoveTag("t0"))
+        assertEquals(false, room.tagRefused)
+        assertEquals("mới", room.apply(EditorChange.AddTag("mới")).tags.last())
+    }
+
+    @Test
     fun `mood outside 1 to 5 means no mood`() {
         assertEquals(3, base.apply(EditorChange.Mood(3)).mood)
         assertEquals(null, base.apply(EditorChange.Mood(9)).mood)

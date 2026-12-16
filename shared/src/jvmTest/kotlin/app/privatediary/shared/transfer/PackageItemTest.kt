@@ -5,9 +5,14 @@ import app.privatediary.shared.backup.zipOf
 import app.privatediary.shared.crypto.Sodium
 import app.privatediary.shared.model.OutboxItem
 import app.privatediary.shared.model.PackageAttachmentInfo
+import java.io.ByteArrayOutputStream
+import java.text.Normalizer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 
 /**
  * SPEC 5.4: the reader checks every item (it becomes `entries.id` on the phone) and normalizes its tag names; every
@@ -91,6 +96,69 @@ class PackageItemTest {
         refusedItem(item(tags = listOf("a\nb")))
         refusedItem(item(tags = listOf("a\u007Fb")))
         refusedItem(item(tags = listOf("a\u0085b")))
+    }
+
+    private fun tags(count: Int, prefix: String = "t") = List(count) { "$prefix$it" }
+
+    private fun tooManyTags(inOneItem: Boolean, block: () -> Unit) =
+        assertEquals(inOneItem, assertFailsWith<PackageException.TooManyTags> { block() }.inOneItem)
+
+    @Test
+    fun `takes 50 tags in an item and refuses the 51st on both sides`() {
+        assertEquals(50, PackageLimits.DEFAULT.maxTagsPerItem)
+        assertEquals(tags(50), read(archive(listOf(item(tags = tags(50))))).items.single().tags)
+        val over = item(tags = tags(51))
+        tooManyTags(inOneItem = true) { read(archive(listOf(over))) }
+        tooManyTags(inOneItem = true) { writePackage(MemoryPackage(listOf(over)), wrap) }
+        tooManyTags(inOneItem = true) { PackageWriter(Sodium.primitives).checkItem(over) }
+    }
+
+    @Test
+    fun `counts the tags of an item once merged`() {
+        val twice = tags(50) + tags(50, "T") // the same names, in capitals
+        assertEquals(50, read(archive(listOf(item(tags = twice)))).items.single().tags.size)
+        // The same name in the two forms of Unicode is one tag: the 50th.
+        val forms = listOf(Normalizer.Form.NFC, Normalizer.Form.NFD).map { Normalizer.normalize("Đà Lạt", it) }
+        assertEquals(50, read(archive(listOf(item(tags = tags(49) + forms)))).items.single().tags.size)
+    }
+
+    @Test
+    fun `takes 10000 different tags in a package`() {
+        val items = List(200) { i -> item(tags = tags(50, "t$i-")) }
+        verifyPackage(writePackage(MemoryPackage(items), wrap), passwordSecret(pw)).close()
+        tooManyTags(inOneItem = false) { writePackage(MemoryPackage(items + item(tags = listOf("x"))), wrap) }
+    }
+
+    @Test
+    fun `refuses a very long tag at once, however its marks are ordered`() {
+        // Review phase-3f-1 #1: putting these marks in order for NFC took hours for one tag of 16 MiB.
+        val marks = "a" + (0x0301.toChar().toString() + 0x0316.toChar()).repeat(400_000)
+        val took = measureTime { refusedItem(item(tags = listOf(marks))) }
+        assertTrue(took < 20.seconds, "took $took")
+    }
+
+    @Test
+    fun `takes 64 characters in their longest spelling`() {
+        // Four code points for one character, the most there are.
+        val longest = Normalizer.normalize(0x1F82.toChar().toString().repeat(64), Normalizer.Form.NFD)
+        assertEquals(256, longest.length)
+        assertEquals(listOf(longest), read(archive(listOf(item(tags = listOf(longest))))).items.single().tags)
+    }
+
+    @Test
+    fun `refuses a package with more different tags than the limit, on both sides`() {
+        assertEquals(10_000, PackageLimits.DEFAULT.maxTags)
+        val limits = PackageLimits(maxTags = 3)
+        val reader = PackageReader(limits = limits)
+        val writer = PackageWriter(limits = limits)
+        // Used again, and in another spelling, a tag counts once: three different ones in all.
+        val fits = listOf(item(tags = listOf("a", "b")), item(tags = listOf("A", "c")), item(tags = listOf("b", "C")))
+        verifyPackage(writePackage(MemoryPackage(fits), wrap), passwordSecret(pw), reader).close()
+        writer.write(ByteArrayOutputStream(), MemoryPackage(fits), wrap)
+        val over = fits + item(tags = listOf("d"))
+        val file = writePackage(MemoryPackage(over), wrap)
+        tooManyTags(inOneItem = false) { verifyPackage(file, passwordSecret(pw), reader) }
+        tooManyTags(inOneItem = false) { writer.write(ByteArrayOutputStream(), MemoryPackage(over), wrap) }
     }
 
     @Test

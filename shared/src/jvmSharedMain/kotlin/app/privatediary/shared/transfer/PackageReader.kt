@@ -49,9 +49,9 @@ class PackageReader(
     /**
      * First pass over the whole of [input]: unwraps PK with [secret] and checks everything; calls no sink. Throws
      * [PackageException] (WrongSecretKind, WrongPassword, NotForThisDevice, Corrupted, BadArchive, TooLarge,
-     * ManifestMismatch, AttachmentMismatch, InvalidItem, and the header errors of [wrapMethod]); a damaged ZIP inside
-     * the stream is BadArchive. Only a read error of [input] itself escapes as `IOException`, and Argon2id failing to
-     * get its memory as `CryptoException.KdfFailed` (phase 5d: the phone reports it). Security: the
+     * ManifestMismatch, AttachmentMismatch, InvalidItem, TooManyTags, and the header errors of [wrapMethod]); a damaged
+     * ZIP inside the stream is BadArchive. Only a read error of [input] itself escapes as `IOException`, and Argon2id
+     * failing to get its memory as `CryptoException.KdfFailed` (phase 5d: the phone reports it). Security: the
      * returned [VerifiedPackage.key] holds PK; close it after [read]. [VerifiedPackage.preview] is the confirmation
      * list (SPEC 5.4), returned only when everything passed; show it, and call [read] only after the user confirmed.
      */
@@ -173,7 +173,7 @@ class PackageReader(
             val m = decodeAndWipe(bytes, PackageManifest.serializer(), "manifest")
             PackageRules.checkManifest(m, limits)
             manifest = m
-            check = PackageContentCheck(m)
+            check = PackageContentCheck(m, limits)
             sink?.begin(m)
         }
 

@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -41,6 +42,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.privatediary.desktop.ui.ErrorLine
 import app.privatediary.desktop.ui.S
 import app.privatediary.desktop.ui.UiTags
 import app.privatediary.desktop.ui.dashedBorder
@@ -51,17 +53,26 @@ import app.privatediary.desktop.ui.theme.AppTheme
 /**
  * Tags of the draft (docs/design/desktop-ui.md section 5): `accentSoft` pills with a × that shows on hover or on
  * keyboard focus, then a dashed "+ Thêm tag" field: Enter adds what was typed (commas split it into several tags).
+ * Below them, why a tag was [refused], or that a draft from before the limit must lose some tags to be saved
+ * (SPEC 5.4).
  */
 @OptIn(ExperimentalLayoutApi::class) // FlowRow
 @Composable
-fun TagEditor(tags: List<String>, onAdd: (String) -> Unit, onRemove: (String) -> Unit) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        for (tag in tags) TagPill(tag) { onRemove(tag) }
-        AddTagField(onAdd)
+fun TagEditor(tags: List<String>, refused: Boolean, onAdd: (String) -> Unit, onRemove: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            for (tag in tags) TagPill(tag) { onRemove(tag) }
+            AddTagField(tags, onAdd)
+        }
+        when {
+            tags.size > TAGS_PER_DRAFT ->
+                ErrorLine(S.TAG_OVER_LIMIT.format(tags.size, TAGS_PER_DRAFT), UiTags.TAG_LIMIT)
+            refused -> ErrorLine(S.TAG_LIMIT.format(TAGS_PER_DRAFT), UiTags.TAG_LIMIT)
+        }
     }
 }
 
@@ -101,12 +112,13 @@ private fun TagPill(name: String, onRemove: () -> Unit) {
 }
 
 @Composable
-private fun AddTagField(onAdd: (String) -> Unit) {
+private fun AddTagField(tags: List<String>, onAdd: (String) -> Unit) {
     val c = AppTheme.colors
     var typed by remember { mutableStateOf("") }
     val add = {
+        val left = tagsWithoutRoom(tags, typed)
         typed.split(',').forEach(onAdd)
-        typed = ""
+        typed = left
     }
     BasicTextField(
         value = typed,

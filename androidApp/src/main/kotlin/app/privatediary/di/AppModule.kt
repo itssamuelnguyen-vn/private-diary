@@ -84,6 +84,7 @@ import app.privatediary.domain.OutsideData
 import app.privatediary.domain.BackupPasswordTries
 import app.privatediary.domain.DisplayOutside
 import app.privatediary.domain.ExportMarkdown
+import app.privatediary.domain.IncomingPackage
 import app.privatediary.domain.PasswordGate
 import app.privatediary.domain.Restore
 import app.privatediary.domain.PasswordPolicy
@@ -201,6 +202,8 @@ val appModule = module {
     single<BackupDocuments> { SafBackupDocuments(androidContext().contentResolver) }
     // SPEC 7.3: pickers across an auto-lock (fix/autolock-during-picker).
     single { PickerGate(get(), get()) }
+    // Phase 3f-2: a package from another app, until the import screen takes it.
+    single { IncomingPackage(get()) }
     single { ManualBackup(get(), get(), get(), get(), get(), get(), Dispatchers.IO) }
     // Reads the whole file inside the gate: on the IO pool, with the lock screen's attempt count (SPEC 4.2).
     single { VerifyBackup(get(), get(), get(), PasswordGate(get(), Dispatchers.IO), Dispatchers.IO) }

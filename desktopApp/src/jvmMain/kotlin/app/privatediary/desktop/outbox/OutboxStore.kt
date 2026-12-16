@@ -287,6 +287,8 @@ class OutboxStore private constructor(
             writer.checkItem(item)
         } catch (e: PackageException.InvalidItem) {
             throw OutboxException.InvalidDraft(e.message ?: "Invalid draft", e)
+        } catch (e: PackageException.TooManyTags) {
+            throw OutboxException.InvalidDraft("Too many tags", e)
         }
         return content.copy(tags = normalized.tags)
     }

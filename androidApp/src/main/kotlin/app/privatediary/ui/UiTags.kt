@@ -333,4 +333,6 @@ object UiTags {
     const val ABOUT_LICENSES = "about_licenses"
     const val LICENSE_PREFIX = "license_"
     const val LICENSE_TEXT = "license_text"
+    const val IMPORT_IGNORED = "import_ignored"
+    const val IMPORT_ELSEWHERE = "import_elsewhere"
 }

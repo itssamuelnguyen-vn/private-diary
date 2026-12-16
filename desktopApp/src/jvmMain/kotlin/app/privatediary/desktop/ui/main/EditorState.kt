@@ -5,6 +5,7 @@ import app.privatediary.desktop.outbox.DraftAttachment
 import app.privatediary.desktop.outbox.DraftContent
 import app.privatediary.desktop.outbox.DraftState
 import app.privatediary.desktop.outbox.wordCount
+import app.privatediary.shared.transfer.PackageLimits
 import java.time.LocalDate
 
 /** Whether what is on screen is in the outbox yet. */
@@ -32,6 +33,8 @@ data class EditorState(
      * first save of a new draft does not): the writing area starts fresh for each, scrolled to the top.
      */
     val opening: Int = 0,
+    /** A tag was just refused: the draft has [TAGS_PER_DRAFT] already (SPEC 5.4). Not content. */
+    val tagRefused: Boolean = false,
 ) {
     val wordCount: Int get() = wordCount(title) + wordCount(body.text)
 
@@ -90,22 +93,44 @@ fun EditorState.apply(change: EditorChange): EditorState = when (change) {
     is EditorChange.Mood -> copy(mood = change.mood?.takeIf { it in MOOD_RANGE }).dirty()
     EditorChange.ToggleFavorite -> copy(favorite = !favorite).dirty()
     is EditorChange.AddTag -> addTag(change.name)
-    is EditorChange.RemoveTag -> copy(tags = tags - change.name).dirty()
+    is EditorChange.RemoveTag -> copy(tags = tags - change.name, tagRefused = false).dirty()
     EditorChange.Bold -> format("**")
     EditorChange.Italic -> format("*")
     is EditorChange.Line -> linePrefix(change.prefix)
     EditorChange.TogglePreview -> copy(preview = !preview)
 }
 
+/** What the phone accepts in one entry (SPEC 5.4): the package format's own limit. */
+const val TAGS_PER_DRAFT: Int = PackageLimits.TAGS_PER_ITEM
+
 /** Mood 1..5 (SPEC 3.2); null = none. */
 val MOOD_RANGE: IntRange = 1..5
 
 private fun EditorState.dirty() = copy(saveStatus = SaveStatus.UNSAVED)
 
+private fun List<String>.hasTag(tag: String) = any { it.equals(tag, ignoreCase = true) }
+
+/** Of the tags [typed] (separated by commas), those that find no room beside [tags]: they stay in the field. */
+internal fun tagsWithoutRoom(tags: List<String>, typed: String): String {
+    val held = tags.toMutableList()
+    val left = mutableListOf<String>()
+    for (tag in typed.split(',').map(String::trim)) {
+        when {
+            tag.isEmpty() || held.hasTag(tag) || left.hasTag(tag) -> Unit
+            held.size >= TAGS_PER_DRAFT -> left += tag
+            else -> held += tag
+        }
+    }
+    return left.joinToString(", ")
+}
+
 private fun EditorState.addTag(name: String): EditorState {
     val tag = name.trim()
-    val known = tags.any { it.equals(tag, ignoreCase = true) }
-    return if (tag.isEmpty() || known) this else copy(tags = tags + tag).dirty()
+    return when {
+        tag.isEmpty() || tags.hasTag(tag) -> this
+        tags.size >= TAGS_PER_DRAFT -> copy(tagRefused = true)
+        else -> copy(tags = tags + tag).dirty()
+    }
 }
 
 private fun EditorState.linePrefix(prefix: String): EditorState {

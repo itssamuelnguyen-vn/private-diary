@@ -24,10 +24,12 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.withKeyDown
+import app.privatediary.desktop.outbox.content
 import app.privatediary.desktop.password
 import app.privatediary.desktop.randomPasswordText
 import app.privatediary.desktop.sodium
 import app.privatediary.desktop.ui.theme.AppColors
+import app.privatediary.shared.transfer.PackageLimits
 import app.privatediary.shared.transfer.PackageReader
 import app.privatediary.shared.transfer.PackageSecret
 import app.privatediary.desktop.security.LockReason
@@ -153,6 +155,28 @@ class ExportFlowTest {
         rule.waitForIdle()
         assertTrue(rule.onAllNodes(hasTestTag(UiTags.EXPORT_DONE)).fetchSemanticsNodes().isEmpty())
         assertFalse(target.exists(), "the held key exported nothing")
+    }
+
+    @Test
+    fun `too many different tags in one package are said, and nothing is written`() {
+        val target = app.desktop.base.resolve("PrivateDiary-tags.pdpkg")
+        app.packageTarget = target
+        readyDraft("Gửi đi")
+        app.desktop.session.withOutbox { outbox ->
+            repeat(PackageLimits.TAGS / PackageLimits.TAGS_PER_ITEM + 1) { i ->
+                val tags = List(PackageLimits.TAGS_PER_ITEM) { "t$i-$it" }
+                outbox.markReady(outbox.newDraft(content(title = "bài $i", tags = tags)).itemId)
+            }
+        }
+        rule.onNodeWithTag(UiTags.EXPORT).performClick()
+        app.waitFor(UiTags.EXPORT_DIALOG)
+        rule.onNodeWithTag(UiTags.NEW_PASSWORD).performTextInput(transfer)
+        rule.onNodeWithTag(UiTags.CONFIRM_PASSWORD).performTextInput(transfer)
+        rule.onNodeWithTag(UiTags.EXPORT_CONFIRM).performClick()
+        val said = S.EXPORT_TOO_MANY_TAGS.format(PackageLimits.TAGS)
+        assertTrue("10.000" in said || "10,000" in said, said)
+        app.waitUntil { rule.onAllNodes(hasText(said)).fetchSemanticsNodes().isNotEmpty() }
+        assertFalse(target.exists())
     }
 
     @Test

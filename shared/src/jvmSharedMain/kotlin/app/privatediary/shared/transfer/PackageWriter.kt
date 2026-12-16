@@ -31,14 +31,15 @@ class PackageWriter(
 
     /**
      * Writes the whole package for [source] to [out] (not closed), wrapping a new PK as [wrap] says. Throws
-     * [PackageException] (UnsafeKdfParams, InvalidItem, ManifestMismatch, AttachmentMismatch, TooLarge) before or
-     * while writing, and `CryptoException.InvalidInput` for a public key libsodium refuses; on any error the bytes
-     * already written are not a valid package and must be discarded. PK and attachment plaintext are wiped after use.
+     * [PackageException] (UnsafeKdfParams, InvalidItem, TooManyTags, ManifestMismatch, AttachmentMismatch, TooLarge)
+     * before or while writing, and `CryptoException.InvalidInput` for a public key libsodium refuses; on any error the
+     * bytes already written are not a valid package and must be discarded. PK and attachment plaintext are wiped after
+     * use.
      */
     fun write(out: OutputStream, source: PackageSource, wrap: PackageWrap) {
         val manifest = source.manifest()
         PackageRules.checkManifest(manifest, limits)
-        val check = PackageContentCheck(manifest)
+        val check = PackageContentCheck(manifest, limits)
         writePayload(out, wrap) { payload ->
             // `use` ends the Deflater (native plaintext window) even on failure; closing does not end the stream.
             ZipOutputStream(payload).use { zip -> writeArchive(zip, manifest, source, check) }
@@ -47,12 +48,13 @@ class PackageWriter(
 
     /**
      * Checks one item with the reader's own rules (SPEC 5.4: lower-case UUID id, real date, mood, time zone offset,
-     * timestamps, tag names) and returns it with its tags normalized as the phone keeps them. The desktop outbox runs
-     * this when a draft is saved, so a draft that could never be packaged is refused at once rather than at export.
+     * timestamps, tag names and how many) and returns it with its tags normalized as the phone keeps them. The desktop
+     * outbox runs this when a draft is saved, so a draft that could never be packaged is refused at once rather than at
+     * export.
      * Checks that span items or attachments (duplicate ids, manifest) still run in [write]. Throws
-     * [PackageException.InvalidItem].
+     * [PackageException.InvalidItem] or [PackageException.TooManyTags].
      */
-    fun checkItem(item: OutboxItem): OutboxItem = PackageRules.normalizeItem(item)
+    fun checkItem(item: OutboxItem): OutboxItem = PackageRules.normalizeItem(item, limits)
 
     private fun writeArchive(
         zip: ZipOutputStream,

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -206,6 +207,25 @@ private fun EditorColumn(model: MainViewModel, platform: MainPlatform, state: Ma
     }
 }
 
+/** Another draft, or the end of the app, was asked for, and the open one is not saved (SPEC 5.2). */
+@Composable
+private fun DraftKeptNotice(model: MainViewModel) {
+    val leaving = model.leaving
+    val kept by leaving.kept.collectAsState()
+    val editor by model.editor.state.collectAsState()
+    val failed = editor?.saveStatus == SaveStatus.FAILED
+    // Edited, saved, discarded: no longer about what is on the screen.
+    LaunchedEffect(failed) { if (!failed) leaving.dismiss() }
+    if (!kept) return
+    NoticeBar(
+        text = S.DRAFT_KEPT_OPEN.text,
+        textTag = UiTags.DRAFT_KEPT_OPEN,
+        closeTag = UiTags.DRAFT_KEPT_OPEN_DISMISS,
+        onClose = leaving::dismiss,
+        autoHide = false,
+    )
+}
+
 /** The notice strips of the writing area, stacked above the format bar (docs/design/desktop-ui.md section 8). */
 @Composable
 private fun EditorNotices(model: MainViewModel, errors: UnexpectedErrors?, modifier: Modifier) {
@@ -230,6 +250,7 @@ private fun EditorNotices(model: MainViewModel, errors: UnexpectedErrors?, modif
                 autoHide = false,
             )
         }
+        DraftKeptNotice(model)
         if (discardFailed) {
             // The draft was not destroyed: it is listed again; stays until closed (SPEC 5.3).
             NoticeBar(

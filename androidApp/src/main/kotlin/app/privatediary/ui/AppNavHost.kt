@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import app.privatediary.data.DisplaySettingsStore
 import app.privatediary.data.LockSettings
 import app.privatediary.domain.ExportMarkdown
+import app.privatediary.domain.IncomingPackage
 import app.privatediary.domain.NewRecoveryKey
 import app.privatediary.domain.SecureSettingsStore
 import app.privatediary.domain.WipeDiary
@@ -80,6 +81,7 @@ import app.privatediary.ui.settings.EnableBiometricScreen
 import app.privatediary.ui.settings.ReauthViewModel
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
+import kotlinx.coroutines.flow.MutableStateFlow
 
 @Serializable internal data object Intro
 @Serializable internal data object CreatePassword
@@ -165,6 +167,7 @@ internal class Deps(
     val wipe: WipeDiary,
     val secureSettings: SecureSettingsStore,
     val export: ExportMarkdown,
+    val incoming: IncomingPackage,
 )
 
 /** [nav] is a parameter only so the instrumented tests can inspect the back stack. */
@@ -175,7 +178,7 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
-        koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
+        koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
     )
     // Not lifecycle-aware on purpose (finding 6): the state must be current even while the app is in the background.
     val state by deps.session.state.collectAsState()
@@ -187,13 +190,17 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
         }
     }
     LeaveProtectedScreensOnLock(nav, deps.session)
-    FollowSession(nav, state, deps)
+    // After an unlock, once the diary is there and text the lock could not save is back on the screen.
+    val settled = remember { MutableStateFlow(false) }
+    FollowSession(nav, state, deps, settled)
     FollowWipe(nav, deps.wipe, deps.startup) {
-        // Notices about the diary that is gone are not for the next one.
+        // Notices about the diary that is gone are not for the next one, nor is a package that waits.
         deps.newRecoveryKey.forgetDropped()
         deps.photos.takeStoppedNotice()
         deps.export.forgetInterrupted()
+        deps.incoming.forget()
     }
+    FollowIncomingPackage(nav, deps.incoming, deps.session, settled)
     val display by deps.display.current.collectAsState()
     LaunchedEffect(state) { if (state == SessionState.Unlocked && deps.database.exists()) deps.display.load() }
     CompositionLocalProvider(LocalDisplaySettings provides display) {
@@ -216,10 +223,16 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
  * created silently); a protected route restored after process death goes to the lock screen.
  */
 @Composable
-private fun FollowSession(nav: NavHostController, state: SessionState, deps: Deps) {
+private fun FollowSession(
+    nav: NavHostController,
+    state: SessionState,
+    deps: Deps,
+    settled: MutableStateFlow<Boolean>,
+) {
     LaunchedEffect(state) {
-        val current = nav.currentDestination ?: return@LaunchedEffect
-        val onLockScreens = current.hasRoute(Lock::class) || current.hasRoute(RecoveryUnlock::class)
+        settled.value = false
+        val current = nav.currentDestination
+        val onLockScreens = current?.hasRoute(Lock::class) == true || current?.hasRoute(RecoveryUnlock::class) == true
         when {
             state == SessionState.Locked -> leaveProtectedScreens(nav)
             onLockScreens -> {
@@ -227,6 +240,7 @@ private fun FollowSession(nav: NavHostController, state: SessionState, deps: Dep
                 if (deps.database.exists()) resumeUnsavedText(nav, deps.autosave)
             }
         }
+        settled.value = state == SessionState.Unlocked
     }
 }
 
@@ -371,6 +385,7 @@ private fun NavGraphBuilder.unlockedSettingsGraph(nav: NavHostController, deps: 
     composable<ImportTransferPackage> { entry ->
         Protected(state) {
             val vm = viewModel { ImportPackageViewModel(deps.importPackage) }
+            TakeIncomingPackage(deps.incoming, vm)
             ImportPackageScreen(vm, onBack = { nav.back(entry) })
         }
     }

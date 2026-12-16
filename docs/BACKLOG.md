@@ -70,6 +70,8 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 - [x] (2026-12-16, `fix/review-3d`) **Review gộp 3d và bản sửa 3e-1** (`docs/reviews/phase-3d-and-3e-1-fixes.md`): #1–#11 và N1 (chạm đúp ←).
 - [ ] **Hộp chọn nơi lưu không mở được thì chưa báo** (review phase-3e-2 #9, 2026-12-16): khi ứng dụng Files của Android bị tắt, màn Sao lưu và
   màn Xuất chỉ quay về bước trước (không còn crash). Xong khi: có câu báo, có test.
+- [ ] **Desktop: khoá đúng lúc đang chuyển bài** (kiểm lại review phase-3f-1, 2026-12-16): `save()` thấy phiên đã khoá nên không ghi gì, rồi
+  `editor.clear()` có thể chạy trước bước lưu lúc khoá; mất vài giây chữ cuối. Rất hẹp. Xong khi: có test khoá giữa `select()`.
 - [ ] **Desktop: chữ giữ lại có thể ghi đè bản nháp vừa sửa** (Claude, 2026-12-16, khi sửa #11 cho Android): nếu bước lưu lúc khoá kéo
   dài hơn thời hạn và chỉ báo lỗi sau khi người dùng đã mở khoá lại và viết tiếp chính bản nháp đó, `restoreUnsaved`
   (`MainScreenSlot.handOn` → `EditorViewModel.restoreUnsaved`) thay chữ mới bằng chữ cũ. Rất hiếm. Xong khi: desktop tạo "Bản khôi
@@ -83,12 +85,12 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   - #11 (#72): chữ chờ từ lần khoá trước có thể ghi đè phần vừa viết thêm trong cùng bài. Cần chọn cách xử lý khi bài đã đổi.
   - #12: khoá đúng lúc trình soạn hay màn xem bài đang gọi CSDL thì app có thể crash (`SessionLockedException` không được bắt).
   Xong khi: mỗi mục có test tái hiện trước khi sửa.
-- [ ] **Mở `.pdpkg` trực tiếp từ app khác** (chủ dự án, 2026-12-15): nhận intent `VIEW`/`SEND` cho file gói (từ
+- [x] (2026-12-16, `phase-3f-2`, SPEC 5.4) **Mở `.pdpkg` trực tiếp từ app khác** (chủ dự án, 2026-12-15): nhận intent `VIEW`/`SEND` cho file gói (từ
   Telegram, Drive, trình quản lý file) và đi thẳng vào màn "Nhập gói chuyển". Khi app đang khoá: chỉ giữ URI trong RAM
   tới khi mở khoá (không ghi ra đĩa, không đọc gói trước khi mở khoá), rồi mở màn nhập; khoá lại hay tiến trình chết
   thì bỏ URI. Xong khi: có test cho cả hai trường hợp (đang mở khoá, đang khoá) và mục kiểm trên máy.
 
-- [ ] **Giới hạn số tag trong một gói `.pdpkg`** (review phase-5d #3, 2026-12-15): reader của `shared` chưa giới hạn
+- [x] (2026-12-16, `phase-3f-1`, SPEC 5.4) **Giới hạn số tag trong một gói `.pdpkg`** (review phase-5d #3, 2026-12-15): reader của `shared` chưa giới hạn
   số tag mỗi bài hay tổng số tag; một gói 2 GiB cố ý tạo ra có thể chứa hàng chục triệu tag và làm app hết bộ nhớ ở
   lượt 2 (transaction rollback, không mất dữ liệu). Hướng sửa: thêm giới hạn vào `PackageLimits` (ví dụ 50 tag/bài,
   10 000 tag/gói), kiểm ở cả writer lẫn reader; đổi luật định dạng nên cần review riêng. Xong khi: test cả hai phía.
@@ -114,6 +116,11 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   `NavLockInstrumentedTest`, `SearchScreenTest` (chữ và ngày đang tìm không vào saved state); mục 6.6 và 4.7 của SPEC. Câu hỏi
   cho người review: còn đường nào để trạng thái, ViewModel hay saved state của một tab sống qua lần khoá (app ở nền, tiến trình
   bị giết rồi dựng lại, khoá đúng lúc đang chuyển tab)? Xong khi báo cáo 3e-1 có mục này.
+
+- [ ] **Gói và bản sao lưu: đếm phần tử thô trước khi giải mã cả dòng** (review phase-3f-1 #3, 2026-12-16): một dòng 16 MiB có thể chứa hàng
+  triệu `tags` hay `attachment_ids`. Hướng sửa: serializer riêng dừng ở một ngưỡng thô (ví dụ 1 000). Ngưỡng này là luật định dạng mới:
+  chủ dự án quyết trước. Cùng lúc: tên tag trong `.pdbak` cũng đi qua NFC mà không giới hạn độ dài (`BackupRules`, `RestoreSink`).
+  Xong khi: có test với dòng nhồi tag và với một tag rất dài, cho cả hai định dạng.
 
 ## Giai đoạn 7: gia cố và phát hành
 
