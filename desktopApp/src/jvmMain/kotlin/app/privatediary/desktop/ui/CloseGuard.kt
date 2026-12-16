@@ -54,14 +54,16 @@ class CloseGuard(
 
     private suspend fun saveFails(main: MainViewModel): Boolean {
         main.editor.save()
-        return main.editor.state.value?.saveStatus == SaveStatus.FAILED
+        return when (main.editor.state.value?.saveStatus) {
+            SaveStatus.SAVED -> false
+            SaveStatus.FAILED -> true
+            // Nothing open, or the app locked meanwhile: the text is then with the lock.
+            SaveStatus.UNSAVED, null -> withContext(io) { lockHoldsText() }
+        }
     }
 
-    /** The lock may still be saving: waits for that. */
-    private fun lockHoldsText(): Boolean {
-        session.awaitCleanup(WAIT_MS)
-        return heldByLock()
-    }
+    /** The lock may still be saving: waits for that, and does not trust one that takes too long. */
+    private fun lockHoldsText(): Boolean = !session.awaitCleanup(WAIT_MS) || heldByLock()
 
     private companion object {
         const val WAIT_MS = 3_000L

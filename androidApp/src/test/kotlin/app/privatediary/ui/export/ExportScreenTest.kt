@@ -185,17 +185,22 @@ class ExportScreenTest {
     @Test
     fun aCancelledExportIsClearedAwayBeforeAnotherCanBegin() {
         val release = CountDownLatch(1)
-        source.onEntry = { if (it == 2) release.await(5, TimeUnit.SECONDS) }
+        // Far longer than the test takes, also on a slow machine: the export must not end by itself.
+        source.onEntry = { if (it == 2) release.await(2, TimeUnit.MINUTES) }
         show(with = ExportMarkdown(source, MarkdownZip(), documents, settings, session, Dispatchers.IO))
-        typePassword()
-        sayYes()
-        compose.awaitIdleUntil { count(UiTags.EXPORT_BUSY) == 1 }
-        compose.onNodeWithText("Cancel").performClick()
-        compose.awaitIdleUntil { count(UiTags.EXPORT_STOPPING) == 1 }
-        assertEquals(0, count(UiTags.CHECK_PASSWORD))
-        release.countDown()
-        compose.awaitIdleUntil { count(UiTags.CHECK_PASSWORD) == 1 }
-        assertFalse(documents.exists(uri))
+        try {
+            typePassword()
+            sayYes()
+            compose.awaitIdleUntil(SLOW_MS) { count(UiTags.EXPORT_BUSY) == 1 }
+            compose.onNodeWithText("Cancel").performClick()
+            compose.awaitIdleUntil(SLOW_MS) { count(UiTags.EXPORT_STOPPING) == 1 }
+            assertEquals(0, count(UiTags.CHECK_PASSWORD))
+            release.countDown()
+            compose.awaitIdleUntil(SLOW_MS) { count(UiTags.CHECK_PASSWORD) == 1 }
+            assertFalse(documents.exists(uri))
+        } finally {
+            release.countDown()
+        }
     }
 
     @Test
@@ -221,5 +226,10 @@ class ExportScreenTest {
         assertFalse(documents.exists(uri))
         sayYes()
         compose.awaitIdleUntil { count(UiTags.DIALOG_CONFIRM) == 0 }
+    }
+
+    private companion object {
+        /** For a condition that waits for another thread, on a machine that is busy with other tests. */
+        const val SLOW_MS = 30_000L
     }
 }

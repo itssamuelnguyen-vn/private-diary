@@ -8,6 +8,7 @@ import app.privatediary.desktop.outbox.OutboxException
 import app.privatediary.desktop.outbox.OutboxStore
 import app.privatediary.desktop.security.DesktopSession
 import app.privatediary.desktop.security.SessionLockedException
+import app.privatediary.desktop.ui.S
 import app.privatediary.desktop.ui.ScreenModel
 import java.io.IOException
 import java.time.LocalDate
@@ -55,7 +56,7 @@ class EditorViewModel(
     fun open(draft: Draft) {
         if (closed) return
         val c = draft.content
-        saver.reset(draft.itemId)
+        saver.reset(draft.itemId, c)
         mutableState.value = EditorState(
             itemId = draft.itemId,
             draftState = draft.state,
@@ -83,11 +84,14 @@ class EditorViewModel(
         )
     }
 
-    /** Closes the pane (after a discard). */
-    fun clear() {
+    /**
+     * Closes the pane (after a discard). Returns the id of its draft, also when its first save was just being written
+     * and the pane does not know it yet.
+     */
+    fun clear(): String? {
         autosave?.cancel()
-        saver.reset(null)
         mutableState.value = null
+        return saver.reset(null)
     }
 
     fun edit(change: EditorChange) {
@@ -174,9 +178,9 @@ class EditorViewModel(
             saver.save(store)
             LockSave.Saved(state?.itemId ?: saver.itemId)
         } catch (expected: OutboxException) {
-            lockSaveFailed(state, saver.itemId)
+            lockSaveFailed(state, saver)
         } catch (expected: IOException) {
-            lockSaveFailed(state, saver.itemId)
+            lockSaveFailed(state, saver)
         }
         mutableState.value = null
         saver.reset(null)
@@ -185,16 +189,29 @@ class EditorViewModel(
 
     /**
      * After an unlock: [state], which the last lock could not save, is shown again and saved now. Whatever was open
-     * is saved first. Returns false when this save failed too: the text then stays here, marked unsaved.
+     * is saved first, and stays if it cannot be. It never overwrites a draft that changed meanwhile (a save step that
+     * ended after the next unlock): it then becomes a draft of its own (SPEC 4.4, 5.2).
      */
-    suspend fun restoreUnsaved(state: EditorState): Boolean {
-        if (closed) return false
+    suspend fun restoreUnsaved(state: EditorState): Restored {
+        if (closed) return Restored.NOT_SAVED
         if (mutableState.value != null) save()
-        saver.reset(state.itemId)
-        saver.onEdited()
-        mutableState.value = state.copy(preview = false, saveStatus = SaveStatus.UNSAVED)
-        persist()
-        return mutableState.value?.saveStatus == SaveStatus.SAVED
+        val openStays = mutableState.value?.saveStatus == SaveStatus.FAILED
+        val changed = withContext(io) { changedSince(session, state) }
+        val text = if (openStays || changed) state.asCopy() else state
+        val saved = if (openStays) {
+            withContext(io) { createDraft(session, text) }
+        } else {
+            saver.reset(text.itemId, text.base)
+            saver.onEdited()
+            mutableState.value = text.copy(preview = false, saveStatus = SaveStatus.UNSAVED, base = null)
+            persist()
+            mutableState.value?.saveStatus == SaveStatus.SAVED
+        }
+        return when {
+            !saved -> Restored.NOT_SAVED
+            text !== state -> Restored.COPY
+            else -> Restored.SAVED
+        }
     }
 
     /** The app locked: no more saves from here; the screen is dropped. */
@@ -225,9 +242,51 @@ private fun runSave(closed: Boolean, session: DesktopSession, saver: DraftSaver,
         }
     }
 
-/** The lock could not write [state] ([savedId]: the id a first save gave it, if any): the text is handed on. */
-private fun lockSaveFailed(state: EditorState?, savedId: String?): LockSave =
-    if (state == null) LockSave.Saved(null) else LockSave.Unsaved(state.copy(itemId = state.itemId ?: savedId))
+/** The lock could not write [state] (its first save may have given it an id): the text is handed on. */
+private fun lockSaveFailed(state: EditorState?, saver: DraftSaver): LockSave =
+    if (state == null) {
+        LockSave.Saved(null)
+    } else {
+        LockSave.Unsaved(state.copy(itemId = state.itemId ?: saver.itemId, base = saver.base))
+    }
+
+/** What became of text a lock could not save ([EditorViewModel.restoreUnsaved]). */
+enum class Restored {
+    SAVED,
+
+    /** Saved as a draft of its own: its draft had changed, or another one could not be left. */
+    COPY,
+
+    NOT_SAVED,
+}
+
+/** Whether the draft of [state] no longer is what it was when the lock could not save [state]. */
+private fun changedSince(session: DesktopSession, state: EditorState): Boolean {
+    val id = state.itemId
+    if (id == null || state.base == null) return false
+    val stored = try {
+        session.outboxOrNull { it.load(id).content }
+    } catch (expected: OutboxException) {
+        null // gone or damaged: saving says so, and the text stays in the editor
+    }
+    return stored != null && stored != state.base
+}
+
+private fun EditorState.asCopy() = copy(
+    itemId = null,
+    draftState = DraftState.DRAFT,
+    title = if (title.isBlank()) S.RECOVERED_UNTITLED.text else S.RECOVERED_TITLE.format(title),
+    attachments = emptyList(),
+    base = null,
+)
+
+private fun createDraft(session: DesktopSession, state: EditorState): Boolean = try {
+    session.outboxOrNull { it.newDraft(state.content()) } != null
+} catch (expected: OutboxException) {
+    false
+} catch (expected: IOException) {
+    false
+}
 
 /** What the lock's save step did with the editor's text ([EditorViewModel.saveForLock]). */
 sealed interface LockSave {

@@ -102,9 +102,13 @@ class MainViewModel(
             mutableKept.value = false
         }
 
-        /** Saves the open draft; false, and [kept] says so, when that failed. */
+        /**
+         * Saves the open draft; false, and [kept] says so, when that failed. False too once the app locked meanwhile:
+         * its text then belongs to the lock's save step, which must still find it in the editor.
+         */
         suspend fun saved(): Boolean {
             editor.save()
+            if (dropped) return false
             val failed = editor.state.value?.saveStatus == SaveStatus.FAILED
             mutableKept.value = failed
             return !failed
@@ -118,19 +122,26 @@ class MainViewModel(
         /** Text the last lock could not save could not be saved after the unlock either: it stays in the editor. */
         val restoreFailed: StateFlow<Boolean> = mutableRestoreFailed.asStateFlow()
 
+        private val mutableRecovered = MutableStateFlow(false)
+
+        /** It was saved as a draft of its own, because its draft had changed (SPEC 5.2): told once. */
+        val recovered: StateFlow<Boolean> = mutableRecovered.asStateFlow()
+
         fun dismiss() {
             mutableRestoreFailed.value = false
+            mutableRecovered.value = false
         }
 
         /** Shows [state] (text a lock could not save) in the editor and saves it; see [restoreFailed]. */
         fun restore(state: EditorState) {
             scope.launch {
-                val saved = editor.restoreUnsaved(state)
+                val restored = editor.restoreUnsaved(state)
                 if (dropped) return@launch
-                val id = editor.state.value?.itemId
-                attachments.load(id, state.attachments)
-                mutableState.update { it.copy(selectedId = id, selectedDamaged = false) }
-                mutableRestoreFailed.value = !saved
+                val shown = editor.state.value
+                attachments.load(shown?.itemId, shown?.attachments.orEmpty())
+                mutableState.update { it.copy(selectedId = shown?.itemId, selectedDamaged = false) }
+                mutableRestoreFailed.value = restored == Restored.NOT_SAVED
+                mutableRecovered.value = restored == Restored.COPY
                 refresh()
             }
         }
@@ -327,7 +338,7 @@ class MainViewModel(
                     null
                 }
             }
-            if (discards.isPending(itemId)) return@launch
+            if (dropped || discards.isPending(itemId)) return@launch
             if (draft == null) {
                 editor.clear()
                 attachments.load(null, emptyList())
@@ -353,8 +364,8 @@ class MainViewModel(
      * open again; the discard itself stays pending until the outbox has done it ([Discards]).
      */
     fun confirmDiscard() {
-        val id = state.value.selectedId ?: editor.state.value?.itemId
-        editor.clear()
+        val shown = state.value.selectedId ?: editor.state.value?.itemId
+        val id = editor.clear().let { shown ?: it }
         attachments.load(null, emptyList())
         mutableState.update { it.copy(confirmDiscard = false, selectedId = null, selectedDamaged = false) }
         if (id != null) discards.retry(listOf(PendingDestroy.Draft(id)))

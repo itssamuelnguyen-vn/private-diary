@@ -35,6 +35,8 @@ data class EditorState(
     val opening: Int = 0,
     /** A tag was just refused: the draft has [TAGS_PER_DRAFT] already (SPEC 5.4). Not content. */
     val tagRefused: Boolean = false,
+    /** Only in text a lock could not save: what the outbox held of the draft then (SPEC 5.2, "Bản khôi phục"). */
+    val base: DraftContent? = null,
 ) {
     val wordCount: Int get() = wordCount(title) + wordCount(body.text)
 
