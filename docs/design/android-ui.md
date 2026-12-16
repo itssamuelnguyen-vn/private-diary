@@ -205,6 +205,8 @@ chính và nút phụ ở thanh đáy cố định (§4).
 - **Thanh định dạng:** dính đáy, ngay trên bàn phím (`imePadding`); nền `surface`, viền trên `border`; cuộn ngang khi
   không đủ chỗ (không bao giờ bị cắt). Nút icon 48 dp: Đậm · Nghiêng · Tiêu đề | Danh sách · Checklist · Trích dẫn ·
   Đường kẻ | Ảnh (Giai đoạn 3). Mỗi nút có mô tả.
+- **Không lưu được** (SPEC 4.4): khung cảnh báo trên vùng viết, nút chữ "Thử lại"; chế độ tập trung tạm thoát. Back khi đó hỏi
+  "Ở lại" / "Bỏ chữ và rời đi" (`danger`).
 - **Chế độ tập trung:** ẩn app bar, tâm trạng, tag, thanh định dạng; chỉ còn tiêu đề và nội dung; nút nổi nhỏ "Thoát
   tập trung".
 - **Hộp chọn ngày:** `SecureDatePickerDialog`, màu theo token.

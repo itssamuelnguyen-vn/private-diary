@@ -74,6 +74,11 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   lượt 2 (transaction rollback, không mất dữ liệu). Hướng sửa: thêm giới hạn vào `PackageLimits` (ví dụ 50 tag/bài,
   10 000 tag/gói), kiểm ở cả writer lẫn reader; đổi luật định dạng nên cần review riêng. Xong khi: test cả hai phía.
 
+- [ ] **Review 3e-1 phải gồm bản sửa mất chữ khi khoá lúc đang soạn** (chủ dự án, 2026-12-16): `domain/Autosaver.kt` (`Autosaver`,
+  `AutosaveRegistry`), `ui/editor/EntryAutosave.kt`, `EditorViewModel.kt`, `resumeUnsavedText` trong `ui/LockNavigation.kt`, test
+  `EditorLockTest`, `AutosaverTest`; SPEC 4.4, 6.6. Câu hỏi cho người review: còn đường nào làm mất chữ hay tạo bài trùng; chữ
+  chờ nằm trong RAM khi app đang khoá (ngoại lệ có chủ ý) có bao giờ ra khỏi đó không. "Xoá toàn bộ dữ liệu" (3e-1) phải bỏ cả
+  chữ đang chờ này. Xong khi báo cáo 3e-1 có mục này.
 - [ ] **Review 3e-1 phải gồm phần xoá trạng thái tab khi khoá của 3c** (chủ dự án, 2026-12-16): `ui/LockNavigation.kt`
   (`leaveProtectedScreens`), `ui/MainTabs.kt` (`openTab`, `restoreHiddenTabs`), `ui/TabsGraph.kt`, test `MainTabsTest`,
   `NavLockInstrumentedTest`, `SearchScreenTest` (chữ và ngày đang tìm không vào saved state); mục 6.6 và 4.7 của SPEC. Câu hỏi
