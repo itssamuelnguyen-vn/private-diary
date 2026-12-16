@@ -54,7 +54,8 @@ class OpenPickerTest {
         val raw = screens.filter { file ->
             val text = file.readText()
             val picks = "OpenDocument" in text || "CreateDocument" in text
-            picks && Regex("""\b(?:open|create|pick|saveDocument\S*)\.launch\(""").containsMatchIn(text)
+            // Everything that is launched there, except coroutines.
+            picks && Regex("""(?<![sS]cope)\.launch\(""").containsMatchIn(text)
         }
         assertEquals(emptyList(), raw.map { it.name }.toList())
     }

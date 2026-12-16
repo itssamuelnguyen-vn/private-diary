@@ -74,6 +74,7 @@ fun BackupScreen(
         PickerLockNotice()
         vm.interruptedEarlier?.let {
             val text = when {
+                it.unsure -> R.string.backup_interrupted_unsure
                 it.untouched -> R.string.backup_interrupted_untouched
                 it.deleted -> R.string.backup_interrupted_deleted
                 else -> R.string.backup_interrupted_kept
