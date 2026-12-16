@@ -77,6 +77,7 @@ private fun SettingsTab(nav: NavHostController, deps: Deps) = SettingsScreen(
         display = deps.display,
         reminders = deps.reminders,
         lock = deps.lockSettings,
+        secure = deps.secureSettings,
     ),
     SettingsNav(
         onBackup = { nav.navigate(Backup) },
@@ -90,5 +91,7 @@ private fun SettingsTab(nav: NavHostController, deps: Deps) = SettingsScreen(
         onNewRecoveryKey = { nav.navigate(CreateRecoveryKey) },
         onWipeAfterFailures = { nav.navigate(WipeAfterFailures) },
         onDeleteAll = { nav.navigate(DeleteAll) },
+        onExport = { nav.navigate(Export()) },
+        onAbout = { nav.navigate(About) },
     ),
 )

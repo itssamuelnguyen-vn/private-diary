@@ -32,6 +32,10 @@ object BackupSettingKeys {
     /** The allowed keys. */
     val ALLOWED: Set<String> = RULES.keys
 
+    /** Those the app keeps in `settings_secure`, and those it keeps outside the encrypted database (SPEC 3.5). */
+    val IN_DATABASE: Set<String> = setOf(FONT_SCALE, WEEK_START, MOOD_ENABLED, ON_THIS_DAY_ENABLED)
+    val OUTSIDE_DATABASE: Set<String> = setOf(THEME, LANGUAGE)
+
     /** True when [key] is allowed and [value] is one of its values. */
     fun isAllowed(key: String, value: String): Boolean = RULES[key]?.invoke(value) == true
 

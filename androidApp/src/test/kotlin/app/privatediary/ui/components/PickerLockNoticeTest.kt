@@ -33,7 +33,7 @@ class PickerLockNoticeTest {
         gate.onCreated("content://doc/9") // a result nobody waits for: deleted, noticed
         var screen by mutableIntStateOf(0)
         compose.setContent {
-            CompositionLocalProvider(LocalAppPickers provides AppPickers(gate) {}) {
+            CompositionLocalProvider(LocalAppPickers provides AppPickers(gate) { _, _ -> }) {
                 Themed { if (screen == 0) PickerLockNotice() else PickerLockNotice() }
             }
         }

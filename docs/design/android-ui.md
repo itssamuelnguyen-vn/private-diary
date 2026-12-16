@@ -256,7 +256,11 @@ Top app bar lớn "Cài đặt". Danh sách nhóm theo SPEC 4.15, mỗi nhóm c�
   chưa có) · Quản lý tag · Thùng rác.
   Cuối nhóm (3e-1): Xoá toàn bộ dữ liệu → màn nói rõ xoá gì, giữ gì, mật khẩu, nút `danger`, hộp hỏi cuối "Xoá tất cả". Trong lúc
   xoá: màn "Đang xoá dữ liệu", không Back được; lỗi thì có "Thử lại".
-- **GIỚI THIỆU:** Phiên bản · Giấy phép mã nguồn mở.
+  "Xuất ra Markdown" (3e-2, dưới Nhập gói chuyển): khung cảnh báo KHÔNG mã hoá, mô tả, mật khẩu, nút `danger` "Tiếp tục", hộp hỏi cuối
+  "Xuất không mã hoá?", hộp chọn nơi lưu, vòng quay có "Huỷ", kết quả kèm lời nhắc xoá file. Cùng màn này mở từ ⋮ → "Xuất bài này" ở 5.4.
+- **RIÊNG TƯ (3e-2):** mỗi dịch vụ trợ năng của app khác một khung cảnh báo và nút chữ "Tôi tin app này" · Không gian riêng tư (Android 15+,
+  hộp hướng dẫn). Không có gì để nói thì cả nhóm ẩn.
+- **GIỚI THIỆU (3e-2):** Về app → phiên bản và bản build, ba câu về cách bảo vệ, Giấy phép mã nguồn mở (chạm một mục để mở văn bản).
 
 Không còn nút "Khoá ngay" tô nền nổi bật (khảo sát #15). Mục Giai đoạn 3 chưa có thì chưa hiện.
 

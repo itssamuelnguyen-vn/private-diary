@@ -9,11 +9,18 @@ import app.privatediary.domain.PickerGate
 import app.privatediary.ui.UiTags
 
 /**
- * The system pickers as the Activity provides them (SPEC 7.3, fix/autolock-during-picker): [saveDocument] is the
+ * The system pickers as the Activity provides them (SPEC 7.3, fix/autolock-during-picker): [save] is the
  * Activity-level "choose where to save" launcher, whose result reaches [gate] even after an auto-lock dropped the
  * screen that asked. Null outside MainActivity (JVM screen tests): screens then use their own launchers.
  */
-class AppPickers(val gate: PickerGate, val saveDocument: (suggestedName: String) -> Unit)
+class AppPickers(val gate: PickerGate, val save: (SaveKind, suggestedName: String) -> Unit)
+
+/** What "choose where to save" creates; Android ties the type of the document to the launcher. */
+enum class SaveKind(val mime: String) {
+    BACKUP("application/octet-stream"),
+    ZIP("application/zip"),
+    MARKDOWN("text/markdown"),
+}
 
 val LocalAppPickers = staticCompositionLocalOf<AppPickers?> { null }
 

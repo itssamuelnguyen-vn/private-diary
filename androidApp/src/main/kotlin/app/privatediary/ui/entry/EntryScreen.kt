@@ -60,7 +60,7 @@ private const val MAX_WIDTH_DP = 640
  * phase 3.
  */
 @Composable
-fun EntryScreen(vm: EntryViewModel, onEdit: () -> Unit, onBack: () -> Unit) {
+fun EntryScreen(vm: EntryViewModel, onEdit: () -> Unit, onBack: () -> Unit, onExport: () -> Unit = {}) {
     LaunchedEffect(vm) { vm.reload() }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val e = vm.entry
@@ -78,6 +78,7 @@ fun EntryScreen(vm: EntryViewModel, onEdit: () -> Unit, onBack: () -> Unit) {
                 IconAction(DiaryIcons.Edit, stringResource(R.string.view_edit), onEdit, UiTags.VIEW_EDIT)
                 OverflowMenu(
                     listOf(
+                        MenuEntry(stringResource(R.string.export_one_title), UiTags.VIEW_EXPORT, onClick = onExport),
                         MenuEntry(stringResource(R.string.view_delete), UiTags.VIEW_DELETE, danger = true) {
                             confirmDelete = true
                         },

@@ -612,6 +612,30 @@ Lỗi mất dữ liệu có từ Giai đoạn 2b: tắt màn hình khi đang gõ
 - [ ] Tắt thông báo của app trong Android rồi quay lại Cài đặt: cảnh báo hiện ngay; bật lại rồi quay về: cảnh báo mất ngay.
 - [ ] Hộp chọn giờ ở cỡ chữ 150 % và cỡ chữ lớn nhất của Android: số và nút không bị cắt.
 
+## Giai đoạn 3e-2: xuất Markdown, cài đặt trong backup, Riêng tư, Giới thiệu (`phase-3e-2`, 2026-12-16)
+
+- [ ] `data/ExportInstrumentedTest` (4 test): xuất từ SQLCipher thật có ảnh mã hoá, không gồm thùng rác, thư mục app không có tệp mới; app
+  khoá thì dừng và xoá tài liệu.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.ExportInstrumentedTest"`
+- [ ] Chạy lại `data/RestoreInstrumentedTest`, `data/BackupSourceInstrumentedTest`, `data/AutoBackupEnvironmentInstrumentedTest` (backup nay có
+  cài đặt hiển thị).
+- [ ] Xuất cả nhật ký vào Tải xuống: cảnh báo, mật khẩu, hỏi lại, chọn nơi lưu. Mở ZIP trên máy tính: tiếng Việt đúng, ảnh mở được, tag và tâm
+  trạng ở đầu file. Thử cả với Google Drive làm nơi lưu.
+- [ ] Đang xuất (nhật ký nhiều ảnh) thì bấm nút nguồn: không còn file dở ở thư mục; mở khoá có báo một lần.
+- [ ] Đang xuất thì `adb shell am force-stop app.privatediary`: mở lại, mở khoá: file dở bị xoá, có báo một lần.
+- [ ] Xuất vào Google Drive, tắt mạng rồi bấm Huỷ giữa chừng: nếu file còn thì app phải nêu tên file (review 3e-2 #1).
+- [ ] Xuất ra USB hoặc thẻ nhớ, rút ra giữa chừng: app nói không còn thấy file và nhắc tự xoá, không nói "đã xoá" (review 3e-2 #2).
+- [ ] Đo thời gian xuất một nhật ký nhiều ảnh vào bộ nhớ máy và Google Drive (ghi số ảnh, dung lượng).
+- [ ] Chọn ghi đè một file có sẵn: xuất xong file có nội dung mới; bấm nút nguồn khi còn ở hộp chọn: file cũ giữ nguyên.
+- [ ] Xuất một bài không ảnh: ra file `.md` (tên không bị Android thêm đuôi khác); bài có ảnh: ra ZIP.
+- [ ] Đổi giao diện sang Tối, ngôn ngữ English, cỡ chữ 115 %, sao lưu; đổi lại hết; khôi phục **Gộp**: cài đặt không đổi; khôi phục
+  **Thay thế**: theo bản sao lưu ngay, không cần mở lại app, màn kết quả vẫn còn sau khi ngôn ngữ đổi.
+- [ ] Sau khi khôi phục Thay thế: thời gian tự khoá, vân tay, giờ nhắc, thư mục sao lưu tự động vẫn là của máy.
+- [ ] Bật một dịch vụ trợ năng của app khác (ví dụ trình quản lý mật khẩu): Cài đặt → Riêng tư nêu đúng **tên** dịch vụ; "Tôi tin app này" thì
+  ẩn; màn tạo khoá khôi phục mới vẫn nêu tên. TalkBack bật thì không có cảnh báo.
+- [ ] Giới thiệu: đúng phiên bản và bản build; mở từng giấy phép đọc được, cuộn mượt với giấy phép dài.
+- [ ] TalkBack và cỡ chữ lớn nhất: màn xuất, các hộp hỏi, danh sách giấy phép.
+
 ## Desktop — cần ngồi trước laptop
 
 Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,

@@ -4,7 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import app.privatediary.data.DisplaySettingsStore
 import app.privatediary.data.LockSettings
+import app.privatediary.domain.ExportMarkdown
 import app.privatediary.domain.NewRecoveryKey
+import app.privatediary.domain.SecureSettingsStore
 import app.privatediary.domain.WipeDiary
 import app.privatediary.data.TemplateStore
 import app.privatediary.domain.Reminders
@@ -69,6 +71,7 @@ import app.privatediary.ui.onboarding.KeyMissingViewModel
 import app.privatediary.ui.onboarding.OnboardingViewModel
 import app.privatediary.ui.onboarding.RecoveryKeyScreen
 import app.privatediary.ui.backup.AutoBackupViewModel
+import app.privatediary.ui.export.ExportInterruptedNotice
 import app.privatediary.ui.backup.BackupScreen
 import app.privatediary.ui.backup.RestoreScreen
 import app.privatediary.ui.backup.RestoreViewModel
@@ -160,6 +163,8 @@ internal class Deps(
     val lockSettings: LockSettings,
     val newRecoveryKey: NewRecoveryKey,
     val wipe: WipeDiary,
+    val secureSettings: SecureSettingsStore,
+    val export: ExportMarkdown,
 )
 
 /** [nav] is a parameter only so the instrumented tests can inspect the back stack. */
@@ -170,7 +175,7 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
-        koinInject(),
+        koinInject(), koinInject(), koinInject(),
     )
     // Not lifecycle-aware on purpose (finding 6): the state must be current even while the app is in the background.
     val state by deps.session.state.collectAsState()
@@ -183,7 +188,10 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
     }
     LeaveProtectedScreensOnLock(nav, deps.session)
     FollowSession(nav, state, deps)
-    FollowWipe(nav, deps.wipe, deps.startup, onFinished = deps.newRecoveryKey::forgetDropped)
+    FollowWipe(nav, deps.wipe, deps.startup, onFinished = {
+        deps.newRecoveryKey.forgetDropped()
+        deps.export.forgetInterrupted()
+    })
     val display by deps.display.current.collectAsState()
     LaunchedEffect(state) { if (state == SessionState.Unlocked && deps.database.exists()) deps.display.load() }
     CompositionLocalProvider(LocalDisplaySettings provides display) {
@@ -196,6 +204,7 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
             }
             DroppedKeyNotice(deps.newRecoveryKey, state)
             RecoveredTextNotice(deps.autosave, state)
+            ExportInterruptedNotice(deps.export, state, ready = deps.database.exists())
         }
     }
 }
@@ -324,7 +333,12 @@ private fun NavGraphBuilder.unlockedGraph(nav: NavHostController, deps: Deps, st
         Protected(state) {
             val id = entry.toRoute<EntryView>().id
             val vm = viewModel { EntryViewModel(id, deps.entries, deps.tags) }
-            EntryScreen(vm, onEdit = { nav.navigate(Editor(id)) }, onBack = { nav.back(entry) })
+            EntryScreen(
+                vm,
+                onEdit = { nav.navigate(Editor(id)) },
+                onBack = { nav.back(entry) },
+                onExport = { nav.navigate(Export(id)) },
+            )
         }
     }
     composable<Editor> { entry ->
@@ -380,6 +394,7 @@ private fun NavGraphBuilder.databaseMissingGraph(nav: NavHostController, deps: D
 private fun NavGraphBuilder.unlockedSettingsGraph(nav: NavHostController, deps: Deps, state: SessionState) {
     backupGraph(nav, deps, state)
     securityGraph(nav, deps, state)
+    exportAndAboutGraph(nav, deps, state)
     // Phase 5d: import a transfer package (SPEC 5.4), in both flavors.
     composable<ImportTransferPackage> { entry ->
         Protected(state) {

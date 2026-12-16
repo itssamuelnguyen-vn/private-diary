@@ -80,6 +80,13 @@ fun RestoreScreen(vm: RestoreViewModel, afterSetup: Boolean, onDone: () -> Unit,
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.testTag(UiTags.RESTORE_DONE),
                 )
+                if (r.settingsApplied > 0) {
+                    Text(
+                        stringResource(R.string.restore_settings_taken),
+                        color = Diary.colors.muted,
+                        modifier = Modifier.testTag(UiTags.RESTORE_SETTINGS),
+                    )
+                }
                 if (r.expiredSkipped > 0) {
                     // SPEC 4.11: entries past their 30 days in the trash are not brought back.
                     Text(
