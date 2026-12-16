@@ -206,6 +206,20 @@ private fun EditorColumn(model: MainViewModel, platform: MainPlatform, state: Ma
     }
 }
 
+/** Another draft, or the end of the app, was asked for, and the open one is not saved (SPEC 5.2). */
+@Composable
+private fun DraftKeptNotice(leaving: MainViewModel.Leaving) {
+    val kept by leaving.kept.collectAsState()
+    if (!kept) return
+    NoticeBar(
+        text = S.DRAFT_KEPT_OPEN.text,
+        textTag = UiTags.DRAFT_KEPT_OPEN,
+        closeTag = UiTags.DRAFT_KEPT_OPEN_DISMISS,
+        onClose = leaving::dismiss,
+        autoHide = false,
+    )
+}
+
 /** The notice strips of the writing area, stacked above the format bar (docs/design/desktop-ui.md section 8). */
 @Composable
 private fun EditorNotices(model: MainViewModel, errors: UnexpectedErrors?, modifier: Modifier) {
@@ -230,6 +244,7 @@ private fun EditorNotices(model: MainViewModel, errors: UnexpectedErrors?, modif
                 autoHide = false,
             )
         }
+        DraftKeptNotice(model.leaving)
         if (discardFailed) {
             // The draft was not destroyed: it is listed again; stays until closed (SPEC 5.3).
             NoticeBar(

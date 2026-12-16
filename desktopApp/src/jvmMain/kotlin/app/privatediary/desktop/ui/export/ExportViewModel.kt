@@ -30,7 +30,10 @@ enum class ExportError {
     WRITE_FAILED,
     PICKER_FAILED,
 
-    /** A draft saved before the limit of SPEC 5.4 has too many tags, or the drafts together do. */
+    /** A draft saved before the limit of SPEC 5.4 has too many tags. */
+    TOO_MANY_TAGS_IN_DRAFT,
+
+    /** The drafts together have too many different tags (SPEC 5.4). */
     TOO_MANY_TAGS,
 }
 
@@ -179,7 +182,7 @@ class ExportViewModel(
     } catch (expected: OutboxException.TargetExists) {
         null to ExportError.TARGET_EXISTS
     } catch (expected: PackageException.TooManyTags) {
-        null to ExportError.TOO_MANY_TAGS
+        null to if (expected.inOneItem) ExportError.TOO_MANY_TAGS_IN_DRAFT else ExportError.TOO_MANY_TAGS
     } catch (expected: PackageException) {
         null to ExportError.WRITE_FAILED
     } catch (expected: OutboxException) {

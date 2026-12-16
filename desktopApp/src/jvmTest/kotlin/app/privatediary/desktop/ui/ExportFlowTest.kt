@@ -173,7 +173,8 @@ class ExportFlowTest {
         rule.onNodeWithTag(UiTags.NEW_PASSWORD).performTextInput(transfer)
         rule.onNodeWithTag(UiTags.CONFIRM_PASSWORD).performTextInput(transfer)
         rule.onNodeWithTag(UiTags.EXPORT_CONFIRM).performClick()
-        val said = S.EXPORT_TOO_MANY_TAGS.format(PackageLimits.TAGS_PER_ITEM, PackageLimits.TAGS)
+        val said = S.EXPORT_TOO_MANY_TAGS.format(PackageLimits.TAGS)
+        assertTrue("10.000" in said || "10,000" in said, said)
         app.waitUntil { rule.onAllNodes(hasText(said)).fetchSemanticsNodes().isNotEmpty() }
         assertFalse(target.exists())
     }

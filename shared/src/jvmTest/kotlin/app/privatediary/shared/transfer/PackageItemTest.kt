@@ -6,9 +6,13 @@ import app.privatediary.shared.crypto.Sodium
 import app.privatediary.shared.model.OutboxItem
 import app.privatediary.shared.model.PackageAttachmentInfo
 import java.io.ByteArrayOutputStream
+import java.text.Normalizer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 
 /**
  * SPEC 5.4: the reader checks every item (it becomes `entries.id` on the phone) and normalizes its tag names; every
@@ -113,6 +117,32 @@ class PackageItemTest {
     fun `counts the tags of an item once merged`() {
         val twice = tags(50) + tags(50, "T") // the same names, in capitals
         assertEquals(50, read(archive(listOf(item(tags = twice)))).items.single().tags.size)
+        // The same name in the two forms of Unicode is one tag: the 50th.
+        val forms = listOf(Normalizer.Form.NFC, Normalizer.Form.NFD).map { Normalizer.normalize("Đà Lạt", it) }
+        assertEquals(50, read(archive(listOf(item(tags = tags(49) + forms)))).items.single().tags.size)
+    }
+
+    @Test
+    fun `takes 10000 different tags in a package`() {
+        val items = List(200) { i -> item(tags = tags(50, "t$i-")) }
+        verifyPackage(writePackage(MemoryPackage(items), wrap), passwordSecret(pw)).close()
+        tooManyTags(inOneItem = false) { writePackage(MemoryPackage(items + item(tags = listOf("x"))), wrap) }
+    }
+
+    @Test
+    fun `refuses a very long tag at once, however its marks are ordered`() {
+        // Review phase-3f-1 #1: putting these marks in order for NFC took hours for one tag of 16 MiB.
+        val marks = "a" + (0x0301.toChar().toString() + 0x0316.toChar()).repeat(400_000)
+        val took = measureTime { refusedItem(item(tags = listOf(marks))) }
+        assertTrue(took < 20.seconds, "took $took")
+    }
+
+    @Test
+    fun `takes 64 characters in their longest spelling`() {
+        // Four code points for one character, the most there are.
+        val longest = Normalizer.normalize(0x1F82.toChar().toString().repeat(64), Normalizer.Form.NFD)
+        assertEquals(256, longest.length)
+        assertEquals(listOf(longest), read(archive(listOf(item(tags = listOf(longest))))).items.single().tags)
     }
 
     @Test

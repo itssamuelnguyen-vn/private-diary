@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import app.privatediary.desktop.ui.ErrorLine
 import app.privatediary.desktop.ui.S
 import app.privatediary.desktop.ui.UiTags
 import app.privatediary.desktop.ui.theme.AppTheme
@@ -84,6 +85,10 @@ private fun EditorPaneContent(
                         MarkdownPreview(state.body.text, Modifier.fillMaxWidth())
                     } else {
                         BodyField(state, bodyFocus, actions)
+                    }
+                    // The top bar, which says it otherwise, is hidden.
+                    if (focusMode && state.saveStatus == SaveStatus.FAILED) {
+                        ErrorLine(S.SAVE_FAILED.text, UiTags.SAVE_STATUS)
                     }
                     if (!focusMode) {
                         AttachmentGrid(state.attachments, thumbnails, actions.onRemoveImage, actions.onAddImages)

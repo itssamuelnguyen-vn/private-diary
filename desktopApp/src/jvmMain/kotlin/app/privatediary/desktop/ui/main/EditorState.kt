@@ -108,11 +108,26 @@ val MOOD_RANGE: IntRange = 1..5
 
 private fun EditorState.dirty() = copy(saveStatus = SaveStatus.UNSAVED)
 
+private fun List<String>.hasTag(tag: String) = any { it.equals(tag, ignoreCase = true) }
+
+/** Of the tags [typed] (separated by commas), those that find no room beside [tags]: they stay in the field. */
+internal fun tagsWithoutRoom(tags: List<String>, typed: String): String {
+    val held = tags.toMutableList()
+    val left = mutableListOf<String>()
+    for (tag in typed.split(',').map(String::trim)) {
+        when {
+            tag.isEmpty() || held.hasTag(tag) || left.hasTag(tag) -> Unit
+            held.size >= TAGS_PER_DRAFT -> left += tag
+            else -> held += tag
+        }
+    }
+    return left.joinToString(", ")
+}
+
 private fun EditorState.addTag(name: String): EditorState {
     val tag = name.trim()
-    val known = tags.any { it.equals(tag, ignoreCase = true) }
     return when {
-        tag.isEmpty() || known -> this
+        tag.isEmpty() || tags.hasTag(tag) -> this
         tags.size >= TAGS_PER_DRAFT -> copy(tagRefused = true)
         else -> copy(tags = tags + tag).dirty()
     }

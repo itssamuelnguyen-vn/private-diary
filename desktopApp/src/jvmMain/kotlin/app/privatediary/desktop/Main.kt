@@ -26,9 +26,11 @@ import app.privatediary.desktop.ui.UnexpectedErrors
 import app.privatediary.desktop.ui.handleShortcut
 import app.privatediary.desktop.ui.main.MainPlatform
 import app.privatediary.desktop.ui.main.MainViewModel
+import app.privatediary.desktop.ui.mayClose
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import java.awt.Dimension
 
 /** Smallest window (docs/design/desktop-ui.md section 5); AWT sizes are in scaled units, like dp. */
@@ -64,7 +66,7 @@ fun main() {
                 title = S.APP_TITLE.text,
                 state = windowState,
                 icon = icon,
-                onCloseRequest = quit,
+                onCloseRequest = { scope.launch { if (controller.screen.value.mayClose(scope)) quit() } },
                 darkTitleBar = themeMode.isDark(systemDark),
                 onPreviewKeyEvent = { handleShortcut(controller, it) },
             ) {

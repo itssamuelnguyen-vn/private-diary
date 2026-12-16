@@ -23,9 +23,11 @@ import java.io.IOException
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The instance lock, or the screen saying why it could not be taken (SPEC 5.5: one process per directory). */
 private fun acquire(directory: DataDirectory): Pair<InstanceLock?, Screen?> = try {
@@ -82,6 +84,19 @@ sealed interface Screen {
     class KeyfileProblem(val newerVersion: Boolean) : Screen
 
     class Main(val model: MainViewModel) : Screen
+}
+
+/** How long closing the window waits for a save: a disk that does not answer cannot keep it open. */
+private const val CLOSE_WAIT_MS = 3_000L
+
+/**
+ * Whether closing the window on this screen loses no text, or the user was told and closes it anyway (SPEC 5.2). Asked
+ * beside the caller, in [scope], so that the wait can end before the answer.
+ */
+suspend fun Screen.mayClose(scope: CoroutineScope): Boolean {
+    val main = this as? Screen.Main ?: return true
+    val answer = scope.async { main.model.leaving.mayClose() }
+    return withTimeoutOrNull(CLOSE_WAIT_MS) { answer.await() } ?: true
 }
 
 /**

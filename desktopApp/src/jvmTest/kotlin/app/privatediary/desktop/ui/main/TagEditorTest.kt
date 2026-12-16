@@ -66,6 +66,24 @@ class TagEditorTest {
     }
 
     @Test
+    fun `of several tags typed at once, the ones without room stay in the field`() {
+        show(tags = TAGS_PER_DRAFT - 2)
+        type("a, T0,b,c , d")
+        assertEquals(listOf("a", "b"), state.tags.takeLast(2))
+        rule.onNodeWithTag(UiTags.TAG_INPUT).assertTextEquals("c, d")
+        rule.onNodeWithTag(UiTags.TAG_LIMIT).assertExists()
+    }
+
+    @Test
+    fun `a tag the draft has already leaves the field, also when it is full`() {
+        show(tags = TAGS_PER_DRAFT)
+        rule.onNodeWithTag(UiTags.TAG_INPUT).performTextInput("T1")
+        rule.onNodeWithTag(UiTags.TAG_INPUT).performKeyInput { pressKey(Key.Enter) }
+        rule.runOnIdle { assertEquals("", tagsWithoutRoom(state.tags, "T1")) }
+        rule.onNodeWithTag(UiTags.TAG_LIMIT).assertDoesNotExist()
+    }
+
+    @Test
     fun `a draft from before the limit says how many tags it has`() {
         show(tags = 53)
         rule.onNodeWithTag(UiTags.TAG_LIMIT).assertTextEquals(S.TAG_OVER_LIMIT.format(53, TAGS_PER_DRAFT))

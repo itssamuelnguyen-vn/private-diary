@@ -11,6 +11,12 @@ object TagNames {
     /** At most this many characters, counted after NFC. */
     const val MAX_CHARS: Int = 64
 
+    /**
+     * Longer than any spelling of [MAX_CHARS] characters: no character comes apart into more than four. Checked before
+     * NFC, whose time grows with the square of a long run of combining marks: hours for one tag of a hostile file.
+     */
+    private const val MAX_RAW_CHARS = 4 * MAX_CHARS
+
     /** Control (Cc), format (Cf: zero-width, bidi overrides, BOM), line/paragraph separators, lone surrogates. */
     private val INVISIBLE = setOf(
         Character.CONTROL,
@@ -33,9 +39,11 @@ object TagNames {
      */
     internal fun problem(name: String): String? = when {
         name.isEmpty() -> "Empty tag"
+        name.codePointCount(0, name.length) > MAX_RAW_CHARS -> TOO_LONG
         name.codePoints().anyMatch { Character.getType(it) in INVISIBLE } -> "Invisible character in a tag"
-        Normalizer.normalize(name, Normalizer.Form.NFC).let { it.codePointCount(0, it.length) } > MAX_CHARS ->
-            "Tag too long"
+        Normalizer.normalize(name, Normalizer.Form.NFC).let { it.codePointCount(0, it.length) } > MAX_CHARS -> TOO_LONG
         else -> null
     }
+
+    private const val TOO_LONG = "Tag too long"
 }

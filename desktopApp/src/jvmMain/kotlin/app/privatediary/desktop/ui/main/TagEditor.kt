@@ -66,8 +66,7 @@ fun TagEditor(tags: List<String>, refused: Boolean, onAdd: (String) -> Unit, onR
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             for (tag in tags) TagPill(tag) { onRemove(tag) }
-            // What was typed stays in the field when there is no room for it.
-            AddTagField(keepTyped = tags.size >= TAGS_PER_DRAFT, onAdd)
+            AddTagField(tags, onAdd)
         }
         when {
             tags.size > TAGS_PER_DRAFT ->
@@ -113,12 +112,13 @@ private fun TagPill(name: String, onRemove: () -> Unit) {
 }
 
 @Composable
-private fun AddTagField(keepTyped: Boolean, onAdd: (String) -> Unit) {
+private fun AddTagField(tags: List<String>, onAdd: (String) -> Unit) {
     val c = AppTheme.colors
     var typed by remember { mutableStateOf("") }
     val add = {
+        val left = tagsWithoutRoom(tags, typed)
         typed.split(',').forEach(onAdd)
-        if (!keepTyped) typed = ""
+        typed = left
     }
     BasicTextField(
         value = typed,
