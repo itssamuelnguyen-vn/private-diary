@@ -474,4 +474,5 @@
     <string name="recovered_notice">Some text could not be saved when the app locked. Its entry has changed since, so the app saved that text as a new entry on the same day, with a title that begins with “Recovered text”. The original entry was left as it is.</string>
     <string name="action_failed">That did not work (phone full, or a read or write error). Try again.</string>
     <string name="editor_tag_failed">The tag could not be saved (phone full or write error). What you wrote is still here.</string>
+    <string name="restore_settings_taken">The theme, the language and the other display settings were taken from the backup too.</string>
 </resources>

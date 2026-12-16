@@ -293,4 +293,5 @@ object UiTags {
     const val WIPING = "wiping"
     const val WIPING_ERROR = "wiping_error"
     const val WIPING_RETRY = "wiping_retry"
+    const val RESTORE_SETTINGS = "restore_settings"
 }

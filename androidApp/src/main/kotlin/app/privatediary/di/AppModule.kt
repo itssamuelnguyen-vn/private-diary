@@ -26,11 +26,13 @@ import app.privatediary.data.TagRepository
 import app.privatediary.data.installDataLayer
 import app.privatediary.data.backup.AndroidBackupEngine
 import app.privatediary.data.backup.AndroidAutoBackupEnvironments
+import app.privatediary.data.backup.AndroidDisplayOutside
 import app.privatediary.data.backup.AndroidRestoreReader
 import app.privatediary.data.backup.SafBackupFolder
 import app.privatediary.data.backup.ThreadTicker
 import app.privatediary.data.backup.WorkAutoBackupScheduler
 import app.privatediary.data.backup.AttachmentFiles
+import app.privatediary.data.backup.BackupSettingsSource
 import app.privatediary.data.backup.RoomRestoreTransactions
 import app.privatediary.data.backup.RoomBackupSource
 import app.privatediary.data.backup.SafBackupDocuments
@@ -61,6 +63,7 @@ import app.privatediary.domain.NewRecoveryKey
 import app.privatediary.domain.OnboardingInteractor
 import app.privatediary.domain.OutsideData
 import app.privatediary.domain.BackupPasswordTries
+import app.privatediary.domain.DisplayOutside
 import app.privatediary.domain.PasswordGate
 import app.privatediary.domain.Restore
 import app.privatediary.domain.PasswordPolicy
@@ -171,8 +174,10 @@ val appModule = module {
         val holder: DatabaseHolder = get()
         val files: AttachmentFiles = get()
         val version = appVersion(androidContext())
-        AndroidBackupEngine({ RoomBackupSource(holder, files, version, System::currentTimeMillis) })
+        val display = BackupSettingsSource(get(), get())
+        AndroidBackupEngine({ RoomBackupSource(holder, files, version, System::currentTimeMillis, display) })
     }
+    single<DisplayOutside> { AndroidDisplayOutside(androidContext(), get()) }
     single<BackupDocuments> { SafBackupDocuments(androidContext().contentResolver) }
     // SPEC 7.3: pickers across an auto-lock (fix/autolock-during-picker).
     single { PickerGate(get(), get()) }
@@ -190,6 +195,7 @@ val appModule = module {
             BackupPasswordTries(get(), get(), PasswordGate(get(), Dispatchers.IO), Dispatchers.IO),
             get(),
             Dispatchers.IO,
+            showSettings = showRestoredSettings(get(), get()),
         )
     }
     // Phase 5d: import a transfer package (SPEC 5.4), written like a restore.
@@ -232,6 +238,7 @@ val appModule = module {
                 get(),
                 attachmentsDir(androidContext()),
                 appVersion(androidContext()),
+                get(),
             ),
             get(),
             get(),
@@ -244,6 +251,15 @@ val appModule = module {
     single { BiometricInteractor(get(), get(), get(), get(), get()) }
     single { LockSettings(androidContext().lockSettings) }
     single { AppLock(get(), get(), get(), get<LockSettings>().timeoutSec) }
+}
+
+/** SPEC 7.5: the settings a restore brought apply at once. */
+private fun showRestoredSettings(
+    display: DisplaySettingsStore,
+    outside: DisplayOutside,
+): suspend (Map<String, String>) -> Unit = {
+    outside.apply(it) // first: the others are read again at the next unlock anyway
+    display.load()
 }
 
 /** "Delete all data" and the same after 20 wrong passwords (SPEC 4.2, 4.15). */

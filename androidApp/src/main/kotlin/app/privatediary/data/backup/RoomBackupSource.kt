@@ -23,13 +23,14 @@ import kotlinx.coroutines.runBlocking
  * whole backup, and the next read after it throws `SessionLockedException`, which stops the backup. Entries come
  * page by page; an image is decrypted only when the writer asks for it and is wiped when the writer closes it.
  *
- * `settings.json` stays empty until the display settings of phase 3 exist (SPEC 11.1, plan of 4b).
+ * `settings.json` holds the display settings only ([BackupSettingsSource]).
  */
 class RoomBackupSource(
     private val holder: DatabaseHolder,
     private val files: AttachmentFiles,
     private val appVersion: String,
     private val now: () -> Long,
+    private val display: BackupSettingsSource,
 ) : BackupSource {
     private fun <T> query(block: suspend (BackupDao) -> T): T = runBlocking { holder.withDb { block(it.backupDao()) } }
 
@@ -61,7 +62,7 @@ class RoomBackupSource(
     override fun templates(): List<BackupTemplate> =
         query { it.templates() }.map { BackupTemplate(it.id, it.name, it.body, it.position) }
 
-    override fun settings(): BackupSettings = BackupSettings()
+    override fun settings(): BackupSettings = runBlocking { display.read() }
 
     override fun entries(): Sequence<BackupEntry> = sequence {
         // Image ids by entry, in the manifest's order (entry, position, id); ids only, no key.

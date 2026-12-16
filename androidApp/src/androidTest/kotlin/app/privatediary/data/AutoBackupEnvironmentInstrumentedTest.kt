@@ -41,7 +41,9 @@ class AutoBackupEnvironmentInstrumentedTest {
     private val recoveryKek = sodium.randomBytes(32)
 
     private fun environments() =
-        AndroidAutoBackupEnvironments(TestApp.context, TestApp.get(), attDir, "test", fileName = fileName)
+        AndroidAutoBackupEnvironments(
+            TestApp.context, TestApp.get(), attDir, "test", FakeDisplayOutside(), fileName = fileName,
+        )
 
     @Before
     fun setUp() {

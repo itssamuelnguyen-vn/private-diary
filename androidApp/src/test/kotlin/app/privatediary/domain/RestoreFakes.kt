@@ -39,6 +39,10 @@ internal class FakeRestoreStore : RestoreStore {
     val templates = linkedMapOf<String, BackupTemplate>()
     val settings = linkedMapOf<String, String>()
 
+    override fun putDisplaySetting(key: String, value: String) {
+        settings[key] = value
+    }
+
     override fun tags() = tags.map { (id, name) -> LocalTag(id, name) }
 
     override fun insertTag(tag: BackupTag) {

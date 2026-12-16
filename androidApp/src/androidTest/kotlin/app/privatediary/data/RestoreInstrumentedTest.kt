@@ -8,6 +8,7 @@ import app.privatediary.data.backup.AndroidBackupEngine
 import app.privatediary.data.backup.AndroidRestoreReader
 import app.privatediary.data.backup.AttachmentFiles
 import app.privatediary.data.backup.AttachmentSweep
+import app.privatediary.data.backup.BackupSettingsSource
 import app.privatediary.data.backup.RoomBackupSource
 import app.privatediary.data.backup.RoomRestoreTransactions
 import app.privatediary.data.db.SecureSettingEntity
@@ -58,6 +59,7 @@ class RestoreInstrumentedTest {
     private val dek = sodium.randomBytes(32)
     private val files = AttachmentFiles(attDir)
     private val documents = BytesDocuments()
+    private val outside = FakeDisplayOutside()
     private val uri = "content://test/backup.pdbak"
 
     // TEST FIXTURE ONLY — random keys of this test, not real secrets
@@ -76,6 +78,7 @@ class RestoreInstrumentedTest {
         BackupPasswordTries(documents, TestApp.get(), TestApp.get(), Dispatchers.IO),
         session,
         Dispatchers.IO,
+        showSettings = outside::apply,
     )
 
     @Before
@@ -112,7 +115,8 @@ class RestoreInstrumentedTest {
         val tag = TagRepository(holder).getOrCreate("Gia đình")
         TagRepository(holder).attach(e1.id, tag.id)
         addImage(e1.id, Uuid7.generate(), sodium.randomBytes(50_000))
-        val source = { RoomBackupSource(holder, files, "test", { now }) }
+        val display = BackupSettingsSource(SecureSettings(holder), outside)
+        val source = { RoomBackupSource(holder, files, "test", { now }, display) }
         val engine = AndroidBackupEngine(if (schema1) ({ SchemaOne(source()) }) else source)
         val keys = BackupWrapKeys.FromKeks(passKek, salt, TestApp.FAST_KDF, recoveryKek)
         return ByteArrayOutputStream().also { engine.write(it, keys) }.toByteArray().also { documents.files[uri] = it }
@@ -150,6 +154,27 @@ class RestoreInstrumentedTest {
         imagesBefore.forEach { (id, bytes) -> assertContentEquals(bytes, after.getValue(id)) }
         assertEquals(1, filesOnDisk().size, "the replaced image file is deleted after the commit")
         assertEquals("kept", holder.withDb { it.secureSettingDao().get("kek_pass_copy") })
+    }
+
+    @Test
+    fun onlyReplaceTakesTheDisplaySettingsOfTheBackup() = runBlocking<Unit> {
+        val settings = SecureSettings(holder)
+        settings.put("mood_enabled", "false")
+        outside.values = mapOf("theme" to "dark")
+        diaryAndBackup()
+        settings.put("mood_enabled", "true")
+        settings.put("week_start", "sunday")
+        outside.values = mapOf("theme" to "light", "language" to "vi")
+        val r = restore()
+        r.open(uri, secret())
+        assertIs<Restore.Result.Done>(r.run(RestoreMode.MERGE))
+        assertEquals("true", settings.get("mood_enabled"))
+        assertEquals("light", outside.values["theme"])
+        r.open(uri, secret())
+        assertIs<Restore.Result.Done>(r.run(RestoreMode.REPLACE))
+        assertEquals("false", settings.get("mood_enabled"))
+        assertEquals("sunday", settings.get("week_start"), "the backup does not carry it")
+        assertEquals(mapOf("theme" to "dark", "language" to "vi"), outside.values)
     }
 
     @Test
