@@ -27,6 +27,8 @@ import app.privatediary.domain.PhotoStore
 import app.privatediary.domain.RemovePhoto
 import app.privatediary.shared.crypto.Sha256
 import app.privatediary.ui.photos.PhotoLoader
+import app.privatediary.data.InsightsRepository
+import app.privatediary.data.InsightsStore
 import app.privatediary.data.SecureSettings
 import app.privatediary.data.TagStore
 import app.privatediary.data.TagRepository
@@ -128,6 +130,7 @@ val appModule = module {
         DiaryDatabaseFile::class
     single { EntryRepository(get()) } bind EntryStore::class
     single { TagRepository(get()) } bind TagStore::class
+    single<InsightsStore> { InsightsRepository(get()) }
     single<MonotonicClock> { AndroidMonotonicClock(androidContext()) }
     single<AttemptStore> { DataStoreAttemptStore(androidContext().unlockAttempts) }
     single { FailedAttempts(get(), get()) }

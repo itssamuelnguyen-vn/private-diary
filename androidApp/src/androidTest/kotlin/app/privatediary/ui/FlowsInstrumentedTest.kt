@@ -118,7 +118,7 @@ class FlowsInstrumentedTest {
         // Fingerprint step only appears on phones with a strong biometric; skip it either way.
         compose.waitUntil(15_000) {
             compose.onAllNodesWithTag(UiTags.BIO_SKIP).fetchSemanticsNodes().isNotEmpty() ||
-                compose.onAllNodesWithTag(UiTags.TIMELINE_SETTINGS).fetchSemanticsNodes().isNotEmpty()
+                compose.onAllNodesWithTag(UiTags.TAB_SETTINGS).fetchSemanticsNodes().isNotEmpty()
         }
         if (compose.onAllNodesWithTag(UiTags.BIO_SKIP).fetchSemanticsNodes().isNotEmpty()) click(UiTags.BIO_SKIP)
         compose.openSettings()
@@ -147,7 +147,7 @@ class FlowsInstrumentedTest {
         compose.waitForTag(UiTags.LOCK_SCREEN)
         assertEquals(SessionState.Locked, session.state.value)
         assertEquals(0, compose.onAllNodesWithTag(UiTags.HOME).fetchSemanticsNodes().size)
-        assertEquals(0, compose.onAllNodesWithTag(UiTags.TIMELINE_SETTINGS).fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithTag(UiTags.TAB_SETTINGS).fetchSemanticsNodes().size)
     }
 
     @Test

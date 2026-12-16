@@ -390,4 +390,37 @@
     <string name="search_date_from">From %1$s</string>
     <string name="search_date_range">%1$s – %2$s</string>
     <string name="search_date_clear">Clear dates</string>
+    <!-- Tabs, calendar, statistics, "on this day" (phase 3c, SPEC 4.3, 4.6, 4.8, 4.9) -->
+    <string name="tab_search">Search</string>
+    <string name="calendar_title">Calendar</string>
+    <string name="calendar_today">Today</string>
+    <string name="calendar_previous">Previous month</string>
+    <string name="calendar_next">Next month</string>
+    <string name="calendar_day_empty">No entries about this day yet.</string>
+    <string name="calendar_write">Write for this day</string>
+    <string name="insights_failed">The diary could not be read. Try again.</string>
+    <string name="stats_title">Stats</string>
+    <string name="stats_empty">Nothing to count yet. Write your first entry.</string>
+    <string name="stats_entries">Entries</string>
+    <string name="stats_words">Words</string>
+    <string name="stats_streak_current">Current streak</string>
+    <string name="stats_streak_longest">Longest streak</string>
+    <plurals name="stats_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="stats_mood_title">Average mood</string>
+    <string name="stats_by_week">By week</string>
+    <string name="stats_by_month">By month</string>
+    <string name="stats_week">Week %1$s – %2$s</string>
+    <string name="stats_month_long">MMMM yyyy</string>
+    <string name="stats_month_short">MMM</string>
+    <string name="stats_mood_value">%1$s: %2$s · %3$s</string>
+    <string name="stats_mood_none">%1$s: no mood</string>
+    <string name="stats_tags_title">Most used tags</string>
+    <string name="on_this_day">On this day</string>
+    <plurals name="on_this_day_more">
+        <item quantity="one">Show %1$d more entry</item>
+        <item quantity="other">Show %1$d more entries</item>
+    </plurals>
 </resources>

@@ -15,10 +15,16 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.R
+import app.privatediary.data.DiaryStats
+import app.privatediary.data.Streaks
 import app.privatediary.data.TimelineFilter
 import app.privatediary.data.db.EntrySummary
 import app.privatediary.data.db.TagEntity
+import app.privatediary.data.db.TagUse
 import app.privatediary.domain.AutosaveRegistry
+import app.privatediary.ui.calendar.CalendarNav
+import app.privatediary.ui.calendar.CalendarScreen
+import app.privatediary.ui.calendar.CalendarViewModel
 import app.privatediary.ui.editor.EditorScreen
 import app.privatediary.ui.editor.EditorViewModel
 import app.privatediary.ui.entry.EntryNav
@@ -26,6 +32,8 @@ import app.privatediary.ui.entry.EntryScreen
 import app.privatediary.ui.entry.EntryViewModel
 import app.privatediary.ui.search.SearchScreen
 import app.privatediary.ui.search.SearchViewModel
+import app.privatediary.ui.stats.StatsScreen
+import app.privatediary.ui.stats.StatsViewModel
 import app.privatediary.ui.timeline.MonthKey
 import app.privatediary.ui.timeline.TimelineContent
 import app.privatediary.ui.timeline.TimelinePhotos
@@ -43,8 +51,9 @@ import org.robolectric.annotation.Config
 
 /**
  * docs/design/android-ui.md section 6: with the app in one language, no string of the other language is left on the
- * main screens (timeline, entry view, editor with its menu, search). The strings that differ between values/ and
- * values-en/ are read from the resources themselves, so a new string is covered without editing this test.
+ * main screens (timeline, entry view, editor with its menu, search with the tabs, calendar, statistics). The strings
+ * that differ between values/ and values-en/ are read from the resources themselves, so a new string is covered
+ * without editing this test.
  */
 @RunWith(AndroidJUnit4::class)
 class LanguageSwitchTest {
@@ -92,7 +101,7 @@ class LanguageSwitchTest {
         val e = runBlocking {
             entries.create(title = "t", body = "- [x] a", entryDate = LocalDate.of(2026, 12, 13), mood = 4)
         }
-        val nav = TimelineNav({}, {}, {}, {}, {}, {})
+        val nav = TimelineNav({}, {}, {}, {})
         val card = TimelineItem.Card(EntrySummary(e.id, "2026-12-13", 0, "t", "b", 4, true, 1, "desktop"), emptyList())
         val list = listOf(TimelineItem.Month(MonthKey(2026, 12)), card)
         val photos = FakePhotoActions()
@@ -101,6 +110,10 @@ class LanguageSwitchTest {
             e.id, entries, tags, AutosaveRegistry(), SavedStateHandle(), photos, io = Dispatchers.Unconfined,
         )
         val searchVm = SearchViewModel(entries, tags, Dispatchers.Unconfined)
+        val insights = FakeInsightsStore()
+        insights.stats = DiaryStats(2, 3, Streaks(1, 1), listOf(TagUse("x", "x", 1)))
+        val calendarVm = CalendarViewModel(insights, { LocalDate.of(2026, 12, 13) }, Dispatchers.Unconfined)
+        val statsVm = StatsViewModel(insights, { LocalDate.of(2026, 12, 13) }, Dispatchers.Unconfined)
         var step by mutableIntStateOf(0)
         compose.setContent {
             Themed {
@@ -111,11 +124,13 @@ class LanguageSwitchTest {
                     )
                     1 -> EntryScreen(entryVm, NoPhotoLoader, EntryNav({}, {}, {}))
                     2 -> EditorScreen(editorVm, NoPhotoLoader, onDone = {})
-                    else -> SearchScreen(searchVm, NoPhotoLoader, {}, {})
+                    3 -> TabFrame(MainTab.SEARCH, {}) { SearchScreen(searchVm, NoPhotoLoader, {}) }
+                    4 -> CalendarScreen(calendarVm, NoPhotoLoader, CalendarNav({}, {}))
+                    else -> StatsScreen(statsVm)
                 }
             }
         }
-        for (s in 0..3) {
+        for (s in 0..5) {
             compose.runOnIdle { step = s }
             compose.waitForIdle()
             if (s == 0 || s == 2) compose.onNodeWithTag(UiTags.TOP_BAR_MORE).performClick()

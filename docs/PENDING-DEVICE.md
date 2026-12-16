@@ -569,6 +569,31 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
 - [ ] TalkBack: ô tìm, nút xoá chữ, các chip (đang chọn hay không), thẻ kết quả đọc đúng.
 - [ ] `adb logcat` khi tìm: không có chữ đang tìm, tiêu đề hay nội dung.
 
+## Giai đoạn 3c: thanh tab, lịch, ngày này năm xưa, thống kê (`phase-3c`, 2026-12-16)
+
+- [ ] `ui/NavLockInstrumentedTest` (4 test): khoá xoá mọi tab, kể cả tab không hiện, khi app ở trước **và** khi app ở nền
+  (không chờ app quay lại). **Cần cho review 3e-1.**
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.ui.NavLockInstrumentedTest"`
+- [ ] `security/SecureWindowInstrumentedTest` (thêm `bottomSheetsAreSecureAndExcludedFromAutofill`): tấm dưới là cửa sổ riêng
+  có FLAG_SECURE, không autofill.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.security.SecureWindowInstrumentedTest"`
+- [ ] `data/InsightsInstrumentedTest` (3 test, SQLCipher thật): số liệu khớp, khoá thì bị từ chối, 10.000 bài; ghi các dòng
+  `PERF` (lịch, ngày này năm xưa, thống kê, tâm trạng) vào đây.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.InsightsInstrumentedTest"`
+- [ ] Chạy lại `ui/FlowsInstrumentedTest`, `ui/StartupCasesInstrumentedTest`, `ui/DiaryFlowInstrumentedTest`,
+  `security/BiometricFailureInstrumentedTest`: các test này nay mở Cài đặt bằng tab (`UiTags.TAB_SETTINGS`).
+- [ ] Kiểm tay thanh tab: 5 tab, cỡ chữ lớn nhất nhãn vẫn một dòng; Back từ mọi tab về "Nhật ký"; chuyển tab giữ vị trí cuộn và
+  chữ đang tìm; mở bàn phím ở tab Tìm thì thanh tab ẩn, ô và kết quả không bị che. Xoay ngang / chia đôi màn hình (từ 600
+  dp): dải tab bên trái, tiêu đề không nằm dưới thanh trạng thái.
+- [ ] Kiểm tay khoá: gõ chữ ở tab Tìm, chuyển sang tab khác, tắt màn hình, mở khoá: ô tìm trống, lịch về tháng này.
+- [ ] Kiểm tay lịch: chấm đúng ngày, màu phân biệt được ở giao diện sáng và tối; tấm dưới cuộn được khi ngày có nhiều bài, nút
+  "Viết cho ngày này" luôn thấy; bài mới mang đúng ngày đó; chụp màn hình khi tấm dưới đang mở bị chặn; quay lại từ một bài
+  thì tấm dưới hiện lại với dữ liệu mới.
+- [ ] Kiểm tay "Ngày này năm xưa": tạo bài cùng ngày-tháng năm trước; thẻ hiện ở đầu dòng thời gian, ẩn khi bật bộ lọc.
+- [ ] Kiểm tay thống kê: chuỗi ngày đúng quanh nửa đêm và khi đổi múi giờ của máy; biểu đồ cuộn ngang, bấm cột hiện giá trị.
+- [ ] TalkBack: tab đọc tên đầy đủ và trạng thái chọn; ngày trong lịch đọc ngày, số bài, tâm trạng; từng cột của biểu đồ đọc kỳ
+  và giá trị.
+
 ## Desktop — cần ngồi trước laptop
 
 Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,

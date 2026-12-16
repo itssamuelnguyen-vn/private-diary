@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.toRoute
 import app.privatediary.data.EntryStore
+import app.privatediary.data.InsightsStore
 import app.privatediary.data.TagStore
 import app.privatediary.domain.AutosaveRegistry
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -34,20 +35,10 @@ import app.privatediary.security.BiometricUnlock
 import app.privatediary.security.MonotonicClock
 import app.privatediary.security.SessionManager
 import app.privatediary.security.SessionState
-import app.privatediary.ui.components.PickerLockNotice
 import app.privatediary.ui.photos.PhotoLoader
-import app.privatediary.ui.photos.PhotosStoppedNotice
-import app.privatediary.ui.search.SearchScreen
-import app.privatediary.ui.search.SearchViewModel
-import app.privatediary.ui.settings.SettingsNav
-import app.privatediary.ui.settings.SettingsScreen
-import app.privatediary.ui.settings.SettingsSources
 import app.privatediary.ui.theme.ThemePreferenceStore
 import app.privatediary.ui.tags.TagsScreen
 import app.privatediary.ui.tags.TagsViewModel
-import app.privatediary.ui.timeline.TimelineNav
-import app.privatediary.ui.timeline.TimelineScreen
-import app.privatediary.ui.timeline.TimelineViewModel
 import app.privatediary.ui.trash.TrashScreen
 import app.privatediary.ui.trash.TrashViewModel
 import app.privatediary.ui.lock.DatabaseMissingScreen
@@ -103,9 +94,16 @@ import org.koin.compose.koinInject
 /** The photos of entry [entryId], full screen, starting at [index] (SPEC 4.5): ids only, never image data. */
 @Serializable internal data class PhotoViewer(val entryId: String, val index: Int)
 
-/** [id] null: a new entry. Only the id is ever in a route or saved state, never content (SPEC 4.4). */
-@Serializable internal data class Editor(val id: String? = null)
+/**
+ * [id] null: a new entry, about [date] (`YYYY-MM-DD`, from the calendar) or today. Only these are ever in a route or
+ * saved state, never content (SPEC 4.4).
+ */
+@Serializable internal data class Editor(val id: String? = null, val date: String? = null)
 @Serializable internal data object Tags
+
+/** Calendar (SPEC 4.6) and statistics (SPEC 4.9). */
+@Serializable internal data object Calendar
+@Serializable internal data object Stats
 
 /** Search (SPEC 4.7): what is typed is never in the route or in saved state. */
 @Serializable internal data object Search
@@ -121,6 +119,7 @@ internal class Deps(
     val clock: MonotonicClock,
     val entries: EntryStore,
     val tags: TagStore,
+    val insights: InsightsStore,
     val autosave: AutosaveRegistry,
     val startup: StartupCheck,
     val database: DiaryDatabaseFile,
@@ -142,7 +141,7 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
-        koinInject(), koinInject(),
+        koinInject(), koinInject(), koinInject(),
     )
     // Not lifecycle-aware on purpose (finding 6): the state must be current even while the app is in the background.
     val state by deps.session.state.collectAsState()
@@ -274,39 +273,8 @@ private fun NavGraphBuilder.lockGraph(nav: NavHostController, deps: Deps) {
 
 private fun NavGraphBuilder.unlockedGraph(nav: NavHostController, deps: Deps, state: SessionState) {
     databaseMissingGraph(nav, deps, state)
-    composable<Home> {
-        Protected(state) {
-            val timelineVm = viewModel { TimelineViewModel(deps.entries, deps.tags) }
-            TimelineScreen(
-                timelineVm,
-                TimelineNav(
-                    onOpen = { nav.navigate(EntryView(it)) },
-                    onNew = { nav.navigate(Editor()) },
-                    onSearch = { nav.navigate(Search) },
-                    onSettings = { nav.navigate(Settings) },
-                    onTags = { nav.navigate(Tags) },
-                    onTrash = { nav.navigate(Trash) },
-                ),
-                deps.photoLoader,
-            ) {
-                // The first screen after an unlock: a picker or photos left by the lock are reported here, once.
-                PickerLockNotice()
-                PhotosStoppedNotice(deps.photos::takeStoppedNotice)
-            }
-        }
-    }
+    tabsGraph(nav, deps, state)
     entryGraph(nav, deps, state)
-    composable<Search> {
-        Protected(state) {
-            val vm = viewModel { SearchViewModel(deps.entries, deps.tags) }
-            SearchScreen(
-                vm,
-                deps.photoLoader,
-                onBack = { nav.popBackStack() },
-                onOpen = { nav.navigate(EntryView(it)) },
-            )
-        }
-    }
     composable<Tags> {
         Protected(state) {
             val vm = viewModel { TagsViewModel(deps.tags) }
@@ -339,31 +307,6 @@ private fun NavGraphBuilder.databaseMissingGraph(nav: NavHostController, deps: D
 
 private fun NavGraphBuilder.unlockedSettingsGraph(nav: NavHostController, deps: Deps, state: SessionState) {
     backupGraph(nav, deps, state)
-    // Settings (SPEC 4.15), opened from the timeline's top bar.
-    composable<Settings> {
-        Protected(state) {
-            SettingsScreen(
-                SettingsSources(
-                    deps.bio,
-                    deps.themes,
-                    backupInterrupted = deps.manualBackup::hasInterrupted,
-                    restoreInterrupted = deps.restore::takeInterrupted,
-                    importInterrupted = deps.importPackage::takeInterrupted,
-                    lastBackup = deps.autoBackup::lastBackup,
-                ),
-                SettingsNav(
-                    onBack = { nav.popBackStack() },
-                    onBackup = { nav.navigate(Backup) },
-                    onLock = { deps.session.lock() },
-                    onChangePassword = { nav.navigate(ChangePassword) },
-                    onEnableBio = { nav.navigate(EnableBiometricSettings) },
-                    onTags = { nav.navigate(Tags) },
-                    onTrash = { nav.navigate(Trash) },
-                    onImport = { nav.navigate(ImportTransferPackage) },
-                ),
-            )
-        }
-    }
     // Phase 5d: import a transfer package (SPEC 5.4), in both flavors.
     composable<ImportTransferPackage> {
         Protected(state) {

@@ -86,6 +86,11 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 - [ ] **Hộp chọn khoảng ngày của màn Tìm kiếm ở cỡ chữ lớn nhất** (2026-12-16): hộp chọn ngày của trình soạn đã giới hạn cỡ
   chữ trong hộp (UI review 2026-12-15), hộp khoảng ngày của 3b thì chưa. Xem lại ở buổi cắm máy rồi áp dụng cùng cách. Xong
   khi mọi nút của hộp còn trên màn hình ở cỡ chữ 200 %.
+- [ ] **Review 3e-1 phải gồm phần xoá trạng thái tab khi khoá của 3c** (chủ dự án, 2026-12-16): `ui/LockNavigation.kt`
+  (`leaveProtectedScreens`), `ui/MainTabs.kt` (`openTab`, `restoreHiddenTabs`), `ui/TabsGraph.kt`, test `MainTabsTest`,
+  `NavLockInstrumentedTest`, `SearchScreenTest` (chữ và ngày đang tìm không vào saved state); mục 6.6 và 4.7 của SPEC. Câu hỏi
+  cho người review: còn đường nào để trạng thái, ViewModel hay saved state của một tab sống qua lần khoá (app ở nền, tiến trình
+  bị giết rồi dựng lại, khoá đúng lúc đang chuyển tab)? Xong khi báo cáo 3e-1 có mục này.
 
 ## Giai đoạn 7: gia cố và phát hành
 

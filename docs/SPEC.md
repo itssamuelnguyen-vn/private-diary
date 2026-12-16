@@ -364,8 +364,10 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
 - Thẻ bài: ngày, tiêu đề (hoặc dòng đầu nếu không có tiêu đề), 2 dòng trích, biểu tượng tâm trạng, tag, ảnh thu nhỏ đầu tiên, dấu "từ laptop" nếu `origin = desktop`. (Ảnh thu nhỏ và chip "Có ảnh": Giai đoạn 3a, mục 4.5 "Hiện thực 3a".)
 - Nút nổi (FAB) viết bài mới; thanh lọc nhanh: Yêu thích, Có ảnh, theo tag.
 - Thanh điều hướng dưới: Dòng thời gian · Lịch · Tìm kiếm · Thống kê · Cài đặt. Quyết định 2026-12-14 (`docs/design/android-ui.md` §0): thanh này chỉ
-  có khi đã có Lịch, Tìm kiếm và Thống kê (Giai đoạn 3); tới lúc đó dòng thời gian (tiêu đề "Nhật ký") có thanh tiêu
-  đề với icon Cài đặt và menu ⋮ (Quản lý tag, Thùng rác), không có tab "Sắp có".
+  có khi đã có Lịch, Tìm kiếm và Thống kê.
+- **Hiện thực 3c (2026-12-16).** Thanh dưới có đủ 5 tab (từ 600 dp: dải bên trái), ẩn khi bàn phím mở. Dòng thời gian luôn ở
+  đáy back stack, nên Back từ tab khác về "Nhật ký". Khi chưa khoá, tab giữ vị trí cuộn và ViewModel của nó. Khi khoá, mọi
+  tab bị xoá, kể cả tab không hiện (mục 6.6). Thanh tiêu đề của dòng thời gian chỉ còn menu ⋮ (Quản lý tag, Thùng rác).
 
 ### 4.4 Trình soạn thảo
 
@@ -419,6 +421,10 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
 
 ### 4.6 Lịch
 
+- **Hiện thực 3c (2026-12-16).** Dấu dưới ngày: màu theo tâm trạng **trung bình làm tròn** của các bài có tâm trạng trong
+  ngày; ngày chỉ có bài không tâm trạng thì dấu xám. Bấm ngày mở tấm dưới (`SecureBottomSheet`, cửa sổ riêng có FLAG_SECURE,
+  mục 9.1) liệt kê bài và nút "Viết cho ngày này" (trình soạn mở bài mới mang ngày đó). Bài trong thùng rác không tính.
+  Tuần bắt đầu Thứ Hai cho tới khi chọn được trong Cài đặt (3d).
 - Lưới tháng, ngày có bài được đánh dấu (màu theo tâm trạng nếu có). Bấm ngày → danh sách bài của ngày đó, hoặc viết bài mới cho ngày đó.
 - Ngày đầu tuần theo cài đặt (mặc định Thứ Hai).
 
@@ -427,7 +433,7 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
 - Tìm toàn văn qua FTS5, bỏ dấu tiếng Việt; kết quả có đoạn trích, tô đậm từ khớp (`snippet()`).
 - Bộ lọc: khoảng ngày, tag, tâm trạng, có ảnh, yêu thích.
 - Không lưu lịch sử tìm kiếm.
-- **Hiện thực 3b (2026-12-16).** Mở bằng icon tìm trên thanh tiêu đề của dòng thời gian (thanh điều hướng dưới: Giai đoạn 3c).
+- **Hiện thực 3b (2026-12-16).** Mở bằng tab "Tìm" (từ Giai đoạn 3c).
   - Tìm ngay khi gõ, sau khi ngừng gõ 200 ms; đổi bộ lọc thì tìm ngay; lần tìm mới huỷ lần cũ. Chỉ có bộ lọc, không có
     chữ, cũng tìm được. Quay lại từ một bài thì tìm lại, vì bài có thể vừa bị sửa hay xoá.
   - Bộ lọc, phải khớp tất cả: khoảng ngày (gồm cả hai đầu; chỉ chọn ngày đầu nghĩa là "từ ngày đó"), một tag, một mức
@@ -437,16 +443,27 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
   - Tối đa **200 bài** (quyết định 2026-12-16); còn nữa thì hiện "Chỉ hiện 200 bài đầu. Hãy lọc thêm."
   - Từ khớp được tô trong tiêu đề (`highlight()`) và trong đoạn trích khoảng 16 từ quanh chỗ khớp (`snippet()`), đã bỏ ký
     hiệu Markdown như thẻ ở dòng thời gian. Chữ gõ vào luôn là tham số, không bao giờ thành SQL hay cú pháp FTS5.
-  - Chữ đang tìm chỉ nằm trong ViewModel của màn này: không vào route, saved state, đĩa hay log; khoá app là mất (6.6).
+  - Chữ đang tìm và các bộ lọc (kể cả ngày đang chọn trong hộp chọn) được coi như nội dung bài: chỉ nằm trong ViewModel của
+    màn này, không vào route, `rememberSaveable`, `SavedStateHandle`, đĩa hay log; khoá app là mất (6.6). Chỉ vị trí cuộn được lưu.
     Ô tìm dùng `ContentTextField` (bàn phím không học, 9.1); menu tâm trạng và hộp chọn ngày qua lớp bọc an toàn.
 
 ### 4.8 Ngày này năm xưa
 
 Thẻ trên trang chính hiện các bài cùng ngày-tháng ở các năm trước; ẩn được trong Cài đặt.
 
+Hiện thực 3c (2026-12-16): ở đầu dòng thời gian khi không có bộ lọc nào bật; mới nhất trước, 3 bài rồi "Xem thêm N bài". Bài
+ngày 29/2 hiện vào 28/2 ở năm không nhuận. Không lấy bài trong thùng rác. Công tắc ẩn thẻ: 3d.
+
 ### 4.9 Thống kê
 
 Tổng số bài, tổng số từ, chuỗi ngày viết liên tiếp (hiện tại và dài nhất), biểu đồ tâm trạng theo tuần/tháng, tag dùng nhiều nhất. Tính toàn bộ trên máy.
+
+Hiện thực 3c (quyết định 2026-12-16):
+- **Chuỗi ngày** tính theo ngày của bài (`entry_date`), không phải lúc gõ; "hôm nay" theo múi giờ của điện thoại. Hôm nay chưa
+  viết thì chuỗi đến hôm qua vẫn còn. Bài đề ngày sau hôm nay và bài trong thùng rác không tính.
+- **Biểu đồ tâm trạng:** mỗi cột là trung bình của mọi bài **có tâm trạng** trong kỳ (mỗi bài nặng như nhau), cho 12 tuần (từ
+  Thứ Hai) hoặc 12 tháng gần nhất; bài không có tâm trạng không tính; kỳ không có dữ liệu để trống, không phải số 0.
+- Tối đa 8 tag dùng nhiều nhất. Mọi con số bỏ qua bài trong thùng rác.
 
 ### 4.10 Quản lý tag
 
@@ -825,6 +842,11 @@ DEK_desktop mã hoá outbox/index.bin, chứa:
   - Bước đóng CSDL chờ các truy vấn đang chạy dở (ghi, nạp một trang của timeline, dọn thùng rác) xong rồi mới đóng thật, tối đa 2 giây; quá hạn thì vẫn đóng để luôn xoá được DEK. Lý do: đóng khi một transaction ghi còn đang chạy thì kết nối của nó không bao giờ được trả lại (Room thử mở lại CSDL bằng khoá đã xoá) và giữ khoá ghi, lần mở khoá sau gặp `database is locked` (thấy trên điện thoại ngày 2026-12-05). Mọi kết nối đặt `PRAGMA busy_timeout = 5000` (chờ tối đa 5 giây khi kết nối khác đang giữ khoá ghi) làm lưới an toàn.
   - CSDL mở lười ở truy vấn đầu tiên sau khi mở khoá, trên luồng IO: khoá SQLCipher = `kdf(DEK, id 1, "pdsqlcph")`, truyền dạng `x'<hex>'`, `PRAGMA cipher_memory_security = ON`; ngay khi mở thì xoá thật bài quá 30 ngày trong thùng rác, sau đó mỗi giờ khi CSDL còn mở. Việc dọn thùng rác lỗi (ví dụ CSDL vẫn bận sau `busy_timeout`) không bao giờ làm thất bại việc mở khoá: bỏ qua và thử lại sau 1 phút.
   - Việc xoá back stack chạy từ listener khoá của `SessionManager`, không qua recomposition, vì Compose dừng recompose khi Activity đã `onStop`. Mọi màn hình đều cần mở khoá, trừ onboarding, màn hình khoá và màn hình recovery key. Các entry bị pop bị huỷ (DESTROYED) và ViewModel của chúng bị xoá ngay cả khi app đang ở nền; phần composable còn lại được giải phóng ngay khi app quay lại, trước khung hình đầu tiên.
+  - **Các tab không hiện (Giai đoạn 3c, 2026-12-16; review cùng 3e-1).** Navigation giữ trạng thái và ViewModel của các tab đã
+    rời **ngoài** back stack, nên pop back stack không chạm tới chúng (chữ đang tìm và danh sách bài sẽ sống qua lần khoá);
+    `clearBackStack` của thư viện chỉ nhả ViewModel khi Compose vẽ lại, tức là không chạy khi app ở nền. Vì vậy
+    `leaveProtectedScreens` đưa các tab đó trở lại back stack (`restoreHiddenTabs`) rồi pop tất cả trong cùng một lượt. Test:
+    `MainTabsTest` (Navigation thật, không chờ vẽ lại), `NavLockInstrumentedTest` (khoá khi app ở trước và ở nền).
   - Khoá trong lúc đang mở khoá (ví dụ tắt màn hình khi Argon2id đang chạy): mỗi lần khoá tăng một bộ đếm "lần khoá"; lần mở khoá nào bắt đầu trước lần khoá đó thì khi KDF xong sẽ xoá DEK và giữ app ở trạng thái khoá.
 - Ô nhập mật khẩu và recovery key: sau khi dùng, xoá cả nội dung lẫn lịch sử hoàn tác (Ctrl+Z không khôi phục được). Ô recovery key không cho cắt/sao chép (dán vẫn được).
   - App desktop (2026-12-05): mọi ô mật khẩu (khoá, thiết lập, đổi mật khẩu, bật DPAPI, xuất gói) tắt hẳn hoàn tác/làm lại: `Ctrl+Z`, `Ctrl+Y`, `Ctrl+Shift+Z` không làm gì, và lịch sử hoàn tác bị xoá ngay khi xuất hiện, nên nội dung đã xoá (do người dùng hay do app) không bao giờ quay lại.
@@ -1218,7 +1240,8 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
 ### 9.1 Android
 
 - [ ] `android:allowBackup="false"`, `android:fullBackupContent="false"`, và `dataExtractionRules` loại trừ mọi thứ cho cả `cloud-backup` lẫn `device-transfer` (T4)
-- [ ] `FLAG_SECURE` trên mọi Activity và Dialog; `setRecentsScreenshotEnabled(false)` trên API 33+ (T2)
+- [ ] `FLAG_SECURE` trên mọi Activity, Dialog, menu và tấm dưới (chỉ mở qua `security/SecureUi.kt`: detekt cấm import,
+  `WindowsOnlyThroughWrappersTest` quét cả import đổi tên và gọi bằng tên đầy đủ); `setRecentsScreenshotEnabled(false)` trên API 33+ (T2)
   Ngoại lệ duy nhất, CHỈ ở bản debug (khảo sát giao diện, `docs/design/android-ui-audit.md`): khi có file cờ
   `no_backup/debug-allow-screencapture` (tạo bằng `adb shell run-as app.privatediary touch no_backup/debug-allow-screencapture`,
   `run-as` chỉ chạy với app debuggable; xoá file để tắt; app đọc cờ trong `onCreate`) thì cửa sổ và hộp thoại không đặt
@@ -1439,6 +1462,9 @@ Dự án chia thành 8 giai đoạn (0–7). Mỗi giai đoạn có sản phẩm
 - **Đã làm code 3a (2026-12-15), nhánh `phase-3a`:** ảnh trong bài (4.3, 4.4, 4.5 "Hiện thực 3a", 3.4, 6.6), bước dọn
   file mồ côi chỉ chạy khi lượt dọn thùng rác lúc mở không bận (7.5, `BACKLOG`). Còn kiểm trên điện thoại:
   `docs/PENDING-DEVICE.md`, mục "Giai đoạn 3a".
+- **Đã làm code 3c (2026-12-16), nhánh `phase-3c`:** thanh 5 tab (4.3), lịch (4.6), ngày này năm xưa (4.8), thống kê (4.9), xoá
+  mọi tab khi khoá (6.6; **review cùng 3e-1**). Còn kiểm trên điện thoại: `docs/PENDING-DEVICE.md`, mục "Giai đoạn 3c". Để
+  sang 3d: công tắc "Ngày này năm xưa", ngày đầu tuần.
 - **Đã làm code 3b (2026-12-16), nhánh `phase-3b`:** tìm kiếm (4.7 "Hiện thực 3b", 3.3 "Từ đang gõ dở"). Còn kiểm trên
   điện thoại: `docs/PENDING-DEVICE.md`, mục "Giai đoạn 3b". Thẻ kết quả có ảnh thu nhỏ như
   dòng thời gian.

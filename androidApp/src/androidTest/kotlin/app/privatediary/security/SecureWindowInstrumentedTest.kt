@@ -110,4 +110,21 @@ class SecureWindowInstrumentedTest {
         val params = root.layoutParams as WindowManager.LayoutParams
         assertTrue(isSecure(params.flags), "menu popup window without FLAG_SECURE")
     }
+
+    @Test
+    fun bottomSheetsAreSecureAndExcludedFromAutofill() {
+        var sheetView: View? = null
+        compose.setContent {
+            SecureBottomSheet(onDismissRequest = {}) {
+                val view = LocalView.current
+                SideEffect { sheetView = view }
+                Text("x")
+            }
+        }
+        compose.waitForIdle()
+        val root = assertNotNull(sheetView).rootView
+        val params = root.layoutParams as WindowManager.LayoutParams
+        assertTrue(isSecure(params.flags), "bottom sheet window without FLAG_SECURE")
+        assertEquals(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS, root.importantForAutofill)
+    }
 }

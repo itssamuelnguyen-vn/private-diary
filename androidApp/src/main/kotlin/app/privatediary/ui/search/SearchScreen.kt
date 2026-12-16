@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -65,10 +67,10 @@ private const val MAX_WIDTH_DP = 640
  * form opens a window of its own, and its field would not go through [ContentTextField] (no keyboard learning).
  */
 @Composable
-fun SearchScreen(vm: SearchViewModel, loader: PhotoLoader, onBack: () -> Unit, onOpen: (String) -> Unit) {
+fun SearchScreen(vm: SearchViewModel, loader: PhotoLoader, onOpen: (String) -> Unit) {
     LaunchedEffect(vm) { vm.refresh() }
     LaunchedEffect(vm) { snapshotFlow { vm.text.text.toString() }.collect(vm::onText) }
-    Scaffold(topBar = { SearchField(vm.text, onBack) }) { padding ->
+    Scaffold(topBar = { SearchField(vm.text) }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -92,7 +94,7 @@ fun SearchScreen(vm: SearchViewModel, loader: PhotoLoader, onBack: () -> Unit, o
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SearchField(text: TextFieldState, onBack: () -> Unit) {
+private fun SearchField(text: TextFieldState) {
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     // Typing starts at once; coming back from an entry keeps the results in view, without the keyboard.
@@ -106,7 +108,12 @@ private fun SearchField(text: TextFieldState, onBack: () -> Unit) {
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconAction(DiaryIcons.Back, stringResource(R.string.action_back), onBack, UiTags.TOP_BAR_BACK)
+            Icon(
+                DiaryIcons.Search,
+                contentDescription = null,
+                modifier = Modifier.padding(start = 12.dp).size(24.dp),
+                tint = Diary.colors.muted,
+            )
             ContentTextField(
                 text,
                 UiTags.SEARCH_FIELD,

@@ -5,6 +5,7 @@ import app.privatediary.data.db.EntryEntity
 import app.privatediary.data.db.EntrySummary
 import app.privatediary.data.db.TagEntity
 import java.time.LocalDate
+import java.time.YearMonth
 
 /** Timeline filters (SPEC 4.3): favourites, one tag, with photos (phase 3a). */
 data class TimelineFilter(
@@ -45,6 +46,23 @@ interface EntryStore {
 
     /** Search (SPEC 4.7): full text without diacritics, and filters. What is typed is never FTS or SQL syntax. */
     suspend fun search(query: SearchQuery): SearchResults
+}
+
+/** Calendar, "on this day" and statistics (SPEC 4.6, 4.8, 4.9). Implemented by [InsightsRepository]. No trash. */
+interface InsightsStore {
+    /** The days of [month] that have entries. */
+    suspend fun month(month: YearMonth): Map<LocalDate, DayMark>
+
+    /** The entries about [day], newest first. */
+    suspend fun entriesOn(day: LocalDate): List<TaggedEntry>
+
+    /** The entries about this day in earlier years, newest first. */
+    suspend fun onThisDay(today: LocalDate): List<TaggedEntry>
+
+    suspend fun stats(today: LocalDate): DiaryStats
+
+    /** The last [MOOD_COLUMNS] periods, oldest first. */
+    suspend fun moods(today: LocalDate, period: MoodPeriod): List<MoodPoint>
 }
 
 /** Tags (SPEC 4.10). Implemented by [TagRepository]. */

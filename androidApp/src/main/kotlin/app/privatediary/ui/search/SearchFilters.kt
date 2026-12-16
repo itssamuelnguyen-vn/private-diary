@@ -10,13 +10,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DateRangePicker
+import androidx.compose.material3.DateRangePickerState
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -154,7 +155,9 @@ private fun DateRange(
     onDates: (LocalDate?, LocalDate?) -> Unit,
     onClose: () -> Unit,
 ) {
-    val state = rememberDateRangePickerState(from?.utcMillis(), to?.utcMillis())
+    // Not rememberDateRangePickerState: that goes into saved state, and what is searched never does (SPEC 4.7).
+    val locale = LocalConfiguration.current.locales[0]
+    val state = remember { DateRangePickerState(locale, from?.utcMillis(), to?.utcMillis()) }
     SecureDatePickerDialog(
         onDismissRequest = onClose,
         confirmButton = {

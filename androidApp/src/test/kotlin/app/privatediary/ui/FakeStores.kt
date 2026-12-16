@@ -2,26 +2,35 @@ package app.privatediary.ui
 
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
+import app.privatediary.data.DayMark
+import app.privatediary.data.DiaryStats
 import app.privatediary.data.EntryDraft
 import app.privatediary.data.EntryStore
+import app.privatediary.data.InsightsStore
 import app.privatediary.data.MATCH_END
 import app.privatediary.data.MATCH_START
+import app.privatediary.data.MoodPeriod
+import app.privatediary.data.MoodPoint
 import app.privatediary.data.SEARCH_LIMIT
 import app.privatediary.data.SearchHit
 import app.privatediary.data.SearchQuery
 import app.privatediary.data.SearchResults
+import app.privatediary.data.Streaks
 import app.privatediary.data.TagStore
+import app.privatediary.data.TaggedEntry
 import app.privatediary.data.TimelineFilter
 import app.privatediary.data.db.EntryEntity
 import app.privatediary.data.photo.PhotoImage
 import app.privatediary.data.db.EntrySummary
 import app.privatediary.data.db.TagEntity
+import app.privatediary.data.moodSeries
 import app.privatediary.data.wordCount
 import app.privatediary.domain.AddPhotos
 import app.privatediary.domain.PhotoActions
 import app.privatediary.domain.PhotoInfo
 import app.privatediary.ui.photos.PhotoLoader
 import java.time.LocalDate
+import java.time.YearMonth
 
 /** In-memory stores for JVM UI tests (Robolectric cannot load SQLCipher). Content is test data. */
 class FakeEntryStore(var now: Long = 1_800_000_000_000L, val tags: FakeTagStore? = null) : EntryStore {
@@ -127,6 +136,37 @@ class FakeEntryStore(var now: Long = 1_800_000_000_000L, val tags: FakeTagStore?
         id, entryDate, createdAt, title, body.take(200), mood, isFavorite, wordCount, origin, deletedAt,
         firstPhotos[id],
     )
+}
+
+/** Calendar, "on this day" and statistics as the test sets them. */
+class FakeInsightsStore : InsightsStore {
+    val byDay = mutableMapOf<LocalDate, List<TaggedEntry>>()
+    var earlier: List<TaggedEntry> = emptyList()
+    var stats = DiaryStats(0, 0, Streaks(0, 0), emptyList())
+    var series: (LocalDate, MoodPeriod) -> List<MoodPoint> = { today, period -> moodSeries(emptyList(), today, period) }
+    var error: Exception? = null
+    val months = mutableListOf<YearMonth>()
+
+    private fun <T> read(value: T): T = error?.let { throw it } ?: value
+
+    override suspend fun month(month: YearMonth): Map<LocalDate, DayMark> {
+        months += month
+        val days = byDay.filterKeys { YearMonth.from(it) == month }.filterValues { it.isNotEmpty() }
+        return read(days.mapValues { (_, list) -> DayMark(list.size, list.firstNotNullOfOrNull { it.entry.mood }) })
+    }
+
+    override suspend fun entriesOn(day: LocalDate) = read(byDay[day].orEmpty())
+
+    override suspend fun onThisDay(today: LocalDate) = read(earlier)
+
+    override suspend fun stats(today: LocalDate) = read(stats)
+
+    override suspend fun moods(today: LocalDate, period: MoodPeriod): List<MoodPoint> = read(series(today, period))
+
+    companion object {
+        fun entry(id: String, date: String, title: String, mood: Int? = null) =
+            TaggedEntry(EntrySummary(id, date, 0, title, "", mood, false, 1), emptyList())
+    }
 }
 
 class FakeTagStore : TagStore {

@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ProvidableCompositionLocal
@@ -139,6 +143,30 @@ fun SecureDropdownMenu(
         ),
         content = content,
     )
+}
+
+/**
+ * The only bottom sheet of the app (the day of the calendar): a sheet is a window too, so FLAG_SECURE and no autofill
+ * like the dialogs (SPEC 9.1).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SecureBottomSheet(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        properties = ModalBottomSheetProperties(
+            securePolicy = dialogSecurePolicy(LocalScreenCaptureAllowed.current),
+        ),
+    ) {
+        NoAutofillWindow()
+        content()
+    }
 }
 
 /** Turns autofill off for the window that hosts the calling composable. */

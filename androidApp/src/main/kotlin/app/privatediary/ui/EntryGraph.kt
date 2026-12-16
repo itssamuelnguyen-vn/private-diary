@@ -7,6 +7,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import app.privatediary.security.SessionState
+import app.privatediary.ui.components.DateLabels
 import app.privatediary.ui.editor.EditorScreen
 import app.privatediary.ui.editor.EditorViewModel
 import app.privatediary.ui.entry.EntryNav
@@ -41,9 +42,17 @@ internal fun NavGraphBuilder.entryGraph(nav: NavHostController, deps: Deps, stat
     }
     composable<Editor> { entry ->
         Protected(state) {
-            val id = entry.toRoute<Editor>().id
+            val route = entry.toRoute<Editor>()
             val vm = viewModel {
-                EditorViewModel(id, deps.entries, deps.tags, deps.autosave, createSavedStateHandle(), deps.photos)
+                EditorViewModel(
+                    route.id,
+                    deps.entries,
+                    deps.tags,
+                    deps.autosave,
+                    createSavedStateHandle(),
+                    deps.photos,
+                    initialDate = route.date?.let(DateLabels::parse),
+                )
             }
             EditorScreen(vm, deps.photoLoader, onDone = { nav.popBackStack() })
         }
