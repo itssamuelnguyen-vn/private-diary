@@ -341,7 +341,9 @@
     <string name="import_again">Chọn lại gói</string>
     <!-- Photos in entries (phase 3a, SPEC 4.3-4.5) -->
     <string name="editor_add_photo">Thêm ảnh</string>
-    <string name="editor_photos_count">%1$d/%2$d ảnh</string>
+    <plurals name="editor_photos_count">
+        <item quantity="other">%1$d/%2$d ảnh</item>
+    </plurals>
     <string name="editor_photos_adding">Đang thêm ảnh…</string>
     <string name="editor_photo_remove">Bỏ ảnh %1$d</string>
     <string name="editor_photo_remove_action">Bỏ ảnh</string>

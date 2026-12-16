@@ -1,7 +1,7 @@
 package app.privatediary.data.photo
 
 import android.content.ContentResolver
-import android.net.Uri
+import androidx.core.net.toUri
 import app.privatediary.domain.GuardedInput
 import app.privatediary.domain.PhotoException
 import app.privatediary.domain.PhotoSource
@@ -14,7 +14,7 @@ import java.io.IOException
 class ContentPhotoSource(private val resolver: ContentResolver) : PhotoSource {
     override fun read(uri: String, maxBytes: Int, check: () -> Unit): ByteArray {
         val stream = try {
-            resolver.openInputStream(Uri.parse(uri))
+            resolver.openInputStream(uri.toUri())
         } catch (expected: IOException) {
             null
         } catch (expected: SecurityException) {

@@ -59,7 +59,13 @@ internal fun EditorPhotoStrip(photos: EditorPhotos, loader: PhotoLoader, onRemov
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                stringResource(R.string.editor_photos_count, list.size, PhotoSizing.MAX_PER_ENTRY),
+                // The quantity is the limit (20): "photos" agrees with it, not with the count before the slash.
+                pluralStringResource(
+                    R.plurals.editor_photos_count,
+                    PhotoSizing.MAX_PER_ENTRY,
+                    list.size,
+                    PhotoSizing.MAX_PER_ENTRY,
+                ),
                 style = MaterialTheme.typography.labelSmall,
                 color = Diary.colors.muted,
                 modifier = Modifier.testTag(UiTags.EDITOR_PHOTO_COUNT),

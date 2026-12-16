@@ -339,7 +339,10 @@
     <string name="import_again">Choose a package again</string>
     <!-- Photos in entries (phase 3a, SPEC 4.3-4.5) -->
     <string name="editor_add_photo">Add photo</string>
-    <string name="editor_photos_count">%1$d/%2$d photos</string>
+    <plurals name="editor_photos_count">
+        <item quantity="one">%1$d/%2$d photo</item>
+        <item quantity="other">%1$d/%2$d photos</item>
+    </plurals>
     <string name="editor_photos_adding">Adding photos…</string>
     <string name="editor_photo_remove">Remove photo %1$d</string>
     <string name="editor_photo_remove_action">Remove photo</string>
