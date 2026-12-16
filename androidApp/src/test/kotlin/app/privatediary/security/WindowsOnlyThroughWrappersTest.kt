@@ -63,8 +63,8 @@ class WindowsOnlyThroughWrappersTest {
         val text = File(src, "main/kotlin/app/privatediary/$wrappers").readText()
         val windows = text.lines().count { opensWindow(it) && !it.startsWith("import") }
         val secured = Regex("""secureDialogProperties\(\),|securePolicy = dialogSecurePolicy\(""").findAll(text).count()
-        assertEquals(4, windows, "alert, date picker, menu, sheet")
-        // One of them is in secureDialogProperties itself, which the alert and the date picker use.
+        assertEquals(5, windows, "alert, date picker, time picker, menu, sheet")
+        // One of them is in secureDialogProperties itself, which the alert and the two pickers use.
         assertEquals(windows + 1, secured)
     }
 }

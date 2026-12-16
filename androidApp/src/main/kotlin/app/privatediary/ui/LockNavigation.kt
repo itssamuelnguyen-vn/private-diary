@@ -13,6 +13,7 @@ import androidx.navigation.compose.ComposeNavigator
 import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.security.SessionManager
 import app.privatediary.ui.editor.EntryAutosave
+import app.privatediary.ui.templates.TemplateAutosave
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -78,8 +79,14 @@ internal suspend fun resumeUnsavedText(
 ) {
     if (autosave.waiting.isEmpty()) return
     withContext(io) { autosave.flushAll() }
-    val left = autosave.waiting.filterIsInstance<EntryAutosave>().firstOrNull() ?: return
-    nav.navigate(Editor(id = left.entryId, unsaved = true))
+    val route: Any = autosave.waiting.firstNotNullOfOrNull { left ->
+        when (left) {
+            is EntryAutosave -> Editor(id = left.entryId, unsaved = true)
+            is TemplateAutosave -> TemplateEdit(id = left.templateId, unsaved = true)
+            else -> null
+        }
+    } ?: return
+    nav.navigate(route)
 }
 
 /** The back stack of screens (every destination of this app is a composable), through public API. */

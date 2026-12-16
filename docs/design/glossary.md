@@ -25,7 +25,10 @@ Nguyên tắc:
 | yêu thích | favorite | |
 | tag | tag | **Giữ "tag"**: "thẻ" trùng nghĩa với thẻ bài trong danh sách, "nhãn" dễ lẫn với nhãn trạng thái. Viết thường giữa câu |
 | ảnh | photo | Không dùng "hình", "image" |
-| mẫu bài | template | |
+| mẫu bài | template | Ngắn gọn "mẫu" khi đã rõ: "Thêm mẫu" / "Add a template" |
+| nhắc viết, giờ nhắc | reminder, reminder time | Câu thông báo cố định: "Đến giờ viết nhật ký" / "Time to write in your diary" |
+| cỡ chữ | text size | |
+| ngày đầu tuần | first day of the week | |
 | dòng thời gian | timeline | Tiêu đề màn và nhãn tab: "Nhật ký" / "Diary" (đã duyệt) |
 | lịch | calendar | |
 | tìm kiếm | search | |

@@ -395,4 +395,35 @@
     <string name="editor_leave_unsaved_ask">What you just wrote could not be saved. If you leave now, that text is lost.</string>
     <string name="editor_stay">Stay</string>
     <string name="editor_leave_unsaved">Drop the text and leave</string>
+    <!-- Templates, display and writing settings, reminder (phase 3d, SPEC 4.4, 4.12, 4.15) -->
+    <string name="editor_insert_template">Insert a template</string>
+    <string name="templates_title">Templates</string>
+    <string name="templates_new">Add a template</string>
+    <string name="templates_empty">No templates yet. A template starts a new entry with the lines you often write.</string>
+    <string name="templates_unnamed">Unnamed template</string>
+    <string name="templates_up">Move up</string>
+    <string name="templates_down">Move down</string>
+    <string name="templates_delete">Delete template</string>
+    <string name="templates_delete_ask">Delete this template? Entries written from it do not change.</string>
+    <string name="templates_edit_title">Edit template</string>
+    <string name="templates_name_hint">Template name</string>
+    <string name="templates_body_hint">The text to insert into a new entry</string>
+    <string name="template_save_failed">The template could not be saved (phone full or write error). The text is still here and the app keeps trying: do not close the app.</string>
+    <string name="template_unsaved_after_lock">The template you were writing could not be saved when the app locked, and still cannot be saved. The text is still here: do not close the app, try again.</string>
+    <string name="settings_templates_supporting">Insert them into a new entry from the menu of the editor</string>
+    <string name="settings_group_writing">Writing</string>
+    <string name="settings_group_reminder">Reminder</string>
+    <string name="settings_font_size">Text size in the app</string>
+    <string name="settings_font_percent">%1$d%%</string>
+    <string name="settings_week_start">First day of the week</string>
+    <string name="weekday_monday">Monday</string>
+    <string name="weekday_saturday">Saturday</string>
+    <string name="weekday_sunday">Sunday</string>
+    <string name="settings_mood">Show moods</string>
+    <string name="settings_reminder">Daily writing reminder</string>
+    <string name="settings_reminder_time">Reminder time</string>
+    <string name="settings_reminder_blocked">Android blocks the notifications of the app, so the reminder cannot be shown.</string>
+    <string name="settings_reminder_allow">Open notification settings</string>
+    <string name="reminder_channel">Writing reminder</string>
+    <string name="reminder_text">Time to write in your diary</string>
 </resources>

@@ -22,7 +22,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.privatediary.R
 import app.privatediary.domain.AutoBackupSetup
+import app.privatediary.data.DisplaySettingsStore
 import app.privatediary.domain.BiometricInteractor
+import app.privatediary.domain.Reminders
 import app.privatediary.security.BiometricUnlock
 import app.privatediary.security.SecureAlertDialog
 import app.privatediary.security.SessionLockedException
@@ -59,6 +61,7 @@ class SettingsNav(
     val onTags: () -> Unit,
     val onTrash: () -> Unit,
     val onImport: () -> Unit = {},
+    val onTemplates: () -> Unit = {},
 )
 
 /** What Settings reads (backup state, the theme choice). */
@@ -70,12 +73,14 @@ class SettingsSources(
     val lastBackup: suspend () -> Long?,
     /** An import of a transfer package stopped half-way (SPEC 5.4): true once. */
     val importInterrupted: suspend () -> Boolean = { false },
+    val display: DisplaySettingsStore,
+    val reminders: Reminders,
 )
 
 /**
  * SPEC 4.15, docs/design/android-ui.md section 5.9: grouped list rows instead of a column of buttons. Security (lock
- * now, fingerprint, change password), display (theme, language on API 33+), data (backups, tags, trash). Items of
- * phase 3 are not shown until they exist.
+ * now, fingerprint, change password), display (theme, language on API 33+, text size, first day of the week), writing
+ * (templates, moods, "on this day"), the reminder, data (backups, tags, trash). Items are not shown until they exist.
  */
 @Composable
 fun SettingsScreen(sources: SettingsSources, nav: SettingsNav) {
@@ -93,7 +98,13 @@ fun SettingsScreen(sources: SettingsSources, nav: SettingsNav) {
         SettingsGroup(stringResource(R.string.settings_group_display)) {
             ThemeRow(sources.themes)
             if (AppLanguage.isSupported) LanguageRow()
+            FontSizeRow(sources.display)
+            WeekStartRow(sources.display)
         }
+        SettingsGroup(stringResource(R.string.settings_group_writing)) {
+            WritingRows(sources.display, nav.onTemplates)
+        }
+        SettingsGroup(stringResource(R.string.settings_group_reminder)) { ReminderRows(sources.reminders) }
         SettingsGroup(stringResource(R.string.settings_group_data)) {
             PickerLockNotice()
             BackupEntry(sources.backupInterrupted, sources.restoreInterrupted, sources.lastBackup, nav.onBackup)
@@ -203,7 +214,7 @@ private fun LanguageRow() {
 
 /** A single-choice dialog; the rows apply the choice themselves. */
 @Composable
-private fun ChoiceDialog(title: String, onDismiss: () -> Unit, rows: @Composable () -> Unit) {
+internal fun ChoiceDialog(title: String, onDismiss: () -> Unit, rows: @Composable () -> Unit) {
     SecureAlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },

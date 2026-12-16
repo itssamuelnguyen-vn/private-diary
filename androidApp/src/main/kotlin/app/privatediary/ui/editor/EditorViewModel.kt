@@ -12,6 +12,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.privatediary.data.EntryStore
 import app.privatediary.data.TagStore
+import app.privatediary.data.TemplateStore
 import app.privatediary.data.db.TagEntity
 import app.privatediary.data.wordCount
 import app.privatediary.domain.AutosaveRegistry
@@ -40,6 +41,8 @@ class EditorViewModel(
     /** The day a new entry is about; today unless it was started from a day of the calendar. */
     initialDate: LocalDate? = null,
     resumeUnsaved: Boolean = false,
+    /** Only used for a new entry. */
+    templateStore: TemplateStore? = null,
 ) : ViewModel() {
     val title = TextFieldState()
     val body = TextFieldState()
@@ -80,8 +83,12 @@ class EditorViewModel(
     /** This text comes from before a lock that could not save it. */
     val fromBeforeLock: Boolean = kept?.unsaved != null
 
+    /** What a new entry can start from (SPEC 4.4); nothing for one that already existed. */
+    val templates = EditorTemplates(viewModelScope, templateStore.takeIf { initialId == null }, io)
+
     init {
         registry.register(autosave)
+        templates.load()
         viewModelScope.launch { autosave.failed.collect { saveFailed = it } }
         viewModelScope.launch {
             val unsaved = kept?.unsaved
@@ -197,6 +204,7 @@ class EditorViewModel(
         // The last keys may not have reached the collector yet.
         if (loaded) noteEdit(current)
         registry.release(autosave)
+        templates.clear()
     }
 
     companion object {

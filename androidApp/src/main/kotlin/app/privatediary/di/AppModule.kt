@@ -14,6 +14,12 @@ import app.privatediary.data.InsightsRepository
 import app.privatediary.data.InsightsStore
 import app.privatediary.data.SecureSettings
 import app.privatediary.data.TagStore
+import app.privatediary.data.DisplaySettingsStore
+import app.privatediary.data.TemplateRepository
+import app.privatediary.data.TemplateStore
+import app.privatediary.data.reminder.ReminderScheduler
+import app.privatediary.data.reminder.ReminderStore
+import app.privatediary.domain.Reminders
 import app.privatediary.data.TagRepository
 import app.privatediary.data.installDataLayer
 import app.privatediary.data.backup.AndroidBackupEngine
@@ -74,6 +80,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.koin.android.ext.koin.androidContext
+import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 import app.privatediary.ui.theme.ThemePreferenceStore
 import org.koin.dsl.bind
@@ -97,6 +104,12 @@ private val Context.uiSettings: DataStore<Preferences> by preferencesDataStore(
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
 
+/** The time of the reminder and nothing else (SPEC 3.5, 4.12); a corrupt file reads as "no reminder". */
+private val Context.reminder: DataStore<Preferences> by preferencesDataStore(
+    name = "reminder",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
+
 /** Koin name of the app-wide background scope. */
 const val BACKGROUND_SCOPE = "background"
 
@@ -113,6 +126,9 @@ val appModule = module {
     single { EntryRepository(get()) } bind EntryStore::class
     single { TagRepository(get()) } bind TagStore::class
     single<InsightsStore> { InsightsRepository(get()) }
+    single<TemplateStore> { TemplateRepository(get()) }
+    single { DisplaySettingsStore(get()).also { store -> get<SessionManager>().addLockListener(store::clear) } }
+    reminderModule()
     single<MonotonicClock> { AndroidMonotonicClock(androidContext()) }
     single<AttemptStore> { DataStoreAttemptStore(androidContext().unlockAttempts) }
     single { FailedAttempts(get(), get()) }
@@ -206,6 +222,14 @@ val appModule = module {
     single { AutoBackupSetup(get(), get(), System::currentTimeMillis) }
     single { BiometricInteractor(get(), get(), get(), get(), get()) }
     single { AppLock(get(), get(), get()) }
+}
+
+/**
+ * The daily reminder (SPEC 4.12). On its own, and needing nothing of the rest of the app: it runs while the app is
+ * locked and after a restart, where nothing of the diary may be touched (ReminderTouchesNoDiaryTest).
+ */
+internal fun Module.reminderModule() {
+    single { Reminders(ReminderStore(androidContext().reminder), ReminderScheduler(androidContext())) }
 }
 
 /** SPEC 3.4: the encrypted attachment files, `noBackupFilesDir/att/`. */

@@ -1,0 +1,70 @@
+package app.privatediary.ui.templates
+
+import app.privatediary.data.TemplateStore
+import app.privatediary.domain.Autosaver
+import app.privatediary.domain.UnsavedWork
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+internal data class TemplateText(val name: String, val body: String) {
+    val blank: Boolean get() = name.isBlank() && body.isBlank()
+
+    override fun toString() = "TemplateText"
+}
+
+/**
+ * Saves the template being written, by the same rules as an entry (`EntryAutosave`, SPEC 4.4): created at its first
+ * text, 2 s after the last key, at least every 10 s, and by the lock, after which it leaves RAM.
+ */
+internal class TemplateAutosave(
+    templateId: String?,
+    private val store: TemplateStore,
+    private val scope: CoroutineScope,
+    private val io: CoroutineDispatcher,
+    private val onCreated: (String) -> Unit,
+) : UnsavedWork {
+    @Volatile
+    var templateId: String? = templateId
+        private set
+
+    private val mutex = Mutex()
+    private val saver = Autosaver<TemplateText>(scope, io) { save(it) }
+
+    val failed: StateFlow<Boolean> get() = saver.failed
+    val unsaved: TemplateText? get() = saver.unsaved
+    override val hasUnsaved: Boolean get() = saver.hasUnsaved
+
+    fun edit(text: TemplateText) = saver.edit(text)
+
+    override suspend fun flush() = saver.flush()
+
+    suspend fun trySave(): Boolean = saver.trySave()
+
+    fun discard() = saver.discard()
+
+    private suspend fun save(text: TemplateText) = mutex.withLock {
+        val id = templateId
+        when {
+            id != null -> withContext(io) { store.save(id, text.name, text.body) }
+            text.blank -> Unit
+            else -> {
+                // As for an entry: a creation that has begun is finished, or it would be made twice.
+                val finish = if (scope.isActive) NonCancellable else EmptyCoroutineContext
+                withContext(finish) {
+                    val created = withContext(io) { store.create(text.name, text.body) }
+                    templateId = created.id
+                    onCreated(created.id)
+                }
+            }
+        }
+    }
+
+    override fun toString() = "TemplateAutosave(***)"
+}
