@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.privatediary.R
 import app.privatediary.ui.FakeEntryStore
 import app.privatediary.data.photo.PhotoImage
 import app.privatediary.ui.photos.PhotoLoader
@@ -112,7 +113,12 @@ class EntryScreenTest {
         val vm = vm(e.id)
         val tapped = mutableListOf<Int>()
         compose.setContent { Themed { EntryScreen(vm, NoPhotoLoader, EntryNav({}, {}, { tapped += it })) } }
-        compose.awaitIdleUntil { vm.photos.size == 4 }
+        // The Markdown above the photos is parsed off the composition and pushes them down when it arrives: a tap
+        // before that missed the photo on a slower CI machine.
+        val done = compose.activity.getString(R.string.markdown_task_done)
+        compose.awaitIdleUntil(timeoutMs = 10_000) {
+            vm.photos.size == 4 && compose.onAllNodesWithContentDescription(done).fetchSemanticsNodes().isNotEmpty()
+        }
         for (i in 0..3) compose.onNodeWithTag(UiTags.VIEW_PHOTO_PREFIX + i).assertExists()
         compose.onNodeWithTag(UiTags.VIEW_PHOTO_PREFIX + 2).performScrollTo().performClick()
         compose.runOnIdle { assertEquals(listOf(2), tapped) }
