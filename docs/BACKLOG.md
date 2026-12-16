@@ -68,6 +68,13 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   cỡ chữ, ngày đầu tuần, công tắc tâm trạng và "Ngày này năm xưa", nhưng `RoomBackupSource.settings()` vẫn trả về rỗng và khôi
   phục bỏ qua. **Chốt 2026-12-16 (chủ dự án): Gộp giữ cài đặt của máy, Thay thế lấy của backup; làm trong 3e-2.** Còn chốt lúc
   làm: có mang cả `theme`, `language` không. Xong khi: có test khứ hồi và SPEC 7.5 ghi cách xử lý.
+- [ ] **Mục Thấp của review 3e-1 ở mã đã có trên `main`** (`docs/reviews/phase-3e-1.md`, 2026-12-16), chờ chủ dự án chọn:
+  - #6 (3c): bấm Back rồi khoá trước khi hiệu ứng chuyển màn xong thì ViewModel của màn vừa rời (nội dung bài, chữ đang tìm) ở lại
+    RAM tới khi mở lại app; chạm thẻ bài và tab cùng lúc thì trạng thái màn bài bị cất giữ.
+  - #10 (#72): lượt lưu lúc khoá bị huỷ sau 2 giây đúng lúc bài mới vừa được chèn thì sau khi mở khoá có thể thành hai bài.
+  - #11 (#72): chữ chờ từ lần khoá trước có thể ghi đè phần vừa viết thêm trong cùng bài. Cần chọn cách xử lý khi bài đã đổi.
+  - #12: khoá đúng lúc trình soạn hay màn xem bài đang gọi CSDL thì app có thể crash (`SessionLockedException` không được bắt).
+  Xong khi: mỗi mục có test tái hiện trước khi sửa.
 - [ ] **Mở `.pdpkg` trực tiếp từ app khác** (chủ dự án, 2026-12-15): nhận intent `VIEW`/`SEND` cho file gói (từ
   Telegram, Drive, trình quản lý file) và đi thẳng vào màn "Nhập gói chuyển". Khi app đang khoá: chỉ giữ URI trong RAM
   tới khi mở khoá (không ghi ra đĩa, không đọc gói trước khi mở khoá), rồi mở màn nhập; khoá lại hay tiến trình chết

@@ -1,6 +1,7 @@
 package app.privatediary.domain
 
 import app.privatediary.shared.crypto.Argon2id
+import app.privatediary.shared.crypto.CryptoException
 import app.privatediary.shared.crypto.KdfParams
 import app.privatediary.shared.crypto.Password
 import app.privatediary.shared.crypto.RecoveryKey
@@ -71,6 +72,13 @@ interface KeyfileGateway {
 
     fun read(): LoadedKeyfile
 
+    /** The first keyfile of a new diary (onboarding). */
+    fun create(keyfile: Keyfile)
+
+    /**
+     * Replaces the keyfile. Refused when there is none: a change that was under way while "delete all data" removed the
+     * keyfile must not bring it back (review phase-3e-1 #4).
+     */
     fun write(keyfile: Keyfile)
 
     fun onUnlockSucceeded(loaded: LoadedKeyfile)
@@ -80,13 +88,21 @@ interface KeyfileGateway {
 }
 
 class StoreKeyfileGateway(private val store: KeyfileStore) : KeyfileGateway {
+    /** One change at a time, the deletion included. */
+    private val guard = Any()
+
     override fun exists() = store.exists()
 
     override fun read() = store.read()
 
-    override fun write(keyfile: Keyfile) = store.write(keyfile)
+    override fun create(keyfile: Keyfile) = synchronized(guard) { store.write(keyfile) }
 
-    override fun onUnlockSucceeded(loaded: LoadedKeyfile) = store.onUnlockSucceeded(loaded)
+    override fun write(keyfile: Keyfile) = synchronized(guard) {
+        if (!store.exists()) throw CryptoException.KeyfileWriteFailed("No keyfile to replace")
+        store.write(keyfile)
+    }
 
-    override fun delete() = store.delete()
+    override fun onUnlockSucceeded(loaded: LoadedKeyfile) = synchronized(guard) { store.onUnlockSucceeded(loaded) }
+
+    override fun delete() = synchronized(guard) { store.delete() }
 }

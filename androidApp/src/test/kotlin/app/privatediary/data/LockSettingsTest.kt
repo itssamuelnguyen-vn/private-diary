@@ -14,9 +14,13 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 
 /** A DataStore in memory (a file of one can be held open by another program on Windows). */
 internal class MemoryDataStore : DataStore<Preferences> {
@@ -61,6 +65,20 @@ class LockSettingsTest {
         assertTrue(settings.wipeAfterFailures.first())
         settings.setWipeAfterFailures(false, Reauthenticated())
         assertFalse(settings.wipeAfterFailures.first())
+    }
+
+    @Test
+    fun `after an error the setting is read again and followed`() = runTest {
+        var reads = 0
+        val flaky = LockSettings(object : DataStore<Preferences> {
+            override val data: Flow<Preferences> = flow {
+                if (reads++ == 0) throw IOException("test")
+                emitAll(store.data)
+            }
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences) = error("unused")
+        })
+        settings.setTimeoutSec(0)
+        assertEquals(listOf(30, 0), flaky.timeoutSec.take(2).toList())
     }
 
     @Test

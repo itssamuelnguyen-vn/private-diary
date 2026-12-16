@@ -145,6 +145,14 @@ class LockViewModelTest {
     }
 
     @Test
+    fun `a wipe under way starts no fingerprint and takes no password`() = runTest(dispatcher) {
+        val vm = LockViewModel(unlock, bio, clock, io = dispatcher, wiping = true)
+        advanceUntilIdle()
+        assertTrue(vm.busy)
+        assertFalse(vm.bioUsable)
+    }
+
+    @Test
     fun `a wipe that was refused is told on the lock screen`() = runTest(dispatcher) {
         val vm = LockViewModel(unlock, bio, clock, io = dispatcher, takeRefusedWipe = { "IO/IOException" })
         assertEquals(LockMessage.WipeRefused("IO/IOException"), vm.message)

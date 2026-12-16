@@ -9,7 +9,6 @@ import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -28,12 +27,14 @@ class WipeDiaryTest {
     private val keyfiles = FakeKeyfiles()
     private val database = FakeDatabaseFile().apply { present = true }
     private val bio = FakeBiometricKeys()
-    private val marker = WipeMarker(dir)
+    private var marker = WipeMarker(dir)
     private val autosave = AutosaveRegistry()
 
     /** A crash: the process is gone, nothing after it runs, not even a catch. */
     private class Killed : Error("process killed")
 
+    /** Runs right before the keyfile goes. */
+    private var duringDelete: () -> Unit = {}
     private var killAt: String? = null
     private val steps = mutableListOf<String>()
 
@@ -44,6 +45,11 @@ class WipeDiaryTest {
 
     private val outside = object : OutsideData {
         var error: Exception? = null
+        var cacheDrops = 0
+        override fun dropCache() {
+            cacheDrops++
+        }
+
         override suspend fun stopWork() = step("stopWork")
         override suspend fun clear() {
             step("clear")
@@ -56,6 +62,7 @@ class WipeDiaryTest {
         val keys = object : KeyfileGateway by keyfiles {
             override fun delete() {
                 step("beforeKeyfile")
+                duringDelete()
                 keyfiles.delete()
                 step("afterKeyfile")
             }
@@ -107,9 +114,11 @@ class WipeDiaryTest {
     @Test
     fun `it needs the password typed just now, once`() {
         val proof = Reauthenticated().apply { consume() }
-        assertFailsWith<IllegalStateException> { app().deleteEverything(proof) }
+        val wipe = app()
+        wipe.deleteEverything(proof)
         assertEquals(emptyList(), steps)
         assertTrue(keyfiles.exists())
+        assertEquals(WipeDiary.State.Idle, wipe.state.value)
     }
 
     @Test
@@ -121,9 +130,10 @@ class WipeDiaryTest {
         assertTrue(marker.exists())
         killAt = null
         steps.clear()
+        val next = app()
         assertEquals(StartRoute.LOCK, startup().route())
         assertFalse(marker.exists())
-        app().finish() // even if asked to go on
+        next.finish() // even if asked to go on
         assertEquals(emptyList(), steps)
         assertTrue(keyfiles.exists() && database.present && File(attachments, "a.bin").exists())
         assertEquals(0, bio.deletes)
@@ -166,6 +176,27 @@ class WipeDiaryTest {
     }
 
     @Test
+    fun `a marker that cannot be written deletes nothing and leaves the app locked, not half open`() {
+        unlock()
+        marker = WipeMarker(File(dir, "missing")) // the folder does not exist: every write fails
+        val wipe = app()
+        wipe.deleteEverything(Reauthenticated())
+        assertIs<WipeDiary.State.Refused>(wipe.state.value)
+        assertEquals(SessionState.Locked, session.state.value)
+        assertEquals(1, outside.cacheDrops, "no room was made for a second try")
+        assertEquals(emptyList(), steps)
+        assertTrue(keyfiles.exists() && database.present)
+    }
+
+    @Test
+    fun `an Activity recreated while the wipe runs does not make it forget the marker`() {
+        duringDelete = { startup().route() }
+        killAt = "afterKeyfile"
+        app().deleteEverything(Reauthenticated())
+        assertTrue(marker.exists())
+    }
+
+    @Test
     fun `what cannot be removed keeps the marker and can be tried again`() {
         unlock()
         outside.error = IOException("test")
@@ -194,9 +225,11 @@ class WipeDiaryTest {
 
     @Test
     fun `an unlock that ran while the keyfile was deleted does not open anything`() {
-        val before = session.lockGeneration()
+        var opened: Boolean? = null
+        // It read the keyfile just before it went, after the first lock: only the second lock can refuse it.
+        duringDelete = { opened = session.open(ByteArray(32) { 1 }, session.lockGeneration()) } // TEST FIXTURE ONLY
         app().afterTooManyFailures()
-        assertFalse(session.open(ByteArray(32) { 1 }, before)) // TEST FIXTURE ONLY — not a real secret
+        assertEquals(true, opened)
         assertEquals(SessionState.Locked, session.state.value)
     }
 }

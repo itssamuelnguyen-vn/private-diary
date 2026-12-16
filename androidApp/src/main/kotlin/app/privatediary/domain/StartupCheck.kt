@@ -47,17 +47,22 @@ class StartupCheck(
     private val wipeMarker: WipeMarker,
 ) {
     fun route(): StartRoute = when {
-        keyfiles.exists() -> StartRoute.LOCK.also { dropWipeMarker() }
+        keyfiles.exists() -> StartRoute.LOCK
         wipeMarker.exists() -> StartRoute.FINISH_WIPE
         database.exists() -> StartRoute.KEY_MISSING
         else -> StartRoute.ONBOARDING
     }
 
-    private fun dropWipeMarker() {
+    /**
+     * The marker with a keyfile: "delete all data" was cut short before it deleted anything, so it is forgotten. Not
+     * part of [route], which also runs when the Activity is recreated, maybe while a wipe is under way (review
+     * phase-3e-1 #3).
+     */
+    fun forgetStaleWipe() {
         try {
-            if (wipeMarker.exists()) wipeMarker.clear()
+            if (keyfiles.exists() && wipeMarker.exists()) wipeMarker.clear()
         } catch (ignored: IOException) {
-            // Harmless while the keyfile is there; tried again at the next start.
+            // Harmless while the keyfile is there; tried again when the app starts next.
         }
     }
 

@@ -464,4 +464,8 @@
     <string name="new_key_backup_hint">Back up now, to have a backup that opens with the new key.</string>
     <string name="new_key_backup_now">Back up now</string>
     <string name="new_key_later">Later</string>
+    <string name="action_understood">Got it</string>
+    <string name="settings_not_saved">The setting could not be saved. Try again.</string>
+    <string name="new_key_dropped_title">The new recovery key is not in use</string>
+    <string name="new_key_dropped">You had not finished typing the new key back, so the app dropped it. What you may have written down opens nothing: destroy it. The old recovery key still works as before.</string>
 </resources>

@@ -1,9 +1,11 @@
 package app.privatediary.data
 
 import android.app.Application
+import android.app.LocaleManager
 import android.app.NotificationManager
 import android.content.Intent
 import android.net.Uri
+import android.os.LocaleList
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -25,11 +27,16 @@ import app.privatediary.domain.TempDekVault
 import app.privatediary.domain.Watchdog
 import app.privatediary.security.SessionManager
 import java.io.File
+import java.io.IOException
 import java.time.Instant
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Test
@@ -76,6 +83,42 @@ class AndroidWipeTest {
     }
 
     @Test
+    fun `a backup that does not stop in time is not called finished`() {
+        val release = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        val stuck = AutoBackupRunner(
+            vault,
+            {
+                started.complete(Unit)
+                runBlocking { release.await() } // a storage provider that hangs
+                error("stopped")
+            },
+            NoFolder, Watchdog({ 0L }, { _, _ -> AutoCloseable { } }), { 0L }, { 0L }, Dispatchers.IO,
+        )
+        val slow = AndroidWipe(app, stores, vault, stuck, pickers, backupStopMs = 100)
+        vault.put(ByteArray(32) { 3 }) // TEST FIXTURE ONLY — not a real secret
+        val run = CoroutineScope(Dispatchers.IO).launch { runCatching { stuck.runOnce() } }
+        runBlocking {
+            started.await()
+            assertFailsWith<IOException> { slow.stopWork() }
+            release.complete(Unit)
+            run.join()
+            slow.stopWork()
+        }
+    }
+
+    @Test
+    fun `the files beside the database go too, also when only they are left`() {
+        val holder = DatabaseHolder(app, session, fileName = "wipe.db")
+        val main = app.getDatabasePath("wipe.db").apply { parentFile?.mkdirs() }
+        for (names in listOf(listOf("wipe.db", "wipe.db-wal", "wipe.db-shm"), listOf("wipe.db-wal"))) {
+            names.forEach { File(main.parentFile, it).writeText("x") }
+            holder.delete()
+            assertEquals(emptyList(), names.filter { File(main.parentFile, it).exists() })
+        }
+    }
+
+    @Test
     fun `settings, cache, folders, notifications and notices go`() {
         runBlocking { stores.forEach { store -> store.edit { it[stringPreferencesKey("theme")] = "dark" } } }
         File(app.cacheDir, "sub").mkdirs()
@@ -87,8 +130,12 @@ class AndroidWipeTest {
         pickers.expect(PickerGate.Kind.OPEN) {}
         session.lock()
         ReminderNotification.show(app)
+        val locales = app.getSystemService(LocaleManager::class.java)
+        locales.applicationLocales = LocaleList.forLanguageTags("en")
 
         runBlocking { wipe.clear() }
+
+        assertTrue(locales.applicationLocales.isEmpty)
 
         stores.forEach { assertEquals(emptyPreferences(), runBlocking { it.updateData { p -> p } }) }
         assertEquals(emptyList(), app.cacheDir.listFiles().orEmpty().toList())

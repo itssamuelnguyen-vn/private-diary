@@ -142,6 +142,44 @@ class NewRecoveryKeyTest {
     }
 
     @Test
+    fun `going to the background while Argon2id runs hides the key too`() = runTest {
+        val newKey = newKey()
+        crypto.duringKdf = { newKey.hide() }
+        password().use { newKey.prepare(it) }
+        assertEquals(NewRecoveryKey.Stage.HIDDEN, newKey.stage.value)
+        password().use { newKey.reveal(it) }
+        assertEquals(NewRecoveryKey.Stage.HIDDEN, newKey.stage.value)
+        crypto.duringKdf = {}
+        password().use { newKey.reveal(it) }
+        assertEquals(NewRecoveryKey.Stage.SHOWN, newKey.stage.value)
+    }
+
+    @Test
+    fun `a key that was shown and dropped is told, one that is in use is not`() = runTest {
+        val newKey = newKey()
+        newKey.discard()
+        assertEquals(false, newKey.dropped.value)
+        password().use { newKey.prepare(it) }
+        newKey.confirmRight()
+        newKey.discard()
+        assertEquals(false, newKey.dropped.value)
+        password().use { newKey.prepare(it) }
+        session.lock()
+        assertEquals(true, newKey.dropped.value)
+        newKey.forgetDropped()
+        assertEquals(false, newKey.dropped.value)
+    }
+
+    @Test
+    fun `a copy for backups that cannot be kept does not undo the new key`() = runTest {
+        val newKey = newKey()
+        password().use { newKey.prepare(it) }
+        settings.beforePut = { error("database closed") }
+        assertEquals(NewRecoveryKey.Confirmed.DONE, newKey.confirmRight())
+        assertEquals(1, keyfiles.writes)
+    }
+
+    @Test
     fun `a keyfile that cannot be written keeps the old key and drops the new one`() = runTest {
         val newKey = newKey()
         password().use { newKey.prepare(it) }

@@ -51,9 +51,11 @@ class LockViewModel(
     private val bio: BiometricInteractor,
     private val clock: MonotonicClock,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Everything is being deleted: this screen only shows until the app leaves it. */
+    private val wiping: Boolean = false,
     takeRefusedWipe: () -> String? = { null },
 ) : ViewModel() {
-    var busy by mutableStateOf(false)
+    var busy by mutableStateOf(wiping)
         private set
     var message by mutableStateOf<LockMessage?>(takeRefusedWipe()?.let(LockMessage::WipeRefused))
         private set
@@ -65,7 +67,7 @@ class LockViewModel(
     private var bioFailed by mutableStateOf(bio.failedThisProcess)
 
     /** Show the fingerprint button and start the prompt by itself. */
-    val bioUsable: Boolean get() = bioEnabled && !bioFailed
+    val bioUsable: Boolean get() = bioEnabled && !bioFailed && !wiping
 
     /** Show "turn off fingerprint unlock". */
     val canDisableBio: Boolean get() = bioEnabled

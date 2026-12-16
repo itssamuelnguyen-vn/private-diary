@@ -582,6 +582,8 @@ Lỗi mất dữ liệu có từ Giai đoạn 2b: tắt màn hình khi đang gõ
 - [ ] Xoá khi đang bật nhắc nhở và sao lưu tự động: tới giờ không có thông báo; khoá app không sinh file sao lưu mới.
 - [ ] Bấm "Xoá tất cả" rồi vuốt tắt app ngay: mở lại thì hoặc còn nguyên (màn hình khoá), hoặc xoá nốt rồi vào màn giới thiệu; không có
   trạng thái thứ ba.
+- [ ] Bấm "Xoá tất cả", về màn hình chính ngay, đợi vài giây, `adb shell am kill app.privatediary`, mở lại từ Gần đây: vào màn giới thiệu,
+  không kẹt ở "Đang xoá dữ liệu" hay màn hình khoá (review 3e-1 #1).
 - [ ] "Ngay lập tức": về màn hình chính rồi quay lại là màn hình khoá; mở hộp chọn nơi lưu bản sao lưu thì bị khoá và có thông báo sau
   khi mở khoá; xoay máy, kéo thanh thông báo, hộp vân tay và hộp xin quyền thông báo **không** làm khoá.
 - [ ] 1 phút, 5 phút: khoá đúng lúc khi app ở nền; khởi động lại app thì vẫn nhớ.

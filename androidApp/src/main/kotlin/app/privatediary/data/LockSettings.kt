@@ -8,17 +8,24 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import app.privatediary.domain.Reauthenticated
 import java.io.IOException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 
 /**
  * The two lock settings needed while the app is locked (SPEC 3.5, 4.2, 4.15), in a plain DataStore of their own. What
  * cannot be read, or is not one of the choices, is the default: 30 s, and never deleting anything.
  */
 class LockSettings(private val store: DataStore<Preferences>) {
-    private val stored: Flow<Preferences> = store.data.catch { e ->
-        if (e is IOException) emit(emptyPreferences()) else throw e
+    private val stored: Flow<Preferences> = store.data.retryWhen { e, _ ->
+        // The defaults meanwhile; read again, or a later choice would not be followed until the app restarts.
+        (e is IOException).also { again ->
+            if (again) {
+                emit(emptyPreferences())
+                delay(RETRY_MS)
+            }
+        }
     }
 
     /** One of [TIMEOUTS_SEC]. */
@@ -44,6 +51,7 @@ class LockSettings(private val store: DataStore<Preferences>) {
         /** At once, 30 s, 1 min, 5 min. There is a longest one: the app always locks (owner, 2026-12-16). */
         val TIMEOUTS_SEC = listOf(0, 30, 60, 300)
         const val DEFAULT_TIMEOUT_SEC = 30
+        private const val RETRY_MS = 1_000L
         private val TIMEOUT = intPreferencesKey("lock_timeout_sec")
         private val WIPE = booleanPreferencesKey("wipe_after_failures")
     }

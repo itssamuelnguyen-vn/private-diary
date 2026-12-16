@@ -13,6 +13,7 @@ import app.privatediary.ui.UiTags
 import app.privatediary.ui.components.SettingsItem
 import app.privatediary.ui.components.SettingsSwitch
 import app.privatediary.ui.theme.DiaryIcons
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -53,6 +54,8 @@ internal fun CoroutineScope.launchSetting(store: suspend () -> Unit) {
             // Locked meanwhile: this screen is being removed.
         } catch (expected: SQLException) {
             // Not stored, so not applied either.
+        } catch (expected: IOException) {
+            // The same for a setting outside the database.
         }
     }
 }

@@ -516,16 +516,19 @@ Hiện thực 3e-1 (2026-12-16), nhóm Bảo mật và "Xoá toàn bộ dữ li�
   của Android (không gia hạn, mục 7.3), nên khi đó không thêm được ảnh, không sao lưu ra file, không chọn được file để khôi
   phục hay nhập; app cảnh báo điều này trước khi nhận lựa chọn.
 - **Xoá toàn bộ dữ liệu:** nhập lại mật khẩu (tính vào bộ đếm 4.2), rồi một câu hỏi cuối. Thứ tự:
-  1. ghi dấu `wipe_pending` (fsync), khoá app (lưu, đóng CSDL, xoá DEK);
+  1. khoá app (lưu, đóng CSDL, xoá DEK), rồi ghi dấu `wipe_pending` (fsync; máy đầy thì dọn cache và thử lại một lần);
   2. xoá keyfile (`.tmp`, `.prev`, rồi `keyfile.json` sau cùng). Lỗi tới đây thì **không có gì bị xoá**: gỡ dấu, màn hình khoá báo;
   3. khoá lần nữa (một lần mở khoá đang chạy không được mở lại CSDL), bỏ chữ đang chờ lưu (4.4);
   4. huỷ mọi việc WorkManager (sao lưu tự động, nhắc nhở) và xoá bản ghi của chúng, xoá bản sao DEK của backup tự động, chờ backup
-     đang chạy dừng (tối đa 10 giây);
+     đang chạy dừng (quá 10 giây thì coi là lỗi, để "Thử lại": backup cần quyền thư mục để dọn tài liệu dở);
   5. xoá CSDL, thư mục ảnh, KEK_bio;
   6. xoá mọi cài đặt ngoài CSDL (giao diện, giờ nhắc, tự khoá, bộ đếm lần sai, ngôn ngữ của app), cache, quyền giữ tới các thư mục
      đã chọn, thông báo và kênh thông báo;
   7. gỡ dấu, vào màn giới thiệu như mới cài.
-  Lỗi từ bước 3 trở đi: giữ dấu, hiện "Thử lại"; app bị tắt thì lần mở sau làm nốt (4.1).
+  Lỗi từ bước 3 trở đi: giữ dấu, hiện "Thử lại"; app bị tắt thì lần mở sau làm nốt (4.1). Màn mà Android khôi phục sau khi giết app
+  (màn khoá, màn đang xoá) không được thắng trạng thái trên đĩa: app chuyển tới đúng màn của bảng 4.1.
+- Từ lúc tệp khoá bị xoá, một lượt sửa keyfile đang chạy dở không ghi lại được nó (chỉ thiết lập mới được tạo keyfile).
+- Giới hạn đã biết: CSDL của WorkManager có thể còn mốc thời gian cũ trong trang trống (T1, như mục 3.5), không có nội dung.
 - File backup ở thư mục người dùng chọn **không** bị xoá; app nói rõ trước khi xoá. Quyền hiện thông báo đã cấp thì app không tự
   trả lại được.
 
@@ -787,7 +790,8 @@ File `keyfile.json` ở `noBackupFilesDir`, không chứa bí mật nào ở d�
 - **Tạo recovery key mới:** key cũ hết tác dụng với app, nhưng vẫn mở được các backup cũ đã tạo trước đó. Phải hiện cảnh báo này.
   - **Hiện thực 3e-1 (2026-12-16).** Nhập lại mật khẩu (tính vào bộ đếm 4.2) → hiện 14 nhóm như 4.1 → gõ lại 2 nhóm → mới ghi
     keyfile (chỉ thay mục `recovery`) và bản sao `KEK_rec` cho backup (7.3). Trước lúc ghi, key cũ vẫn dùng được.
-  - App vào nền thì key mới bị ẩn, nhập mật khẩu để xem lại; app khoá hoặc rời màn thì key mới bị bỏ, key cũ giữ nguyên.
+  - App vào nền thì key mới bị ẩn (kể cả khi Argon2id còn đang chạy), nhập mật khẩu để xem lại; app khoá hoặc rời màn thì key mới
+    bị bỏ, key cũ giữ nguyên, và app báo một lần rằng tờ vừa chép không dùng được. Màn hình giữ sáng tới khi gõ lại xong.
   - Xong thì mời "Sao lưu ngay".
 
 ### 6.4 Định dạng file ảnh mã hoá

@@ -66,7 +66,11 @@ class GuardedFileStore(
         } catch (e: IOException) {
             throw CryptoException.KeyfileWriteFailed("Could not write the keyfile", e)
         }
-        val readBack = readLimited(main)
+        val readBack = try {
+            readLimited(main)
+        } catch (expected: IOException) {
+            null // reported below, as a file that does not match
+        }
         if (readBack == null || !readBack.contentEquals(bytes)) {
             throw CryptoException.KeyfileWriteFailed("Keyfile read-back mismatch; keeping the .prev copy")
         }

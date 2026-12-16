@@ -30,22 +30,27 @@ class AndroidWipe(
     private val vault: TempDekVault,
     private val autoBackup: AutoBackupRunner,
     private val pickers: PickerGate,
+    private val backupStopMs: Long = BACKUP_STOP_MS,
 ) : OutsideData {
+    override fun dropCache() {
+        context.cacheDir.listFiles().orEmpty().forEach { it.deleteRecursively() }
+    }
+
     override suspend fun stopWork() {
         // The lock just before may have handed a key copy to an automatic backup: it must not run any more.
         vault.drop()
         val work = WorkManager.getInstance(context)
         work.cancelAllWork().await()
-        // One that hangs in a storage provider ends at its own deadline, and can no longer open the database.
-        autoBackup.awaitIdle(BACKUP_STOP_MS)
+        // Not finished while one still runs: it would lose the folder before it has removed its unfinished document.
+        // One that hangs in a storage provider ends at its own deadline, and the user can try again.
+        if (!autoBackup.awaitIdle(backupStopMs)) throw IOException("The automatic backup did not stop")
         work.pruneWork().await()
     }
 
     override suspend fun clear() {
         stores.forEach { store -> store.edit { it.clear() } }
-        context.cacheDir.listFiles().orEmpty().forEach {
-            if (!it.deleteRecursively()) throw IOException("Cache not deleted")
-        }
+        dropCache()
+        if (context.cacheDir.listFiles().orEmpty().isNotEmpty()) throw IOException("Cache not deleted")
         val resolver = context.contentResolver
         resolver.persistedUriPermissions.toList().forEach { kept ->
             val read = if (kept.isReadPermission) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0

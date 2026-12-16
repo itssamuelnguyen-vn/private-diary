@@ -181,7 +181,7 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
     }
     LeaveProtectedScreensOnLock(nav, deps.session)
     FollowSession(nav, state, deps)
-    FollowWipe(nav, deps.wipe, deps.startup, start)
+    FollowWipe(nav, deps.wipe, deps.startup, onFinished = deps.newRecoveryKey::forgetDropped)
     val display by deps.display.current.collectAsState()
     LaunchedEffect(state) { if (state == SessionState.Unlocked && deps.database.exists()) deps.display.load() }
     CompositionLocalProvider(LocalDisplaySettings provides display) {
@@ -192,6 +192,7 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
                 wipingGraph(deps.wipe)
                 unlockedGraph(nav, deps, state)
             }
+            DroppedKeyNotice(deps.newRecoveryKey, state)
         }
     }
 }
@@ -297,7 +298,13 @@ private fun NavGraphBuilder.lockGraph(nav: NavHostController, deps: Deps) {
     }
     composable<Lock> {
         val vm = viewModel {
-            LockViewModel(deps.unlock, deps.bio, deps.clock, takeRefusedWipe = deps.wipe::takeRefused)
+            LockViewModel(
+                deps.unlock,
+                deps.bio,
+                deps.clock,
+                wiping = deps.wipe.inProgress,
+                takeRefusedWipe = deps.wipe::takeRefused,
+            )
         }
         LockScreen(vm, onUseRecoveryKey = { nav.navigate(RecoveryUnlock) })
     }

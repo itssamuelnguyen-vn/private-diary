@@ -1,6 +1,7 @@
 package app.privatediary.domain
 
 import app.privatediary.security.FakeBiometricKeys
+import app.privatediary.shared.crypto.CryptoException
 import app.privatediary.shared.crypto.keyfile.KeyfileStore
 import java.io.File
 import java.nio.file.Files
@@ -97,6 +98,7 @@ class StartupCheckTest {
         WipeMarker(dir).set()
         for (present in listOf(true, false)) {
             database.present = present
+            check.forgetStaleWipe()
             assertEquals(StartRoute.FINISH_WIPE, check.route())
         }
         assertTrue(WipeMarker(dir).exists(), "only a finished wipe removes the marker")
@@ -110,6 +112,8 @@ class StartupCheckTest {
             File(attachments, "a.bin").apply { parentFile?.mkdirs() }.writeText("x")
             WipeMarker(dir).set()
             assertEquals(StartRoute.LOCK, check.route())
+            assertTrue(WipeMarker(dir).exists(), "route() also runs while a wipe is under way")
+            check.forgetStaleWipe()
             assertFalse(WipeMarker(dir).exists())
             assertTrue(database.present)
             assertTrue(File(attachments, "a.bin").exists())
@@ -132,6 +136,18 @@ class StartupCheckTest {
             assertEquals(0, bio.deletes)
             File(dir, name).delete()
         }
+    }
+
+    @Test
+    fun `a change of the keyfile that was under way cannot bring it back after the deletion`() {
+        val keys = StoreKeyfileGateway(KeyfileStore(dir))
+        keys.create(dummyKeyfile())
+        val read = keys.read().keyfile // e.g. the lock screen removes a broken fingerprint slot
+        keys.delete()
+        assertFailsWith<CryptoException.KeyfileWriteFailed> { keys.write(read) }
+        assertFalse(keys.exists())
+        keys.create(dummyKeyfile()) // the next diary
+        keys.write(read)
     }
 
     @Test

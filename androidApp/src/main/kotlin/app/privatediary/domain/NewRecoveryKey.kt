@@ -1,7 +1,5 @@
 package app.privatediary.domain
 
-import android.database.SQLException
-import app.privatediary.security.SessionLockedException
 import app.privatediary.security.SessionManager
 import app.privatediary.security.SessionState
 import app.privatediary.shared.crypto.CryptoException
@@ -11,6 +9,7 @@ import app.privatediary.shared.crypto.keyfile.Keyfile
 import app.privatediary.shared.crypto.keyfile.KeyfileService
 import app.privatediary.shared.crypto.secretEquals
 import app.privatediary.shared.crypto.wipe
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -46,6 +45,16 @@ class NewRecoveryKey(
 
     private val guard = Any()
     private var pending: Pending? = null
+
+    /** Grows at every [hide]: one that comes while Argon2id runs still hides the key (review phase-3e-1 #7). */
+    private var hides = 0
+    private val mutableDropped = MutableStateFlow(false)
+
+    /**
+     * A key that was shown went without being confirmed (a lock, or leaving the screen): the paper it was copied to is
+     * worth nothing, and the user must hear so (review phase-3e-1 #9).
+     */
+    val dropped: StateFlow<Boolean> = mutableDropped.asStateFlow()
     private val mutable = MutableStateFlow(Stage.NONE)
     val stage: StateFlow<Stage> = mutable.asStateFlow()
 
@@ -56,6 +65,7 @@ class NewRecoveryKey(
     /** Makes the new key. Nothing on disk changes yet. */
     suspend fun prepare(password: Password): UnlockInteractor.PasswordResult {
         val generation = session.lockGeneration()
+        val seen = synchronized(guard) { hides }
         val loaded = withContext(kdfDispatcher) { keyfiles.read() }
         val made = gate.run(KeyfileService.RotatedRecovery::close) {
             crypto.rotateRecoveryKey(loaded.keyfile, password)
@@ -65,7 +75,7 @@ class NewRecoveryKey(
                 val groups = made.value.discardOnFailure(KeyfileService.RotatedRecovery::close) {
                     RecoveryConfirmation.pickTwoGroups(randomBytes)
                 }
-                if (keep(Pending(made.value, groups), generation)) {
+                if (keep(Pending(made.value, groups), generation, seen)) {
                     UnlockInteractor.PasswordResult.Success
                 } else {
                     made.value.close()
@@ -77,12 +87,12 @@ class NewRecoveryKey(
         }
     }
 
-    private fun keep(made: Pending, generation: Long): Boolean = synchronized(guard) {
+    private fun keep(made: Pending, generation: Long, seen: Int): Boolean = synchronized(guard) {
         val open = session.state.value == SessionState.Unlocked && session.lockGeneration() == generation
         if (open) {
             pending?.rotated?.close()
             pending = made
-            mutable.value = Stage.SHOWN
+            mutable.value = if (hides == seen) Stage.SHOWN else Stage.HIDDEN
         }
         open
     }
@@ -96,15 +106,17 @@ class NewRecoveryKey(
     fun confirmationIndices(): Pair<Int, Int>? = synchronized(guard) { pending?.groups }
 
     fun hide() = synchronized(guard) {
+        hides++
         if (pending != null) mutable.value = Stage.HIDDEN
     }
 
     /** Shows the same key again; the password is counted like everywhere. */
     suspend fun reveal(password: Password): UnlockInteractor.PasswordResult {
+        val seen = synchronized(guard) { hides }
         val loaded = withContext(kdfDispatcher) { keyfiles.read() }
         return when (val r = gate.run { crypto.unlockWithPassword(loaded.keyfile, password).wipe() }) {
             is PasswordGate.Outcome.Ok -> {
-                synchronized(guard) { if (pending != null) mutable.value = Stage.SHOWN }
+                synchronized(guard) { if (pending != null && hides == seen) mutable.value = Stage.SHOWN }
                 UnlockInteractor.PasswordResult.Success
             }
             is PasswordGate.Outcome.Wrong -> UnlockInteractor.PasswordResult.Wrong(r.lockoutMs)
@@ -144,18 +156,24 @@ class NewRecoveryKey(
     private suspend fun keepForBackups(recoveryKek: ByteArray) {
         try {
             kekCopies.keepRecoveryNow(recoveryKek)
-        } catch (expected: SessionLockedException) {
-            // Locked meanwhile: see above.
-        } catch (expected: SQLException) {
-            // See above.
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
+            // Locked meanwhile, or the database failed: see above. The new key is in use already; never fail for this.
         }
     }
 
     /** Drops the new key; the old one keeps working. */
     fun discard() = synchronized(guard) {
+        if (pending != null) mutableDropped.value = true
         pending?.rotated?.close()
         pending = null
         mutable.value = Stage.NONE
+    }
+
+    /** The user has read about [dropped], or the diary it was for is gone. */
+    fun forgetDropped() {
+        mutableDropped.value = false
     }
 }
 

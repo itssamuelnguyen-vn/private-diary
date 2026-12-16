@@ -49,6 +49,9 @@ class WipeMarker(private val directory: File) {
 
 /** What the app keeps outside the keyfile, the database and the photos (production: AndroidWipe). */
 interface OutsideData {
+    /** Makes room on a full phone, for the marker. */
+    fun dropCache()
+
     /** Cancels all background work (automatic backup, reminder), waits for a running backup to stop, drops its key. */
     suspend fun stopWork()
 
@@ -60,11 +63,12 @@ interface OutsideData {
  * "Delete all data" (SPEC 4.15), and the same after 20 wrong passwords if the user turned that on (SPEC 4.2).
  *
  * The order makes it safe to be cut short anywhere:
- * 1. the [WipeMarker], then the lock (editors saved, database closed, DEK wiped);
+ * 1. the lock (editors saved, database closed, DEK wiped), then the [WipeMarker];
  * 2. the keyfile. Up to here nothing is lost: any failure ends as [State.Refused] and the diary opens as before;
  * 3. from here on nothing can open the diary. Everything else goes, then the marker. Cut short, the next start of the
  *    app finds the marker WITHOUT a keyfile and goes on ([finish]); a keyfile that is still there always wins.
  *
+ * One instance per process: it forgets the marker of a wipe that never began when it is made, before another can begin.
  * Runs in [scope], the app's own: leaving the screen does not stop it. Backup files in folders the user chose are not
  * touched.
  */
@@ -79,6 +83,9 @@ class WipeDiary(
 ) {
     sealed interface State {
         data object Idle : State
+
+        /** Asked for; the diary is being closed, and the screens still lead to the lock screen. */
+        data object Starting : State
 
         data object Running : State
 
@@ -95,10 +102,16 @@ class WipeDiary(
     private val mutable = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = mutable.asStateFlow()
 
-    /** The user chose to, and just typed the password again ([proof], single use). */
+    /** The lock screen offers nothing meanwhile, above all no fingerprint prompt by itself (review phase-3e-1 #4). */
+    val inProgress: Boolean get() = mutable.value.let { it == State.Starting || it == State.Running }
+
+    init {
+        startup.forgetStaleWipe()
+    }
+
+    /** The user chose to, and just typed the password again. A [proof] already used (a double tap) does nothing. */
     fun deleteEverything(proof: Reauthenticated) {
-        check(proof.consume()) { "the password must be typed again" }
-        run(::begin)
+        if (proof.consume()) run(::begin)
     }
 
     /** Only for [FailureWipe]. */
@@ -107,7 +120,12 @@ class WipeDiary(
     /** Goes on with what was cut short, or failed. Deletes nothing while there is a keyfile, or without the marker. */
     fun finish() = run {
         mutable.value = State.Running
-        if (startup.route() == StartRoute.FINISH_WIPE) complete() else mutable.value = State.Finished
+        if (startup.route() == StartRoute.FINISH_WIPE) {
+            complete()
+        } else {
+            startup.forgetStaleWipe()
+            mutable.value = State.Finished
+        }
     }
 
     /** The screens have followed [State.Finished]. */
@@ -134,9 +152,11 @@ class WipeDiary(
     }
 
     private suspend fun begin() {
+        mutable.value = State.Starting
         try {
-            marker.set()
+            // First: whatever fails from here on, the lock screen is shown for a diary that is locked.
             lockAndClose()
+            setMarker()
             // After the lock, so that its listeners have cleared the screens before the app leaves them.
             mutable.value = State.Running
             keyfiles.delete()
@@ -147,6 +167,13 @@ class WipeDiary(
             }
         }
         complete()
+    }
+
+    private fun setMarker() = try {
+        marker.set()
+    } catch (expected: IOException) {
+        outside.dropCache() // a full phone must not keep the user from deleting
+        marker.set()
     }
 
     private fun refuse(cause: Exception) {

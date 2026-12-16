@@ -36,6 +36,7 @@ import app.privatediary.ui.components.SettingsSwitch
 import app.privatediary.ui.components.clearSecret
 import app.privatediary.ui.theme.Diary
 import app.privatediary.ui.theme.DiaryIcons
+import java.io.IOException
 import kotlinx.coroutines.launch
 
 private const val MS_PER_SECOND = 1000L
@@ -66,14 +67,18 @@ internal fun LockTimeRow(settings: LockSettings) {
         ChoiceDialog(title, onDismiss = { choosing = false }) {
             LockSettings.TIMEOUTS_SEC.forEach { sec ->
                 ChoiceRow(stringResource(TIMEOUT_LABELS.getValue(sec)), sec == chosen, UiTags.LOCK_TIME_PREFIX + sec) {
-                    if (sec == 0) warning = true else scope.launch { settings.setTimeoutSec(sec) }
                     choosing = false
+                    warning = sec == 0
+                    if (!warning) scope.launchSetting { settings.setTimeoutSec(sec) }
                 }
             }
         }
     }
     if (warning) {
-        LockAtOnceWarning(onChoose = { scope.launch { settings.setTimeoutSec(0) } }, onClose = { warning = false })
+        LockAtOnceWarning(
+            onChoose = { scope.launchSetting { settings.setTimeoutSec(0) } },
+            onClose = { warning = false },
+        )
     }
 }
 
@@ -116,6 +121,7 @@ internal fun WipeAfterFailuresRow(settings: LockSettings, onChange: () -> Unit) 
 fun WipeAfterFailuresScreen(vm: ReauthViewModel, settings: LockSettings, onDone: () -> Unit) {
     val current by settings.wipeAfterFailures.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
+    var failed by remember { mutableStateOf(false) }
     Screen(stringResource(R.string.settings_wipe_failures), onBack = onDone) {
         val on = current ?: return@Screen
         if (on) {
@@ -129,11 +135,17 @@ fun WipeAfterFailuresScreen(vm: ReauthViewModel, settings: LockSettings, onDone:
             stringResource(if (on) R.string.wipe_failures_turn_off else R.string.wipe_failures_turn_on),
             danger = !on,
         ) { proof ->
+            failed = false
             scope.launch {
-                settings.setWipeAfterFailures(!on, proof)
-                onDone()
+                try {
+                    settings.setWipeAfterFailures(!on, proof)
+                    onDone()
+                } catch (expected: IOException) {
+                    failed = true
+                }
             }
         }
+        if (failed) ErrorText(stringResource(R.string.settings_not_saved), UiTags.CHECK_ERROR)
     }
 }
 

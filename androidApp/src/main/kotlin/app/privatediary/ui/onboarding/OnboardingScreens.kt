@@ -134,14 +134,20 @@ fun RecoveryKeyScreen(onboarding: OnboardingInteractor, vm: OnboardingViewModel,
     }
 }
 
-/** The 14 groups; also for a new recovery key (SPEC 6.3). */
+/** While the key is copied and typed back: a lock in between drops a new recovery key. */
 @Composable
-internal fun ColumnScope.VisibleRecoveryKey(groups: List<String>, onContinue: () -> Unit) {
+private fun KeepScreenOn() {
     val window = LocalActivity.current?.window
     DisposableEffect(window) {
         window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
+}
+
+/** The 14 groups; also for a new recovery key (SPEC 6.3). */
+@Composable
+internal fun ColumnScope.VisibleRecoveryKey(groups: List<String>, onContinue: () -> Unit) {
+    KeepScreenOn()
     NoticeBox(stringResource(R.string.recovery_reminder), NoticeKind.NOTE, tag = UiTags.RECOVERY_REMINDER)
     Surface(
         color = Diary.colors.surface,
@@ -243,6 +249,7 @@ internal fun ConfirmGroups(
 ) {
     val first = remember { TextFieldState() }
     val second = remember { TextFieldState() }
+    KeepScreenOn()
     Text(stringResource(R.string.confirm_body))
     RecoveryKeyField(
         first,

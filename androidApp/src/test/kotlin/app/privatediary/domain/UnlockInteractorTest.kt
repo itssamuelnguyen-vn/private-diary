@@ -320,6 +320,8 @@ internal class FakeKeyfiles : KeyfileGateway {
         return LoadedKeyfile(checkNotNull(keyfile), KeyfileSource.MAIN)
     }
 
+    override fun create(keyfile: Keyfile) = write(keyfile)
+
     override fun write(keyfile: Keyfile) {
         writeError?.let { throw it }
         this.keyfile = keyfile
