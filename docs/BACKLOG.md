@@ -75,6 +75,18 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   lượt 2 (transaction rollback, không mất dữ liệu). Hướng sửa: thêm giới hạn vào `PackageLimits` (ví dụ 50 tag/bài,
   10 000 tag/gói), kiểm ở cả writer lẫn reader; đổi luật định dạng nên cần review riêng. Xong khi: test cả hai phía.
 
+- [ ] **Sao lưu nói rõ ảnh nào hỏng** (review phase-3a #1, 2026-12-16): một file ảnh mất hay hỏng làm mọi bản sao lưu thất
+  bại với thông báo chung, có từ 4b. Từ 3a ảnh hỏng đã hiện rõ trong bài, nhưng màn Sao lưu chưa chỉ ra bài nào. Hướng sửa:
+  báo ngày và tiêu đề bài có ảnh hỏng (chỉ trên màn hình, không log) để người dùng bỏ ảnh đó. Đụng tới `.pdbak`: cần review.
+  Xong khi: test với một file hỏng và một file mất, thông báo chỉ đúng bài.
+- [ ] **Các mục Thông tin của review phase-3a chưa sửa** (`docs/reviews/phase-3a.md` #11, #12, #13, #14, #16, #17;
+  2026-12-16): đọc ảnh từ nhà cung cấp bị treo không huỷ được; bỏ ảnh rồi rời màn ngay; bài trống còn lại khi mọi ảnh bị từ
+  chối, dải ảnh chỉ cập nhật khi thêm xong tất cả, kéo ảnh phóng to không có biên; sao lưu tự động đọc danh sách ảnh hai
+  lần; các khoảng trống test; đường xoá tay trong thùng rác. Xong khi từng mục được sửa hoặc ghi rõ là chấp nhận.
+- [ ] **Hộp chọn khoảng ngày của màn Tìm kiếm ở cỡ chữ lớn nhất** (2026-12-16): hộp chọn ngày của trình soạn đã giới hạn cỡ
+  chữ trong hộp (UI review 2026-12-15), hộp khoảng ngày của 3b thì chưa. Xem lại ở buổi cắm máy rồi áp dụng cùng cách. Xong
+  khi mọi nút của hộp còn trên màn hình ở cỡ chữ 200 %.
+
 ## Giai đoạn 7: gia cố và phát hành
 
 - [ ] **Cảnh báo khi hiện khoá khôi phục mà có dịch vụ trợ năng đang bật (Android).** Màn hiển thị 14 nhóm là chữ

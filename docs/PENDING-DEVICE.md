@@ -499,7 +499,8 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
   có ảnh đầu tiên, lọc "Có ảnh", kế hoạch truy vấn không có `TEMP B-TREE` với SQLite của SQLCipher.
   `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.AttachmentDbInstrumentedTest"`
 - [ ] Hiệu năng (mục 10.4), bản `benchmark`: `AttachmentDbInstrumentedTest#fiveThousandEntriesWithPhotosListQuickly`
-  (trang 50 bài trong 5 000 bài, một phần ba có 3 ảnh) trung vị < 100 ms; chạy lại cả
+  (trang 50 bài trong 5 000 bài, một phần ba có 3 ảnh, qua đúng nguồn Paging của dòng thời gian, trang đầu và trang sâu,
+  có và không có bộ lọc "Có ảnh") trung vị < 100 ms; chạy lại cả
   `DatabaseInstrumentedTest#fiveThousandEntriesListQuickly` (cột ảnh đầu tiên mới thêm vào mọi truy vấn của dòng thời
   gian). Ghi số đo vào đây.
   `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullBenchmarkAndroidTest -PtestBuildType=benchmark -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.AttachmentDbInstrumentedTest#fiveThousandEntriesWithPhotosListQuickly"`
@@ -533,6 +534,16 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
 - [ ] TalkBack: nút "Thêm ảnh", "Bỏ ảnh 1", ô ảnh trong lưới ("Ảnh 1", "Xem ảnh lớn") đọc đúng.
 - [ ] Sao lưu rồi khôi phục (Thay thế) một nhật ký có ảnh thêm từ trình soạn: ảnh mở được, đúng thứ tự.
 - [ ] `adb logcat` khi thêm, xem, xoá ảnh: không có tiêu đề, nội dung hay đường dẫn ảnh.
+- [ ] Ultra HDR (review phase-3a #4): chụp một ảnh Ultra HDR bằng máy rồi thêm vào bài: ảnh hiện đúng màu;
+  `PhotoPipelineInstrumentedTest#theGainMapOfAnUltraHdrPhotoAndItsXmpAreDropped` đạt (Android 14 trở lên).
+- [ ] Nhiều ảnh (review phase-3a #2): bài có 20 ảnh lớn, và một bài nhập từ gói `.pdpkg` có khoảng 100 ảnh: mở bài, cuộn,
+  mở trình soạn, bỏ một ảnh; app không crash, ảnh hiện dần khi cuộn tới. Ghi `adb shell dumpsys meminfo app.privatediary`.
+- [ ] Ảnh hỏng (review phase-3a #1): trên nhật ký thử, bản debug, dùng `run-as` cắt cụt một file trong `no_backup/att` và
+  xoá một file khác: lưới ảnh, dải ảnh, màn xem và dòng thời gian báo "Không mở được ảnh này" hoặc biểu tượng cảnh báo;
+  bỏ ảnh đó khỏi bài được; sau đó sao lưu chạy lại được.
+- [ ] Bấm nhanh hai lần nút ảnh (review phase-3a #10): chỉ một hộp chọn mở ra; đóng hộp không chọn gì thì nút sáng lại;
+  xoay máy khi hộp đang mở rồi chọn ảnh: ảnh vẫn được thêm.
+- [ ] Khôi phục và nhập gói nhiều ảnh nay có `fsync` từng file (review phase-3a #5): ghi lại thời gian khôi phục 500 ảnh.
 
 ## Giai đoạn 3b: tìm kiếm (`phase-3b`, 2026-12-16)
 

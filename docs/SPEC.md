@@ -296,6 +296,8 @@ CREATE VIRTUAL TABLE entries_fts USING fts5(
 - Xoá ảnh = xoá dòng trong CSDL (khoá mất) rồi xoá file.
 - **Hiện thực 3a (2026-12-15).** File được mã hoá và ghi (`AttachmentFiles.write`, khoá mới, tên ngẫu nhiên) **trước**
   khi chèn dòng; tiến trình chết ở giữa thì chỉ còn file mồ côi, bước dọn lúc mở CSDL xoá sau 10 phút ân hạn (mục 7.5).
+  File và thư mục được `fsync` trước khi chèn dòng, nên mất điện cũng không để lại dòng thiếu file (kể cả khi khôi phục và
+  nhập gói).
   Xoá ảnh: xoá dòng và commit trước, rồi mới xoá file; lỗi ở bước xoá file để lại file mồ côi, cũng được dọn như trên.
   Dòng mới có `kind = 'image'`, `position` = vị trí cuối + 1 của bài; thêm hay xoá ảnh tăng `version` và `updated_at`
   của bài trong cùng transaction (ảnh là một phần của bài). Giới hạn 20 ảnh/bài được kiểm **trong transaction chèn**,
@@ -379,10 +381,12 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
     còn lại, `PickVisualMedia` khi còn 1 chỗ; đủ 20 ảnh thì nút mờ) qua `PickerGate` loại OPEN: tự khoá không bao giờ
     được kéo dài khi hộp chọn đang mở, và kết quả trả về sau một lần khoá (kể cả khi đã mở khoá lại) bị bỏ, không thêm
     vào bài của phiên mới. Bài mới được tạo (lưu) trước ảnh đầu tiên. Mỗi ảnh, ngoài luồng chính (`AddPhotos`): đọc
-    `content://` thẳng vào RAM, tối đa 64 MiB (mảng đệm bị xoá khi nới); `ImageDecoder` kiểm header (mỗi cạnh ≤ 16384
+    `content://` thẳng vào RAM, tối đa 64 MiB (kích thước nhà cung cấp báo chỉ là gợi ý để cấp đúng một mảng và từ chối
+    sớm; mảng đệm bị xoá khi nới); ảnh không vừa bộ nhớ còn lại được báo là "quá lớn", app không crash; `ImageDecoder` kiểm header (mỗi cạnh ≤ 16384
     px, ≤ 100 megapixel, như desktop mục 5.2) rồi giải mã với kích thước đích (cạnh dài ≤ 2560, không phóng to),
     `ALLOCATOR_SOFTWARE`, tự xoay theo EXIF; nén lại JPEG chất lượng 85, hoặc WebP 85 (`WEBP_LOSSY` từ API 30, `WEBP` ở
-    API 29) khi có điểm ảnh trong suốt; bộ nén không ghi EXIF, XMP hay GPS. Mã hoá bằng `AttachmentFiles.write` trước
+    API 29) khi có điểm ảnh trong suốt; bộ nén không ghi EXIF, XMP hay GPS; gain map của ảnh Ultra HDR (Android 14 trở lên) bị bỏ trước khi nén, nếu không
+    bộ nén sẽ ghi nó kèm một khối XMP. Mã hoá bằng `AttachmentFiles.write` trước
     khi chạm đĩa, rồi chèn dòng (`sha256` của bản đã nén lại, kích thước, rộng, cao). Không file tạm, không cache, không
     ảnh thu nhỏ nào trên đĩa; mảng bản rõ bị xoá ngay khi dùng xong, bitmap bị `eraseColor(0)` rồi `recycle()`.
   - **Khoá giữa chừng.** `SessionGuard` được kiểm trước mỗi lần đọc, giải mã, mã hoá, chèn và ngay trong transaction
@@ -392,7 +396,9 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
     khoá…"); rời trình soạn thì không báo. Mỗi ảnh đọc số ảnh của bài từ CSDL trước khi ghi file, nên CSDL của phiên
     (và bước dọn file mồ côi lúc mở) luôn đã chạy xong trước khi có file mới.
   - Dải ảnh trong trình soạn (dưới tag): "n/20 ảnh", ảnh thu nhỏ, nút "×" (hỏi lại bằng `SecureAlertDialog`, xoá vĩnh
-    viễn), tiến trình "Đang thêm ảnh…", và lý do ảnh không thêm được (không đọc được, quá lớn, quá 20 ảnh).
+    viễn), tiến trình "Đang thêm ảnh…", và lý do ảnh không thêm được (không đọc được, quá lớn, quá 20 ảnh, không lưu được,
+    bài đã bị xoá) hay không bỏ được. Hộp hỏi nói rõ bỏ ảnh số mấy. Mỗi lúc chỉ mở một hộp chọn ảnh. Lỗi CSDL được báo,
+    không làm app crash.
 - Mọi ô nhập đặt cờ không cho bàn phím học nội dung (mục 9.1).
 
 ### 4.5 Xem bài
@@ -405,6 +411,10 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
   phóng to (`transformable`), chỉ kéo được khi đã phóng to, chưa phóng to thì vuốt ngang chuyển ảnh. Ảnh chỉ được giải
   mã trong RAM (mục 6.6). Dòng thời gian (4.3): ảnh thu nhỏ 56 dp của ảnh đầu tiên (`position` nhỏ nhất, rồi `id`)
   trên thẻ bài, lấy bằng truy vấn con dùng `min()` để không sắp xếp gì (10.4); chip lọc "Có ảnh".
+- **Ảnh hỏng (review phase-3a #1).** File mất, bị sửa, bị cắt cụt hay không giải mã được thì ô ảnh hiện biểu tượng cảnh báo
+  và "Không mở được ảnh này" (ô nhỏ chỉ có biểu tượng; TalkBack luôn đọc câu này), khác với ô đang tải (6.4, 6.7). Ảnh hỏng
+  vẫn bỏ khỏi bài được. Mỗi lúc đọc và giải mã tối đa 2 ảnh, và chỉ nạp ảnh đang ở trên màn hình, để bài nhập vào có rất
+  nhiều ảnh vẫn mở được; hết bộ nhớ khi giải mã một ảnh thì chỉ ảnh đó báo không mở được.
 
 ### 4.6 Lịch
 
@@ -450,7 +460,7 @@ cùng mốc với việc dọn), không bao giờ hiện "Còn 0 ngày". Xoá h�
 khi CSDL đang mở, không bao giờ khi đã đóng (mục 3.1, 6.6); mỗi lượt, trong một transaction, lấy tên file ảnh của các bài
 quá hạn rồi xoá dòng bài (kèm liên kết tag, dòng ảnh và dòng chỉ mục FTS5 qua cascade và trigger) và commit; sau đó mới
 xoá đúng các file ảnh đó, không đụng file nào khác (lượt hằng giờ chạy giữa phiên). Lỗi giữa chừng chỉ để lại file mồ côi
-cho bước dọn file mồ côi lúc mở CSDL (mục 7.5), bước này chạy ở mọi lần mở kể cả khi lượt xoá hẳn bị bận. Bài có cờ đã xoá
+cho bước dọn file mồ côi lúc mở CSDL (mục 7.5), bước này bị bỏ qua khi lượt xoá hẳn lúc mở báo bận, lần mở sau quét tiếp (Giai đoạn 3a). Bài có cờ đã xoá
 mà không có ngày xoá (chỉ có thể đến từ bản sao lưu bị sửa tay) được coi là đã quá hạn. Khôi phục (Gộp hay Thay thế) bỏ
 qua bài đã nằm thùng rác quá 30 ngày tính tới lúc khôi phục, cùng ảnh của chúng, và báo số bài bị bỏ qua; nút "Khôi phục"
 trong thùng rác cũng không đưa về bài đã quá hạn. `PRAGMA secure_delete` hiện không được app đặt (mặc định của SQLite:
@@ -808,7 +818,7 @@ DEK_desktop mã hoá outbox/index.bin, chứa:
   - Cache ảnh trong RAM (Giai đoạn 3a, thay cho Coil): `PhotoCache`, LRU tối đa 1/8 heap và 64 MiB, chỉ trong RAM.
     Mỗi ảnh gắn với "lần khoá" (`lockGeneration`) lúc bắt đầu giải mã: ảnh giải mã xong sau một lần khoá bị bỏ ngay,
     không bao giờ được hiện hay giữ lại. Cache bị xoá ở listener khoá và lần nữa ở bước đóng của việc khoá; bitmap bị
-    xoá điểm ảnh và thu hồi trên luồng chính, và màn hình không bao giờ vẽ một bitmap đã thu hồi. ViewModel của màn
+    xoá điểm ảnh và thu hồi trên luồng chính (kể cả ảnh đã bị đẩy khỏi cache mà chưa được dọn khỏi RAM), và màn hình không bao giờ vẽ một bitmap đã thu hồi. ViewModel của màn
     ảnh bị bỏ cùng back stack, chỉ giữ id.
   - Thứ tự thực hiện (giai đoạn 2a): `lock()` chuyển sang Locked **ngay** trên luồng gọi (main), chạy các listener khoá (màn hình khoá hiện ra, back stack bị xoá); từ lúc đó mọi truy vấn CSDL mới bị từ chối (`SessionLockedException`). Sau đó, trên **một luồng riêng**, tuần tự: lưu (flush tự lưu) → đóng CSDL → xoá DEK. Bước lưu bị giới hạn 2 giây; quá hạn thì vẫn đóng CSDL và xoá DEK (chấp nhận mất vài chữ cuối). Chỉ chính các bước dọn dẹp này được dùng CSDL sau khi đã Locked. Mở khoá lại ngay: truy vấn đầu tiên chờ việc dọn dẹp lần trước xong rồi mới mở lại CSDL.
   - Bước đóng CSDL chờ các truy vấn đang chạy dở (ghi, nạp một trang của timeline, dọn thùng rác) xong rồi mới đóng thật, tối đa 2 giây; quá hạn thì vẫn đóng để luôn xoá được DEK. Lý do: đóng khi một transaction ghi còn đang chạy thì kết nối của nó không bao giờ được trả lại (Room thử mở lại CSDL bằng khoá đã xoá) và giữ khoá ghi, lần mở khoá sau gặp `database is locked` (thấy trên điện thoại ngày 2026-12-05). Mọi kết nối đặt `PRAGMA busy_timeout = 5000` (chờ tối đa 5 giây khi kết nối khác đang giữ khoá ghi) làm lưới an toàn.

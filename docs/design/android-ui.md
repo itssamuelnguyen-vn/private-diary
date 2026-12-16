@@ -170,8 +170,8 @@ chính và nút phụ ở thanh đáy cố định (§4).
     - Hàng 2: trích đoạn đã bỏ Markdown (`bodyMedium`, `muted`, tối đa 2 dòng).
     - Hàng 3: tag dạng viên nhỏ (`accentSoft`/`accentInk`, tối đa 2, rồi "+N"), "từ laptop" (icon laptop + chữ
       `labelSmall`).
-    - Ảnh thu nhỏ đầu tiên (56 dp, bo 12) ở góc phải khi có (Giai đoạn 3a): nền `row` trong lúc giải mã hoặc khi ảnh
-      hỏng; không có mô tả TalkBack riêng (thẻ đã đọc tiêu đề).
+    - Ảnh thu nhỏ đầu tiên (56 dp, bo 12) ở góc phải khi có (Giai đoạn 3a): nền `row` trong lúc giải mã; ảnh hỏng
+      hiện biểu tượng cảnh báo. Không có mô tả TalkBack riêng (thẻ đã đọc tiêu đề), trừ khi ảnh hỏng.
 - **Thẻ "Ngày này năm xưa"** (Giai đoạn 3) ở đầu danh sách, nền `goldSoft`.
 - **FAB mở rộng** "Viết bài" có icon bút, góc phải dưới; thu thành FAB tròn khi cuộn xuống. Danh sách có đệm dưới 88 dp.
 - **Rỗng:** §4.
@@ -190,7 +190,8 @@ chính và nút phụ ở thanh đáy cố định (§4).
   4. Nội dung Markdown Lora 18/30. Checklist hiển thị bằng ô tick (chỉ xem); trích dẫn có vạch trái `accent`; tiêu đề
      `##` bằng Lora 600.
   5. Lưới ảnh (Giai đoạn 3a): 3 cột, ô vuông, cách nhau 4 dp, bo 8; mô tả "Ảnh 1", hành động "Xem ảnh lớn". Bấm mở màn
-     xem ảnh (§5.4a).
+     xem ảnh (§5.4a). Ảnh hỏng: biểu tượng cảnh báo và "Không mở được ảnh này" (`labelSmall`, `muted`) giữa ô, ở cả dải
+     ảnh và màn xem ảnh; ô hẹp hơn 96 dp chỉ có biểu tượng.
   6. Chân: "248 từ · Viết từ laptop" (`muted`).
 - Xoá → hộp xác nhận (như hiện nay) → về dòng thời gian.
 
