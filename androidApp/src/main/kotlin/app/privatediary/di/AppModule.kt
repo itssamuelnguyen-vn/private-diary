@@ -10,6 +10,7 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
+import app.privatediary.data.AndroidWipe
 import app.privatediary.data.DatabaseHolder
 import app.privatediary.data.EntryRepository
 import app.privatediary.data.EntryStore
@@ -29,6 +30,7 @@ import app.privatediary.shared.crypto.Sha256
 import app.privatediary.ui.photos.PhotoLoader
 import app.privatediary.data.InsightsRepository
 import app.privatediary.data.InsightsStore
+import app.privatediary.data.LockSettings
 import app.privatediary.data.SecureSettings
 import app.privatediary.data.TagStore
 import app.privatediary.data.DisplaySettingsStore
@@ -67,11 +69,14 @@ import app.privatediary.domain.VerifyBackup
 import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.domain.BiometricInteractor
 import app.privatediary.domain.DiaryDatabaseFile
+import app.privatediary.domain.FailureWipe
 import app.privatediary.domain.KekCopyKeeper
 import app.privatediary.domain.KekSealing
 import app.privatediary.domain.KeyCrypto
 import app.privatediary.domain.KeyfileGateway
+import app.privatediary.domain.NewRecoveryKey
 import app.privatediary.domain.OnboardingInteractor
+import app.privatediary.domain.OutsideData
 import app.privatediary.domain.BackupPasswordTries
 import app.privatediary.domain.PasswordGate
 import app.privatediary.domain.Restore
@@ -82,6 +87,8 @@ import app.privatediary.domain.SodiumKeyCrypto
 import app.privatediary.domain.StartupCheck
 import app.privatediary.domain.StoreKeyfileGateway
 import app.privatediary.domain.UnlockInteractor
+import app.privatediary.domain.WipeDiary
+import app.privatediary.domain.WipeMarker
 import app.privatediary.security.AndroidMonotonicClock
 import app.privatediary.security.AppLock
 import app.privatediary.security.AttemptStore
@@ -96,6 +103,7 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
@@ -126,6 +134,16 @@ private val Context.reminder: DataStore<Preferences> by preferencesDataStore(
     name = "reminder",
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
+
+/** Auto-lock time and "delete everything after 20 wrong passwords" (SPEC 3.5); a corrupt file reads as the defaults. */
+private val Context.lockSettings: DataStore<Preferences> by preferencesDataStore(
+    name = "lock_settings",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
+
+/** Every DataStore of the app, for "delete all data" (SPEC 4.15); WipeListsEveryStoreTest keeps it complete. */
+private fun outsideStores(context: Context): List<DataStore<Preferences>> =
+    listOf(context.unlockAttempts, context.uiSettings, context.reminder, context.lockSettings)
 
 /** Koin name of the app-wide background scope. */
 const val BACKGROUND_SCOPE = "background"
@@ -160,7 +178,8 @@ val appModule = module {
     single<SecureSettingsStore> { SecureSettings(get()) }
     single<KekSealing> { SodiumKekSealing() }
     single { KekCopyKeeper(get(), get(), get(), get(), get(named(BACKGROUND_SCOPE)), Dispatchers.IO) }
-    single { UnlockInteractor(get(), get(), get(), get(), get()) }
+    single { UnlockInteractor(get(), get(), get(), get(), get(), failureWipe = get()) }
+    single { NewRecoveryKey(get(), get(), get(), get(), get()) }
     single { PasswordGate(get(), Dispatchers.Default) }
     single { OnboardingInteractor(get(), get(), get(), get(), get(), get()) }
     // Phase 4b-2: manual backup and "check a backup file" (SPEC 7.3, 7.4).
@@ -203,7 +222,9 @@ val appModule = module {
             Dispatchers.IO,
         )
     }
-    single { StartupCheck(get(), get(), attachmentsDir(androidContext()), get()) }
+    single { WipeMarker(androidContext().noBackupFilesDir) }
+    single { StartupCheck(get(), get(), attachmentsDir(androidContext()), get(), get()) }
+    wipeModule()
     // Phase 4b-4: automatic backup right after a lock (SPEC 7.3). The DEK copy lives only in TempDekVault's memory.
     // The deadline is measured on elapsed realtime, deep sleep included (review 4b-3/4b-4 #2).
     single { Watchdog(SystemClock::elapsedRealtime, ThreadTicker()) }
@@ -238,8 +259,21 @@ val appModule = module {
     }
     single { AutoBackupSetup(get(), get(), System::currentTimeMillis) }
     single { BiometricInteractor(get(), get(), get(), get(), get()) }
-    single { AppLock(get(), get(), get()) }
+    single { LockSettings(androidContext().lockSettings) }
+    single { AppLock(get(), get(), get(), get<LockSettings>().timeoutSec) }
     photoModule()
+}
+
+/** "Delete all data" and the same after 20 wrong passwords (SPEC 4.2, 4.15). */
+private fun Module.wipeModule() {
+    single<OutsideData> { AndroidWipe(androidContext(), outsideStores(androidContext()), get(), get(), get()) }
+    single { WipeDiary(get(), get(), get(), get(), get(), get(), get(named(BACKGROUND_SCOPE))) }
+    single {
+        val settings: LockSettings = get()
+        val attempts: FailedAttempts = get()
+        val wipe: WipeDiary = get()
+        FailureWipe({ settings.wipeAfterFailures.first() }, attempts::failures, wipe::afterTooManyFailures)
+    }
 }
 
 /** Phase 3a: photos in entries (SPEC 4.4, 4.5, 6.6). Decoded images live only in the RAM cache, cleared on lock. */

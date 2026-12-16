@@ -34,6 +34,9 @@ sealed interface LockMessage {
 
     /** [code] names the failure kind only ([errorCodeOf]); no exception message, no data. */
     data class BioFailed(val code: String) : LockMessage
+
+    /** "Delete all data" could not start; nothing was deleted. */
+    data class WipeRefused(val code: String) : LockMessage
 }
 
 /**
@@ -48,10 +51,13 @@ class LockViewModel(
     private val bio: BiometricInteractor,
     private val clock: MonotonicClock,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Everything is being deleted: this screen only shows until the app leaves it. */
+    private val wiping: Boolean = false,
+    takeRefusedWipe: () -> String? = { null },
 ) : ViewModel() {
-    var busy by mutableStateOf(false)
+    var busy by mutableStateOf(wiping)
         private set
-    var message by mutableStateOf<LockMessage?>(null)
+    var message by mutableStateOf<LockMessage?>(takeRefusedWipe()?.let(LockMessage::WipeRefused))
         private set
     var lockoutRemainingMs by mutableLongStateOf(0L)
         private set
@@ -61,7 +67,7 @@ class LockViewModel(
     private var bioFailed by mutableStateOf(bio.failedThisProcess)
 
     /** Show the fingerprint button and start the prompt by itself. */
-    val bioUsable: Boolean get() = bioEnabled && !bioFailed
+    val bioUsable: Boolean get() = bioEnabled && !bioFailed && !wiping
 
     /** Show "turn off fingerprint unlock". */
     val canDisableBio: Boolean get() = bioEnabled
@@ -83,8 +89,11 @@ class LockViewModel(
     fun submit(password: Password) {
         busy = true
         viewModelScope.launch {
+            var wiping = false
             try {
                 when (val r = password.use { runUnlock(it) }) {
+                    // The app leaves this screen; until then nothing more can be typed.
+                    UnlockInteractor.PasswordResult.Wiping -> wiping = true
                     is UnlockInteractor.PasswordResult.Wrong -> {
                         message = LockMessage.WrongPassword
                         startCountdown(r.lockoutMs)
@@ -94,7 +103,7 @@ class LockViewModel(
                     else -> Unit
                 }
             } finally {
-                busy = false
+                busy = wiping
             }
         }
     }

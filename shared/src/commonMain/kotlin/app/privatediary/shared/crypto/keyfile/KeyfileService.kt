@@ -62,7 +62,19 @@ class KeyfileService(private val sodium: SodiumPrimitives = Sodium.primitives) {
         override fun toString(): String = "Rewrapped(***)"
     }
 
-    class RotatedRecovery(val keyfile: Keyfile, val recoveryKey: RecoveryKey)
+    /**
+     * A keyfile with a new `recovery` slot. [recoveryKey] is shown once; [recoveryKek] is the copy kept for backups
+     * (SPEC 7.3). [close] wipes both; [keyfile] stays usable.
+     */
+    class RotatedRecovery(val keyfile: Keyfile, val recoveryKey: RecoveryKey, val recoveryKek: ByteArray) :
+        AutoCloseable {
+        override fun close() {
+            recoveryKey.close()
+            recoveryKek.wipe()
+        }
+
+        override fun toString(): String = "RotatedRecovery(***)"
+    }
 
     fun create(password: Password, params: KdfParams): Created {
         val dek = sodium.randomBytes(Dek.SIZE_BYTES)
@@ -155,16 +167,15 @@ class KeyfileService(private val sodium: SodiumPrimitives = Sodium.primitives) {
     /**
      * New recovery key: the old one stops working with this keyfile (old backups still open with it, SPEC 6.3).
      * Needs the current password, so a phone left unlocked (or unlocked by fingerprint) is not enough to mint a key
-     * that opens everything. Throws [CryptoException.WrongPassword] for a wrong password.
+     * that opens everything. Throws [CryptoException.WrongPassword] for a wrong password. The caller closes the result.
      */
     fun rotateRecoveryKey(keyfile: Keyfile, password: Password): RotatedRecovery =
         withDek(unlockWithPassword(keyfile, password)) { dek ->
             val recoveryKey = RecoveryKey.generate(sodium)
             var rotated: RotatedRecovery? = null
             try {
-                val recovery = wrapRecovery(dek, recoveryKey)
-                recovery.second.wipe()
-                rotated = RotatedRecovery(Keyfile(keyfile.kdf, keyfile.pass, recovery.first, keyfile.bio), recoveryKey)
+                val (slot, kek) = wrapRecovery(dek, recoveryKey)
+                rotated = RotatedRecovery(Keyfile(keyfile.kdf, keyfile.pass, slot, keyfile.bio), recoveryKey, kek)
                 rotated
             } finally {
                 if (rotated == null) recoveryKey.close()

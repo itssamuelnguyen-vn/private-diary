@@ -62,6 +62,70 @@ class UnlockInteractorTest {
         assertEquals(SessionState.Locked, session.state.value)
     }
 
+    /** SPEC 4.2: every place a password is typed, [times] wrong ones, the lockouts waited out. */
+    private suspend fun wrong(times: Int, type: suspend (Password) -> UnlockInteractor.PasswordResult) {
+        crypto.passwordCorrect = false
+        repeat(times) {
+            clock.elapsedMs += 3_600_000
+            password().use { type(it) }
+        }
+    }
+
+    private fun wiping(dispatcher: TestDispatcher, on: Boolean, wipes: MutableList<Int>) = UnlockInteractor(
+        keyfiles, crypto, attempts, session, testKeeper(settings, session, keyfiles, dispatcher), dispatcher,
+        FailureWipe({ on }, attempts::failures) { wipes += store.stored.failures },
+    )
+
+    @Test
+    fun `the 20th wrong password on the lock screen deletes everything, not the 19th`() = runTest {
+        val wipes = mutableListOf<Int>()
+        val unlock = wiping(StandardTestDispatcher(testScheduler), on = true, wipes)
+        wrong(19) { unlock.unlockWithPassword(it) }
+        assertEquals(emptyList(), wipes)
+        clock.elapsedMs += 3_600_000
+        assertIs<UnlockInteractor.PasswordResult.Wiping>(password().use { unlock.unlockWithPassword(it) })
+        assertEquals(listOf(20), wipes)
+    }
+
+    @Test
+    fun `off, which is the default, nothing is ever deleted`() = runTest {
+        val wipes = mutableListOf<Int>()
+        val unlock = wiping(StandardTestDispatcher(testScheduler), on = false, wipes)
+        wrong(30) { unlock.unlockWithPassword(it) }
+        assertEquals(30, store.stored.failures)
+        assertEquals(emptyList(), wipes)
+    }
+
+    @Test
+    fun `wrong passwords typed in Settings count but delete nothing, the next one on the lock screen does`() = runTest {
+        val wipes = mutableListOf<Int>()
+        val unlock = wiping(StandardTestDispatcher(testScheduler), on = true, wipes)
+        wrong(10) { unlock.reauthenticate(it) }
+        wrong(10) { old -> password().use { unlock.changePassword(old, it) } }
+        wrong(5) { unlock.keepPassCopy(it) }
+        assertEquals(25, store.stored.failures)
+        assertEquals(emptyList(), wipes, "a password dialog in the app deleted the diary")
+        wrong(1) { unlock.unlockWithPassword(it) }
+        assertEquals(listOf(26), wipes)
+    }
+
+    @Test
+    fun `the right password, a lockout or a killed check deletes nothing after 20 failures`() = runTest {
+        val wipes = mutableListOf<Int>()
+        val unlock = wiping(StandardTestDispatcher(testScheduler), on = true, wipes)
+        wrong(20) { unlock.reauthenticate(it) }
+        assertIs<UnlockInteractor.PasswordResult.LockedOut>(password().use { unlock.unlockWithPassword(it) })
+        clock.elapsedMs += 3_600_000
+        crypto.crashDuringKdf = true
+        assertFailsWith<IllegalStateException> { password().use { unlock.unlockWithPassword(it) } }
+        crypto.crashDuringKdf = false
+        clock.elapsedMs += 3_600_000
+        crypto.passwordCorrect = true
+        assertIs<UnlockInteractor.PasswordResult.Success>(password().use { unlock.unlockWithPassword(it) })
+        assertEquals(emptyList(), wipes)
+        assertEquals(0, store.stored.failures)
+    }
+
     @Test
     fun appKilledDuringTheKdfStillCountsTheAttempt() = runTest {
         val unlock = interactor(StandardTestDispatcher(testScheduler))
@@ -244,6 +308,9 @@ internal class FakeKeyfiles : KeyfileGateway {
     var unlockSucceededCalls = 0
     var readError: Exception? = null
     var writeError: Exception? = null
+
+    /** Thrown once the new file is in place. */
+    var writeErrorAfter: Exception? = null
     var unlockSucceededError: Exception? = null
 
     override fun exists() = keyfile != null
@@ -253,15 +320,25 @@ internal class FakeKeyfiles : KeyfileGateway {
         return LoadedKeyfile(checkNotNull(keyfile), KeyfileSource.MAIN)
     }
 
+    override fun create(keyfile: Keyfile) = write(keyfile)
+
     override fun write(keyfile: Keyfile) {
         writeError?.let { throw it }
         this.keyfile = keyfile
         writes++
+        writeErrorAfter?.let { throw it }
     }
 
     override fun onUnlockSucceeded(loaded: LoadedKeyfile) {
         unlockSucceededError?.let { throw it }
         unlockSucceededCalls++
+    }
+
+    var deleteError: Exception? = null
+
+    override fun delete() {
+        deleteError?.let { throw it }
+        keyfile = null
     }
 }
 
@@ -319,6 +396,14 @@ internal class FakeCrypto(private val store: InMemoryAttemptStore) : KeyCrypto {
         recoveryKey: RecoveryKey,
         newPassword: Password,
     ): KeyfileService.Rewrapped = error("unused")
+
+    /** Builds the result of [rotateRecoveryKey] (test fixture). */
+    var rotated: (() -> KeyfileService.RotatedRecovery)? = null
+
+    override fun rotateRecoveryKey(keyfile: Keyfile, password: Password): KeyfileService.RotatedRecovery {
+        kdf()
+        return checkNotNull(rotated) { "set FakeCrypto.rotated" }()
+    }
 
     override fun create(password: Password, params: KdfParams): KeyfileService.Created {
         creates++

@@ -164,6 +164,7 @@ private fun LockMessageText(message: LockMessage) {
         LockMessage.BioInvalidated -> stringResource(R.string.lock_bio_invalidated)
         LockMessage.BioDisabled -> stringResource(R.string.lock_bio_disabled)
         is LockMessage.BioFailed -> stringResource(R.string.lock_bio_failed, message.code)
+        is LockMessage.WipeRefused -> stringResource(R.string.lock_wipe_refused, message.code)
     }
     ErrorText(text, UiTags.LOCK_ERROR)
 }

@@ -1,6 +1,7 @@
 package app.privatediary.domain
 
 import app.privatediary.shared.crypto.Argon2id
+import app.privatediary.shared.crypto.CryptoException
 import app.privatediary.shared.crypto.KdfParams
 import app.privatediary.shared.crypto.Password
 import app.privatediary.shared.crypto.RecoveryKey
@@ -28,6 +29,11 @@ interface KeyCrypto {
     /** The new keyfile and the copy of the new KEK_pass (SPEC 7.3); the caller closes the result. */
     fun changePassword(keyfile: Keyfile, oldPassword: Password, newPassword: Password): KeyfileService.Rewrapped
 
+    /**
+     * SPEC 6.3 "new recovery key": the new key, the keyfile with its slot and KEK_rec; the caller closes the result.
+     */
+    fun rotateRecoveryKey(keyfile: Keyfile, password: Password): KeyfileService.RotatedRecovery
+
     fun create(password: Password, params: KdfParams): KeyfileService.Created
 
     fun setBio(keyfile: Keyfile, bio: BioSlot?): Keyfile
@@ -51,6 +57,8 @@ class SodiumKeyCrypto(private val service: KeyfileService = KeyfileService()) : 
     override fun changePassword(keyfile: Keyfile, oldPassword: Password, newPassword: Password) =
         service.changePassword(keyfile, oldPassword, newPassword)
 
+    override fun rotateRecoveryKey(keyfile: Keyfile, password: Password) = service.rotateRecoveryKey(keyfile, password)
+
     override fun create(password: Password, params: KdfParams) = service.create(password, params)
 
     override fun setBio(keyfile: Keyfile, bio: BioSlot?) = service.setBio(keyfile, bio)
@@ -64,17 +72,37 @@ interface KeyfileGateway {
 
     fun read(): LoadedKeyfile
 
+    /** The first keyfile of a new diary (onboarding). */
+    fun create(keyfile: Keyfile)
+
+    /**
+     * Replaces the keyfile. Refused when there is none: a change that was under way while "delete all data" removed the
+     * keyfile must not bring it back (review phase-3e-1 #4).
+     */
     fun write(keyfile: Keyfile)
 
     fun onUnlockSucceeded(loaded: LoadedKeyfile)
+
+    /** Deletes every copy (SPEC 4.15 "delete all data"); throws when the keyfile is still there. */
+    fun delete()
 }
 
 class StoreKeyfileGateway(private val store: KeyfileStore) : KeyfileGateway {
+    /** One change at a time, the deletion included. */
+    private val guard = Any()
+
     override fun exists() = store.exists()
 
     override fun read() = store.read()
 
-    override fun write(keyfile: Keyfile) = store.write(keyfile)
+    override fun create(keyfile: Keyfile) = synchronized(guard) { store.write(keyfile) }
 
-    override fun onUnlockSucceeded(loaded: LoadedKeyfile) = store.onUnlockSucceeded(loaded)
+    override fun write(keyfile: Keyfile) = synchronized(guard) {
+        if (!store.exists()) throw CryptoException.KeyfileWriteFailed("No keyfile to replace")
+        store.write(keyfile)
+    }
+
+    override fun onUnlockSucceeded(loaded: LoadedKeyfile) = synchronized(guard) { store.onUnlockSucceeded(loaded) }
+
+    override fun delete() = synchronized(guard) { store.delete() }
 }

@@ -98,7 +98,10 @@ class DatabaseHolder(
 
     override fun delete() {
         synchronized(guard) { check(current == null) { "The database is open" } }
-        if (exists() && !context.deleteDatabase(fileName)) throw IOException("Database not deleted")
+        // Also without the main file: a deletion cut short may have left its journal files (review phase-3e-1 #15).
+        context.deleteDatabase(fileName)
+        val left = context.getDatabasePath(fileName).parentFile?.listFiles { f -> f.name.startsWith(fileName) }
+        if (!left.isNullOrEmpty()) throw IOException("Database not deleted")
     }
 
     /** The open database, opened if needed, with one more running query: the caller must [OpenDatabase.release]. */

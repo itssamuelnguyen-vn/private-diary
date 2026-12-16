@@ -20,6 +20,9 @@ interface UnsavedWork {
 
     /** Saves what is pending now, if anything. Throws if the save fails: it is then still pending. */
     suspend fun flush()
+
+    /** Drops what is pending; only when the user chose to. */
+    fun discard()
 }
 
 /**
@@ -97,8 +100,7 @@ class Autosaver<T : Any>(
         false
     }
 
-    /** Drops what is pending; only when the user chose to. */
-    fun discard() {
+    override fun discard() {
         pending = null
         mutableFailed.value = false
     }
@@ -138,6 +140,12 @@ class AutosaveRegistry {
     /** Takes [work] out of [waiting]: an editor shows it again and is responsible for it from now on. */
     fun take(work: UnsavedWork) {
         released -= work
+    }
+
+    /** Drops all unsaved text, shown or waiting: the diary it belongs to is being deleted (SPEC 4.15). */
+    fun discardAll() {
+        (open + released).forEach(UnsavedWork::discard)
+        released.clear()
     }
 
     /** Flushes everything; one failing does not stop the others. Cancellation (the lock timeout) does. */

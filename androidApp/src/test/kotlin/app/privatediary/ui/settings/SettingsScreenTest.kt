@@ -5,12 +5,15 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.data.DisplaySettings
 import app.privatediary.data.DisplaySettingsStore
+import app.privatediary.data.LockSettings
+import app.privatediary.data.MemoryDataStore
 import app.privatediary.domain.BiometricInteractor
 import app.privatediary.domain.FakeCrypto
 import app.privatediary.domain.FakeKeyfiles
@@ -65,6 +68,7 @@ class SettingsScreenTest {
     )
     private val opened = mutableListOf<String>()
     private val display = DisplaySettingsStore(FakeSecureSettings())
+    private val lock = LockSettings(MemoryDataStore())
     private var reminderTime: LocalTime? = null
     private val reminders = Reminders(
         object : ReminderTimes {
@@ -87,6 +91,7 @@ class SettingsScreenTest {
                 SettingsScreen(
                     SettingsSources(
                         bio, themes, { false }, { false }, { null }, display = display, reminders = reminders,
+                        lock = lock,
                     ),
                     SettingsNav(
                         onBackup = { opened += "backup" },
@@ -96,6 +101,9 @@ class SettingsScreenTest {
                         onTags = { opened += "tags" },
                         onTrash = { opened += "trash" },
                         onTemplates = { opened += "templates" },
+                        onNewRecoveryKey = { opened += "key" },
+                        onWipeAfterFailures = { opened += "wipe20" },
+                        onDeleteAll = { opened += "delete" },
                     ),
                 )
             }
@@ -108,7 +116,7 @@ class SettingsScreenTest {
         show()
         val rows = listOf(UiTags.HOME_LOCK, UiTags.HOME_CHANGE_PASSWORD, UiTags.SETTINGS_BACKUP, UiTags.SETTINGS_TAGS)
         for (tag in rows) {
-            compose.onNodeWithTag(tag).performClick()
+            compose.onNodeWithTag(tag).performScrollTo().performClick()
         }
         // A tab: it has a title and no way back of its own.
         compose.onNodeWithTag(UiTags.TOP_BAR_BACK).assertDoesNotExist()
@@ -137,6 +145,32 @@ class SettingsScreenTest {
         compose.awaitIdleUntil { display.current.value == DisplaySettings(1.5f, DayOfWeek.SUNDAY, false, false) }
         compose.onNodeWithTag(UiTags.SETTINGS_TEMPLATES).performScrollTo().performClick()
         compose.runOnIdle { assertEquals(listOf("templates"), opened) }
+    }
+
+    private fun lockTime() = runBlocking { lock.timeoutSec.first() }
+
+    @Test
+    fun theLockTimeIsChosenAndAtOnceWarnsFirst() {
+        show()
+        compose.onNodeWithTag(UiTags.SETTINGS_LOCK_TIME).performClick()
+        compose.onNodeWithTag(UiTags.LOCK_TIME_PREFIX + "300").performClick()
+        compose.awaitIdleUntil { lockTime() == 300 }
+        compose.onNodeWithTag(UiTags.SETTINGS_LOCK_TIME).performClick()
+        compose.onNodeWithTag(UiTags.LOCK_TIME_PREFIX + "0").performClick()
+        compose.onNodeWithText("cannot add photos", substring = true).assertExists()
+        assertEquals(300, lockTime(), "chosen before the warning was read")
+        compose.onNodeWithTag(UiTags.DIALOG_CONFIRM).performClick()
+        compose.awaitIdleUntil { lockTime() == 0 }
+    }
+
+    @Test
+    fun theDangerousRowsOnlyLeadToTheirOwnScreen() {
+        show()
+        for (tag in listOf(UiTags.SETTINGS_NEW_KEY, UiTags.SETTINGS_WIPE_FAILURES, UiTags.SETTINGS_DELETE_ALL)) {
+            compose.onNodeWithTag(tag).performScrollTo().performClick()
+        }
+        compose.runOnIdle { assertEquals(listOf("key", "wipe20", "delete"), opened) }
+        assertEquals(false, runBlocking { lock.wipeAfterFailures.first() })
     }
 
     @Test

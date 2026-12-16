@@ -297,4 +297,20 @@ object UiTags {
     const val SETTINGS_REMINDER_TIME = "settings_reminder_time"
     const val SETTINGS_REMINDER_BLOCKED = "settings_reminder_blocked"
     const val TIME_PICKER_CONFIRM = "time_picker_confirm"
+
+    // Phase 3e-1: security settings (SPEC 4.2, 4.15).
+    const val SETTINGS_LOCK_TIME = "settings_lock_time"
+    const val LOCK_TIME_PREFIX = "lock_time_"
+    const val SETTINGS_NEW_KEY = "settings_new_key"
+    const val SETTINGS_WIPE_FAILURES = "settings_wipe_failures"
+    const val SETTINGS_DELETE_ALL = "settings_delete_all"
+    const val CHECK_PASSWORD = "check_password"
+    const val CHECK_SUBMIT = "check_submit"
+    const val CHECK_ERROR = "check_error"
+    const val NEW_KEY_DONE = "new_key_done"
+    const val NEW_KEY_BACKUP = "new_key_backup"
+    const val NEW_KEY_LATER = "new_key_later"
+    const val WIPING = "wiping"
+    const val WIPING_ERROR = "wiping_error"
+    const val WIPING_RETRY = "wiping_retry"
 }

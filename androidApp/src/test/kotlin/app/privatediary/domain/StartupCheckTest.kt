@@ -1,6 +1,7 @@
 package app.privatediary.domain
 
 import app.privatediary.security.FakeBiometricKeys
+import app.privatediary.shared.crypto.CryptoException
 import app.privatediary.shared.crypto.keyfile.KeyfileStore
 import java.io.File
 import java.nio.file.Files
@@ -18,7 +19,8 @@ class StartupCheckTest {
     private val attachments = File(dir, "att")
     private val database = FakeDatabaseFile()
     private val bio = FakeBiometricKeys()
-    private val check = StartupCheck(StoreKeyfileGateway(KeyfileStore(dir)), database, attachments, bio)
+    private val check =
+        StartupCheck(StoreKeyfileGateway(KeyfileStore(dir)), database, attachments, bio, WipeMarker(dir))
 
     @AfterTest
     fun cleanUp() {
@@ -92,6 +94,37 @@ class StartupCheckTest {
     }
 
     @Test
+    fun `the marker without a keyfile goes on deleting, with or without a database`() {
+        WipeMarker(dir).set()
+        for (present in listOf(true, false)) {
+            database.present = present
+            check.forgetStaleWipe()
+            assertEquals(StartRoute.FINISH_WIPE, check.route())
+        }
+        assertTrue(WipeMarker(dir).exists(), "only a finished wipe removes the marker")
+    }
+
+    @Test
+    fun `the marker with a keyfile is removed, nothing is deleted, and the app starts locked`() {
+        for (name in listOf("keyfile.json", "keyfile.json.prev")) {
+            keyfile(name)
+            database.present = true
+            File(attachments, "a.bin").apply { parentFile?.mkdirs() }.writeText("x")
+            WipeMarker(dir).set()
+            assertEquals(StartRoute.LOCK, check.route())
+            assertTrue(WipeMarker(dir).exists(), "route() also runs while a wipe is under way")
+            check.forgetStaleWipe()
+            assertFalse(WipeMarker(dir).exists())
+            assertTrue(database.present)
+            assertTrue(File(attachments, "a.bin").exists())
+            assertEquals(0, bio.deletes)
+            File(dir, name).delete()
+            // Nothing is left that could delete later, should the keyfile be lost for another reason.
+            assertEquals(StartRoute.KEY_MISSING, check.route())
+        }
+    }
+
+    @Test
     fun wipeIsRefusedWhileAKeyfileExists() {
         for (name in listOf("keyfile.json", "keyfile.json.prev")) {
             keyfile(name)
@@ -103,6 +136,18 @@ class StartupCheckTest {
             assertEquals(0, bio.deletes)
             File(dir, name).delete()
         }
+    }
+
+    @Test
+    fun `a change of the keyfile that was under way cannot bring it back after the deletion`() {
+        val keys = StoreKeyfileGateway(KeyfileStore(dir))
+        keys.create(dummyKeyfile())
+        val read = keys.read().keyfile // e.g. the lock screen removes a broken fingerprint slot
+        keys.delete()
+        assertFailsWith<CryptoException.KeyfileWriteFailed> { keys.write(read) }
+        assertFalse(keys.exists())
+        keys.create(dummyKeyfile()) // the next diary
+        keys.write(read)
     }
 
     @Test

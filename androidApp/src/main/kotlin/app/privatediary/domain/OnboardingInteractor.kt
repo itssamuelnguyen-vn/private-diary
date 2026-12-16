@@ -103,7 +103,7 @@ class OnboardingInteractor(
         val ok = RecoveryConfirmation.matches(groups[i], typedFirst, constantTimeEquals) and
             RecoveryConfirmation.matches(groups[j], typedSecond, constantTimeEquals)
         if (!ok) return false
-        keyfiles.write(created.keyfile)
+        keyfiles.create(created.keyfile)
         created.recoveryKey.close()
         pending = null
         confirmIndices = null

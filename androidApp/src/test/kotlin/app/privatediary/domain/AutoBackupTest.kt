@@ -50,6 +50,11 @@ class AutoBackupTest {
     private fun handOff(): ByteArray = dek().also { vault.put(it) }
 
     @Test
+    fun `with no run going on it is idle at once`() = runTest {
+        assertTrue(runner.awaitIdle(1))
+    }
+
+    @Test
     fun `the vault gives the DEK once, within its deadline, and wipes it otherwise`() {
         val first = dek()
         vault.put(first)

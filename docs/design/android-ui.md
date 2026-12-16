@@ -260,6 +260,8 @@ Top app bar lớn "Cài đặt". Danh sách nhóm theo SPEC 4.15, mỗi nhóm c�
 `ListItem` (icon trái, tiêu đề, dòng phụ `muted`, mũi tên hoặc công tắc phải):
 - **BẢO MẬT:** Khoá ngay · Thời gian tự khoá (dòng phụ "30 giây") · Mở khoá bằng vân tay (công tắc) · Đổi mật khẩu ·
   Tạo khoá khôi phục mới.
+  Xoá dữ liệu sau 20 lần sai mật khẩu (công tắc, mở màn nhập mật khẩu). 3e-1: "Ngay lập tức" ở Thời gian tự khoá hỏi lại với
+  cảnh báo. Màn "Tạo khoá khôi phục mới": cảnh báo bản sao lưu cũ, mật khẩu, 14 nhóm, gõ lại 2 nhóm, rồi "Sao lưu ngay" / "Để sau".
 - **HIỂN THỊ:** Giao diện (Theo hệ thống / Sáng / Tối, hộp chọn) · Ngôn ngữ (API 33+: mở trang "Ngôn ngữ của ứng dụng"
   của Android hoặc chọn qua `LocaleManager`; API 29–32: không hiện, app theo ngôn ngữ hệ thống).
   Cỡ chữ trong app (85/100/115/130/150 %, hộp chọn) · Ngày đầu tuần (hộp chọn).
@@ -268,6 +270,8 @@ Top app bar lớn "Cài đặt". Danh sách nhóm theo SPEC 4.15, mỗi nhóm c�
   báo: khung cảnh báo và nút "Mở cài đặt thông báo".
 - **DỮ LIỆU:** Sao lưu và khôi phục (dòng phụ "Lần gần nhất: 14/12, 21:30" hoặc khung nhắc `goldSoft` khi quá 14 ngày /
   chưa có) · Quản lý tag · Thùng rác.
+  Cuối nhóm (3e-1): Xoá toàn bộ dữ liệu → màn nói rõ xoá gì, giữ gì, mật khẩu, nút `danger`, hộp hỏi cuối "Xoá tất cả". Trong lúc
+  xoá: màn "Đang xoá dữ liệu", không Back được; lỗi thì có "Thử lại".
 - **GIỚI THIỆU:** Phiên bản · Giấy phép mã nguồn mở.
 
 Không còn nút "Khoá ngay" tô nền nổi bật (khảo sát #15). Mục Giai đoạn 3 chưa có thì chưa hiện.
