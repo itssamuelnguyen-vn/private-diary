@@ -28,7 +28,8 @@ class PhotoImagesTest {
     }
     private val store = FakePhotoStore(session).apply { liveEntries += "e1" }
     private val cache = PhotoCache<String>(session, maxBytes = 100, sizeOf = { 1 }) {}
-    private val plaintexts = mutableListOf<ByteArray>()
+    /** Photos are read on several threads at once. */
+    private val plaintexts = java.util.Collections.synchronizedList(mutableListOf<ByteArray>())
 
     private fun addPhoto(id: String) = runBlocking {
         store.insert(NewPhoto(id, "e1", "image/jpeg", "f$id", ByteArray(32) { 2 }, 3, 1, 1, "00", 0), 100) {}

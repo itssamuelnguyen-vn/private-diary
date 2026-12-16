@@ -17,6 +17,30 @@ data class TimelineFilter(
 )
 
 /**
+ * What an editor knows of the row it writes (SPEC 4.4): what it loaded or left there ([content]), null when it has not
+ * seen the row yet, and the saves that were cut short ([unsure]): they may have been written all the same.
+ *
+ * The content is compared, not `version`: a save replaces exactly these fields, so nothing is lost while they are as
+ * the editor knows them. Adding a photo changes the version too, and is no reason to keep the text apart.
+ */
+data class KnownEntry(val content: EntryDraft?, val unsure: List<EntryDraft> = emptyList()) {
+    /** [row] is as this editor left it: writing it overwrites nothing of anybody else. */
+    fun isMine(row: EntryEntity): Boolean {
+        val now = row.toDraft()
+        return !row.isDeleted && (now == content || now in unsure)
+    }
+
+    override fun toString() = "KnownEntry(***)"
+}
+
+sealed interface SaveResult {
+    data object Saved : SaveResult
+
+    /** Something else changed or deleted the entry, whose title is [title] now; nothing was written. */
+    class Changed(val title: String) : SaveResult
+}
+
+/**
  * What the UI needs from the entries (SPEC 4.3-4.5, 4.7, 4.11). Implemented by [EntryRepository] (SQLCipher); an
  * interface so the screens can be tested on the JVM, where SQLCipher's native library is not available.
  */
@@ -34,7 +58,15 @@ interface EntryStore {
 
     suspend fun get(id: String): EntryEntity?
 
-    suspend fun save(draft: EntryDraft)
+    /** Makes the id of an entry that is about to be written for the first time. */
+    val newId: () -> String
+
+    /**
+     * Saves an editor's text. With [known], never over a change made by anything else since: that is
+     * [SaveResult.Changed], and nothing is written. An entry [known] not to exist yet is created, under the id of
+     * [draft]. Without [known] the entry must exist and is written whatever it holds.
+     */
+    suspend fun save(draft: EntryDraft, known: KnownEntry? = null): SaveResult
 
     suspend fun setFavorite(id: String, favorite: Boolean)
 
@@ -74,7 +106,11 @@ interface TemplateStore {
 
     suspend fun get(id: String): TemplateEntity?
 
-    suspend fun create(name: String, body: String): TemplateEntity
+    /** The id of a template that is about to be created. */
+    fun newId(): String
+
+    /** Again under the same [id]: the same template, with this text (a creation that was cut short). */
+    suspend fun create(name: String, body: String, id: String = newId()): TemplateEntity
 
     suspend fun save(id: String, name: String, body: String)
 

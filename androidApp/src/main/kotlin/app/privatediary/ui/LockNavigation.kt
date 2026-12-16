@@ -53,15 +53,18 @@ internal fun LeaveProtectedScreensOnLock(nav: NavHostController, session: Sessio
 }
 
 /**
- * If any entry of the back stack (not only the current one) is protected, replace the whole stack with [Lock] and
+ * If any entry of the back stack (not only the current one) is protected, or still on the screen because Back has just
+ * left it, replace the whole stack with [Lock] and
  * finish the pop at once: the popped entries are DESTROYED and their ViewModels cleared now, even in the background.
  * Their composables are disposed when composition resumes, before the first frame is drawn, and [Protected] draws
  * nothing while locked. The tabs out of sight are brought back first, so they go the same way.
  */
 internal fun leaveProtectedScreens(nav: NavHostController) {
-    if (nav.screenEntries().none { it.destination.isProtected() }) return
+    // Off the back stack already, but with its ViewModel until the screens have changed places (review phase-3e-1 #6).
+    val leaving = nav.visibleEntries.value
+    if ((nav.screenEntries() + leaving).none { it.destination.isProtected() }) return
     nav.restoreHiddenTabs()
-    val before = nav.screenEntries()
+    val before = (nav.screenEntries() + leaving).distinctBy { it.id }
     nav.goTo(Lock)
     val after = nav.screenEntries().map { it.id }.toSet()
     val composeNavigator = nav.navigatorProvider.getNavigator(ComposeNavigator::class.java)

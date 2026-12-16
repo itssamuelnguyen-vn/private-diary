@@ -108,6 +108,7 @@ class LanguageSwitchTest {
         val entryVm = EntryViewModel(e.id, entries, tags, photos, Dispatchers.Unconfined)
         val editorVm = EditorViewModel(
             e.id, entries, tags, AutosaveRegistry(), SavedStateHandle(), photos, io = Dispatchers.Unconfined,
+            recoveredTitle = ::testRecoveredTitle,
         )
         val searchVm = SearchViewModel(entries, tags, Dispatchers.Unconfined)
         val insights = FakeInsightsStore()

@@ -34,6 +34,7 @@ import app.privatediary.ui.Themed
 import app.privatediary.ui.UiTags
 import app.privatediary.ui.awaitIdleUntil
 import app.privatediary.ui.isOnScreen
+import app.privatediary.ui.testRecoveredTitle
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +57,7 @@ class EditorScreenTest {
     private fun vm(id: String?) =
         EditorViewModel(
             id, entries, tags, AutosaveRegistry(), SavedStateHandle(), photos, io = Dispatchers.Unconfined,
+            recoveredTitle = ::testRecoveredTitle,
         )
 
     @Test

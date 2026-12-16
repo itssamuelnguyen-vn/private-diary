@@ -122,6 +122,19 @@ class Autosaver<T : Any>(
 class AutosaveRegistry {
     private val open = CopyOnWriteArraySet<UnsavedWork>()
     private val released = CopyOnWriteArraySet<UnsavedWork>()
+    private val mutableRecovered = MutableStateFlow(false)
+
+    /** Text was kept as an entry of its own, because its entry had changed (SPEC 4.4): to be told once. No content. */
+    val recovered: StateFlow<Boolean> = mutableRecovered.asStateFlow()
+
+    fun noteRecovered() {
+        mutableRecovered.value = true
+    }
+
+    /** The user has read about [recovered]. */
+    fun forgetRecovered() {
+        mutableRecovered.value = false
+    }
 
     /** Work of editors that are gone, still not saved. */
     val waiting: List<UnsavedWork> get() = released.filter { it.hasUnsaved }
@@ -146,6 +159,7 @@ class AutosaveRegistry {
     fun discardAll() {
         (open + released).forEach(UnsavedWork::discard)
         released.clear()
+        forgetRecovered()
     }
 
     /** Flushes everything; one failing does not stop the others. Cancellation (the lock timeout) does. */

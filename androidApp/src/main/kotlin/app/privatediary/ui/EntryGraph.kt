@@ -10,6 +10,7 @@ import app.privatediary.security.SessionState
 import app.privatediary.ui.components.DateLabels
 import app.privatediary.ui.editor.EditorScreen
 import app.privatediary.ui.editor.EditorViewModel
+import app.privatediary.ui.editor.recoveredTitle
 import app.privatediary.ui.entry.EntryNav
 import app.privatediary.ui.entry.EntryScreen
 import app.privatediary.ui.entry.EntryViewModel
@@ -53,6 +54,7 @@ internal fun NavGraphBuilder.entryGraph(nav: NavHostController, deps: Deps, stat
                     deps.photos,
                     initialDate = route.date?.let(DateLabels::parse),
                     resumeUnsaved = route.unsaved,
+                    recoveredTitle = recoveredTitle(nav.context),
                     templateStore = deps.templates,
                 )
             }

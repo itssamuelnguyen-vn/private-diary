@@ -656,6 +656,15 @@ Lỗi mất dữ liệu có từ Giai đoạn 2b: tắt màn hình khi đang gõ
   cũ vẫn dùng được.
 - [ ] TalkBack: các màn trên, nhất là hộp hỏi cuối và công tắc "Xoá dữ liệu sau 20 lần sai".
 
+## Sửa các mục Thấp của review 3e-1 (`fix/review-3e-1-low`, 2026-12-16)
+
+- [ ] Chạy lại `data/DatabaseInstrumentedTest`, `data/TemplatesInstrumentedTest`, `ui/NavLockInstrumentedTest`,
+  `ui/EditorScreenOffInstrumentedTest`, `ui/DiaryFlowInstrumentedTest` (cách lưu bài và cách xoá màn khi khoá đã đổi).
+- [ ] Bài mới: gõ vài chữ rồi bấm nút nguồn ngay, lặp 10 lần: mỗi lần đúng một bài, đủ chữ.
+- [ ] Trình soạn: gõ tên tag, Enter rồi bấm nút nguồn ngay, lặp 10 lần: app không crash, chữ còn đủ.
+- [ ] Đọc một bài, bấm Back rồi bấm nút nguồn ngay: mở khoá về dòng thời gian, không nháy nội dung bài.
+- [ ] Chạm thẻ bài rồi chạm ngay một tab khi màn bài đang trượt vào: bài mở bình thường, Back về đúng tab.
+
 ## Desktop — cần ngồi trước laptop
 
 Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,

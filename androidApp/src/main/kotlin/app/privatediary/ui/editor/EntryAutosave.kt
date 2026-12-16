@@ -2,14 +2,19 @@ package app.privatediary.ui.editor
 
 import app.privatediary.data.EntryDraft
 import app.privatediary.data.EntryStore
+import app.privatediary.data.KnownEntry
+import app.privatediary.data.SaveResult
 import app.privatediary.domain.Autosaver
 import app.privatediary.domain.UnsavedWork
 import java.time.LocalDate
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,28 +34,61 @@ internal data class EditorSnapshot(
 }
 
 /**
+ * The row an editor writes to. A new entry has its [id] from the beginning, before it [exists], so every save, also one
+ * the lock cut short, goes to the same entry (review phase-3e-1 #10).
+ */
+internal data class EntryTarget(val id: String, val exists: Boolean, val known: KnownEntry = KnownEntry(null))
+
+/** What to do with text whose entry was changed by something else meanwhile (SPEC 4.4). */
+internal class Recovery(
+    /** The title of the new entry, from the title of the old one (blank: it had none). */
+    val titleOf: (String) -> String,
+    /** It was kept as an entry of its own: the user is told once. */
+    val onRecovered: () -> Unit,
+)
+
+/**
  * Saves the entry of one editor (SPEC 4.4): creates it at its first text, then updates it. Knows nothing of the
  * ViewModel, so it can outlive it until the lock has saved what was typed last (`AutosaveRegistry.release`) without
  * keeping the screen, its text fields and their undo history in RAM.
+ *
+ * It never overwrites what something else wrote (review phase-3e-1 #11): when the entry is no longer as this editor
+ * left it, the text becomes a new entry of the same day ([Recovery]), and the editor goes on with that one ([moved]).
  */
 internal class EntryAutosave(
-    entryId: String?,
+    target: EntryTarget,
     private val entries: EntryStore,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
+    private val recovery: Recovery,
     private val onCreated: (String) -> Unit,
 ) : UnsavedWork {
-    /** The entry, once it exists. */
+    /** Changed only under [writing], except by [loaded]. */
     @Volatile
-    var entryId: String? = entryId
+    var target: EntryTarget = target
         private set
 
-    private val createMutex = Mutex()
+    /** The entry, once it exists. */
+    val entryId: String? get() = target.id.takeIf { target.exists }
+
+    /** The title of the entry that was changed, while its text waits to be written as a new one. */
+    private var recovering: String? = null
+    private val mutableMoved = MutableStateFlow<String?>(null)
+
+    /** The title of the new entry the text went to, after the old one was changed by something else. */
+    val moved: StateFlow<String?> = mutableMoved.asStateFlow()
+
+    private val writing = Mutex()
     private val saver = Autosaver<EditorSnapshot>(scope, io) { save(it) }
 
     val failed: StateFlow<Boolean> get() = saver.failed
     val unsaved: EditorSnapshot? get() = saver.unsaved
     override val hasUnsaved: Boolean get() = saver.hasUnsaved
+
+    /** The row holds [content], as the editor shows it: what is written from now on is a change of it. */
+    fun loaded(content: EntryDraft) {
+        target = target.copy(exists = true, known = KnownEntry(content))
+    }
 
     fun edit(snapshot: EditorSnapshot) = saver.edit(snapshot)
 
@@ -60,39 +98,54 @@ internal class EntryAutosave(
 
     override fun discard() = saver.discard()
 
-    private suspend fun save(snapshot: EditorSnapshot) {
-        val id = ensureEntry(snapshot) ?: return
-        val s = snapshot
-        withContext(io) { entries.save(EntryDraft(id, s.date.toString(), s.title, s.body, s.mood, s.favorite)) }
+    private suspend fun save(snapshot: EditorSnapshot) = writing.withLock {
+        if (target.exists || !snapshot.blank) write(snapshot)
+    }
+
+    /** The entry id, creating the entry if this is a new one with some content (null: still nothing to save). */
+    suspend fun ensureEntry(snapshot: EditorSnapshot, force: Boolean = false): String? = writing.withLock {
+        if (!target.exists && (force || !snapshot.blank)) write(snapshot)
+        entryId
     }
 
     /**
-     * The entry id, creating the entry if this is a new one with some content (null: still nothing to save).
-     *
-     * While the editor is open a creation that has begun is finished even if the editor goes meanwhile: cancelled
-     * between the insert and its id, the text would be saved a second time as another entry. The lock's own flush runs
-     * after the editor is gone and stays bounded by its time limit (SPEC 6.6).
+     * While the editor is open a write that has begun is finished, even if the editor goes meanwhile. The lock's own
+     * flush runs after the editor is gone and stays bounded by its time limit (SPEC 6.6): what it wrote without hearing
+     * of it is remembered in [KnownEntry.unsure].
      */
-    suspend fun ensureEntry(snapshot: EditorSnapshot, force: Boolean = false): String? = createMutex.withLock {
-        entryId?.let { return it }
-        if (!force && snapshot.blank) return null
-        val finish = if (scope.isActive) NonCancellable else EmptyCoroutineContext
-        withContext(finish) { create(snapshot) }
+    private suspend fun write(snapshot: EditorSnapshot) =
+        withContext(if (scope.isActive) NonCancellable else EmptyCoroutineContext) {
+            var result = put(snapshot)
+            while (result is SaveResult.Changed) {
+                recovering = result.title
+                target = EntryTarget(entries.newId(), exists = false)
+                result = put(snapshot)
+            }
+        }
+
+    private suspend fun put(s: EditorSnapshot): SaveResult {
+        // The title typed here first: it may be what was not saved.
+        val title = recovering?.let { old -> recovery.titleOf(s.title.ifBlank { old }) } ?: s.title
+        val draft = EntryDraft(target.id, s.date.toString(), title, s.body, s.mood, s.favorite)
+        val result = try {
+            withContext(io) { entries.save(draft, target.known) }
+        } catch (e: CancellationException) {
+            target = target.copy(known = target.known.copy(unsure = target.known.unsure + draft))
+            throw e
+        }
+        if (result == SaveResult.Saved) written(draft)
+        return result
     }
 
-    private suspend fun create(snapshot: EditorSnapshot): String {
-        val created = withContext(io) {
-            entries.create(
-                title = snapshot.title,
-                body = snapshot.body,
-                entryDate = snapshot.date,
-                mood = snapshot.mood,
-                isFavorite = snapshot.favorite,
-            )
+    private fun written(draft: EntryDraft) {
+        val created = !target.exists
+        loaded(draft)
+        if (created) onCreated(draft.id)
+        if (recovering != null) {
+            recovering = null
+            mutableMoved.value = draft.title
+            recovery.onRecovered()
         }
-        entryId = created.id
-        onCreated(created.id)
-        return created.id
     }
 
     override fun toString() = "EntryAutosave(***)"

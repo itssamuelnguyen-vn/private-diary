@@ -44,6 +44,7 @@ import app.privatediary.security.MonotonicClock
 import app.privatediary.security.SessionManager
 import app.privatediary.security.SessionState
 import app.privatediary.ui.photos.PhotoLoader
+import app.privatediary.ui.editor.RecoveredTextNotice
 import app.privatediary.ui.theme.ThemePreferenceStore
 import app.privatediary.ui.tags.TagsScreen
 import app.privatediary.ui.tags.TagsViewModel
@@ -198,6 +199,7 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
                 unlockedGraph(nav, deps, state)
             }
             DroppedKeyNotice(deps.newRecoveryKey, state)
+            RecoveredTextNotice(deps.autosave, state)
         }
     }
 }

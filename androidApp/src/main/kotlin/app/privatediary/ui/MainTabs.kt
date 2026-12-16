@@ -108,11 +108,17 @@ private fun TabLabel(tab: MainTab) {
  * Switches to [tab]. The diary is always at the bottom, so Back leads to it from every other tab; the tab that is left
  * keeps its state and its ViewModel (scroll position, the text being searched) until it is opened again or the app
  * locks ([restoreHiddenTabs]).
+ *
+ * Only from a tab: the bar can still be touched while an entry opened from it slides in, and the entry would then be
+ * kept out of sight with the tab, where the lock does not find it (review phase-3e-1 #6).
  */
-internal fun NavHostController.openTab(tab: MainTab) = navigate(tab.route) {
-    popUpTo<Home> { saveState = true }
-    launchSingleTop = true
-    restoreState = true
+internal fun NavHostController.openTab(tab: MainTab) {
+    if (MainTab.entries.none { currentDestination?.hasRoute(it.route::class) == true }) return
+    navigate(tab.route) {
+        popUpTo<Home> { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
 }
 
 /**

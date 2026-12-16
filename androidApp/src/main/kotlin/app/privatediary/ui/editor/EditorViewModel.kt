@@ -14,12 +14,15 @@ import app.privatediary.data.EntryStore
 import app.privatediary.data.TagStore
 import app.privatediary.data.TemplateStore
 import app.privatediary.data.db.TagEntity
+import app.privatediary.data.toDraft
 import app.privatediary.data.wordCount
 import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.domain.PhotoActions
+import app.privatediary.ui.components.launchUnlocked
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -44,6 +47,8 @@ class EditorViewModel(
     /** The day a new entry is about; today unless it was started from a day of the calendar. */
     initialDate: LocalDate? = null,
     resumeUnsaved: Boolean = false,
+    /** The title of the entry that keeps text whose own entry was changed meanwhile, from the title of that one. */
+    recoveredTitle: (String) -> String,
     /** Only used for a new entry. */
     templateStore: TemplateStore? = null,
 ) : ViewModel() {
@@ -69,10 +74,13 @@ class EditorViewModel(
     private var kept = if (resumeUnsaved) registry.waiting.filterIsInstance<EntryAutosave>().firstOrNull() else null
 
     private val autosave = EntryAutosave(
-        kept?.entryId ?: savedState.get<String>(KEY_ENTRY_ID) ?: initialId,
+        // Text from before a lock goes on where it was: the same entry, also one that was only about to be created.
+        kept?.target ?: (savedState.get<String>(KEY_ENTRY_ID) ?: initialId)?.let { EntryTarget(it, exists = true) }
+            ?: EntryTarget(entries.newId(), exists = false),
         entries,
         viewModelScope,
         io,
+        Recovery(recoveredTitle, registry::noteRecovered),
         onCreated = { savedState[KEY_ENTRY_ID] = it },
     )
 
@@ -96,7 +104,17 @@ class EditorViewModel(
         registry.register(autosave)
         templates.load()
         viewModelScope.launch { autosave.failed.collect { saveFailed = it } }
-        viewModelScope.launch {
+        launchUnlocked {
+            // The text is another entry now, called [newTitle]; its old one had changed.
+            autosave.moved.filterNotNull().collect { newTitle ->
+                title.setTextAndPlaceCursorAtEnd(newTitle)
+                autosave.entryId?.let { id ->
+                    tags = withContext(io) { tagStore.tagsOf(id) }
+                    photos.load(id) // the photos stay with the old entry, and must not be removed from here
+                }
+            }
+        }
+        launchUnlocked {
             val unsaved = kept?.unsaved
             if (unsaved == null) load() else resume(unsaved)
             known = current
@@ -141,6 +159,7 @@ class EditorViewModel(
         allTags = withContext(io) { tagStore.all() }
         if (id == null) return
         val entry = withContext(io) { entries.get(id) } ?: return
+        autosave.loaded(entry.toDraft())
         title.setTextAndPlaceCursorAtEnd(entry.title)
         body.setTextAndPlaceCursorAtEnd(entry.body)
         // Loading is not an edit the user can undo.
@@ -168,8 +187,8 @@ class EditorViewModel(
     /** Adds a tag by name (existing one, ignoring case, or a new one). The entry is created if needed. */
     fun addTag(name: String) {
         if (name.isBlank()) return
-        viewModelScope.launch {
-            val id = autosave.ensureEntry(current, force = true) ?: return@launch
+        launchUnlocked {
+            val id = autosave.ensureEntry(current, force = true) ?: return@launchUnlocked
             val tag = withContext(io) { tagStore.getOrCreate(name) }
             withContext(io) { tagStore.attach(id, tag.id) }
             tags = withContext(io) { tagStore.tagsOf(id) }
@@ -179,7 +198,7 @@ class EditorViewModel(
 
     fun removeTag(tag: TagEntity) {
         val id = autosave.entryId ?: return
-        viewModelScope.launch {
+        launchUnlocked {
             withContext(io) { tagStore.detach(id, tag.id) }
             tags = withContext(io) { tagStore.tagsOf(id) }
         }

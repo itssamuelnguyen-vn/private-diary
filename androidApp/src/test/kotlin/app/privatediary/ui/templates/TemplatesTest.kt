@@ -45,10 +45,12 @@ import app.privatediary.ui.editor.EditorViewModel
 import app.privatediary.ui.goTo
 import app.privatediary.ui.resumeUnsavedText
 import app.privatediary.ui.screenEntries
+import app.privatediary.ui.testRecoveredTitle
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
@@ -135,6 +137,17 @@ class TemplatesTest {
     }
 
     @Test
+    fun `a creation the lock cut short after the insert does not make a second template`() {
+        write(null)
+        store.afterWrite = { awaitCancellation() }
+        compose.runOnIdle { vm.body.setTextAndPlaceCursorAtEnd("mẫu mới") }
+        lock()
+        store.afterWrite = {}
+        runBlocking { registry.flushAll() }
+        assertEquals(listOf("mẫu mới"), store.list.map { it.body })
+    }
+
+    @Test
     fun `a template the lock could not save comes back and is saved later`() {
         store.list = listOf(TemplateEntity("a", "Sáng", "cũ", 0))
         write("a")
@@ -161,6 +174,7 @@ class TemplatesTest {
         val editor = EditorViewModel(
             id, entries, FakeTagStore(), AutosaveRegistry(), SavedStateHandle(), FakePhotoActions(),
             io = Dispatchers.Unconfined, templateStore = store,
+            recoveredTitle = ::testRecoveredTitle,
         )
         compose.setContent { Themed { EditorScreen(editor, NoPhotoLoader, onDone = {}) } }
         compose.awaitIdleUntil { editor.loaded }

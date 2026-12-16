@@ -22,6 +22,7 @@ import app.privatediary.data.TimelineFilter
 import app.privatediary.data.db.EntrySummary
 import app.privatediary.data.db.TagEntity
 import app.privatediary.security.SessionLockedException
+import app.privatediary.ui.components.launchUnlocked
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -91,7 +92,7 @@ class TimelineViewModel(
     }
 
     fun refreshTags() {
-        viewModelScope.launch { tags = withContext(io) { tagStore.all() } }
+        launchUnlocked { tags = withContext(io) { tagStore.all() } }
     }
 
     /** The screen is shown, maybe on another day than before or after an entry was changed. */

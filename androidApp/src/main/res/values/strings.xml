@@ -497,4 +497,8 @@
     <string name="settings_not_saved">Không lưu được cài đặt. Hãy thử lại.</string>
     <string name="new_key_dropped_title">Khoá khôi phục mới chưa có hiệu lực</string>
     <string name="new_key_dropped">Bạn chưa gõ lại xong khoá mới nên app đã bỏ nó. Tờ giấy vừa chép (nếu có) không dùng được, hãy huỷ đi. Khoá khôi phục cũ vẫn dùng được như trước.</string>
+    <string name="recovered_title">Bản khôi phục</string>
+    <string name="recovered_title_of">Bản khôi phục: %1$s</string>
+    <string name="recovered_notice_title">Đã giữ lại chữ chưa lưu</string>
+    <string name="recovered_notice">Khi app khoá, có phần chữ chưa lưu kịp. Bài đó đã thay đổi sau đó, nên app lưu phần chữ này thành một bài mới cùng ngày, tiêu đề bắt đầu bằng “Bản khôi phục”. Bài gốc giữ nguyên.</string>
 </resources>
