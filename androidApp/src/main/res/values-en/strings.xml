@@ -433,7 +433,7 @@
     <string name="lock_time_30s">30 seconds</string>
     <string name="lock_time_1m">1 minute</string>
     <string name="lock_time_5m">5 minutes</string>
-    <string name="lock_time_now_warning">The app will lock as soon as it leaves the screen, even while a picker of Android is open. So you cannot add photos, back up to a file, or choose a file to restore or import. To do that, change to 30 seconds first.</string>
+    <string name="lock_time_now_warning">The app will lock as soon as it leaves the screen, even while a picker of Android is open. So you cannot add photos, back up or export to a file, or choose a file to restore or import. To do that, change to 30 seconds first.</string>
     <string name="lock_time_now_choose">Choose it anyway</string>
     <string name="settings_wipe_failures">Delete all data after 20 wrong passwords</string>
     <string name="wipe_failures_warning">When this is on, wrong password number 20 on the lock screen deletes the whole diary on this phone for good. It cannot be undone, not even with the recovery key.</string>
@@ -444,7 +444,7 @@
     <string name="delete_all_title">Delete all data</string>
     <string name="delete_all_warning">The whole diary on this phone will be deleted for good. This cannot be undone.</string>
     <string name="delete_all_what">This deletes all entries, photos, tags, templates, the password, the recovery key, the fingerprint, the reminder, automatic backups and all settings. The app is then as newly installed.</string>
-    <string name="delete_all_backups_stay">Backup files you saved in other folders are not deleted, and still open with the password or recovery key they were made with.</string>
+    <string name="delete_all_backups_stay">Backup files you saved in other folders are not deleted, and still open with the password or recovery key they were made with. Files you exported as Markdown are not deleted either, and are not encrypted: delete them yourself.</string>
     <string name="delete_all_continue">Continue</string>
     <string name="delete_all_ask_title">Delete the whole diary?</string>
     <string name="delete_all_ask">This is the last step. After it, nobody can get the diary back from this phone.</string>
@@ -496,10 +496,12 @@
     <string name="export_failed">The export did not finish. The unfinished file “%1$s” was deleted.</string>
     <string name="export_failed_untouched">The export could not start. The file “%1$s” you chose to overwrite is unchanged.</string>
     <string name="export_failed_left">The export did not finish, and the unfinished file “%1$s” could not be deleted. Delete it yourself: it may hold part of your diary, not encrypted.</string>
+    <string name="export_failed_missing">The export did not finish, and the unfinished file “%1$s” is no longer found. If you took out a memory card or USB stick, put it back and delete the file yourself: it may hold part of your diary, not encrypted.</string>
+    <string name="export_stopping">Stopping, and deleting the unfinished file.</string>
     <string name="export_interrupted_title">The last export did not finish</string>
-    <string name="restore_settings_taken">The theme, the language and the other display settings were taken from the backup too.</string>
+    <string name="restore_settings_taken">The display settings in the backup were taken too.</string>
     <string name="settings_group_privacy">Privacy</string>
-    <string name="accessibility_warning">“%1$s” has accessibility access, so it can read everything on the screen, your diary included. If you did not turn it on yourself, turn it off in Android Settings, under Accessibility.</string>
+    <string name="accessibility_warning">“%1$s” (%2$s) has accessibility access, so it can read everything on the screen, your diary included. If you did not turn it on yourself, turn it off in Android Settings, under Accessibility.</string>
     <string name="accessibility_trust">I trust this app</string>
     <string name="accessibility_recovery_key">Another app can read this screen: %1$s. Turn off its accessibility access in Android Settings before you write down the recovery key.</string>
     <string name="private_space_title">Private Space</string>

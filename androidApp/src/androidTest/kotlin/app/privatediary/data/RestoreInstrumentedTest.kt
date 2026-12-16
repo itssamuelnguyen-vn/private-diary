@@ -32,8 +32,10 @@ import java.io.InputStream
 import java.io.OutputStream
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -175,6 +177,17 @@ class RestoreInstrumentedTest {
         assertEquals("false", settings.get("mood_enabled"))
         assertEquals("sunday", settings.get("week_start"), "the backup does not carry it")
         assertEquals(mapOf("theme" to "dark", "language" to "vi"), outside.values)
+    }
+
+    @Test
+    fun theRestoreCanWriteNothingElseIntoTheSettings() = runBlocking<Unit> {
+        val forbidden = listOf("kek_pass_copy" to "x", "accessibility_trusted" to "x", "week_start" to "friday")
+        for ((key, value) in forbidden) {
+            assertFailsWith<IllegalArgumentException> {
+                RoomRestoreTransactions(holder).inTransaction { it.putDisplaySetting(key, value) }
+            }
+            assertNull(SecureSettings(holder).get(key))
+        }
     }
 
     @Test

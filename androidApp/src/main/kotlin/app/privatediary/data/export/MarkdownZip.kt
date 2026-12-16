@@ -22,22 +22,21 @@ import java.util.zip.ZipOutputStream
  */
 class MarkdownZip : ExportWriter {
     override fun writeAll(out: OutputStream, source: ExportSource): ExportReport {
-        val zip = ZipOutputStream(out)
-        val written = Written(zip, source)
-        source.entries().forEach(written::add)
-        zip.finish()
-        zip.flush()
-        return written.report()
+        // Closed, not only finished: the compressor gives back its memory, which held plain text.
+        ZipOutputStream(out).use { zip ->
+            val written = Written(zip, source)
+            source.entries().forEach(written::add)
+            return written.report()
+        }
     }
 
     override fun writeOne(out: OutputStream, entry: ExportEntry, source: ExportSource): ExportReport {
         if (entry.photos.isNotEmpty()) {
-            val zip = ZipOutputStream(out)
-            val written = Written(zip, source)
-            written.add(entry)
-            zip.finish()
-            zip.flush()
-            return written.report()
+            ZipOutputStream(out).use { zip ->
+                val written = Written(zip, source)
+                written.add(entry)
+                return written.report()
+            }
         }
         out.write(markdown(entry, emptyList()).toByteArray())
         out.flush()

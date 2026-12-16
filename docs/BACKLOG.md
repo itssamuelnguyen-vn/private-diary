@@ -67,6 +67,8 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 - [x] (2026-12-16, `phase-3e-2`) **Backup mang theo sáu cài đặt hiển thị**, gồm cả giao diện và ngôn ngữ: Gộp giữ của máy, Thay thế lấy
   của backup (SPEC 7.1, 7.5).
 - [x] (2026-12-16, `fix/review-3d`) **Review gộp 3d và bản sửa 3e-1** (`docs/reviews/phase-3d-and-3e-1-fixes.md`): #1–#11 và N1 (chạm đúp ←).
+- [ ] **Hộp chọn nơi lưu không mở được thì chưa báo** (review phase-3e-2 #9, 2026-12-16): khi ứng dụng Files của Android bị tắt, màn Sao lưu và
+  màn Xuất chỉ quay về bước trước (không còn crash). Xong khi: có câu báo, có test.
 - [ ] **Desktop: chữ giữ lại có thể ghi đè bản nháp vừa sửa** (Claude, 2026-12-16, khi sửa #11 cho Android): nếu bước lưu lúc khoá kéo
   dài hơn thời hạn và chỉ báo lỗi sau khi người dùng đã mở khoá lại và viết tiếp chính bản nháp đó, `restoreUnsaved`
   (`MainScreenSlot.handOn` → `EditorViewModel.restoreUnsaved`) thay chữ mới bằng chữ cũ. Rất hiếm. Xong khi: desktop tạo "Bản khôi

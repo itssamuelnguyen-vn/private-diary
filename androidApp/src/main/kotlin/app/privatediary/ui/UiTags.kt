@@ -298,6 +298,7 @@ object UiTags {
     const val EXPORT_SCREEN = "export_screen"
     const val EXPORT_PICK = "export_pick"
     const val EXPORT_BUSY = "export_busy"
+    const val EXPORT_STOPPING = "export_stopping"
     const val EXPORT_DONE = "export_done"
     const val EXPORT_LOST = "export_lost"
     const val EXPORT_FAILED = "export_failed"

@@ -614,7 +614,7 @@ Lỗi mất dữ liệu có từ Giai đoạn 2b: tắt màn hình khi đang gõ
 
 ## Giai đoạn 3e-2: xuất Markdown, cài đặt trong backup, Riêng tư, Giới thiệu (`phase-3e-2`, 2026-12-16)
 
-- [ ] `data/ExportInstrumentedTest` (3 test): xuất từ SQLCipher thật có ảnh mã hoá, không gồm thùng rác, thư mục app không có tệp mới; app
+- [ ] `data/ExportInstrumentedTest` (4 test): xuất từ SQLCipher thật có ảnh mã hoá, không gồm thùng rác, thư mục app không có tệp mới; app
   khoá thì dừng và xoá tài liệu.
   `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.ExportInstrumentedTest"`
 - [ ] Chạy lại `data/RestoreInstrumentedTest`, `data/BackupSourceInstrumentedTest`, `data/AutoBackupEnvironmentInstrumentedTest` (backup nay có
@@ -623,6 +623,9 @@ Lỗi mất dữ liệu có từ Giai đoạn 2b: tắt màn hình khi đang gõ
   trạng ở đầu file. Thử cả với Google Drive làm nơi lưu.
 - [ ] Đang xuất (nhật ký nhiều ảnh) thì bấm nút nguồn: không còn file dở ở thư mục; mở khoá có báo một lần.
 - [ ] Đang xuất thì `adb shell am force-stop app.privatediary`: mở lại, mở khoá: file dở bị xoá, có báo một lần.
+- [ ] Xuất vào Google Drive, tắt mạng rồi bấm Huỷ giữa chừng: nếu file còn thì app phải nêu tên file (review 3e-2 #1).
+- [ ] Xuất ra USB hoặc thẻ nhớ, rút ra giữa chừng: app nói không còn thấy file và nhắc tự xoá, không nói "đã xoá" (review 3e-2 #2).
+- [ ] Đo thời gian xuất một nhật ký nhiều ảnh vào bộ nhớ máy và Google Drive (ghi số ảnh, dung lượng).
 - [ ] Chọn ghi đè một file có sẵn: xuất xong file có nội dung mới; bấm nút nguồn khi còn ở hộp chọn: file cũ giữ nguyên.
 - [ ] Xuất một bài không ảnh: ra file `.md` (tên không bị Android thêm đuôi khác); bài có ảnh: ra ZIP.
 - [ ] Đổi giao diện sang Tối, ngôn ngữ English, cỡ chữ 115 %, sao lưu; đổi lại hết; khôi phục **Gộp**: cài đặt không đổi; khôi phục

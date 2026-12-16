@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.pm.ApplicationInfo
 import android.content.pm.ResolveInfo
 import android.content.pm.ServiceInfo
+import android.database.sqlite.SQLiteException
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.domain.FakeSecureSettings
+import app.privatediary.domain.SecureSettingsStore
 import app.privatediary.ui.Themed
 import app.privatediary.ui.UiTags
 import app.privatediary.ui.awaitIdleUntil
@@ -70,7 +72,7 @@ class PrivacyRowsTest {
         turnOn(helper, talkBack, updated)
         compose.setContent { Themed { PrivacyGroup(settings) } }
         compose.awaitIdleUntil { count(warning(helper)) == 1 }
-        compose.onNodeWithText("Helper", substring = true).assertExists()
+        compose.onNodeWithText("“Helper” (com.example.helper)", substring = true).assertExists()
         assertEquals(0, count(warning(talkBack)) + count(warning(updated)))
     }
 
@@ -91,12 +93,23 @@ class PrivacyRowsTest {
     }
 
     @Test
+    fun aListOfTrustedServicesThatCannotBeReadHidesNoWarning() {
+        turnOn(helper)
+        val broken = object : SecureSettingsStore by settings {
+            override suspend fun get(key: String): String? = throw SQLiteException("test")
+        }
+        compose.setContent { Themed { PrivacyGroup(broken) } }
+        compose.awaitIdleUntil { count(warning(helper)) == 1 }
+    }
+
+    @Test
     fun aRecoveryKeyOnTheScreenNamesEveryReaderEvenATrustedOne() {
         settings.values[TRUSTED_SERVICES_KEY] = helper.id
         turnOn(helper, tapper, talkBack)
         compose.setContent { Themed { RecoveryKeyReaders() } }
         compose.onNodeWithTag(UiTags.ACCESSIBILITY_KEY).assertExists()
-        compose.onNodeWithText("Helper, Tapper", substring = true).assertExists()
+        val both = "Helper (com.example.helper), Tapper (com.example.tapper)"
+        compose.onNodeWithText(both, substring = true).assertExists()
     }
 
     @Test

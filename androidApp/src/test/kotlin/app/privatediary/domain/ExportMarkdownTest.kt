@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -120,6 +120,56 @@ class ExportMarkdownTest {
     }
 
     @Test
+    fun `cancelling an export that cannot be deleted still names the file`() = runTest(dispatcher) {
+        // Review phase-3e-2 #1: the screen that would have told is gone.
+        unlock()
+        documents.create(uri, name)
+        documents.canDelete = false
+        var job: Job? = null
+        source.onEntry = { if (it == 2) job?.cancel() }
+        async { run() }.also { job = it }
+        advanceUntilIdle()
+        assertEquals(Interrupted(name, Leftover.UNFINISHED), export.interrupted.value)
+    }
+
+    @Test
+    fun `a lock and an unlock while the file is being deleted still tell about it`() = runTest(dispatcher) {
+        unlock()
+        documents.create(uri, name)
+        source.onEntry = { if (it == 2) session.lock() }
+        documents.onDelete = { unlock() } // a slow provider: the next session is open before it answers
+        run()
+        export.cleanUpInterrupted()
+        assertEquals(Interrupted(name, Leftover.NOTHING), export.interrupted.value)
+        assertEquals(emptyList(), notes())
+    }
+
+    @Test
+    fun `a file on a card that was taken out is not called deleted`() = runTest(dispatcher) {
+        // Review phase-3e-2 #2.
+        unlock()
+        documents.create(uri, name)
+        source.onEntry = {
+            if (it == 2) {
+                documents.unplugged = true
+                error("test")
+            }
+        }
+        assertEquals(ExportMarkdown.Result.Failed(name, Leftover.MISSING), run())
+    }
+
+    @Test
+    fun `after a killed process a card that was taken out is not called deleted either`() = runTest(dispatcher) {
+        unlock()
+        documents.unplugged = true
+        settings.values[ExportMarkdown.PENDING_KEY] = uri
+        settings.values[ExportMarkdown.PENDING_NAME_KEY] = name
+        settings.values[ExportMarkdown.PENDING_STARTED_KEY] = uri
+        export.cleanUpInterrupted()
+        assertEquals(Interrupted(name, Leftover.MISSING), export.interrupted.value)
+    }
+
+    @Test
     fun `after a killed process the begun document is deleted`() = runTest(dispatcher) {
         unlock()
         documents.create(uri, name, old) // holds a part of the diary by now
@@ -189,8 +239,9 @@ class ExportMarkdownTest {
     fun `an export that still runs is not taken for a left-over`() = runTest(dispatcher) {
         unlock()
         documents.create(uri, name)
-        source.onEntry = { runBlocking { export.cleanUpInterrupted() } } // the Activity was recreated
+        source.onEntry = { if (it == 1) launch { export.cleanUpInterrupted() } } // the Activity was recreated
         assertIs<ExportMarkdown.Result.Done>(run())
+        advanceUntilIdle()
         assertTrue(documents.exists(uri))
         assertNull(export.interrupted.value)
     }

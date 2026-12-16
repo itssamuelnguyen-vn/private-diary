@@ -1,5 +1,6 @@
 package app.privatediary.ui.settings
 
+import android.database.SQLException
 import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +24,7 @@ import app.privatediary.R
 import app.privatediary.domain.SecureSettingsStore
 import app.privatediary.security.AccessibilityServices
 import app.privatediary.security.SecureAlertDialog
+import app.privatediary.security.SessionLockedException
 import app.privatediary.ui.UiTags
 import app.privatediary.ui.components.NoticeBox
 import app.privatediary.ui.components.NoticeKind
@@ -55,8 +57,12 @@ internal fun PrivacyGroup(settings: SecureSettingsStore) {
     var trusted by remember { mutableStateOf<Set<String>?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(settings) {
-        scope.launchSetting {
-            trusted = settings.get(TRUSTED_SERVICES_KEY).orEmpty().lines().filter(String::isNotEmpty).toSet()
+        trusted = try {
+            settings.get(TRUSTED_SERVICES_KEY).orEmpty().lines().filter(String::isNotEmpty).toSet()
+        } catch (expected: SessionLockedException) {
+            null // this screen is being removed
+        } catch (expected: SQLException) {
+            emptySet() // not known to be trusted: warn
         }
     }
     val known = trusted ?: return
@@ -81,7 +87,7 @@ internal fun PrivacyGroup(settings: SecureSettingsStore) {
 private fun ServiceWarning(service: AccessibilityServices.Running, onTrust: () -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
         NoticeBox(
-            stringResource(R.string.accessibility_warning, service.name),
+            stringResource(R.string.accessibility_warning, service.name, service.app),
             NoticeKind.WARNING,
             tag = UiTags.ACCESSIBILITY_PREFIX + service.id,
         )
@@ -97,7 +103,7 @@ private fun ServiceWarning(service: AccessibilityServices.Running, onTrust: () -
  */
 @Composable
 internal fun RecoveryKeyReaders() {
-    val names = rememberOtherAccessibilityServices().joinToString(", ") { it.name }
+    val names = rememberOtherAccessibilityServices().joinToString(", ") { "${it.name} (${it.app})" }
     if (names.isEmpty()) return
     NoticeBox(
         stringResource(R.string.accessibility_recovery_key, names),

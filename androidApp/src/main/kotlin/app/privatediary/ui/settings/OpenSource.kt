@@ -35,6 +35,7 @@ internal val OPEN_SOURCE: List<OpenSource> = listOf(
     OpenSource("Multiplatform Markdown Renderer", APACHE, R.raw.license_apache_2_0, listOf("com.mikepenz")),
     OpenSource("JetBrains Markdown", APACHE, R.raw.license_apache_2_0, listOf("org.jetbrains")),
     OpenSource("Java Native Access (JNA)", APACHE, R.raw.license_apache_2_0, listOf("net.java.dev.jna")),
+    OpenSource("libffi (JNA)", MIT, R.raw.license_libffi, emptyList()),
     OpenSource("SQLCipher", "BSD, Zetetic LLC", R.raw.license_sqlcipher, listOf("net.zetetic")),
     OpenSource("OpenSSL (SQLCipher)", APACHE, R.raw.license_apache_2_0, emptyList()),
     OpenSource("libsodium", "ISC License", R.raw.license_libsodium, emptyList()),

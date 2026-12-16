@@ -36,6 +36,8 @@ import app.privatediary.ui.components.SaveKind
 import app.privatediary.ui.settings.ReauthViewModel
 import java.io.File
 import java.time.LocalDate
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -85,8 +87,8 @@ class ExportScreenTest {
         check(session.open(ByteArray(32) { 9 }, session.lockGeneration()))
     }
 
-    private fun show(entryId: String? = null, answer: String? = uri) {
-        val vm = ExportViewModel(export, entryId) { LocalDate.of(2026, 12, 16) }
+    private fun show(entryId: String? = null, answer: String? = uri, with: ExportMarkdown = export) {
+        val vm = ExportViewModel(with, entryId) { LocalDate.of(2026, 12, 16) }
         val reauth = ReauthViewModel(unlock)
         val pickers = AppPickers(gate) { kind, name ->
             asked += kind to name
@@ -137,12 +139,17 @@ class ExportScreenTest {
     fun theDiaryGoesIntoTheChosenDocumentAndNoFileOfTheAppChanges() {
         show()
         val before = appFiles()
+        val during = mutableListOf<Map<String, Pair<Long, Long>>>()
+        source.onEntry = { during += appFiles() }
+        source.onPhoto = { during += appFiles() }
         typePassword()
         sayYes()
         compose.awaitIdleUntil { count(UiTags.EXPORT_DONE) == 1 }
         assertEquals(listOf(SaveKind.ZIP to "PrivateDiary-2026-12-16-markdown.zip"), asked)
         assertTrue(checkNotNull(documents.content(uri)).isNotEmpty())
         compose.onNodeWithTag(UiTags.EXPORT_LOST).assertExists() // p2 has no file
+        assertEquals(4, during.size) // two entries, two photos
+        assertTrue(during.all { it == before }, "a temporary file while it ran")
         assertEquals(before, appFiles(), "the export left something in a file of the app")
     }
 
@@ -172,6 +179,22 @@ class ExportScreenTest {
         sayYes()
         compose.awaitIdleUntil { asked.size == 1 }
         compose.onNodeWithTag(UiTags.CHECK_PASSWORD).assertExists()
+        assertFalse(documents.exists(uri))
+    }
+
+    @Test
+    fun aCancelledExportIsClearedAwayBeforeAnotherCanBegin() {
+        val release = CountDownLatch(1)
+        source.onEntry = { if (it == 2) release.await(5, TimeUnit.SECONDS) }
+        show(with = ExportMarkdown(source, MarkdownZip(), documents, settings, session, Dispatchers.IO))
+        typePassword()
+        sayYes()
+        compose.awaitIdleUntil { count(UiTags.EXPORT_BUSY) == 1 }
+        compose.onNodeWithText("Cancel").performClick()
+        compose.awaitIdleUntil { count(UiTags.EXPORT_STOPPING) == 1 }
+        assertEquals(0, count(UiTags.CHECK_PASSWORD))
+        release.countDown()
+        compose.awaitIdleUntil { count(UiTags.CHECK_PASSWORD) == 1 }
         assertFalse(documents.exists(uri))
     }
 

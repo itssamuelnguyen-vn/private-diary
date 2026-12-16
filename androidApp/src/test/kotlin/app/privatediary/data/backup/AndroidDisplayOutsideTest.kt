@@ -35,8 +35,10 @@ class AndroidDisplayOutsideTest {
     }
 
     @Test
-    fun anAppThatFollowsTheSystemCarriesNoLanguage() = runBlocking {
+    fun whatWasNeverChosenIsNotCarried() = runBlocking {
         locales.applicationLocales = LocaleList.getEmptyLocaleList()
+        assertEquals(emptyMap(), outside.read())
+        themes.set(ThemeMode.SYSTEM)
         assertEquals(mapOf("theme" to "system"), outside.read())
     }
 

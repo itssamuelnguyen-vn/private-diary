@@ -109,6 +109,15 @@ class ExportInstrumentedTest {
     }
 
     @Test
+    fun everyPageOfALongDiaryIsExported() = runBlocking<Unit> {
+        val entries = EntryRepository(holder, clock = { now })
+        repeat(MORE_THAN_A_PAGE) { entries.create(title = "bài $it", body = "x") }
+        val done = assertIs<ExportMarkdown.Result.Done>(export().run("content://test/1", null, Reauthenticated()))
+        assertEquals(MORE_THAN_A_PAGE, done.report.entries)
+        assertEquals(MORE_THAN_A_PAGE, unzip(document.bytes.toByteArray()).size)
+    }
+
+    @Test
     fun anEntryInTheTrashIsNotExported() = runBlocking<Unit> {
         val entries = EntryRepository(holder, clock = { now })
         val id = entries.create(title = "t", body = "b").id
@@ -145,6 +154,11 @@ class ExportInstrumentedTest {
             }
             db.openHelper.writableDatabase.insert("attachments", SQLiteDatabase.CONFLICT_ABORT, row)
         }
+    }
+
+    private companion object {
+        /** RoomExportSource reads 200 at a time. */
+        const val MORE_THAN_A_PAGE = 201
     }
 
     /** The document the user chose, in memory. */

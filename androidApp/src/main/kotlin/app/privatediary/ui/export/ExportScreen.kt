@@ -50,6 +50,10 @@ fun ExportScreen(vm: ExportViewModel, reauth: ReauthViewModel, onBack: () -> Uni
             }
             is ExportStep.Pick -> PickPlace(vm)
             ExportStep.Running -> Running(vm)
+            ExportStep.Stopping -> {
+                CircularProgressIndicator(Modifier.testTag(UiTags.EXPORT_STOPPING))
+                Text(stringResource(R.string.export_stopping))
+            }
             is ExportStep.Done -> Finished(step, onBack)
             is ExportStep.Failed -> NotDone(vm, leftText(step.name, step.left))
             ExportStep.Unreadable -> NotDone(vm, stringResource(R.string.action_failed))
@@ -70,6 +74,7 @@ private fun leftText(name: String?, left: Leftover): String {
         Leftover.NOTHING -> R.string.export_failed
         Leftover.UNTOUCHED -> R.string.export_failed_untouched
         Leftover.UNFINISHED -> R.string.export_failed_left
+        Leftover.MISSING -> R.string.export_failed_missing
     }
     return stringResource(text, name ?: stringResource(R.string.backup_unknown_name))
 }

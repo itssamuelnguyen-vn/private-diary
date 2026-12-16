@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.first
  */
 class AndroidDisplayOutside(private val context: Context, private val themes: ThemePreferenceStore) : DisplayOutside {
     override suspend fun read(): Map<String, String> = buildMap {
-        put(BackupSettingKeys.THEME, themes.mode.first().key)
+        themes.chosen.first()?.let { put(BackupSettingKeys.THEME, it) }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val own = context.getSystemService(LocaleManager::class.java).applicationLocales
             if (!own.isEmpty) put(BackupSettingKeys.LANGUAGE, own[0].language)

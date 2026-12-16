@@ -1,5 +1,6 @@
 package app.privatediary
 
+import android.content.ActivityNotFoundException
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,7 +52,12 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun save(kind: SaveKind, name: String) = saveDocument.getValue(kind).launch(name)
+    private fun save(kind: SaveKind, name: String) = try {
+        saveDocument.getValue(kind).launch(name)
+    } catch (expected: ActivityNotFoundException) {
+        // The Files app of Android is turned off: as if the user had cancelled, never a crash.
+        pickerGate.onCreated(null)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val captureAllowed = secureWindow()

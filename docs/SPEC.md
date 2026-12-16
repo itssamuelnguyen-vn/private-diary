@@ -531,7 +531,7 @@ Danh sách máy desktop (tên, ngày ghép, lần đồng bộ cuối), nút "Gh
 
 Hiện thực 3e-1 (2026-12-16), nhóm Bảo mật và "Xoá toàn bộ dữ liệu":
 - **Thời gian tự khoá:** đúng 4 mức, dài nhất 5 phút, không có "Không bao giờ". "Ngay lập tức" khoá cả khi app vừa mở hộp chọn
-  của Android (không gia hạn, mục 7.3), nên khi đó không thêm được ảnh, không sao lưu ra file, không chọn được file để khôi
+  của Android (không gia hạn, mục 7.3), nên khi đó không thêm được ảnh, không sao lưu hay xuất ra file, không chọn được file để khôi
   phục hay nhập; app cảnh báo điều này trước khi nhận lựa chọn.
 - **Xoá toàn bộ dữ liệu:** nhập lại mật khẩu (tính vào bộ đếm 4.2), rồi một câu hỏi cuối. Thứ tự:
   1. khoá app (lưu, đóng CSDL, xoá DEK), rồi ghi dấu `wipe_pending` (fsync; máy đầy thì dọn cache và thử lại một lần);
@@ -559,16 +559,24 @@ Hiện thực 3e-2 (2026-12-16), xuất Markdown, nhóm Riêng tư và Giới th
 - **Nội dung:** một file ZIP; mỗi bài một file `<ngày>-<tiêu đề không dấu>.md` (trùng tên thì thêm `-2`, `-3`), đầu file là khối
   YAML `date`, `title`, `mood`, `favorite`, `tags` (trường chưa đặt thì bỏ), chuỗi luôn trong ngoặc kép và đã thoát ký tự để tiêu đề
   hay tag không thêm được trường. Ảnh ở `photos/`. Ảnh mất hoặc hỏng được đếm, ghi rõ trong bài và báo cho người dùng, phần còn lại
-  vẫn xuất. Không gồm thùng rác, mẫu bài, `id` và thời điểm sửa. Không khôi phục lại vào app được.
+  vẫn xuất. Chữ do app thêm vào file (tên trường, `[photo 1: lost]`) là định dạng cố định bằng tiếng Anh, không theo ngôn ngữ của app.
+  Không gồm thùng rác, mẫu bài, `id` và thời điểm sửa. Không khôi phục lại vào app được.
 - **Xuất một bài** (4.5): một file `.md`; có ảnh thì là ZIP như trên. Tên file gợi ý chỉ có ngày xuất, không có tiêu đề.
 - **App khoá, rời màn hình hay lỗi giữa chừng:** dừng ở lần ghi kế tiếp và xoá tài liệu dở. Trước khi ghi, app ghi dấu
   `export_pending` (URI, tên file, đã bắt đầu ghi hay chưa; trong `settings_secure`, không có nội dung); tiến trình bị giết thì lần mở
   khoá sau xoá tài liệu dở và báo một lần. File có sẵn mà người dùng chọn ghi đè không bị xoá khi chưa bắt đầu ghi. Không xoá được thì
-  báo tên file để người dùng tự xoá. Dấu được gỡ là điểm hoàn tất: từ đó tài liệu không bao giờ bị app xoá.
-- **Cảnh báo trợ năng:** Cài đặt liệt kê từng dịch vụ trợ năng của **app khác** đang bật (không tính dịch vụ có sẵn trên máy, kể cả
+  báo tên file để người dùng tự xoá, kể cả khi người dùng đã bấm Huỷ hay rời màn hình (review phase-3e-2 #1). Đã ghi mà lúc xoá không còn
+  thấy file thì **không** nói là đã xoá: file có thể còn trên thẻ nhớ hay USB vừa rút ra (#2). Dấu được gỡ là điểm hoàn tất: từ đó tài
+  liệu không bao giờ bị app xoá. Bấm Huỷ thì phải dọn xong mới bắt đầu lượt khác được.
+- **Giới hạn đã biết của việc xuất:** (a) file được nhận theo URI: app bị giết khi đang xuất, người dùng tự xoá file dở rồi đặt một file khác
+  cùng tên vào đúng chỗ đó trước lần mở khoá sau thì file mới bị xoá; (b) máy mất điện ngay sau "Đã xuất" có thể làm dấu cũ sống lại
+  (WAL, `synchronous = normal`), lần mở khoá sau xoá bản vừa xuất; (c) file đã xuất không bị "Xoá toàn bộ dữ liệu" đụng tới: màn xoá
+  nói rõ điều này.
+- **Cảnh báo trợ năng:** Cài đặt liệt kê từng dịch vụ trợ năng của **app khác** đang bật, gồm tên và tên gói (không tính dịch vụ có sẵn trên máy, kể cả
   đã cập nhật), đọc lại mỗi lần app quay về. "Tôi tin app này" ẩn cảnh báo của đúng dịch vụ đó (`accessibility_trusted` trong
   `settings_secure`, không vào backup). Hai màn hiện khoá khôi phục (thiết lập lần đầu, tạo khoá mới) luôn nêu tên **mọi** dịch vụ như
-  vậy, kể cả dịch vụ đã tin. Chỉ cảnh báo, không chặn.
+  vậy, kể cả dịch vụ đã tin. Chỉ cảnh báo, không chặn. Giới hạn: Android 10–13 không trả về dịch vụ khai loại phản hồi bằng 0, nên
+  một app cố tình làm vậy không bị nêu tên ở các bản đó.
 - **Không gian riêng tư:** chỉ là hướng dẫn, hiện từ Android 15; nói rõ khi nó khoá thì nhắc viết và sao lưu tự động không chạy, và app
   cài trong đó là một nhật ký mới.
 - **Giấy phép:** danh sách viết tay trong `ui/settings/OpenSource.kt`, văn bản trong `res/raw/`, không thêm thư viện. Test báo lỗi khi
@@ -1205,12 +1213,12 @@ Nút "Kiểm tra file backup": giải mã toàn bộ, xác minh `TAG_FINAL`, đ�
   hoặc trùng tên theo `TagNames.key` với tag trên máy thì dùng tag trên máy (giữ tên trên máy). Mẫu bài trùng `id` giữ
   bản trên máy. Màn hình ghi rõ: "Gộp có thể đưa lại bài đã xoá hẳn sau thời điểm backup".
 - **Thay thế:** xoá mọi bài (kèm liên kết tag, dòng ảnh, chỉ mục FTS), tag, mẫu bài rồi ghi nội dung backup. Không đụng
-  `settings_secure` (bản sao KEK, khoá X25519 sau này), `sync_peers`, `received_items`.
+  `settings_secure` (bản sao KEK, khoá X25519 sau này) trừ bốn khoá hiển thị ở gạch đầu dòng dưới, `sync_peers`, `received_items`.
 - **Cài đặt hiển thị (chủ dự án, 2026-12-16; hiện thực 3e-2):** **Gộp** giữ cài đặt của máy; **Thay thế** (và khôi phục vào nhật ký
   trống) lấy của backup, mục nào backup không có thì giữ của máy. Bốn khoá trong `settings_secure` được ghi ngay trong transaction;
   chỉ bốn khoá đó, với giá trị hợp lệ, được ghi (kiểm lại ở chính chỗ ghi). Giao diện và ngôn ngữ nằm ngoài CSDL nên được áp dụng
   **sau khi commit**: lỗi ở bước này, hay tiến trình bị giết đúng lúc đó, không làm hỏng lần khôi phục, chỉ là hai mục này giữ như cũ.
-  Màn kết quả nói rõ cài đặt đã lấy theo backup.
+  Màn kết quả nói các cài đặt hiển thị có trong backup cũng được lấy theo.
 - **Một transaction:** lượt 2 chạy trên một luồng IO, trong một transaction SQLCipher, bằng SQL thường. Trước khi bắt
   đầu, dấu `restore_pending` được commit vào `settings_secure`; dấu được xoá ngay trong transaction khôi phục. Lỗi bất
   kỳ (file hỏng hay đổi giữa hai lượt, không đọc được, CSDL lỗi): rollback, báo, gỡ dấu. App khoá hoặc rời màn hình:

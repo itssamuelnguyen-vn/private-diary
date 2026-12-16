@@ -12,6 +12,7 @@ import app.privatediary.ui.components.SaveKind
 import app.privatediary.ui.components.launchUnlocked
 import java.time.LocalDate
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 
 sealed interface ExportStep {
@@ -25,6 +26,9 @@ sealed interface ExportStep {
     class Pick(val proof: Reauthenticated) : ExportStep
 
     data object Running : ExportStep
+
+    /** Cancelled, until the unfinished document is dealt with: only then can another export begin. */
+    data object Stopping : ExportStep
 
     data class Done(val report: ExportReport) : ExportStep
 
@@ -71,8 +75,17 @@ class ExportViewModel(
 
     /** Back to the start, from the question or the picker; the password is asked again. */
     fun cancel() {
-        job?.cancel()
-        step = ExportStep.Start
+        val running = job?.takeIf { it.isActive }
+        if (running == null) {
+            step = ExportStep.Start
+            return
+        }
+        step = ExportStep.Stopping
+        viewModelScope.launch {
+            running.cancelAndJoin()
+            // Otherwise it had finished just before: the document is there, and the screen says so.
+            if (step == ExportStep.Stopping) step = ExportStep.Start
+        }
     }
 
     /** The picker answered; null: cancelled, and nothing was created. */

@@ -3,6 +3,7 @@ package app.privatediary.domain
 import android.database.SQLException
 import app.privatediary.security.SessionLockedException
 import app.privatediary.security.SessionManager
+import java.io.BufferedOutputStream
 import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -48,7 +49,10 @@ interface ExportSource {
 /** What an export wrote. [lostPhotos]: photos whose file is lost or damaged, which are left out. */
 data class ExportReport(val entries: Int, val photos: Int, val lostPhotos: Int)
 
-/** Turns entries into the document (production: MarkdownZip). Blocking; writes to [OutputStream] and nowhere else. */
+/**
+ * Turns entries into the document (production: MarkdownZip). Blocking; writes to the given [OutputStream], which it may
+ * close, and nowhere else.
+ */
 interface ExportWriter {
     fun writeAll(out: OutputStream, source: ExportSource): ExportReport
 
@@ -91,6 +95,12 @@ class ExportMarkdown(
 
         /** An unfinished document, partly readable, that could not be deleted: the user should delete it. */
         UNFINISHED,
+
+        /**
+         * Begun, and no longer found: gone, or on a card or a USB stick that was taken out, where it can still be read
+         * (Android reports both the same way; review phase-3e-2 #2).
+         */
+        MISSING,
     }
 
     /** An export that was cut short earlier, told once. */
@@ -126,21 +136,20 @@ class ExportMarkdown(
     }
 
     private suspend fun export(uri: String, entryId: String?): Result {
-        var name: String? = null
-        val started = Started()
+        val attempt = Attempt(uri, currentCoroutineContext()[Job], session.lockGeneration())
         val done = try {
-            name = claim(uri)
-            val guard = SessionGuard(session, currentCoroutineContext()[Job])
-            val report = withContext(io) { write(uri, entryId, guard, started) }
+            attempt.name = claim(uri)
+            val guard = SessionGuard(session, attempt.job)
+            val report = withContext(io) { write(attempt, entryId, guard) }
             // The commit point: from here on the document is complete, and never deleted.
             withContext(NonCancellable) { settings.remove(PENDING_KEY) }
             Result.Done(report)
         } catch (e: CancellationException) {
-            abandon(uri, started)
+            abandon(attempt)
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
             // Boundary of the operation (lock, provider, database): the document is removed, then reported.
-            return Result.Failed(name, abandon(uri, started))
+            return Result.Failed(attempt.name, abandon(attempt))
         }
         tidy(uri)
         return done
@@ -157,26 +166,37 @@ class ExportMarkdown(
         }
     }
 
-    /** Whether the old content of the document is gone. */
-    private class Started(@Volatile var yes: Boolean = false)
+    private class Attempt(val uri: String, val job: Job?, val generation: Long) {
+        @Volatile
+        var name: String? = null
 
-    private suspend fun write(uri: String, entryId: String?, guard: SessionGuard, started: Started): ExportReport {
+        /** Whether the old content of the document is gone. */
+        @Volatile
+        var started = false
+    }
+
+    private suspend fun write(attempt: Attempt, entryId: String?, guard: SessionGuard): ExportReport {
         guard.check()
         val one = entryId?.let { source.entry(it) ?: throw NoSuchElementException("The entry is gone") }
-        val out = documents.openOutput(uri)
-        started.yes = true // opened for writing: whatever it held is cut off
-        return GuardedOutput(out, guard::check).use { guarded ->
-            settings.put(PENDING_STARTED_KEY, uri)
-            if (one == null) writer.writeAll(guarded, source) else writer.writeOne(guarded, one, source)
+        val out = documents.openOutput(attempt.uri)
+        attempt.started = true // opened for writing: whatever it held is cut off
+        // Buffered outside the guard, so that the last piece is checked too; a ZIP is written in very small pieces.
+        return BufferedOutputStream(GuardedOutput(out, guard::check), BUFFER_BYTES).use { buffered ->
+            settings.put(PENDING_STARTED_KEY, attempt.uri)
+            if (one == null) writer.writeAll(buffered, source) else writer.writeOne(buffered, one, source)
         }.also { guard.check() }
     }
 
-    private suspend fun abandon(uri: String, started: Started): Leftover = withContext(NonCancellable) {
-        val left = remove(uri, started.yes)
-        settled = uri to left
+    private suspend fun abandon(attempt: Attempt): Leftover = withContext(NonCancellable) {
+        val left = remove(attempt.uri, attempt.started)
+        settled = attempt.uri to left
+        // Before the note goes: the screen that would have told is gone after a lock or a cancellation.
+        val locked = session.lockGeneration() != attempt.generation
+        val unseen = attempt.job?.isActive == false && (left == Leftover.UNFINISHED || left == Leftover.MISSING)
+        if (locked || unseen) mutableInterrupted.value = Interrupted(attempt.name, left)
         try {
             settings.remove(PENDING_KEY)
-            tidy(uri)
+            tidy(attempt.uri)
         } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
             // Locked or a database error: the note stays, and the next unlock tells about this export.
         }
@@ -189,27 +209,31 @@ class ExportMarkdown(
 
     private suspend fun remove(uri: String, started: Boolean): Leftover = withContext(NonCancellable + io) {
         // Not started, and not known to be empty: an existing file of the user.
-        val left = when {
-            !started && documents.size(uri) != 0L -> Leftover.UNTOUCHED
-            documents.delete(uri) == DeleteResult.FAILED -> Leftover.UNFINISHED
-            else -> Leftover.NOTHING
+        val left = if (!started && documents.size(uri) != 0L) {
+            Leftover.UNTOUCHED
+        } else {
+            when (documents.delete(uri)) {
+                DeleteResult.DELETED -> Leftover.NOTHING
+                DeleteResult.GONE -> if (started) Leftover.MISSING else Leftover.NOTHING
+                DeleteResult.FAILED -> Leftover.UNFINISHED
+            }
         }
         if (left != Leftover.UNFINISHED) documents.release(uri)
         left
     }
 
     /**
-     * Right after an unlock: an export the last session did not finish leaves no half of the diary behind. Nothing
-     * while one runs (this is also asked when the Activity is recreated): its document is not a left-over.
+     * Right after an unlock: an export the last session did not finish leaves no half of the diary behind. Waits for
+     * one that still runs or is being cleaned up (this is also asked when the Activity is recreated).
      */
-    suspend fun cleanUpInterrupted() {
-        if (!busy.tryLock()) return
+    suspend fun cleanUpInterrupted() = busy.withLock {
         try {
-            val uri = settings.get(PENDING_KEY) ?: return
+            val uri = settings.get(PENDING_KEY) ?: return@withLock
             val name = settings.get(PENDING_NAME_KEY)
             val before = settled?.takeIf { it.first == uri }?.second
-            val begun = before == Leftover.UNFINISHED || settings.get(PENDING_STARTED_KEY) == uri
-            val left = if (before == null || before == Leftover.UNFINISHED) remove(uri, begun) else before
+            val stillThere = before == Leftover.UNFINISHED || before == Leftover.MISSING
+            val begun = stillThere || settings.get(PENDING_STARTED_KEY) == uri
+            val left = if (before == null || stillThere) remove(uri, begun) else before
             settled = uri to left
             mutableInterrupted.value = Interrupted(name, left)
             settings.remove(PENDING_KEY)
@@ -218,8 +242,6 @@ class ExportMarkdown(
             // Locked again already: the next unlock does it.
         } catch (expected: SQLException) {
             // A full or broken database: the note stays for the next unlock.
-        } finally {
-            busy.unlock()
         }
     }
 
@@ -233,5 +255,7 @@ class ExportMarkdown(
         const val PENDING_KEY = "export_pending"
         const val PENDING_NAME_KEY = "export_pending_name"
         const val PENDING_STARTED_KEY = "export_pending_started"
+
+        private const val BUFFER_BYTES = 64 * 1024
     }
 }
