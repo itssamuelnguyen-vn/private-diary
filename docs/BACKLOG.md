@@ -128,6 +128,11 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   mục "Giao diện mới" (100 % và 150 % kiểm ở phase 5c), dời sang Giai đoạn 7 theo quyết định của chủ dự án ngày
   2026-12-06.
 
+- [ ] **Desktop: khoá đúng lúc màn chính đang mở ra.** Giữa lúc `AppController.showMain` kiểm phiên và lúc `MainScreenSlot.open`
+  đặt màn chính có một khe cỡ micro giây. Khoá từ luồng khác chạy trọn trong khe đó thì màn chính mở trên phiên đã khoá,
+  và chữ đang chờ mất ở lần khoá sau. Sửa: kiểm lại phiên sau khi đặt, đã khoá thì trả chữ về ô chờ. Nguồn:
+  `docs/reviews/fix-desktop-late-text.md`, lượt 2 #5.
+
 ## Bảo trì build
 
 - [ ] **Cảnh báo deprecated còn lại** (rà `--warning-mode all`, 2026-12-15; `chore/gradle-deprecations` đã sửa cú pháp

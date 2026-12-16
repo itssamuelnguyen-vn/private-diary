@@ -57,3 +57,15 @@ Hầu hết kịch bản cần một bước lưu kết thúc muộn. Ví dụ t
 | 8 | Đã sửa | (i) báo sau khi mở khoá; (ii) câu báo gồm cả trường hợp không còn bản gốc; (iii) thành "Bản khôi phục" và báo, đúng SPEC 4.4 |
 | 9 | Sửa một phần | Không gán lại màn hình sau `showMain()`. Khe micro giây giữa lúc kiểm phiên và lúc mở màn chính vẫn còn |
 | 10 | Đã sửa | Sửa chú thích; thêm test cho `CloseGuard`. Nhánh mở khoá xong thì phiên đã khoá chưa có test |
+
+## Lượt 2: review lại phần sửa (`f874e7e`)
+
+Cùng phiên review, chỉ đọc code. Kết luận: không còn mục Cao hay Trung bình; kịch bản (a), (b) và ca huỷ của #1 đã hết.
+
+| # | Mức độ | Phát hiện | Xử lý |
+|---|---|---|---|
+| 1 | Thấp | Chữ muộn có tag bị outbox từ chối thì không bao giờ ghi được, và chặn các phần chữ đứng sau | Đã sửa: mỗi phần chữ thử riêng; tag bị từ chối thì thành "Bản khôi phục" không kèm tag. Có test |
+| 2 | Thấp | Ghi lỗi giữa chừng thì không báo bản khôi phục đã tạo | Đã sửa cùng #1 |
+| 3 | Thông tin | `opening` có thể kẹt, hoặc bị lần nạp trước xoá | Đã sửa: `Opening` xoá trong `finally`, chỉ khi còn là id của chính nó |
+| 4 | Thông tin, nghi ngờ | Chữ giao cho màn vừa bị khoá; màn cũ ghi muộn lần hai | Đã sửa: giao trong khoá của slot; màn đã bỏ thì không ghi |
+| 5 | Thông tin, nghi ngờ | Khe micro giây giữa lúc kiểm phiên và lúc mở màn chính | Chưa sửa, ghi ở `docs/BACKLOG.md` |

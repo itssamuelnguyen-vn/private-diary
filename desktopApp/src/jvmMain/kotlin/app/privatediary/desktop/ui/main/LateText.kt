@@ -50,10 +50,16 @@ class LateText {
 
     /**
      * Writes all of it into [store]; null when nothing was written. [isOpen]: whether a draft is in the editor, or on
-     * its way there; it is then left alone. Throws the errors of the store, and then still holds what is not written.
+     * its way there; it is then left alone. What cannot be written stays here ([isHeld]) and stops nothing else.
      */
     fun write(store: OutboxStore, isOpen: (String) -> Boolean): Restored? = synchronized(writing) {
-        val done = texts.mapNotNull { writeOne(store, it, isOpen) }
+        val done = texts.mapNotNull { t ->
+            try {
+                writeOne(store, t, isOpen)
+            } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
+                null // Boundary, also of the lock's save step: whatever went wrong, this text is not written.
+            }
+        }
         if (Restored.COPY in done) Restored.COPY else done.firstOrNull()
     }
 
@@ -61,10 +67,15 @@ class LateText {
         val id = t.itemId
         val stored = id?.let { store.contentOrNull(it) }
         if (texts.none { it === t }) return null // discarded meanwhile
-        val restored = when {
-            id == null -> Restored.SAVED.also { store.newDraft(t.content()) }
-            stored != null && stored == t.base && !isOpen(id) -> Restored.SAVED.also { store.save(id, t.content()) }
-            else -> Restored.COPY.also { store.newDraft(t.asCopy(keepTags = stored == null).content()) }
+        val restored = try {
+            when {
+                id == null -> Restored.SAVED.also { store.newDraft(t.content()) }
+                stored != null && stored == t.base && !isOpen(id) -> Restored.SAVED.also { store.save(id, t.content()) }
+                else -> Restored.COPY.also { store.newDraft(t.asCopy(keepTags = stored == null).content()) }
+            }
+        } catch (expected: OutboxException.InvalidDraft) {
+            // A tag the outbox refuses: nobody can correct it here, so the text is kept without its tags.
+            Restored.COPY.also { store.newDraft(t.asCopy(keepTags = false).content()) }
         }
         synchronized(guard) { texts = texts.filterNot { it === t } }
         return restored
@@ -75,11 +86,7 @@ class LateText {
      * alone). What still is not written stays here ([left]), for the screen of the next unlock.
      */
     fun finish(store: OutboxStore, ownId: String?) {
-        try {
-            copiedAtLock = write(store) { it == ownId } == Restored.COPY
-        } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
-            // Boundary of the lock's save step: whatever went wrong, the text is not written and stays in [left].
-        }
+        copiedAtLock = write(store) { it == ownId } == Restored.COPY
     }
 
     /** What is still not written. */

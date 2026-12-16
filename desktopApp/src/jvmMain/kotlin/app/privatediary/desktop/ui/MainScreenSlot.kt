@@ -128,16 +128,18 @@ class MainScreenSlot {
             }
             // What was discarded on a later screen does not come back.
             texts = texts.filter { (discardedIn[it.itemId] ?: 0) <= dropped.number }
-            main.also {
-                if (it == null) {
-                    late = late + texts
-                    copied = copied || left.copiedAtLock
-                    discards = discards + failed
-                }
+            val now = main
+            if (now == null) {
+                late = late + texts
+                copied = copied || left.copiedAtLock
+                discards = discards + failed
+                return
             }
-        } ?: return
-        if (left.copiedAtLock) open.afterUnlock.tellRecovered()
-        if (texts.isNotEmpty()) open.afterUnlock.restoreLate(texts)
+            // Still under the lock: a lock of that screen coming now finds the text in it.
+            if (left.copiedAtLock) now.afterUnlock.tellRecovered()
+            if (texts.isNotEmpty()) now.afterUnlock.restoreLate(texts)
+            now
+        }
         if (failed.isNotEmpty()) open.discards.retry(failed)
     }
 }

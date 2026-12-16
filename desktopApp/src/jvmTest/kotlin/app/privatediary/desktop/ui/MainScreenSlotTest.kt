@@ -434,6 +434,24 @@ class MainScreenSlotTest {
     }
 
     @Test
+    fun `late text with a tag the outbox refuses is kept without its tags`() {
+        val m = open()
+        io.settle()
+        val b = typeInB(m)
+        m.editor.edit(EditorChange.AddTag("ẩn" + 0x200B.toChar() + "danh"))
+        val first = StuckLock(m)
+        val next = open()
+        io.settle()
+        first.end()
+        io.settle()
+        assertEquals("đã lưu", storedBody(b))
+        val copy = desktop.session.withOutbox { o -> o.list() }.single { it.itemId != b }
+        assertEquals(TYPED, storedBody(copy.itemId))
+        assertFalse(next.afterUnlock.lateFailed.value)
+        assertTrue(next.afterUnlock.recovered.value)
+    }
+
+    @Test
     fun `a copy made by the lock itself is told after the unlock`() {
         val m = open()
         io.settle()

@@ -14,7 +14,6 @@ import app.privatediary.desktop.ui.AppEnvironment
 import app.privatediary.desktop.ui.ScreenModel
 import app.privatediary.desktop.ui.export.ExportViewModel
 import app.privatediary.desktop.ui.settings.SettingsViewModel
-import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -86,9 +85,7 @@ class MainViewModel(
     /** Whether the open draft can be left without losing text (SPEC 5.2). */
     val leaving = Leaving()
 
-    /** The draft being read for the editor: late text is not written into it behind the editor's back. */
-    @Volatile
-    private var opening: String? = null
+    private val opening = Opening(scope)
 
     init {
         if (unfinishedDiscards.isEmpty()) refresh() else discards.retry(unfinishedDiscards)
@@ -184,12 +181,9 @@ class MainViewModel(
             }
         }
 
-        private fun writeLate(): Restored? = try {
-            outbox { store -> editor.late.write(store) { it == editor.state.value?.itemId || it == opening } }
-        } catch (expected: OutboxException) {
-            null
-        } catch (expected: IOException) {
-            null
+        /** Not once this screen was dropped: its late text has then gone on to the next one. */
+        private fun writeLate(): Restored? = outbox { store ->
+            if (dropped) null else editor.late.write(store) { it == editor.state.value?.itemId || it == opening.itemId }
         }
 
         /**
@@ -198,8 +192,7 @@ class MainViewModel(
          */
         fun reopen(itemId: String) {
             if (discards.isPending(itemId)) return
-            opening = itemId
-            scope.launch {
+            opening.launch(itemId) {
                 val draft = withContext(io) {
                     try {
                         outbox { it.load(itemId) }
@@ -212,7 +205,6 @@ class MainViewModel(
                 if (draft == null || dropped || editor.state.value != null) return@launch
                 val shown = discards.visible(draft)
                 editor.open(shown)
-                opening = null
                 attachments.load(shown.itemId, shown.attachments)
                 mutableState.update { it.copy(selectedId = itemId, selectedDamaged = false) }
             }
@@ -375,9 +367,8 @@ class MainViewModel(
      */
     fun select(itemId: String) {
         if (itemId == editor.state.value?.itemId || discards.isPending(itemId)) return
-        scope.launch {
+        opening.launch(itemId) {
             if (!leaving.saved()) return@launch
-            opening = itemId
             val draft = withContext(io) {
                 try {
                     outbox { it.load(itemId) }
@@ -397,7 +388,6 @@ class MainViewModel(
                 editor.open(shown)
                 attachments.load(shown.itemId, shown.attachments)
             }
-            opening = null
             mutableState.update { it.copy(selectedId = itemId, selectedDamaged = draft == null) }
         }
     }
@@ -474,3 +464,22 @@ class MainViewModel(
 
 /** A user who never stops typing is not waited for without end. */
 private const val MAX_SAVES = 20
+
+/** The draft being read for the editor ([itemId]): late text is not written into it behind the editor's back. */
+private class Opening(private val scope: CoroutineScope) {
+    @Volatile
+    var itemId: String? = null
+        private set
+
+    /** Runs [block], which reads draft [id] and shows it. */
+    fun launch(id: String, block: suspend () -> Unit) {
+        itemId = id
+        scope.launch {
+            try {
+                block()
+            } finally {
+                if (itemId == id) itemId = null
+            }
+        }
+    }
+}
