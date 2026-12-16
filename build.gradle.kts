@@ -26,7 +26,7 @@ subprojects {
 
 // Fast local gate while working (CONVENTION §1.2, §2.7, §5): compile, detekt and unit tests of every module; androidApp
 // in the fullDebug variant only (its instrumented tests are compiled, not run). No Android Lint, no offline flavor, no
-// release build: `check` runs everything before a push, and CI runs `check` again.
+// release build: CI runs everything (`check`) on every push.
 tasks.register("quickCheck") {
     group = "verification"
     description = "Compile, detekt and unit tests of every module (androidApp: fullDebug only, no Lint)."

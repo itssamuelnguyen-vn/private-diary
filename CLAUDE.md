@@ -12,7 +12,8 @@
 - KHÔNG log nội dung nhật ký, mật khẩu, khoá, token dưới bất kỳ hình thức nào (kể cả bản debug).
 - KHÔNG hardcode khoá, salt, nonce. Mọi nonce sinh ngẫu nhiên mới cho mỗi lần mã hoá.
 - KHÔNG ghi bản rõ (plaintext) của nhật ký hoặc ảnh ra đĩa, kể cả file tạm, cache.
+- Ngoại lệ duy nhất cho quy tắc không ghi bản rõ: tính năng xuất Markdown (SPEC 4.15/4.5) — chỉ ghi vào nơi người dùng tự chọn qua SAF, ghi luồng thẳng, không qua tệp tạm/cache/thư mục app, sau cảnh báo và nhập lại mật khẩu.
 - Mọi hàm mã hoá/giải mã phải có unit test: round-trip, sai khoá, dữ liệu bị sửa, dữ liệu bị cắt cụt.
 - Máy chính là Android 16 (API 36); app phải chạy đầy đủ trên cả Android 16 và 17 (SPEC mục 1.5). Mọi API của Android 17 phải nằm sau if (Build.VERSION.SDK_INT >= 37). Mọi thư viện native phải căn trang 16 KB.
-- Trong lúc làm: mỗi commit phải qua `quickCheck` (`cmd.exe /c gradlew.bat quickCheck`: biên dịch, detekt, unit test mọi module, androidApp chỉ fullDebug, không Android Lint). Trước khi push hoặc mở PR: chạy `check` đầy đủ và sửa đến khi xanh. CI (`check`) là kiểm tra bắt buộc cuối cùng.
+- Trong lúc làm: mỗi commit phải qua `quickCheck` (`cmd.exe /c gradlew.bat quickCheck`: biên dịch, detekt, unit test mọi module, androidApp chỉ fullDebug, không Android Lint). Trước khi push hoặc mở PR chỉ cần `quickCheck` xanh; nếu có sửa `AndroidManifest.xml` hoặc `res/` thì chạy thêm lint trên máy (`cmd.exe /c gradlew.bat :androidApp:lintFullDebug`). `check` đầy đủ để CI chạy: đó là kiểm tra bắt buộc cuối cùng, chỉ merge khi CI xanh.
 - Kết thúc giai đoạn: báo cáo theo mục "Hoàn thành khi" của giai đoạn đó trong SPEC, liệt kê những gì CHƯA làm.
