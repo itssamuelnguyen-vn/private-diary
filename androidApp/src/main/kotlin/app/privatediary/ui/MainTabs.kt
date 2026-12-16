@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import app.privatediary.ui.theme.Diary
@@ -119,6 +120,15 @@ internal fun NavHostController.openTab(tab: MainTab) {
         launchSingleTop = true
         restoreState = true
     }
+}
+
+/**
+ * Leaves the screen of [from]: once, however often it is asked, and only while it is the current one. A screen on its
+ * way out can still be touched, and can finish something late; a second pop would then take the next screen too, or the
+ * last one, which leaves the app empty (review phase-3d N1).
+ */
+internal fun NavHostController.back(from: NavBackStackEntry) {
+    if (currentBackStackEntry?.id == from.id && previousBackStackEntry != null) popBackStack()
 }
 
 /**

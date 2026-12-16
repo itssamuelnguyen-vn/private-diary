@@ -1,6 +1,7 @@
 package app.privatediary.ui.templates
 
 import android.database.sqlite.SQLiteFullException
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Text
@@ -49,12 +50,14 @@ import app.privatediary.ui.testRecoveredTitle
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 
 /** SPEC 4.4, 4.15: the list of templates, writing and inserting one; a lock saves it and drops it from RAM. */
 @RunWith(AndroidJUnit4::class)
@@ -145,6 +148,20 @@ class TemplatesTest {
         store.afterWrite = {}
         runBlocking { registry.flushAll() }
         assertEquals(listOf("mẫu mới"), store.list.map { it.body })
+    }
+
+    @Test
+    fun `leaving a template before it is read does not empty it`() {
+        store.list = listOf(TemplateEntity("a", "Sáng", "một", 0))
+        val gate = CompletableDeferred<Unit>()
+        store.beforeRead = { gate.await() }
+        val vm = TemplateEditorViewModel("a", store, registry, SavedStateHandle(), Dispatchers.Unconfined)
+        var left = false
+        vm.saveAndLeave { left = true }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(left)
+        assertEquals(listOf("một"), store.list.map { it.body })
+        gate.complete(Unit)
     }
 
     @Test

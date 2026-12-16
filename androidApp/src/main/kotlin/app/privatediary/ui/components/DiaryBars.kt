@@ -31,6 +31,7 @@ import app.privatediary.R
 import app.privatediary.ui.UiTags
 import app.privatediary.ui.theme.Diary
 import app.privatediary.ui.theme.DiaryIcons
+import androidx.annotation.StringRes
 
 /**
  * The top bar of every screen but the lock and onboarding screens (docs/design/android-ui.md section 4): back arrow,
@@ -154,3 +155,8 @@ fun SectionCard(title: String, modifier: Modifier = Modifier, content: @Composab
         }
     }
 }
+
+/** Something the user asked for could not be written or read (a full phone, a failing database). */
+@Composable
+internal fun ActionFailed(@StringRes text: Int = R.string.action_failed) =
+    NoticeBox(stringResource(text), NoticeKind.WARNING, tag = UiTags.ACTION_FAILED)

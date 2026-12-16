@@ -50,6 +50,10 @@ class FakeEntryStore(var now: Long = 1_800_000_000_000L, val tags: FakeTagStore?
 
     /** Runs once a create or save is in the database, before the caller hears of it. */
     var afterWrite: suspend () -> Unit = {}
+
+    /** A save was refused because the entry had changed. */
+    var changedSeen = false
+        private set
     private var nextId = 0
 
     override fun timeline(filter: TimelineFilter): PagingSource<Int, EntrySummary> {
@@ -99,7 +103,7 @@ class FakeEntryStore(var now: Long = 1_800_000_000_000L, val tags: FakeTagStore?
         val e = rows[draft.id]
         return when {
             e == null -> create(draft, checkNotNull(known))
-            known != null && !known.isMine(e) -> SaveResult.Changed(e.title)
+            known != null && !known.isMine(e) -> SaveResult.Changed(e.title).also { changedSeen = true }
             else -> update(e, draft)
         }
     }
@@ -121,6 +125,7 @@ class FakeEntryStore(var now: Long = 1_800_000_000_000L, val tags: FakeTagStore?
     }
 
     override suspend fun setFavorite(id: String, favorite: Boolean) {
+        beforeWrite()
         rows[id] = checkNotNull(rows[id]).copy(isFavorite = favorite)
     }
 
@@ -129,6 +134,7 @@ class FakeEntryStore(var now: Long = 1_800_000_000_000L, val tags: FakeTagStore?
     }
 
     override suspend fun restore(id: String) {
+        beforeWrite()
         rows[id] = checkNotNull(rows[id]).copy(isDeleted = false, deletedAt = null)
     }
 
@@ -218,6 +224,9 @@ class FakeInsightsStore : InsightsStore {
 class FakeTemplateStore : TemplateStore {
     var list = listOf<TemplateEntity>()
 
+    /** Runs before a template is read, as a slow phone would. */
+    var beforeRead: suspend () -> Unit = {}
+
     /** Runs before every create and save: throws as a full disk would. */
     var beforeWrite: suspend () -> Unit = {}
 
@@ -227,7 +236,10 @@ class FakeTemplateStore : TemplateStore {
 
     override suspend fun all() = list
 
-    override suspend fun get(id: String) = list.firstOrNull { it.id == id }
+    override suspend fun get(id: String): TemplateEntity? {
+        beforeRead()
+        return list.firstOrNull { it.id == id }
+    }
 
     override fun newId() = "m" + nextId++
 
@@ -257,6 +269,9 @@ class FakeTemplateStore : TemplateStore {
 class FakeTagStore : TagStore {
     /** Runs before every query: throws as a database that has just been locked would. */
     var beforeQuery: () -> Unit = {}
+
+    /** Runs before every change: throws as a full disk would. */
+    var beforeWrite: () -> Unit = {}
     val tags = linkedMapOf<String, TagEntity>()
     val links = mutableSetOf<Pair<String, String>>()
     private var nextId = 0
@@ -266,15 +281,19 @@ class FakeTagStore : TagStore {
         return tags.values.sortedBy { it.name }
     }
 
-    override suspend fun getOrCreate(name: String, color: Int?): TagEntity =
-        tags.values.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+    override suspend fun getOrCreate(name: String, color: Int?): TagEntity {
+        beforeWrite()
+        return tags.values.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
             ?: TagEntity("t" + nextId++, name.trim(), color).also { tags[it.id] = it }
+    }
 
     override suspend fun attach(entryId: String, tagId: String) {
+        beforeWrite()
         links += entryId to tagId
     }
 
     override suspend fun detach(entryId: String, tagId: String) {
+        beforeWrite()
         links -= entryId to tagId
     }
 
@@ -290,6 +309,7 @@ class FakeTagStore : TagStore {
     }
 
     override suspend fun setColor(id: String, color: Int?) {
+        beforeWrite()
         tags[id] = checkNotNull(tags[id]).copy(color = color)
     }
 

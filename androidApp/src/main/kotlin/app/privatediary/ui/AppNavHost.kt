@@ -258,13 +258,13 @@ private fun NavGraphBuilder.onboardingGraph(nav: NavHostController, deps: Deps, 
             RecoveryKeyScreen(onboarding, vm, onContinue = { nav.navigate(ConfirmRecoveryKey) })
         }
     }
-    composable<ConfirmRecoveryKey> {
+    composable<ConfirmRecoveryKey> { entry ->
         val vm = viewModel { OnboardingViewModel(onboarding) }
         if (onboarding.hasPendingSetup) {
             ConfirmRecoveryScreen(
                 vm,
                 onboarding.confirmationIndices(),
-                onBack = { nav.popBackStack() },
+                onBack = { nav.back(entry) },
                 onConfirmed = {
                     val bio = BiometricUnlock.isStrongAvailable(nav.context)
                     nav.goTo(if (bio) EnableBiometric else afterSetup(onboarding))
@@ -315,9 +315,9 @@ private fun NavGraphBuilder.lockGraph(nav: NavHostController, deps: Deps) {
         }
         LockScreen(vm, onUseRecoveryKey = { nav.navigate(RecoveryUnlock) })
     }
-    composable<RecoveryUnlock> {
+    composable<RecoveryUnlock> { entry ->
         val vm = viewModel { RecoveryUnlockViewModel(deps.unlock) }
-        RecoveryUnlockScreen(vm, deps.policy, onBack = { nav.popBackStack() })
+        RecoveryUnlockScreen(vm, deps.policy, onBack = { nav.back(entry) })
     }
 }
 
@@ -325,16 +325,16 @@ private fun NavGraphBuilder.unlockedGraph(nav: NavHostController, deps: Deps, st
     databaseMissingGraph(nav, deps, state)
     tabsGraph(nav, deps, state)
     entryGraph(nav, deps, state)
-    composable<Tags> {
+    composable<Tags> { entry ->
         Protected(state) {
             val vm = viewModel { TagsViewModel(deps.tags) }
-            TagsScreen(vm, onBack = { nav.popBackStack() })
+            TagsScreen(vm, onBack = { nav.back(entry) })
         }
     }
-    composable<Trash> {
+    composable<Trash> { entry ->
         Protected(state) {
             val vm = viewModel { TrashViewModel(deps.entries) }
-            TrashScreen(vm, onBack = { nav.popBackStack() })
+            TrashScreen(vm, onBack = { nav.back(entry) })
         }
     }
     templatesGraph(nav, deps, state)
@@ -360,22 +360,22 @@ private fun NavGraphBuilder.unlockedSettingsGraph(nav: NavHostController, deps: 
     backupGraph(nav, deps, state)
     securityGraph(nav, deps, state)
     // Phase 5d: import a transfer package (SPEC 5.4), in both flavors.
-    composable<ImportTransferPackage> {
+    composable<ImportTransferPackage> { entry ->
         Protected(state) {
             val vm = viewModel { ImportPackageViewModel(deps.importPackage) }
-            ImportPackageScreen(vm, onBack = { nav.popBackStack() })
+            ImportPackageScreen(vm, onBack = { nav.back(entry) })
         }
     }
-    composable<ChangePassword> {
+    composable<ChangePassword> { entry ->
         Protected(state) {
             val vm = viewModel { ChangePasswordViewModel(deps.unlock) }
-            ChangePasswordScreen(vm, deps.policy, onDone = { nav.popBackStack() })
+            ChangePasswordScreen(vm, deps.policy, onDone = { nav.back(entry) })
         }
     }
-    composable<EnableBiometricSettings> {
+    composable<EnableBiometricSettings> { entry ->
         Protected(state) {
             val vm = viewModel { ReauthViewModel(deps.unlock) }
-            EnableBiometricScreen(vm, deps.bio, null, onboarding = false, onDone = { nav.popBackStack() })
+            EnableBiometricScreen(vm, deps.bio, null, onboarding = false, onDone = { nav.back(entry) })
         }
     }
 }
@@ -391,7 +391,7 @@ internal fun Protected(state: SessionState, content: @Composable () -> Unit) {
 
 /** Backup and restore (SPEC 4.13, 7), opened from Settings. */
 private fun NavGraphBuilder.backupGraph(nav: NavHostController, deps: Deps, state: SessionState) {
-    composable<Backup> {
+    composable<Backup> { entry ->
         Protected(state) {
             val vm = viewModel { BackupViewModel(deps.manualBackup, deps.unlock, deps.kekCopies) }
             val verifyVm = viewModel { VerifyBackupViewModel(deps.verifyBackup) }
@@ -404,7 +404,7 @@ private fun NavGraphBuilder.backupGraph(nav: NavHostController, deps: Deps, stat
                 autoVm,
                 deps.policy,
                 onRestore = { nav.navigate(RestoreBackup()) },
-                onBack = { nav.popBackStack() },
+                onBack = { nav.back(entry) },
             )
         }
     }
@@ -415,9 +415,9 @@ private fun NavGraphBuilder.backupGraph(nav: NavHostController, deps: Deps, stat
             RestoreScreen(
                 vm,
                 afterSetup,
-                onDone = { if (afterSetup) nav.goTo(Home) else nav.popBackStack() },
+                onDone = { if (afterSetup) nav.goTo(Home) else nav.back(entry) },
                 // After setup there is nothing to go back to: "Bỏ qua, dùng nhật ký trống" leads on.
-                onBack = if (afterSetup) null else ({ nav.popBackStack() }),
+                onBack = if (afterSetup) null else ({ nav.back(entry) }),
             )
         }
     }

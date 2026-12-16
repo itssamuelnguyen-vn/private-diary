@@ -28,7 +28,7 @@ internal fun NavGraphBuilder.entryGraph(nav: NavHostController, deps: Deps, stat
                 deps.photoLoader,
                 EntryNav(
                     onEdit = { nav.navigate(Editor(id)) },
-                    onBack = { nav.popBackStack() },
+                    onBack = { nav.back(entry) },
                     onPhoto = { nav.navigate(PhotoViewer(id, it)) },
                 ),
             )
@@ -38,7 +38,7 @@ internal fun NavGraphBuilder.entryGraph(nav: NavHostController, deps: Deps, stat
         Protected(state) {
             val route = entry.toRoute<PhotoViewer>()
             val vm = viewModel { PhotoViewerViewModel(route.entryId, deps.photos) }
-            PhotoViewerScreen(vm, route.index, deps.photoLoader, onBack = { nav.popBackStack() })
+            PhotoViewerScreen(vm, route.index, deps.photoLoader, onBack = { nav.back(entry) })
         }
     }
     composable<Editor> { entry ->
@@ -58,7 +58,7 @@ internal fun NavGraphBuilder.entryGraph(nav: NavHostController, deps: Deps, stat
                     templateStore = deps.templates,
                 )
             }
-            EditorScreen(vm, deps.photoLoader, onDone = { nav.popBackStack() })
+            EditorScreen(vm, deps.photoLoader, onDone = { nav.back(entry) })
         }
     }
 }

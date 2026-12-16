@@ -61,6 +61,7 @@ import app.privatediary.R
 import app.privatediary.domain.PickerGate
 import app.privatediary.security.SecureDatePickerDialog
 import app.privatediary.ui.UiTags
+import app.privatediary.ui.components.ActionFailed
 import app.privatediary.ui.components.ContentTextField
 import app.privatediary.ui.components.IconAction
 import app.privatediary.ui.components.LocalAppPickers
@@ -72,13 +73,13 @@ import app.privatediary.ui.photos.PhotoLoader
 import app.privatediary.ui.theme.Diary
 import app.privatediary.ui.theme.DiaryIcons
 import app.privatediary.ui.theme.LocalDisplaySettings
+import app.privatediary.ui.theme.PICKER_MAX_FONT_SCALE
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlin.math.max
 
 private const val MAX_WIDTH_DP = 720
-private const val PICKER_MAX_FONT_SCALE = 1.3f
 
 /**
  * Editor (SPEC 4.4, docs/design/android-ui.md section 5.5; templates come in phase 3d). Top bar: back (saves, then
@@ -131,8 +132,9 @@ fun EditorScreen(vm: EditorViewModel, loader: PhotoLoader, onDone: () -> Unit) {
                     color = Diary.colors.muted,
                     modifier = Modifier.padding(horizontal = 16.dp).testTag(UiTags.EDITOR_WORDS),
                 )
-                if (vm.saveFailed) EntryNotSaved(vm)
+                EditorProblems(vm)
                 when {
+                    vm.loadFailed -> Unit
                     !vm.loaded -> CircularProgressIndicator(Modifier.padding(24.dp))
                     preview -> MarkdownView(
                         vm.body.text.toString(),
@@ -206,11 +208,18 @@ private fun rememberPhotoPicker(photos: EditorPhotos): () -> Unit {
     }
 }
 
+/** What went wrong, above the text, which stays (SPEC 4.4). */
 @Composable
-private fun EntryNotSaved(vm: EditorViewModel) = SaveFailed(
-    if (vm.fromBeforeLock) R.string.editor_unsaved_after_lock else R.string.editor_save_failed,
-    vm::retrySave,
-)
+private fun EditorProblems(vm: EditorViewModel) {
+    if (vm.saveFailed) {
+        SaveFailed(
+            if (vm.fromBeforeLock) R.string.editor_unsaved_after_lock else R.string.editor_save_failed,
+            vm::retrySave,
+        )
+    }
+    if (vm.tagFailed) ActionFailed(R.string.editor_tag_failed)
+    if (vm.loadFailed) ActionFailed(R.string.insights_failed)
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

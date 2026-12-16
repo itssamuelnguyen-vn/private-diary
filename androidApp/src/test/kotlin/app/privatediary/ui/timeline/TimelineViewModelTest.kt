@@ -40,6 +40,15 @@ class TimelineViewModelTest {
     }
 
     @Test
+    fun `a lock while the tags of a card are read shows the card without them`() = runTest(dispatcher) {
+        entries.create(title = "a", entryDate = LocalDate.of(2026, 12, 3))
+        val vm = TimelineViewModel(entries, tags, FakeInsightsStore(), io = dispatcher)
+        advanceUntilIdle()
+        tags.beforeQuery = { throw SessionLockedException() }
+        assertEquals(listOf("# 2026-12", "a"), vm.items.asSnapshot().render())
+    }
+
+    @Test
     fun newestFirstGroupedByMonthWithFilters() = runTest(dispatcher) {
         val a = entries.create(title = "a", entryDate = LocalDate.of(2026, 12, 3))
         entries.create(title = "b", entryDate = LocalDate.of(2026, 12, 1), isFavorite = true)

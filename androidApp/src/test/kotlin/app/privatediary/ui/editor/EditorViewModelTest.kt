@@ -1,5 +1,7 @@
 package app.privatediary.ui.editor
 
+import android.database.sqlite.SQLiteException
+import android.database.sqlite.SQLiteFullException
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.SavedStateHandle
@@ -182,6 +184,84 @@ class EditorViewModelTest {
             assertEquals("gõ $i", entries.rows[e.id]?.body)
         }
         vm(e.id) // and while it loads
+    }
+
+    @Test
+    fun `a full phone while a tag is added or removed neither crashes nor drops the text`() = runTest(dispatcher) {
+        val tag = tags.getOrCreate("nhà")
+        for (call in listOf<(EditorViewModel) -> Unit>({ it.addTag("mới") }, { it.removeTag(tag) })) {
+            val e = entries.create(title = "", body = "cũ")
+            val vm = vm(e.id)
+            tags.beforeWrite = { throw SQLiteFullException("test") }
+            entries.beforeWrite = { throw SQLiteFullException("test") }
+            type(vm.body, "chưa lưu được")
+            runCurrent()
+            call(vm)
+            runCurrent() // an exception nobody caught fails this test when it ends
+            assertEquals("chưa lưu được", vm.body.text.toString())
+            assertTrue(vm.tagFailed, "the user is not told")
+            tags.beforeWrite = {}
+            entries.beforeWrite = {}
+            registry.flushAll()
+            assertEquals("chưa lưu được", entries.rows[e.id]?.body)
+            ViewModelStore().apply { put("editor", vm) }.clear()
+        }
+    }
+
+    @Test
+    fun `a new entry on a full phone keeps its text when a tag is added`() = runTest(dispatcher) {
+        val vm = vm(null)
+        entries.beforeWrite = { throw SQLiteFullException("test") }
+        type(vm.body, "bài mới")
+        runCurrent()
+        vm.addTag("nhà")
+        runCurrent()
+        assertEquals("bài mới", vm.body.text.toString())
+        entries.beforeWrite = {}
+        registry.flushAll()
+        assertEquals(listOf("bài mới"), entries.rows.values.map { it.body })
+        ViewModelStore().apply { put("editor", vm) }.clear()
+    }
+
+    @Test
+    fun `leaving before the entry is read writes nothing`() = runTest(dispatcher) {
+        val e = entries.create(title = "Đi chợ", body = "rau")
+        val vm = EditorViewModel(
+            e.id, entries, tags, registry, SavedStateHandle(), FakePhotoActions(), io = dispatcher,
+            recoveredTitle = ::testRecoveredTitle,
+        )
+        var left = false
+        vm.saveAndLeave { left = true }
+        advanceUntilIdle()
+        assertTrue(left)
+        assertEquals(listOf("rau"), entries.rows.values.map { it.body }, "an empty entry was made")
+        assertFalse(registry.recovered.value)
+        ViewModelStore().apply { put("editor", vm) }.clear()
+    }
+
+    @Test
+    fun `an entry that cannot be read is told, and nothing is written over it`() = runTest(dispatcher) {
+        val e = entries.create(title = "Đi chợ", body = "rau")
+        tags.beforeQuery = { throw SQLiteException("test") }
+        val vm = vm(e.id)
+        assertTrue(vm.loadFailed)
+        vm.saveAndLeave { }
+        advanceUntilIdle()
+        ViewModelStore().apply { put("editor", vm) }.clear()
+        registry.flushAll()
+        assertEquals(listOf("rau"), entries.rows.values.map { it.body })
+    }
+
+    @Test
+    fun `the text and its undo history leave RAM with the editor`() = runTest(dispatcher) {
+        val vm = vm(null)
+        type(vm.title, "tiêu đề")
+        type(vm.body, "nội dung")
+        ViewModelStore().apply { put("editor", vm) }.clear()
+        assertEquals("", vm.title.text.toString() + vm.body.text.toString())
+        assertFalse(vm.body.undoState.canUndo)
+        registry.flushAll()
+        assertEquals(listOf("nội dung"), entries.rows.values.map { it.body })
     }
 
     @Test

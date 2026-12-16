@@ -68,7 +68,7 @@ class TimelineViewModel(
         .flatMapLatest { f ->
             Pager(PagingConfig(pageSize = PAGE_SIZE, enablePlaceholders = false)) { source(f) }.flow
                 .map { page ->
-                    page.map<EntrySummary, TimelineItem> { TimelineItem.Card(it, tagStore.tagsOf(it.id)) }
+                    page.map<EntrySummary, TimelineItem> { TimelineItem.Card(it, tagsOf(it.id)) }
                         .insertSeparators { before, after ->
                             monthHeaderBetween(
                                 (before as? TimelineItem.Card)?.entry,
@@ -84,6 +84,15 @@ class TimelineViewModel(
         refreshTags()
     }
 
+    /** For a card, which is shown without its tags rather than not at all (locked meanwhile, or a failing database). */
+    private suspend fun tagsOf(entryId: String): List<TagEntity> = try {
+        tagStore.tagsOf(entryId)
+    } catch (expected: SessionLockedException) {
+        emptyList()
+    } catch (expected: SQLException) {
+        emptyList()
+    }
+
     /** Locked meanwhile (the screen is about to be removed): an error page instead of a crash. */
     private fun source(f: TimelineFilter): PagingSource<Int, EntrySummary> = try {
         entries.timeline(f)
@@ -92,7 +101,9 @@ class TimelineViewModel(
     }
 
     fun refreshTags() {
-        launchUnlocked { tags = withContext(io) { tagStore.all() } }
+        launchUnlocked(onFailed = { /* The filters keep the tags they had. */ }) {
+            tags = withContext(io) { tagStore.all() }
+        }
     }
 
     /** The screen is shown, maybe on another day than before or after an entry was changed. */

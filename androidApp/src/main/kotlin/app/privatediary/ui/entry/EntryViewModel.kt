@@ -30,8 +30,13 @@ class EntryViewModel(
     var photos: List<PhotoInfo> by mutableStateOf(emptyList())
         private set
 
+    /** The last thing asked for failed; nothing else changed. */
+    var failed by mutableStateOf(false)
+        private set
+
     fun reload() {
-        launchUnlocked {
+        failed = false
+        launchUnlocked({ failed = true }) {
             entry = withContext(io) { entries.get(id) }
             tags = withContext(io) { tagStore.tagsOf(id) }
             photos = withContext(io) { photoActions.photos(id) }
@@ -40,20 +45,25 @@ class EntryViewModel(
 
     fun toggleFavorite() {
         val e = entry ?: return
-        launchUnlocked {
+        failed = false
+        launchUnlocked({ failed = true }) {
             withContext(io) { entries.setFavorite(id, !e.isFavorite) }
             reload()
         }
     }
 
     fun moveToTrash(onDone: () -> Unit) {
-        launchUnlocked {
+        failed = false
+        launchUnlocked({ failed = true }) {
             withContext(io) { entries.moveToTrash(id) }
             onDone()
         }
     }
 
-    /** The screen is gone, with every lock too: its entry does not wait for Compose to draw again (SPEC 6.6). */
+    /**
+     * The screen is gone, with every lock too: this ViewModel keeps nothing of the entry. What Compose last drew stays
+     * in its own memory until the app is shown again (SPEC 6.6).
+     */
     override fun onCleared() {
         entry = null
         tags = emptyList()

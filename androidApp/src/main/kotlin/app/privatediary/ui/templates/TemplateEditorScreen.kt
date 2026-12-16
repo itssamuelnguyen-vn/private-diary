@@ -23,6 +23,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import app.privatediary.R
 import app.privatediary.ui.UiTags
+import app.privatediary.ui.components.ActionFailed
 import app.privatediary.ui.components.ContentTextField
 import app.privatediary.ui.components.DiaryTopBar
 import app.privatediary.ui.editor.LeaveUnsaved
@@ -52,25 +53,32 @@ fun TemplateEditorScreen(vm: TemplateEditorViewModel, onDone: () -> Unit) {
                         if (vm.fromBeforeLock) R.string.template_unsaved_after_lock else R.string.template_save_failed
                     SaveFailed(text, vm::retrySave)
                 }
-                ContentTextField(
-                    vm.name,
-                    UiTags.TEMPLATE_NAME,
-                    Modifier.fillMaxWidth(),
-                    placeholder = stringResource(R.string.templates_name_hint),
-                    singleLine = true,
-                    textStyle = Diary.styles.entryTitle.copy(color = Diary.colors.text),
-                    imeAction = ImeAction.Next,
-                    plain = true,
-                )
-                ContentTextField(
-                    vm.body,
-                    UiTags.TEMPLATE_BODY,
-                    Modifier.fillMaxWidth(),
-                    placeholder = stringResource(R.string.templates_body_hint),
-                    textStyle = Diary.styles.body.copy(color = Diary.colors.text),
-                    plain = true,
-                )
+                if (vm.loadFailed) ActionFailed(R.string.insights_failed)
+                // Not before it is read: what is typed until then would be replaced by it.
+                if (vm.loaded) TemplateFields(vm)
             }
         }
     }
+}
+
+@Composable
+private fun TemplateFields(vm: TemplateEditorViewModel) {
+    ContentTextField(
+        vm.name,
+        UiTags.TEMPLATE_NAME,
+        Modifier.fillMaxWidth(),
+        placeholder = stringResource(R.string.templates_name_hint),
+        singleLine = true,
+        textStyle = Diary.styles.entryTitle.copy(color = Diary.colors.text),
+        imeAction = ImeAction.Next,
+        plain = true,
+    )
+    ContentTextField(
+        vm.body,
+        UiTags.TEMPLATE_BODY,
+        Modifier.fillMaxWidth(),
+        placeholder = stringResource(R.string.templates_body_hint),
+        textStyle = Diary.styles.body.copy(color = Diary.colors.text),
+        plain = true,
+    )
 }

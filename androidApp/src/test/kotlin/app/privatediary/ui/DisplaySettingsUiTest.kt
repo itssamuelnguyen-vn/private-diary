@@ -1,9 +1,12 @@
 package app.privatediary.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -14,11 +17,17 @@ import app.privatediary.data.DisplaySettings
 import app.privatediary.data.TimelineFilter
 import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.security.SecureAlertDialog
+import app.privatediary.security.SecureTimePickerDialog
 import app.privatediary.ui.calendar.CalendarNav
 import app.privatediary.ui.calendar.CalendarScreen
 import app.privatediary.ui.calendar.CalendarViewModel
 import app.privatediary.ui.editor.EditorScreen
 import app.privatediary.ui.editor.EditorViewModel
+import app.privatediary.ui.entry.EntryNav
+import app.privatediary.ui.entry.EntryScreen
+import app.privatediary.ui.entry.EntryViewModel
+import app.privatediary.ui.search.SearchScreen
+import app.privatediary.ui.search.SearchViewModel
 import app.privatediary.ui.stats.StatsScreen
 import app.privatediary.ui.stats.StatsViewModel
 import app.privatediary.ui.theme.AppFontScale
@@ -31,6 +40,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -86,6 +96,36 @@ class DisplaySettingsUiTest {
             }
         }
         compose.runOnIdle { assertEquals(1.5f to 1.5f, screen to dialog) }
+    }
+
+    @Test
+    fun theTimePickerGrowsOnlyAsFarAsItsButtonsStay() {
+        val seen = mutableListOf<Float>()
+        compose.setContent {
+            CompositionLocalProvider(LocalDisplaySettings provides DisplaySettings(fontScale = 1.5f)) {
+                SecureTimePickerDialog({}, {}, {}, {}) { seen += LocalDensity.current.fontScale }
+            }
+        }
+        compose.runOnIdle { assertEquals(1.3f, seen.last()) }
+    }
+
+    @Test
+    fun withoutMoodsTheEntryViewAndTheSearchDoNotShowThem() {
+        val entries = FakeEntryStore()
+        val e = runBlocking { entries.create(title = "Tên bài", body = "b", mood = 5) }
+        val entryVm = EntryViewModel(e.id, entries, FakeTagStore(), FakePhotoActions(), Dispatchers.Unconfined)
+        val searchVm = SearchViewModel(entries, FakeTagStore(), Dispatchers.Unconfined)
+        searchVm.setMood(5)
+        show(DisplaySettings(moodEnabled = false)) {
+            Column {
+                Box(Modifier.weight(1f)) { EntryScreen(entryVm, NoPhotoLoader, EntryNav({}, {}, {})) }
+                Box(Modifier.weight(1f)) { SearchScreen(searchVm, NoPhotoLoader, onOpen = {}) }
+            }
+        }
+        compose.awaitIdleUntil { entryVm.entry != null && searchVm.query.mood == null }
+        compose.onNodeWithText("Tên bài").assertExists()
+        compose.onNodeWithText("Rất vui").assertDoesNotExist()
+        compose.onNodeWithTag(UiTags.SEARCH_MOOD).assertDoesNotExist()
     }
 
     @Test

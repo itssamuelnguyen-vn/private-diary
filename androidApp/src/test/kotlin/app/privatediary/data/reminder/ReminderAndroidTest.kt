@@ -7,10 +7,12 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.Configuration
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import app.privatediary.MainActivity
 import app.privatediary.di.reminderModule
@@ -18,6 +20,7 @@ import app.privatediary.domain.Reminders
 import java.io.File
 import java.time.Instant
 import java.time.LocalTime
+import java.time.ZonedDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -69,6 +72,7 @@ class ReminderAndroidTest {
     private fun awaitPlan(wanted: (Instant?) -> Boolean): Instant? {
         val end = System.currentTimeMillis() + 5_000
         while (true) {
+            shadowOf(Looper.getMainLooper()).idle() // a running work ends only once the main thread has run
             val planned = runBlocking { scheduler.planned() }
             if (wanted(planned) || System.currentTimeMillis() > end) return planned
             Thread.sleep(20)
@@ -96,6 +100,35 @@ class ReminderAndroidTest {
         assertPlanned(soon.plusSeconds(60))
         scheduler.cancel()
         assertPlanned(null)
+    }
+
+    private fun waiting(): List<WorkInfo> = WorkManager.getInstance(app)
+        .getWorkInfosForUniqueWork(ReminderScheduler.WORK_NAME).get().filterNot { it.state.isFinished }
+
+    @Test
+    fun `a run that happens twice leaves one reminder waiting, not a chain that is always late`() {
+        scheduler.replace(soon)
+        assertPlanned(soon)
+        repeat(2) { runBlocking { scheduler.planAfterThis(soon.plusSeconds(86_400)) } }
+        Thread.sleep(300)
+        assertEquals(1, waiting().size)
+    }
+
+    @Test
+    fun `the work shows the reminder and plans the next day`() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val now = ZonedDateTime.now()
+        runBlocking { KoinPlatform.getKoin().get<Reminders>().turnOn(now.toLocalTime().minusMinutes(1)) }
+        scheduler.replace(Instant.now())
+        val end = System.currentTimeMillis() + 10_000
+        while (shown().isEmpty() && System.currentTimeMillis() < end) {
+            shadowOf(Looper.getMainLooper()).idle() // WorkManager starts a work from the main thread
+            Thread.sleep(50)
+        }
+        assertEquals(1, shown().size, "the work did not show the reminder")
+        val next = awaitPlan { it != null && it.isAfter(Instant.now().plusSeconds(60)) }
+        assertNotNull(next)
+        assertTrue(next.isAfter(Instant.now().plusSeconds(22 * 3_600L)), "not the next day: $next")
     }
 
     @Test

@@ -1,14 +1,17 @@
 package app.privatediary.ui.settings
 
 import android.Manifest
+import android.app.NotificationManager
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.data.DisplaySettings
 import app.privatediary.data.DisplaySettingsStore
@@ -80,7 +83,7 @@ class SettingsScreenTest {
         object : ReminderPlan {
             override suspend fun planned(): Instant? = null
             override fun replace(at: Instant) = Unit
-            override fun planAfterThis(at: Instant) = Unit
+            override suspend fun planAfterThis(at: Instant) = Unit
             override fun cancel() = Unit
         },
     )
@@ -198,6 +201,25 @@ class SettingsScreenTest {
         compose.onNodeWithTag(UiTags.SETTINGS_REMINDER).performScrollTo().performClick()
         compose.awaitIdleUntil { reminderTime == null }
     }
+
+    @Test
+    fun theWarningFollowsAndroidsNotificationSettings() {
+        val allowed = shadowOf(compose.activity.getSystemService(NotificationManager::class.java))
+        shadowOf(compose.activity.application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        reminderTime = LocalTime.of(6, 0)
+        allowed.setNotificationsEnabled(false)
+        show()
+        compose.awaitIdleUntil { count(UiTags.SETTINGS_REMINDER_BLOCKED) == 1 }
+        // The user allows them in Android and comes back, then the other way round.
+        for (on in listOf(true, false)) {
+            compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+            allowed.setNotificationsEnabled(on)
+            compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+            compose.awaitIdleUntil { count(UiTags.SETTINGS_REMINDER_BLOCKED) == if (on) 0 else 1 }
+        }
+    }
+
+    private fun count(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().size
 
     @Test
     fun theLanguageRowIsShownFromApi33() {

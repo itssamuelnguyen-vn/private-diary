@@ -4,18 +4,15 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import app.privatediary.domain.Reminders
-import java.time.Instant
+import java.io.IOException
 import org.koin.mp.KoinPlatform
 
 /** Shows the reminder and plans the next one (SPEC 4.12). Runs while the app is locked: no diary, no key. */
 class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result {
-        val due = Instant.ofEpochMilli(inputData.getLong(DUE_AT, 0))
-        if (KoinPlatform.getKoin().get<Reminders>().onRun(due)) ReminderNotification.show(applicationContext)
-        return Result.success()
-    }
-
-    companion object {
-        const val DUE_AT = "due_at"
+    override suspend fun doWork(): Result = try {
+        if (KoinPlatform.getKoin().get<Reminders>().onRun()) ReminderNotification.show(applicationContext)
+        Result.success()
+    } catch (expected: IOException) {
+        Result.retry() // the time could not be read: without another try there would be no next day either
     }
 }

@@ -20,6 +20,10 @@ class TrashViewModel(
     var items: List<EntrySummary> by mutableStateOf(emptyList())
         private set
 
+    /** The last thing asked for failed; nothing else changed. */
+    var failed by mutableStateOf(false)
+        private set
+
     init {
         reload()
     }
@@ -27,18 +31,21 @@ class TrashViewModel(
     fun now() = clock()
 
     private fun reload() {
-        launchUnlocked { items = withContext(io) { entries.trash() } }
+        launchUnlocked({ failed = true }) {
+            items = withContext(io) { entries.trash() }
+            failed = false
+        }
     }
 
     fun restore(id: String) {
-        launchUnlocked {
+        launchUnlocked({ failed = true }) {
             withContext(io) { entries.restore(id) }
             reload()
         }
     }
 
     fun deleteForever(id: String) {
-        launchUnlocked {
+        launchUnlocked({ failed = true }) {
             withContext(io) { entries.deleteForever(id) }
             reload()
         }

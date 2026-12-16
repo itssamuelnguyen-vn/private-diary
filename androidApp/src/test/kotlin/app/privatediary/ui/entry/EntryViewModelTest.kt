@@ -1,5 +1,6 @@
 package app.privatediary.ui.entry
 
+import android.database.sqlite.SQLiteFullException
 import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.security.SessionLockedException
@@ -10,8 +11,10 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -49,6 +52,24 @@ class EntryViewModelTest {
         assertNull(vm.entry)
         assertEquals(emptyList(), vm.tags)
         assertEquals(emptyList(), vm.photos)
+    }
+
+    @Test
+    fun `a change that cannot be written is told and does not crash`() = runTest(dispatcher) {
+        val e = entries.create(title = "Họp", body = "nội dung")
+        val vm = EntryViewModel(e.id, entries, tags, photos, io = dispatcher)
+        vm.reload()
+        advanceUntilIdle()
+        entries.beforeWrite = { throw SQLiteFullException("test") }
+        vm.toggleFavorite()
+        advanceUntilIdle()
+        assertTrue(vm.failed)
+        assertNotNull(vm.entry)
+        entries.beforeWrite = {}
+        vm.toggleFavorite()
+        advanceUntilIdle()
+        assertFalse(vm.failed)
+        assertEquals(true, vm.entry?.isFavorite)
     }
 
     @Test
