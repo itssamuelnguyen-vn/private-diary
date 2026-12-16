@@ -288,10 +288,10 @@
         <item quantity="other">%1$d ảnh</item>
     </plurals>
     <string name="date_unknown">—</string>
-    <string name="picker_lock_deleted">App đã tự khoá khi bạn còn ở hộp chọn nơi lưu, nên bản sao lưu bị huỷ; file rỗng “%1$s” đã được xoá. Hãy tạo lại.</string>
-    <string name="picker_lock_not_deleted">App đã tự khoá khi bạn còn ở hộp chọn nơi lưu, nên bản sao lưu bị huỷ, nhưng không xoá được file rỗng “%1$s”. Hãy tự xoá file đó: nó không dùng được.</string>
+    <string name="picker_lock_deleted">App đã tự khoá khi bạn còn ở hộp chọn nơi lưu, nên việc lưu bị huỷ; file rỗng “%1$s” đã được xoá. Hãy làm lại.</string>
+    <string name="picker_lock_not_deleted">App đã tự khoá khi bạn còn ở hộp chọn nơi lưu, nên việc lưu bị huỷ, nhưng không xoá được file rỗng “%1$s”. Hãy tự xoá file đó: nó không dùng được.</string>
     <string name="picker_lock_cancelled">App đã tự khoá khi bạn còn ở hộp chọn file, nên việc đang làm bị huỷ. Hãy chọn lại.</string>
-    <string name="picker_lock_kept">App đã tự khoá khi bạn còn ở hộp chọn nơi lưu, nên bản sao lưu bị huỷ. File “%1$s” bạn chọn để ghi đè vẫn giữ nguyên, không bị xoá.</string>
+    <string name="picker_lock_kept">App đã tự khoá khi bạn còn ở hộp chọn nơi lưu, nên việc lưu bị huỷ. File “%1$s” bạn chọn để ghi đè vẫn giữ nguyên, không bị xoá.</string>
     <string name="backup_failed_untouched">Không tạo được bản sao lưu. File “%1$s” bạn chọn để ghi đè vẫn giữ nguyên.</string>
     <string name="backup_interrupted_now_untouched">Sao lưu bị dừng vì app khoá. File “%1$s” bạn chọn để ghi đè vẫn giữ nguyên.</string>
     <string name="backup_interrupted_untouched">Lần sao lưu trước chưa xong (app bị khoá hoặc bị tắt). File “%1$s” bạn chọn để ghi đè vẫn giữ nguyên.</string>
@@ -473,5 +473,42 @@
     <string name="recovered_notice">Khi app khoá, có phần chữ chưa lưu kịp. Bài đó đã thay đổi sau đó, nên app lưu phần chữ này thành một bài mới cùng ngày, tiêu đề bắt đầu bằng “Bản khôi phục”. Bài gốc giữ nguyên.</string>
     <string name="action_failed">Chưa làm được (máy hết chỗ hoặc lỗi đọc ghi). Hãy thử lại.</string>
     <string name="editor_tag_failed">Chưa lưu được tag (máy hết chỗ hoặc lỗi ghi). Chữ bạn viết vẫn còn.</string>
+    <string name="export_title">Xuất ra Markdown</string>
+    <string name="export_one_title">Xuất bài này</string>
+    <string name="export_supporting">File ZIP không mã hoá, đọc được ở app khác</string>
+    <string name="export_warning">File xuất ra KHÔNG được mã hoá. Ai mở được file đó đều đọc được nhật ký, và app không bảo vệ được nó nữa. Muốn giữ an toàn, hãy dùng Sao lưu.</string>
+    <string name="export_what">App ghi mỗi bài thành một file Markdown (ngày, tiêu đề, cảm xúc, yêu thích, tag, nội dung), kèm ảnh, tất cả trong một file ZIP. Bài trong thùng rác và mẫu bài không được xuất. Bản này không khôi phục lại vào app được.</string>
+    <string name="export_one_what">App ghi bài này thành một file Markdown (ngày, tiêu đề, cảm xúc, yêu thích, tag, nội dung). Nếu bài có ảnh, đó là một file ZIP gồm cả ảnh.</string>
+    <string name="export_continue">Tiếp tục</string>
+    <string name="export_ask_title">Xuất không mã hoá?</string>
+    <string name="export_ask">Tiếp theo, hãy chọn nơi lưu. Tránh thư mục tự đồng bộ lên mạng. Nếu app khoá giữa chừng, việc xuất dừng lại và file dở dang bị xoá.</string>
+    <string name="export_confirm">Xuất</string>
+    <string name="export_pick">Chọn nơi lưu file.</string>
+    <string name="export_running">Đang xuất. Hãy giữ app mở.</string>
+    <string name="export_done">Đã xuất %1$s, %2$s.</string>
+    <plurals name="export_lost_photos">
+        <item quantity="other">%d ảnh bị mất hoặc hỏng nên không có trong file xuất.</item>
+    </plurals>
+    <string name="export_done_advice">File này không được mã hoá. Hãy xoá nó khi không cần nữa.</string>
+    <string name="export_again">Làm lại</string>
+    <string name="export_failed">Chưa xuất xong. File dở dang “%1$s” đã được xoá.</string>
+    <string name="export_failed_untouched">Chưa xuất được. File “%1$s” bạn chọn để ghi đè vẫn giữ nguyên.</string>
+    <string name="export_failed_left">Chưa xuất xong, và không xoá được file dở dang “%1$s”. Hãy tự xoá: trong đó có thể có một phần nhật ký không mã hoá.</string>
+    <string name="export_interrupted_title">Lần xuất trước chưa xong</string>
     <string name="restore_settings_taken">Giao diện, ngôn ngữ và các cài đặt hiển thị khác cũng lấy theo bản sao lưu.</string>
+    <string name="settings_group_privacy">Riêng tư</string>
+    <string name="accessibility_warning">“%1$s” đang bật quyền trợ năng nên có thể đọc mọi thứ trên màn hình, kể cả nhật ký. Nếu bạn không tự bật nó, hãy tắt trong Cài đặt của Android, mục Hỗ trợ tiếp cận.</string>
+    <string name="accessibility_trust">Tôi tin app này</string>
+    <string name="accessibility_recovery_key">App khác đang đọc được màn hình này: %1$s. Nên tắt quyền trợ năng của nó trong Cài đặt của Android trước khi chép khoá khôi phục.</string>
+    <string name="private_space_title">Không gian riêng tư</string>
+    <string name="private_space_supporting">Giấu cả app bằng tính năng của Android</string>
+    <string name="private_space_body">Android 15 trở lên có Không gian riêng tư: một chỗ riêng có khoá, app trong đó không hiện ra ngoài. Vào Cài đặt của Android, mục Bảo mật và quyền riêng tư, để bật rồi cài app này vào đó.\n\nKhi Không gian riêng tư đang khoá, nhắc viết và sao lưu tự động không chạy.\n\nApp cài trong đó là một nhật ký mới và trống. Muốn chuyển nhật ký sang, hãy sao lưu ở đây rồi khôi phục ở đó.</string>
+    <string name="settings_group_about">Giới thiệu</string>
+    <string name="about_title">Về app</string>
+    <string name="about_version">Phiên bản %1$s (%2$s)</string>
+    <string name="about_encrypted">Nhật ký và ảnh được mã hoá trên máy này (SQLCipher, libsodium).</string>
+    <string name="about_keys">Chỉ mật khẩu hoặc khoá khôi phục của bạn mở được. Quên cả hai thì không ai lấy lại được nhật ký, kể cả người làm ra app.</string>
+    <string name="about_offline">Không tài khoản, không máy chủ, không quảng cáo, không thu thập dữ liệu.</string>
+    <string name="licenses_title">Giấy phép mã nguồn mở</string>
+    <string name="licenses_body">App dùng các phần mềm và phông chữ mã nguồn mở dưới đây. Chạm để đọc giấy phép (tiếng Anh).</string>
 </resources>

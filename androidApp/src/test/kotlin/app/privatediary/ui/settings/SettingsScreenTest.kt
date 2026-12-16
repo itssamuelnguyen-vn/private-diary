@@ -94,7 +94,7 @@ class SettingsScreenTest {
                 SettingsScreen(
                     SettingsSources(
                         bio, themes, { false }, { false }, { null }, display = display, reminders = reminders,
-                        lock = lock,
+                        lock = lock, secure = FakeSecureSettings(),
                     ),
                     SettingsNav(
                         onBackup = { opened += "backup" },
@@ -107,6 +107,8 @@ class SettingsScreenTest {
                         onNewRecoveryKey = { opened += "key" },
                         onWipeAfterFailures = { opened += "wipe20" },
                         onDeleteAll = { opened += "delete" },
+                        onExport = { opened += "export" },
+                        onAbout = { opened += "about" },
                     ),
                 )
             }
@@ -117,13 +119,16 @@ class SettingsScreenTest {
     @Test
     fun everyRowLeadsWhereItSays() {
         show()
-        val rows = listOf(UiTags.HOME_LOCK, UiTags.HOME_CHANGE_PASSWORD, UiTags.SETTINGS_BACKUP, UiTags.SETTINGS_TAGS)
+        val rows = listOf(
+            UiTags.HOME_LOCK, UiTags.HOME_CHANGE_PASSWORD, UiTags.SETTINGS_BACKUP, UiTags.SETTINGS_TAGS,
+            UiTags.SETTINGS_EXPORT, UiTags.SETTINGS_ABOUT,
+        )
         for (tag in rows) {
             compose.onNodeWithTag(tag).performScrollTo().performClick()
         }
         // A tab: it has a title and no way back of its own.
         compose.onNodeWithTag(UiTags.TOP_BAR_BACK).assertDoesNotExist()
-        compose.runOnIdle { assertEquals(listOf("lock", "password", "backup", "tags"), opened) }
+        compose.runOnIdle { assertEquals(listOf("lock", "password", "backup", "tags", "export", "about"), opened) }
     }
 
     @Test

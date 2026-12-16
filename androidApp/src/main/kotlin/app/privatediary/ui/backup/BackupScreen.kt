@@ -41,6 +41,7 @@ import app.privatediary.ui.UiTags
 import app.privatediary.ui.components.ErrorText
 import app.privatediary.ui.components.PasswordField
 import app.privatediary.ui.components.RecoveryKeyField
+import app.privatediary.ui.components.SaveKind
 import app.privatediary.ui.components.Screen
 import app.privatediary.ui.components.clearSecret
 import app.privatediary.ui.components.newPasswordForm
@@ -80,7 +81,7 @@ fun BackupScreen(
             CreateSection(vm, policy, onPick = {
                 if (pickers != null) {
                     val launch = pickers.gate.expect(PickerGate.Kind.CREATE, vm::picked)
-                    if (launch) pickers.saveDocument(vm.suggestedName())
+                    if (launch) pickers.save(SaveKind.BACKUP, vm.suggestedName())
                 } else {
                     create.launch(vm.suggestedName())
                 }

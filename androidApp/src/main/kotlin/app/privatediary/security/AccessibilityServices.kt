@@ -1,0 +1,28 @@
+package app.privatediary.security
+
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.view.accessibility.AccessibilityManager
+
+/**
+ * The accessibility services other apps have turned on (SPEC 9.1, T3): such a service can read what is on the screen.
+ * The only place that looks for them, for the settings and for the screens that show a recovery key.
+ */
+object AccessibilityServices {
+    /** A service that is on: [id] as Android names it, and the [name] the user knows. */
+    data class Running(val id: String, val name: String)
+
+    /** Those that came with the phone (TalkBack and the like, also once updated) are not listed. */
+    fun ofOtherApps(context: Context): List<Running> {
+        val manager = context.getSystemService(AccessibilityManager::class.java) ?: return emptyList()
+        val packages = context.packageManager
+        return manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            .filterNot { it.resolveInfo.serviceInfo.applicationInfo.cameWithThePhone() }
+            .map { Running(it.id, it.resolveInfo.loadLabel(packages).toString()) }
+            .distinctBy { it.id }
+    }
+
+    private fun ApplicationInfo.cameWithThePhone() =
+        flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+}

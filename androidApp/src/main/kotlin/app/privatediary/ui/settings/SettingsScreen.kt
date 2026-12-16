@@ -26,6 +26,7 @@ import app.privatediary.data.DisplaySettingsStore
 import app.privatediary.data.LockSettings
 import app.privatediary.domain.BiometricInteractor
 import app.privatediary.domain.Reminders
+import app.privatediary.domain.SecureSettingsStore
 import app.privatediary.security.BiometricUnlock
 import app.privatediary.security.SecureAlertDialog
 import app.privatediary.security.SessionLockedException
@@ -66,6 +67,8 @@ class SettingsNav(
     val onNewRecoveryKey: () -> Unit = {},
     val onWipeAfterFailures: () -> Unit = {},
     val onDeleteAll: () -> Unit = {},
+    val onExport: () -> Unit = {},
+    val onAbout: () -> Unit = {},
 )
 
 /** What Settings reads (backup state, the theme choice). */
@@ -80,13 +83,15 @@ class SettingsSources(
     val display: DisplaySettingsStore,
     val reminders: Reminders,
     val lock: LockSettings,
+    val secure: SecureSettingsStore,
 )
 
 /**
  * SPEC 4.15, docs/design/android-ui.md section 5.9: grouped list rows instead of a column of buttons. Security (lock
  * now, auto-lock time, fingerprint, password, recovery key, deleting after 20 wrong passwords), display (theme,
  * language on API 33+, text size, first day of the week), writing
- * (templates, moods, "on this day"), the reminder, data (backups, tags, trash). Items are not shown until they exist.
+ * (templates, moods, "on this day"), the reminder, data (backups, export, tags, trash), privacy and "about". Items are
+ * not shown until they exist.
  */
 @Composable
 fun SettingsScreen(sources: SettingsSources, nav: SettingsNav) {
@@ -119,19 +124,35 @@ fun SettingsScreen(sources: SettingsSources, nav: SettingsNav) {
             WritingRows(sources.display, nav.onTemplates)
         }
         SettingsGroup(stringResource(R.string.settings_group_reminder)) { ReminderRows(sources.reminders) }
-        SettingsGroup(stringResource(R.string.settings_group_data)) {
-            PickerLockNotice()
-            BackupEntry(sources.backupInterrupted, sources.restoreInterrupted, sources.lastBackup, nav.onBackup)
-            ImportEntry(sources.importInterrupted, nav.onImport)
-            SettingsItem(DiaryIcons.Tag, stringResource(R.string.tags_title), UiTags.SETTINGS_TAGS, nav.onTags)
-            SettingsItem(DiaryIcons.Delete, stringResource(R.string.trash_title), UiTags.SETTINGS_TRASH, nav.onTrash)
-            SettingsItem(
-                DiaryIcons.Alert,
-                stringResource(R.string.delete_all_title),
-                UiTags.SETTINGS_DELETE_ALL,
-                nav.onDeleteAll,
-            )
+        DataGroup(sources, nav)
+        PrivacyGroup(sources.secure)
+        SettingsGroup(stringResource(R.string.settings_group_about)) {
+            SettingsItem(DiaryIcons.Info, stringResource(R.string.about_title), UiTags.SETTINGS_ABOUT, nav.onAbout)
         }
+    }
+}
+
+@Composable
+private fun DataGroup(sources: SettingsSources, nav: SettingsNav) {
+    SettingsGroup(stringResource(R.string.settings_group_data)) {
+        PickerLockNotice()
+        BackupEntry(sources.backupInterrupted, sources.restoreInterrupted, sources.lastBackup, nav.onBackup)
+        ImportEntry(sources.importInterrupted, nav.onImport)
+        SettingsItem(
+            DiaryIcons.Book,
+            stringResource(R.string.export_title),
+            UiTags.SETTINGS_EXPORT,
+            nav.onExport,
+            supporting = stringResource(R.string.export_supporting),
+        )
+        SettingsItem(DiaryIcons.Tag, stringResource(R.string.tags_title), UiTags.SETTINGS_TAGS, nav.onTags)
+        SettingsItem(DiaryIcons.Delete, stringResource(R.string.trash_title), UiTags.SETTINGS_TRASH, nav.onTrash)
+        SettingsItem(
+            DiaryIcons.Alert,
+            stringResource(R.string.delete_all_title),
+            UiTags.SETTINGS_DELETE_ALL,
+            nav.onDeleteAll,
+        )
     }
 }
 

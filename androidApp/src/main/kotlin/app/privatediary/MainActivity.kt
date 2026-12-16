@@ -22,9 +22,9 @@ import app.privatediary.security.excludeFromAutofill
 import app.privatediary.security.secureWindow
 import app.privatediary.domain.PickerGate
 import app.privatediary.ui.AppNavHost
-import app.privatediary.ui.backup.BACKUP_MIME
 import app.privatediary.ui.components.AppPickers
 import app.privatediary.ui.components.LocalAppPickers
+import app.privatediary.ui.components.SaveKind
 import org.koin.core.context.GlobalContext
 import app.privatediary.ui.theme.DiaryTheme
 import app.privatediary.ui.theme.ThemeMode
@@ -45,9 +45,13 @@ class MainActivity : FragmentActivity() {
      * SPEC 7.3: "choose where to save" is registered here, not in the backup screen, so its result arrives even after
      * an auto-lock dropped that screen; [PickerGate] then deletes the empty document it created.
      */
-    private val saveDocument = registerForActivityResult(ActivityResultContracts.CreateDocument(BACKUP_MIME)) { uri ->
-        pickerGate.onCreated(uri?.toString())
+    private val saveDocument = SaveKind.entries.associateWith { kind ->
+        registerForActivityResult(ActivityResultContracts.CreateDocument(kind.mime)) { uri ->
+            pickerGate.onCreated(uri?.toString())
+        }
     }
+
+    private fun save(kind: SaveKind, name: String) = saveDocument.getValue(kind).launch(name)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val captureAllowed = secureWindow()
@@ -58,7 +62,7 @@ class MainActivity : FragmentActivity() {
             val themes = koinInject<ThemePreferenceStore>()
             val mode by themes.mode.collectAsState(initial = ThemeMode.SYSTEM)
             DiaryTheme(mode) {
-                val pickers = remember { AppPickers(pickerGate) { name -> saveDocument.launch(name) } }
+                val pickers = remember { AppPickers(pickerGate, ::save) }
                 CompositionLocalProvider(
                     LocalScreenCaptureAllowed provides captureAllowed,
                     LocalAppPickers provides pickers,

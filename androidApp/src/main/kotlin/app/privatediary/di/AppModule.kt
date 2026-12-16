@@ -36,6 +36,8 @@ import app.privatediary.data.backup.BackupSettingsSource
 import app.privatediary.data.backup.RoomRestoreTransactions
 import app.privatediary.data.backup.RoomBackupSource
 import app.privatediary.data.backup.SafBackupDocuments
+import app.privatediary.data.export.MarkdownZip
+import app.privatediary.data.export.RoomExportSource
 import app.privatediary.domain.AutoBackupRunner
 import app.privatediary.domain.AutoBackupScheduler
 import app.privatediary.domain.AutoBackupSetup
@@ -64,6 +66,7 @@ import app.privatediary.domain.OnboardingInteractor
 import app.privatediary.domain.OutsideData
 import app.privatediary.domain.BackupPasswordTries
 import app.privatediary.domain.DisplayOutside
+import app.privatediary.domain.ExportMarkdown
 import app.privatediary.domain.PasswordGate
 import app.privatediary.domain.Restore
 import app.privatediary.domain.PasswordPolicy
@@ -197,6 +200,11 @@ val appModule = module {
             Dispatchers.IO,
             showSettings = showRestoredSettings(get(), get()),
         )
+    }
+    // Phase 3e-2: "Export as Markdown" (SPEC 4.5, 4.15).
+    single {
+        val source = RoomExportSource(get(), get())
+        ExportMarkdown(source, MarkdownZip(), get(), get(), get(), Dispatchers.IO)
     }
     // Phase 5d: import a transfer package (SPEC 5.4), written like a restore.
     single {

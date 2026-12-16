@@ -64,10 +64,8 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 
 ## Giai đoạn 3
 
-- [ ] **Backup chưa mang theo cài đặt hiển thị** (Claude, 2026-12-16, khi làm 3d): định dạng `settings.json` (SPEC 7.1) có sẵn chỗ cho
-  cỡ chữ, ngày đầu tuần, công tắc tâm trạng và "Ngày này năm xưa", nhưng `RoomBackupSource.settings()` vẫn trả về rỗng và khôi
-  phục bỏ qua. **Chốt 2026-12-16 (chủ dự án): Gộp giữ cài đặt của máy, Thay thế lấy của backup; làm trong 3e-2.** Còn chốt lúc
-  làm: có mang cả `theme`, `language` không. Xong khi: có test khứ hồi và SPEC 7.5 ghi cách xử lý.
+- [x] (2026-12-16, `phase-3e-2`) **Backup mang theo sáu cài đặt hiển thị**, gồm cả giao diện và ngôn ngữ: Gộp giữ của máy, Thay thế lấy
+  của backup (SPEC 7.1, 7.5).
 - [x] (2026-12-16, `fix/review-3d`) **Review gộp 3d và bản sửa 3e-1** (`docs/reviews/phase-3d-and-3e-1-fixes.md`): #1–#11 và N1 (chạm đúp ←).
 - [ ] **Desktop: chữ giữ lại có thể ghi đè bản nháp vừa sửa** (Claude, 2026-12-16, khi sửa #11 cho Android): nếu bước lưu lúc khoá kéo
   dài hơn thời hạn và chỉ báo lỗi sau khi người dùng đã mở khoá lại và viết tiếp chính bản nháp đó, `restoreUnsaved`
@@ -105,7 +103,7 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 
 ## Giai đoạn 7: gia cố và phát hành
 
-- [ ] **Cảnh báo khi hiện khoá khôi phục mà có dịch vụ trợ năng đang bật (Android).** Màn hiển thị 14 nhóm là chữ
+- [x] (2026-12-16, `phase-3e-2`, SPEC 4.15) **Cảnh báo khi hiện khoá khôi phục mà có dịch vụ trợ năng đang bật (Android).** Màn hiển thị 14 nhóm là chữ
   thường: trình đọc màn hình đọc được (người khiếm thị cần thế để chép), nhưng một dịch vụ trợ năng độc hại cũng đọc
   được (T3). Khi hiện khoá, nếu `AccessibilityManager` cho thấy có dịch vụ trợ năng đang bật thì hiện một cảnh báo ngắn
   (tắt các app trợ năng không tin cậy trước khi chép); không cảnh báo khi không có dịch vụ nào. Không đổi cách hiện

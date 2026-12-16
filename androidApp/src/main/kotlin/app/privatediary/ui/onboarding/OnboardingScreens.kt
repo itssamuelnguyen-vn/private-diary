@@ -51,6 +51,7 @@ import app.privatediary.ui.components.newPasswordForm
 import app.privatediary.ui.components.RecoveryKeyField
 import app.privatediary.ui.components.Screen
 import app.privatediary.ui.components.PasswordField
+import app.privatediary.ui.settings.RecoveryKeyReaders
 
 private const val MS_PER_SECOND = 1000L
 
@@ -161,6 +162,7 @@ internal fun KeepScreenOn() {
 @Composable
 internal fun ColumnScope.VisibleRecoveryKey(groups: List<String>, onContinue: () -> Unit) {
     KeepScreenOn()
+    RecoveryKeyReaders()
     NoticeBox(stringResource(R.string.recovery_reminder), NoticeKind.NOTE, tag = UiTags.RECOVERY_REMINDER)
     Surface(
         color = Diary.colors.surface,
