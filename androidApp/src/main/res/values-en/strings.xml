@@ -515,4 +515,8 @@
     <string name="about_offline">No account, no server, no ads, no data collection.</string>
     <string name="licenses_title">Open source licences</string>
     <string name="licenses_body">The app uses the open source software and fonts below. Tap one to read its licence.</string>
+    <string name="receive_package_label">Import a transfer package</string>
+    <string name="receive_package_refused">This file could not be received. Save it on the phone, then choose it in Settings, under Import transfer package.</string>
+    <string name="import_ignored">A package is already being imported, so the one you just opened was ignored. Finish or cancel this one, then open the other again.</string>
+    <string name="import_elsewhere">The package file is still where you opened it (Telegram, Drive, a file manager…). Only the transfer password protects it, so delete it yourself when you no longer need it.</string>
 </resources>

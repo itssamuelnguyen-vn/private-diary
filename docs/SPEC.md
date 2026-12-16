@@ -700,6 +700,23 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
     hẳn khỏi thùng rác sẽ quay lại nếu người dùng nhập lại đúng gói cũ (có bước xem trước). Xoá file gói sau khi nhập
     (câu hỏi ở trên) làm giảm rủi ro này. Mỗi ảnh nằm trọn trong RAM khi nhập (tối đa 32 MiB), như khi khôi phục.
 
+- **Mở gói từ app khác (3f-2, 2026-12-16).** Telegram, Drive, trình quản lý file: "Mở bằng" (`VIEW`) hoặc "Chia sẻ" (`SEND`) một file
+  `.pdpkg` thì app đi thẳng tới bước mật khẩu của "Nhập gói chuyển". Cả hai flavor.
+  - **Activity trung chuyển** `ReceivePackageActivity` (9.1) giữ địa chỉ file trong RAM (`IncomingPackage`), chuyển quyền đọc cho
+    `MainActivity` (`ClipData` và `FLAG_GRANT_READ_URI_PERMISSION`, sống cùng Activity đó) rồi kết thúc. Chọn cách này thay cho `singleTask`:
+    `MainActivity` giữ nguyên cách khởi chạy, nên bấm icon app khi đang ở hộp chọn file không làm mất hộp chọn; `MainActivity`
+    không bao giờ đọc địa chỉ từ Intent (Android có thể giữ địa chỉ trong RAM của hệ thống, không ghi ra đĩa). Intent gửi đi giống hệt của
+    launcher, để chỉ có một `MainActivity`; ngay sau đó gửi lại một Intent sạch, vì Gần đây mở lại app bằng Intent cuối cùng, mà Intent có file
+    thì lúc đó đã mất quyền đọc (review phase-3f-2 #1). Nếu việc chuyển quyền đọc vướng trên máy thật thì chuyển sang `singleTask`.
+  - **App đang khoá:** chỉ giữ địa chỉ, không đọc gì của file tới khi mở khoá, rồi mở màn nhập. Khoá lại (kể cả tắt màn hình) hay tiến trình
+    chết thì bỏ; địa chỉ không bao giờ vào saved state hay đĩa. Riêng lần khoá xảy ra đúng lúc app quay lại vì file này (đã quá thời gian tự
+    khoá) thì không bỏ. Giới hạn đã biết: mọi lần khoá trước khi app hiện ra hẳn đều được tính như vậy, kể cả tắt màn hình đúng lúc app đang
+    khởi động; chỉ địa chỉ được giữ và vẫn phải mở khoá. Chữ mà lần khoá trước chưa lưu được luôn hiện lại trước màn nhập. Đang thiết lập lần đầu thì chờ tới khi có nhật ký; xoá toàn bộ dữ liệu thì bỏ.
+  - **Loại file:** chỉ `application/octet-stream`, loại mà Android gán cho đuôi lạ, nên app cũng hiện trong "Mở bằng" của file khác; file không
+    có magic `PDPK` bị từ chối ngay ở bước đọc header. Thứ không phải đúng một địa chỉ `content://` (nhiều file, chỉ có chữ) thì báo "Không nhận
+    được file này".
+  - **Đang nhập dở một gói** thì gói mới bị bỏ qua, có báo. Nhập xong **không** hỏi "Xoá file gói?": file nằm ở app khác, app chỉ nhắc tự xoá.
+
 **Định dạng `.pdpkg` (giai đoạn 5a).** Cùng lớp vỏ với `.pdbak`: `magic "PDPK"` | `version` u16 = 1 | `hdr_len` u32 | header JSON (tối đa 64 KiB, kiểm trước khi đọc) | secretstream header | các chunk 64 KiB, chunk cuối `TAG_FINAL`, không byte thừa sau đó. Toàn bộ phần đầu (magic, version, hdr_len, header JSON, gồm cả `wrap`) là AD của chunk đầu tiên. Mỗi gói có một khoá ngẫu nhiên PK 32 B, bọc theo đúng một trong hai cách:
 
 ```json
@@ -1358,6 +1375,9 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
 - [ ] Khi copy từ app: gắn `ClipDescription.EXTRA_IS_SENSITIVE` (API 33+) và xoá clipboard sau 60 giây nếu nội dung chưa đổi (T3)
 - [ ] Thông báo không chứa nội dung, `VISIBILITY_SECRET` (T2, T3)
 - [ ] Chỉ Activity launcher được `exported="true"`; không có ContentProvider, Service, Receiver nào được export (T3).
+  Ngoại lệ (3f-2, chủ dự án duyệt 2026-12-16): `ReceivePackageActivity` nhận `VIEW`/`SEND` cho `.pdpkg` (mục 5.4). Activity này không vẽ gì
+  (`Theme.NoDisplay`, nên không cần `FLAG_SECURE`), không đọc file, không mở extra của app khác, chỉ nhận một địa chỉ `content://` không
+  phải của chính app, rồi kết thúc ngay. `MainActivity` không đọc Intent của app khác. Có test khẳng định chỉ hai Activity này được export.
   Ngoại lệ (review 4b-3/4b-4 #12): `SystemJobService` của WorkManager phải `exported="true"` để JobScheduler gọi được,
   và được bảo vệ bằng quyền `BIND_JOB_SERVICE` mà chỉ hệ thống có. `DiagnosticsReceiver` của WorkManager bị gỡ khỏi
   manifest (`tools:node="remove"`).
@@ -1534,6 +1554,8 @@ Dự án chia thành 8 giai đoạn (0–7). Mỗi giai đoạn có sản phẩm
   điện thoại: `docs/PENDING-DEVICE.md`, mục "Giai đoạn 3b". Ảnh thu nhỏ trên thẻ kết quả: sau khi có cả 3a.
 - **Đã làm code 3e-2 (2026-12-16), nhánh `phase-3e-2`:** xuất Markdown (4.5, 4.15), cài đặt hiển thị trong backup (7.1, 7.5), nhóm
   Riêng tư và Giới thiệu (4.15, 9.1). Trang Cài đặt đủ mục 4.15. Còn kiểm trên điện thoại: `docs/PENDING-DEVICE.md`, mục "Giai đoạn 3e-2".
+- **Đã làm code 3f-2 (2026-12-16), nhánh `phase-3f-2`:** mở `.pdpkg` từ app khác (5.4, 9.1). Còn kiểm trên điện thoại:
+  `docs/PENDING-DEVICE.md`, mục "Giai đoạn 3f-2".
 
 **Giai đoạn 4**
 

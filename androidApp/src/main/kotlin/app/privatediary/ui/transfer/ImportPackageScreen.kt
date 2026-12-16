@@ -52,6 +52,7 @@ private const val PACKAGE_MIME = "application/octet-stream"
 /**
  * "Nhập gói chuyển" (SPEC 5.4, phase 5d): pick the `.pdpkg`, type the transfer password, read the list of entries
  * (from pass 1), confirm, then decide whether to delete the package file from the phone (never without asking).
+ * A package another app handed over (phase 3f-2) starts at the password, and is left where it is.
  * The sender is not authenticated: the manifest's device id is never shown (SPEC 5.4, known limit).
  */
 @Composable
@@ -63,6 +64,9 @@ fun ImportPackageScreen(vm: ImportPackageViewModel, onBack: () -> Unit) {
     }
     Screen(stringResource(R.string.import_title), tag = UiTags.IMPORT_SCREEN, onBack = onBack) {
         PickerLockNotice()
+        if (vm.ignored) {
+            NoticeBox(stringResource(R.string.import_ignored), NoticeKind.WARNING, tag = UiTags.IMPORT_IGNORED)
+        }
         when (val step = vm.step) {
             ImportStep.Idle -> {
                 Text(stringResource(R.string.import_pick_hint), color = Diary.colors.muted)
@@ -206,6 +210,11 @@ private fun Done(vm: ImportPackageViewModel, step: ImportStep.Done, onBack: () -
         }
         Deletion.Deleting -> CircularProgressIndicator()
         Deletion.Deleted -> Text(stringResource(R.string.import_deleted), Modifier.testTag(UiTags.IMPORT_DELETED))
+        Deletion.Elsewhere -> NoticeBox(
+            stringResource(R.string.import_elsewhere),
+            NoticeKind.NOTE,
+            tag = UiTags.IMPORT_ELSEWHERE,
+        )
         Deletion.Kept -> Text(stringResource(R.string.import_kept), color = Diary.colors.muted)
         is Deletion.NotDeleted -> NoticeBox(
             stringResource(R.string.import_not_deleted, d.name ?: stringResource(R.string.backup_unknown_name)),

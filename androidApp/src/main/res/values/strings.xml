@@ -513,4 +513,8 @@
     <string name="about_offline">Không tài khoản, không máy chủ, không quảng cáo, không thu thập dữ liệu.</string>
     <string name="licenses_title">Giấy phép mã nguồn mở</string>
     <string name="licenses_body">App dùng các phần mềm và phông chữ mã nguồn mở dưới đây. Chạm để đọc giấy phép (tiếng Anh).</string>
+    <string name="receive_package_label">Nhập gói chuyển</string>
+    <string name="receive_package_refused">Không nhận được file này. Hãy lưu file vào máy, rồi chọn nó ở Cài đặt, mục Nhập gói chuyển.</string>
+    <string name="import_ignored">Đang nhập dở một gói nên gói vừa mở bị bỏ qua. Nhập xong hoặc huỷ gói này rồi mở lại gói kia.</string>
+    <string name="import_elsewhere">File gói vẫn còn ở nơi bạn đã mở nó (Telegram, Drive, trình quản lý tệp…). Gói chỉ được bảo vệ bằng mật khẩu chuyển giao, nên hãy tự xoá khi không cần nữa.</string>
 </resources>
