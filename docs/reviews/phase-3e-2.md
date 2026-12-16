@@ -122,7 +122,7 @@ Tổng: Cao 0, Trung bình 2 (#1, #2), Thấp 3 (#3 đến #5), Thông tin 10 (#
 | 3 | Đã sửa | Bộ đệm 64 KiB đặt ngoài `GuardedOutput`. Ảnh vẫn nén như cũ; tốc độ đo trên điện thoại |
 | 4 | Đã sửa | Màn "Xoá toàn bộ dữ liệu" nói thêm về file đã xuất |
 | 5 | Đã sửa | Câu mới chỉ nói các cài đặt hiển thị **có trong** bản sao lưu |
-| 6 | Đã sửa phần chính | Bấm Huỷ thì màn "Đang dừng" giữ tới khi dọn xong. Rời màn hình rồi vào xuất lại thật nhanh thì lượt mới vẫn phải chờ |
+| 6 | Đã sửa phần chính | Bấm Huỷ thì màn "Đang dừng" giữ tới khi dọn xong. Rời màn hình rồi vào xuất lại thật nhanh thì lượt mới phải chờ; huỷ hay khoá đúng lúc chờ đó còn để lại một file rỗng, không có nội dung |
 | 7, 8 | Ghi giới hạn | SPEC 4.15 |
 | 9 | Đã sửa phần crash | Không mở được hộp chọn thì như người dùng bấm huỷ; câu báo riêng để ở BACKLOG |
 | 10 | Đã sửa | (a) đóng `ZipOutputStream`; (b) SPEC ghi là định dạng cố định |
@@ -131,3 +131,12 @@ Tổng: Cao 0, Trung bình 2 (#1, #2), Thấp 3 (#3 đến #5), Thông tin 10 (#
 | 13 | Đã sửa | Thêm giấy phép `libffi` (từ kho JNA, thẻ 5.19.1) |
 | 14 | Đã sửa gần hết | Đã thêm test cho #1, #2, trang thứ hai, `putDisplaySetting`, và so tệp của app ngay trong lúc ghi. Chưa có test cho việc nối `showRestoredSettings` trong `AppModule` |
 | 15 | Đã sửa (b), (c), (d) | (a) `CLAUDE.md` là file của chủ dự án: chờ quyết định. (e) ghi nhận cho lần sau |
+
+## Kiểm lại (2026-12-16, cùng người review, tại `ae5d193`)
+
+Không còn mục Cao hay Trung bình.
+
+| # | Mức độ | Nội dung | Trạng thái |
+|---|---|---|---|
+| N1 | Thấp | Xuất lỗi (không do huỷ hay khoá) mà không xoá được file thì chỉ màn Xuất báo; app khoá trước khi đọc là mất lời báo | Đã sửa: file có thể còn đọc được thì luôn vào hộp báo chung; có test. Chưa được kiểm lại lần nữa |
+| I2–I4 | Thông tin | Lời báo thừa: sau khi app bị giết, hai lần liên tiếp, hoặc sau "Xoá toàn bộ dữ liệu" | Chấp nhận, nghiêng về an toàn |

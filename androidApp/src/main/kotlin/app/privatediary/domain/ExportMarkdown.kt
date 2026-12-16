@@ -190,10 +190,11 @@ class ExportMarkdown(
     private suspend fun abandon(attempt: Attempt): Leftover = withContext(NonCancellable) {
         val left = remove(attempt.uri, attempt.started)
         settled = attempt.uri to left
-        // Before the note goes: the screen that would have told is gone after a lock or a cancellation.
+        // Before the note goes. A file that may still be readable is always told here too: the screen that tells can be
+        // gone any moment, with a lock above all (review phase-3e-2 N1).
         val locked = session.lockGeneration() != attempt.generation
-        val unseen = attempt.job?.isActive == false && (left == Leftover.UNFINISHED || left == Leftover.MISSING)
-        if (locked || unseen) mutableInterrupted.value = Interrupted(attempt.name, left)
+        val readable = left == Leftover.UNFINISHED || left == Leftover.MISSING
+        if (locked || readable) mutableInterrupted.value = Interrupted(attempt.name, left)
         try {
             settings.remove(PENDING_KEY)
             tidy(attempt.uri)

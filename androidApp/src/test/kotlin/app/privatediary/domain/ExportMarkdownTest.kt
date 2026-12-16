@@ -117,6 +117,8 @@ class ExportMarkdownTest {
         documents.canDelete = false
         source.onEntry = { if (it == 2) error("test") }
         assertEquals(ExportMarkdown.Result.Failed(name, Leftover.UNFINISHED), run())
+        // The app may lock before that screen was read (review phase-3e-2 N1).
+        assertEquals(Interrupted(name, Leftover.UNFINISHED), export.interrupted.value)
     }
 
     @Test

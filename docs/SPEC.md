@@ -571,7 +571,7 @@ Hiện thực 3e-2 (2026-12-16), xuất Markdown, nhóm Riêng tư và Giới th
 - **Giới hạn đã biết của việc xuất:** (a) file được nhận theo URI: app bị giết khi đang xuất, người dùng tự xoá file dở rồi đặt một file khác
   cùng tên vào đúng chỗ đó trước lần mở khoá sau thì file mới bị xoá; (b) máy mất điện ngay sau "Đã xuất" có thể làm dấu cũ sống lại
   (WAL, `synchronous = normal`), lần mở khoá sau xoá bản vừa xuất; (c) file đã xuất không bị "Xoá toàn bộ dữ liệu" đụng tới: màn xoá
-  nói rõ điều này.
+  nói rõ điều này; (d) lời báo về file dở nằm trong RAM: app bị giết trước khi người dùng đọc thì không báo lại.
 - **Cảnh báo trợ năng:** Cài đặt liệt kê từng dịch vụ trợ năng của **app khác** đang bật, gồm tên và tên gói (không tính dịch vụ có sẵn trên máy, kể cả
   đã cập nhật), đọc lại mỗi lần app quay về. "Tôi tin app này" ẩn cảnh báo của đúng dịch vụ đó (`accessibility_trusted` trong
   `settings_secure`, không vào backup). Hai màn hiện khoá khôi phục (thiết lập lần đầu, tạo khoá mới) luôn nêu tên **mọi** dịch vụ như
