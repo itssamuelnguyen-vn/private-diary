@@ -1,23 +1,26 @@
 package app.privatediary.data.reminder
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
-import java.nio.file.Files
 import java.time.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
 /** SPEC 3.5, 4.12: outside the database there is the time of the reminder, and nothing at all when it is off. */
 class ReminderStoreTest {
-    private val data = PreferenceDataStoreFactory.create(scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)) {
-        Files.createTempDirectory("reminder").toFile().resolve("reminder.preferences_pb")
+    /** In memory: on Windows a second write can fail while another program still reads the file just written. */
+    private val data = object : DataStore<Preferences> {
+        override val data = MutableStateFlow(emptyPreferences())
+
+        override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+            transform(data.value).also { data.value = it }
     }
     private val store = ReminderStore(data)
 
