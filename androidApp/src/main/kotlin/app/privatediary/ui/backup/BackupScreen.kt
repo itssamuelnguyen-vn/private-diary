@@ -1,5 +1,7 @@
 package app.privatediary.ui.backup
 
+import androidx.compose.ui.platform.LocalContext
+import app.privatediary.ui.components.openPicker
 import app.privatediary.ui.components.PickerLockNotice
 import app.privatediary.ui.components.LocalAppPickers
 import app.privatediary.domain.PickerGate
@@ -62,6 +64,7 @@ fun BackupScreen(
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BACKUP_MIME)) { uri ->
         vm.picked(uri?.toString())
     }
+    val context = LocalContext.current
     val pickers = LocalAppPickers.current
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         pickers?.gate?.delivered()
@@ -71,6 +74,7 @@ fun BackupScreen(
         PickerLockNotice()
         vm.interruptedEarlier?.let {
             val text = when {
+                it.unsure -> R.string.backup_interrupted_unsure
                 it.untouched -> R.string.backup_interrupted_untouched
                 it.deleted -> R.string.backup_interrupted_deleted
                 else -> R.string.backup_interrupted_kept
@@ -83,7 +87,7 @@ fun BackupScreen(
                     val launch = pickers.gate.expect(PickerGate.Kind.CREATE, vm::picked)
                     if (launch) pickers.save(SaveKind.BACKUP, vm.suggestedName())
                 } else {
-                    create.launch(vm.suggestedName())
+                    create.openPicker(context, vm.suggestedName())
                 }
             })
         }
@@ -91,7 +95,7 @@ fun BackupScreen(
         SectionCard(stringResource(R.string.backup_verify_title)) {
             VerifySection(verifyVm, onPick = {
                 pickers?.gate?.expect(PickerGate.Kind.OPEN) {}
-                open.launch(arrayOf(BACKUP_MIME, "*/*"))
+                open.openPicker(context, arrayOf(BACKUP_MIME, "*/*")) { pickers?.gate?.delivered() }
             })
         }
         SettingsItem(DiaryIcons.Backup, stringResource(R.string.backup_restore), UiTags.BACKUP_RESTORE, onRestore)

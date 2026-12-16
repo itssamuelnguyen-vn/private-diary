@@ -1,5 +1,9 @@
 package app.privatediary.ui.components
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.widget.Toast
+import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -14,6 +18,19 @@ import app.privatediary.ui.UiTags
  * screen that asked. Null outside MainActivity (JVM screen tests): screens then use their own launchers.
  */
 class AppPickers(val gate: PickerGate, val save: (SaveKind, suggestedName: String) -> Unit)
+
+/**
+ * Opens a picker of Android for [input]. When there is none (the Files app is turned off) the user is told and
+ * [onMissing] runs, as if they had cancelled; the app never ends for it (review phase-3e-2 #9).
+ */
+internal fun <I> ActivityResultLauncher<I>.openPicker(context: Context, input: I, onMissing: () -> Unit = {}) {
+    try {
+        launch(input)
+    } catch (expected: ActivityNotFoundException) {
+        Toast.makeText(context.applicationContext, R.string.picker_missing, Toast.LENGTH_LONG).show()
+        onMissing()
+    }
+}
 
 /** What "choose where to save" creates; Android ties the type of the document to the launcher. */
 enum class SaveKind(val mime: String) {

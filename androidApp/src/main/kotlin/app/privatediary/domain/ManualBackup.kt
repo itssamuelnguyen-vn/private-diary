@@ -14,6 +14,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -65,13 +67,19 @@ class ManualBackup(
     }
 
     /** A backup that did not finish earlier (killed or locked), reported once. */
-    data class Interrupted(val name: String?, val deleted: Boolean, val untouched: Boolean = false)
+    data class Interrupted(
+        val name: String?,
+        val deleted: Boolean,
+        val untouched: Boolean = false,
+        /** An existing file was just being opened and its place tells no size: whole, or cut off, or gone. */
+        val unsure: Boolean = false,
+    )
 
     /**
      * The user picked [uri]: the marker (with the name the provider shows) is set and a persistable permission kept
      * before anything else, so the empty document the picker created is never left behind unknown. Returns the name.
      */
-    suspend fun claim(uri: String): String? {
+    suspend fun claim(uri: String): String? = busy.withLock {
         val (name, size) = withContext(io) {
             documents.keep(uri)
             documents.displayName(uri) to documents.size(uri)
@@ -81,16 +89,19 @@ class ManualBackup(
         untouched.claimed(uri, existing = size != 0L)
         settings.put(PENDING_KEY, uri)
         if (name != null) settings.put(PENDING_NAME_KEY, name) else settings.remove(PENDING_NAME_KEY)
-        return name
+        name
     }
 
-    private val untouched = UntouchedMark(settings)
+    private val untouched = UntouchedMark(settings, documents, io)
+
+    /** One backup, or the clean-up after one, at a time: a backup the lock cut short may still be ending. */
+    private val busy = Mutex()
 
     /**
      * The user gave up after picking [uri], or the screen failed: its document is deleted (true when gone) and the
      * marker removed if the app is still unlocked (else the next unlock reports it). Never throws.
      */
-    suspend fun abandon(uri: String): Boolean = abandonAfter(uri)
+    suspend fun abandon(uri: String): Boolean = busy.withLock { abandonAfter(uri) }
 
     /** What must still be typed, after the app password was typed again (null: the kept KEKs are ready). */
     suspend fun keysNeeded(): BackupKeks.Missing? = when (val keks = keeper.forBackup()) {
@@ -102,13 +113,13 @@ class ManualBackup(
     suspend fun hasInterrupted(): Boolean = settings.get(PENDING_KEY) != null
 
     /** A backup left unfinished earlier, if any: its document is deleted now if still there, then forgotten. */
-    suspend fun takeInterrupted(): Interrupted? {
-        val uri = settings.get(PENDING_KEY) ?: return null
+    suspend fun takeInterrupted(): Interrupted? = busy.withLock {
+        val uri = settings.get(PENDING_KEY) ?: return@withLock null
         val name = settings.get(PENDING_NAME_KEY)
-        val kept = untouched.afterRestart(uri)
-        val deleted = delete(uri, keep = kept)
+        val old = untouched.afterRestart(uri)
+        val deleted = delete(uri, keep = old != OldContent.GONE)
         clearMarker(uri) // reported now, whatever the delete did
-        return Interrupted(name, deleted, kept)
+        Interrupted(name, deleted, untouched = old == OldContent.THERE, unsure = old == OldContent.UNKNOWN)
     }
 
     /**
@@ -118,28 +129,30 @@ class ManualBackup(
      */
     suspend fun run(uri: String, proof: Reauthenticated?, separatePassword: Password? = null): Result {
         require(proof != null && proof.consume()) { "A manual backup needs the app password typed again" }
-        val name = settings.get(PENDING_NAME_KEY)
-        val outcome = try {
-            when (val keks = keeper.forBackup()) {
-                is BackupKeks.Ready -> keks.use { backUp(uri, it, separatePassword) }
-                is BackupKeks.Missing -> {
-                    val kept = untouched.holds(uri)
-                    Result.NeedsKeys(keks, abandonAfter(uri), kept)
+        return busy.withLock {
+            val name = settings.get(PENDING_NAME_KEY)
+            val outcome = try {
+                when (val keks = keeper.forBackup()) {
+                    is BackupKeks.Ready -> keks.use { backUp(uri, it, separatePassword) }
+                    is BackupKeks.Missing -> {
+                        val kept = untouched.holds(uri)
+                        Result.NeedsKeys(keks, abandonAfter(uri), kept)
+                    }
                 }
+            } catch (e: CancellationException) {
+                abandonAfter(uri)
+                throw e
+            } catch (expected: SessionLockedException) {
+                val kept = untouched.holds(uri)
+                Result.Interrupted(name, abandonAfter(uri), kept)
+            } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
+                // Boundary of the operation (BackupException, IOException, database and provider errors): reported.
+                val kept = untouched.holds(uri)
+                Result.Failed(name, abandonAfter(uri), kept)
             }
-        } catch (e: CancellationException) {
-            abandonAfter(uri)
-            throw e
-        } catch (expected: SessionLockedException) {
-            val kept = untouched.holds(uri)
-            Result.Interrupted(name, abandonAfter(uri), kept)
-        } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
-            // Boundary of the operation (BackupException, IOException, database and provider errors): reported.
-            val kept = untouched.holds(uri)
-            Result.Failed(name, abandonAfter(uri), kept)
+            if (outcome is Result.Done) recorded(uri)
+            outcome
         }
-        if (outcome is Result.Done) recorded(uri)
-        return outcome
     }
 
     private suspend fun backUp(uri: String, keks: BackupKeks.Ready, separatePassword: Password?): Result {
@@ -154,8 +167,12 @@ class ManualBackup(
             val pass = separate ?: keks.pass
             val summary = withContext(io) {
                 val keys = BackupWrapKeys.FromKeks(pass.kek, pass.salt, pass.params, keks.recoveryKek)
-                untouched.writingOver(uri)
-                GuardedOutput(documents.openOutput(uri), guard::check).use { engine.write(it, keys) }
+                // Opened first: until that has worked, an existing file is as it was and is never deleted.
+                untouched.opening(uri)
+                GuardedOutput(documents.openOutput(uri), guard::check).use { out ->
+                    untouched.writingOver(uri)
+                    engine.write(out, keys)
+                }
                 val check = BackupSecret.WithKeks(pass.kek, pass.salt, pass.params, keks.recoveryKek)
                 GuardedInput(documents.openInput(uri), guard::check).use { engine.verify(it, check) }
             }
@@ -228,6 +245,9 @@ class ManualBackup(
 
         /** settings_secure: the pending uri is an existing file chosen to overwrite and not written yet (keep it). */
         const val PENDING_UNTOUCHED_KEY = "manual_backup_pending_untouched"
+
+        /** settings_secure: that file was about to be opened for writing, which cuts off what it holds. */
+        const val PENDING_OPENING_KEY = "manual_backup_pending_opening"
     }
 }
 
@@ -292,35 +312,69 @@ class VerifyBackup(
 /** How [BackupDocuments.delete] ended (review 4b-2 #1): a document already gone counts as deleted. */
 enum class DeleteResult { DELETED, GONE, FAILED }
 
+/** What is known of the content an existing file had before the backup ([UntouchedMark.afterRestart]). */
+private enum class OldContent { THERE, GONE, UNKNOWN }
+
 /**
  * Review fix-trash-purge-and-picker #1: the uri [ManualBackup.claim] found not known to be empty (an existing file the
  * user chose to overwrite) and not written yet: it is kept, never deleted. In RAM, and in settings_secure for the
  * report after a process death.
  */
-private class UntouchedMark(private val settings: SecureSettingsStore) {
+private class UntouchedMark(
+    private val settings: SecureSettingsStore,
+    private val documents: BackupDocuments,
+    private val io: CoroutineDispatcher,
+) {
     private var uri: String? = null
 
+    /** The document whose old content this process has cut off, whatever the persisted mark still says. */
+    private var writtenOver: String? = null
+
     suspend fun claimed(uri: String, existing: Boolean) {
+        writtenOver = null
+        clear()
         this.uri = if (existing) uri else null
-        if (existing) settings.put(ManualBackup.PENDING_UNTOUCHED_KEY, uri) else clear()
+        if (existing) settings.put(ManualBackup.PENDING_UNTOUCHED_KEY, uri)
     }
 
-    fun holds(uri: String): Boolean = this.uri == uri
-
-    /** After a process death (RAM lost): from the persisted mark. */
-    suspend fun afterRestart(uri: String): Boolean = settings.get(ManualBackup.PENDING_UNTOUCHED_KEY) == uri
+    /** Also looks at the file: a provider may cut it off and fail to open it all the same. */
+    suspend fun holds(uri: String): Boolean = this.uri == uri && sizeOf(uri) != 0L
 
     /**
-     * From here on the document's earlier content is lost (opened for writing with truncation): a failure deletes it.
-     * The persisted mark goes first; if that fails (locked), the RAM mark stays and the file is kept, unchanged.
+     * After a process death (RAM lost), or a lock that kept the mark: from the persisted marks and the size. Killed
+     * right after opening it, the file is empty; a place that tells no size, or a file that is gone, says nothing.
+     */
+    suspend fun afterRestart(uri: String): OldContent {
+        if (writtenOver == uri || settings.get(ManualBackup.PENDING_UNTOUCHED_KEY) != uri) return OldContent.GONE
+        val size = sizeOf(uri)
+        val opening = settings.get(ManualBackup.PENDING_OPENING_KEY) == uri
+        return when {
+            size == 0L -> OldContent.GONE
+            size == null && opening -> OldContent.UNKNOWN
+            else -> OldContent.THERE
+        }
+    }
+
+    /** Right before the document is opened. */
+    suspend fun opening(uri: String) {
+        if (this.uri == uri) settings.put(ManualBackup.PENDING_OPENING_KEY, uri)
+    }
+
+    /**
+     * The document was opened for writing, which cut off its earlier content: from here on a failure deletes it, also
+     * when the persisted mark cannot be removed (locked).
      */
     suspend fun writingOver(uri: String) {
         if (this.uri != uri) return
-        settings.remove(ManualBackup.PENDING_UNTOUCHED_KEY)
         this.uri = null
+        writtenOver = uri
+        clear()
     }
 
     suspend fun clear() {
         settings.remove(ManualBackup.PENDING_UNTOUCHED_KEY)
+        settings.remove(ManualBackup.PENDING_OPENING_KEY)
     }
+
+    private suspend fun sizeOf(uri: String): Long? = withContext(NonCancellable + io) { documents.size(uri) }
 }

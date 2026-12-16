@@ -29,6 +29,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -130,6 +131,94 @@ class ManualBackupTest {
         assertTrue(markerCleared())
         assertFalse(uri in documents.kept, "the permission is given back")
     }
+
+    @Test
+    fun `an existing file that cannot be opened for writing is kept as it was`() = runTest(dispatcher) {
+        unlock()
+        keepBoth()
+        val old = pickExisting()
+        documents.openError = IOException("test")
+        val result = assertIs<ManualBackup.Result.Failed>(backup.run(uri, Reauthenticated()))
+        assertTrue(result.untouched, "not reported as untouched")
+        assertContentEquals(old, documents.content(uri), "the user's earlier backup was deleted")
+        assertTrue(markerCleared())
+    }
+
+    @Test
+    fun `an existing file that was opened is deleted on a failure, and not called untouched`() = runTest(dispatcher) {
+        unlock()
+        keepBoth()
+        pickExisting()
+        engine.writeError = IOException("test")
+        val result = assertIs<ManualBackup.Result.Failed>(backup.run(uri, Reauthenticated()))
+        assertFalse(result.untouched)
+        assertFalse(documents.exists(uri))
+    }
+
+    @Test
+    fun `a process killed right after opening an existing file leaves an empty one, which is deleted`() =
+        runTest(dispatcher) {
+            unlock()
+            pickExisting()
+            documents.create(uri, name) // opening it cut off what it held
+            val afterRestart = ManualBackup(keeper, engine, documents, settings, keyfiles, session, dispatcher)
+            assertEquals(ManualBackup.Interrupted(name, deleted = true), afterRestart.takeInterrupted())
+            assertFalse(documents.exists(uri))
+        }
+
+    @Test
+    fun `killed while opening an existing file in a place that tells no size, the app does not claim to know`() =
+        runTest(dispatcher) {
+            unlock()
+            pickExisting()
+            settings.values[ManualBackup.PENDING_OPENING_KEY] = uri
+            documents.sizeUnknown = true
+            val afterRestart = ManualBackup(keeper, engine, documents, settings, keyfiles, session, dispatcher)
+            val expected = ManualBackup.Interrupted(name, deleted = true, untouched = false, unsure = true)
+            assertEquals(expected, afterRestart.takeInterrupted())
+            assertTrue(documents.exists(uri), "deleted although it may be whole")
+        }
+
+    @Test
+    fun `a file that was emptied and then could not be opened is not called untouched`() = runTest(dispatcher) {
+        unlock()
+        keepBoth()
+        pickExisting()
+        documents.onOpen = {
+            documents.create(uri, name) // emptied
+            throw IOException("test")
+        }
+        val result = assertIs<ManualBackup.Result.Failed>(backup.run(uri, Reauthenticated()))
+        assertFalse(result.untouched)
+    }
+
+    @Test
+    fun `a backup that still runs is not taken for one that was cut short`() = runTest(dispatcher) {
+        unlock()
+        keepBoth()
+        pick()
+        var taken: ManualBackup.Interrupted? = null
+        engine.duringWrite = { launch { taken = backup.takeInterrupted() } } // the screen was opened again
+        assertIs<ManualBackup.Result.Done>(backup.run(uri, Reauthenticated()))
+        advanceUntilIdle()
+        assertNull(taken)
+        assertTrue(documents.exists(uri))
+    }
+
+    @Test
+    fun `a lock while the mark of an opened file goes does not call it untouched at the next unlock`() =
+        runTest(dispatcher) {
+            unlock()
+            keepBoth()
+            pickExisting()
+            engine.duringWrite = { session.lock() }
+            settings.beforeRemove = { if (it == ManualBackup.PENDING_UNTOUCHED_KEY) session.lock() }
+            val result = assertIs<ManualBackup.Result.Interrupted>(backup.run(uri, Reauthenticated()))
+            assertFalse(result.untouched)
+            settings.beforeRemove = {}
+            unlock()
+            assertEquals(ManualBackup.Interrupted(name, deleted = true), backup.takeInterrupted())
+        }
 
     @Test
     fun `giving up after choosing an existing file keeps it`() = runTest(dispatcher) {
@@ -457,7 +546,15 @@ internal class FakeDocuments : BackupDocuments {
 
     override fun size(uri: String): Long? = if (sizeUnknown) null else docs[uri]?.size()?.toLong()
 
-    override fun openOutput(uri: String): OutputStream = docs[uri]?.also { it.reset() } ?: throw IOException("gone")
+    /** Opening for writing fails, before anything is cut off. */
+    var openError: IOException? = null
+    var onOpen: () -> Unit = {}
+
+    override fun openOutput(uri: String): OutputStream {
+        openError?.let { throw it }
+        onOpen()
+        return docs[uri]?.also { it.reset() } ?: throw IOException("gone")
+    }
 
     override fun openInput(uri: String): InputStream {
         if (unreadable) throw IOException("test: unreadable")

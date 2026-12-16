@@ -1,5 +1,7 @@
 package app.privatediary.ui.backup
 
+import androidx.compose.ui.platform.LocalContext
+import app.privatediary.ui.components.openPicker
 import app.privatediary.domain.PickerGate
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,6 +41,7 @@ import java.time.format.FormatStyle
  */
 @Composable
 internal fun AutoBackupSection(vm: AutoBackupViewModel, gate: PickerGate? = null) {
+    val context = LocalContext.current
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         gate?.delivered()
         vm.folderPicked(uri?.toString())
@@ -54,7 +57,7 @@ internal fun AutoBackupSection(vm: AutoBackupViewModel, gate: PickerGate? = null
             Button(
                 onClick = {
                     gate?.expect(PickerGate.Kind.OPEN) {}
-                    pick.launch(null)
+                    pick.openPicker(context, null) { gate?.delivered() }
                 },
                 modifier = Modifier.fillMaxWidth().testTag(UiTags.AUTO_BACKUP_PICK),
             ) { Text(stringResource(R.string.auto_pick)) }
