@@ -74,6 +74,29 @@ class KeyfileStoreTest {
     }
 
     @Test
+    fun `delete removes every copy`() {
+        store.write(create(randomText()).keyfile)
+        prev.writeBytes(main.readBytes())
+        tmp.writeBytes(byteArrayOf(1))
+        store.delete()
+        assertFalse(store.exists())
+        assertEquals(emptyList(), dir.listFiles().orEmpty().toList())
+        store.delete() // again: nothing to do
+    }
+
+    @Test
+    fun `a delete that fails leaves the main file, which still opens`() {
+        val pw = randomText()
+        val created = create(pw)
+        store.write(created.keyfile)
+        // A directory that is not empty cannot be deleted: stands for a file the system refuses to delete.
+        prev.mkdirs()
+        File(prev, "x").writeText("x")
+        assertFailsWith<CryptoException.KeyfileWriteFailed> { store.delete() }
+        assertContentEquals(created.dek, unlock(store.read().keyfile, pw))
+    }
+
+    @Test
     fun crashBeforeRenameFallsBackToPrevAndPromotesItAfterUnlock() {
         val pw = randomText()
         val created = create(pw)

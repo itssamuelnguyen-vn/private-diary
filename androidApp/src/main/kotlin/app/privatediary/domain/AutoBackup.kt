@@ -198,6 +198,11 @@ class TempDekVault(
         return entry.takeUnless { expired }
     }
 
+    /** Wipes the copy, if any: no backup will use it (SPEC 4.15 "delete all data"). */
+    fun drop() {
+        take()?.dek?.wipe()
+    }
+
     private fun expire(entry: TempDek) {
         val expired = synchronized(guard) { (held === entry).also { if (it) held = null } }
         if (expired) entry.dek.wipe()

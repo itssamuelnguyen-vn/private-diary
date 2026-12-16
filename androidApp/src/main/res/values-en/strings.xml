@@ -426,4 +426,46 @@
     <string name="settings_reminder_allow">Open notification settings</string>
     <string name="reminder_channel">Writing reminder</string>
     <string name="reminder_text">Time to write in your diary</string>
+
+    <!-- Security settings (phase 3e-1, SPEC 4.2, 4.15, 6.3) -->
+    <string name="settings_lock_time">Auto-lock time</string>
+    <string name="lock_time_now">At once</string>
+    <string name="lock_time_30s">30 seconds</string>
+    <string name="lock_time_1m">1 minute</string>
+    <string name="lock_time_5m">5 minutes</string>
+    <string name="lock_time_now_warning">The app will lock as soon as it leaves the screen, even while a picker of Android is open. So you cannot add photos, back up to a file, or choose a file to restore or import. To do that, change to 30 seconds first.</string>
+    <string name="lock_time_now_choose">Choose it anyway</string>
+    <string name="settings_wipe_failures">Delete all data after 20 wrong passwords</string>
+    <string name="wipe_failures_warning">When this is on, wrong password number 20 on the lock screen deletes the whole diary on this phone for good. It cannot be undone, not even with the recovery key.</string>
+    <string name="wipe_failures_body">Wrong passwords typed inside the app count too, but never delete anything. Unlocking starts the count again. Keep a backup somewhere else before you turn this on.</string>
+    <string name="wipe_failures_off_body">This is on. Enter the password to turn it off.</string>
+    <string name="wipe_failures_turn_on">Turn on</string>
+    <string name="wipe_failures_turn_off">Turn off</string>
+    <string name="delete_all_title">Delete all data</string>
+    <string name="delete_all_warning">The whole diary on this phone will be deleted for good. This cannot be undone.</string>
+    <string name="delete_all_what">This deletes all entries, photos, tags, templates, the password, the recovery key, the fingerprint, the reminder, automatic backups and all settings. The app is then as newly installed.</string>
+    <string name="delete_all_backups_stay">Backup files you saved in other folders are not deleted, and still open with the password or recovery key they were made with.</string>
+    <string name="delete_all_continue">Continue</string>
+    <string name="delete_all_ask_title">Delete the whole diary?</string>
+    <string name="delete_all_ask">This is the last step. After it, nobody can get the diary back from this phone.</string>
+    <string name="delete_all_confirm">Delete everything</string>
+    <string name="wiping_title">Deleting the data</string>
+    <string name="wiping_body">The diary can no longer be opened. The app is removing what is left.</string>
+    <string name="wiping_failed">Not everything could be deleted yet (code: %1$s). Try again.</string>
+    <string name="wiping_retry">Try again</string>
+    <string name="lock_wipe_refused">The data could not be deleted (code: %1$s). Nothing was deleted.</string>
+    <string name="new_key_title">Create a new recovery key</string>
+    <string name="new_key_body">The new recovery key replaces the old one on this phone. The old one stops working only after you have written down the new one and typed part of it back.</string>
+    <string name="new_key_old_backups">Backups made before still open only with the old recovery key (or the password of that time). Do not throw the old key away while you keep them.</string>
+    <string name="new_key_create">Create the new key</string>
+    <string name="new_key_failed">The new recovery key could not be created (code: %1$s). The old one still works.</string>
+    <string name="new_key_hidden">The new recovery key was hidden because the app went to the background. Enter the password to see it again.</string>
+    <string name="new_key_done">The new recovery key is in use. The old one no longer opens the diary on this phone.</string>
+    <string name="new_key_backup_hint">Back up now, to have a backup that opens with the new key.</string>
+    <string name="new_key_backup_now">Back up now</string>
+    <string name="new_key_later">Later</string>
+    <string name="action_understood">Got it</string>
+    <string name="settings_not_saved">The setting could not be saved. Try again.</string>
+    <string name="new_key_dropped_title">The new recovery key is not in use</string>
+    <string name="new_key_dropped">You had not finished typing the new key back, so the app dropped it. What you may have written down opens nothing: destroy it. The old recovery key still works as before.</string>
 </resources>

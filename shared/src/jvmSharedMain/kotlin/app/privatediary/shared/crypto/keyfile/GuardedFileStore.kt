@@ -62,11 +62,15 @@ class GuardedFileStore(
             }
             if (main.exists()) move(main, previous)
             move(temporary, main)
-            syncDirectory()
+            syncDirectory(directory)
         } catch (e: IOException) {
             throw CryptoException.KeyfileWriteFailed("Could not write the keyfile", e)
         }
-        val readBack = readLimited(main)
+        val readBack = try {
+            readLimited(main)
+        } catch (expected: IOException) {
+            null // reported below, as a file that does not match
+        }
         if (readBack == null || !readBack.contentEquals(bytes)) {
             throw CryptoException.KeyfileWriteFailed("Keyfile read-back mismatch; keeping the .prev copy")
         }
@@ -83,12 +87,25 @@ class GuardedFileStore(
                 KeyfileSource.MAIN -> deletePrevious()
                 KeyfileSource.PREVIOUS -> if (previous.exists()) {
                     move(previous, main)
-                    syncDirectory()
+                    syncDirectory(directory)
                 }
             }
         } catch (e: IOException) {
             throw CryptoException.KeyfileWriteFailed("Could not update the keyfile", e)
         }
+    }
+
+    /**
+     * Deletes every copy, the main file last: cut short, the store still reads as before. Throws
+     * [CryptoException.KeyfileWriteFailed] when one cannot be deleted; the main file is then still there.
+     */
+    fun delete() {
+        for (file in listOf(temporary, previous, main)) {
+            if (file.exists() && !file.delete()) {
+                throw CryptoException.KeyfileWriteFailed("Could not delete the keyfile")
+            }
+        }
+        syncDirectory(directory)
     }
 
     private fun <T> decodeFile(file: File, decode: (ByteArray) -> T): T {
@@ -134,19 +151,19 @@ class GuardedFileStore(
         if (previous.exists() && !previous.delete()) {
             throw CryptoException.KeyfileWriteFailed("Could not delete the .prev keyfile")
         }
-        syncDirectory()
+        syncDirectory(directory)
     }
 
     private fun move(from: File, to: File) {
         rename.replace(from, to)
     }
+}
 
-    /** fsync the directory so renames are durable (Linux/Android). Windows cannot open a directory this way: skip. */
-    private fun syncDirectory() {
-        try {
-            FileChannel.open(directory.toPath(), StandardOpenOption.READ).use { it.force(true) }
-        } catch (ignored: IOException) {
-            // No directory fsync on this platform (Windows); the file data itself was fsynced above.
-        }
+/** fsync the directory so renames are durable (Linux/Android). Windows cannot open a directory this way: skip. */
+private fun syncDirectory(directory: File) {
+    try {
+        FileChannel.open(directory.toPath(), StandardOpenOption.READ).use { it.force(true) }
+    } catch (ignored: IOException) {
+        // No directory fsync on this platform (Windows); the file data itself was fsynced above.
     }
 }

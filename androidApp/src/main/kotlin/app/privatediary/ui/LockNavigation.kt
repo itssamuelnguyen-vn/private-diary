@@ -25,7 +25,7 @@ import kotlinx.coroutines.withContext
 private fun NavDestination.isPublic() =
     hasRoute(Intro::class) || hasRoute(CreatePassword::class) || hasRoute(ShowRecoveryKey::class) ||
         hasRoute(ConfirmRecoveryKey::class) || hasRoute(Lock::class) || hasRoute(RecoveryUnlock::class) ||
-        hasRoute(KeyMissing::class)
+        hasRoute(KeyMissing::class) || hasRoute(Wiping::class)
 
 internal fun NavDestination.isProtected() = this !is NavGraph && !isPublic()
 

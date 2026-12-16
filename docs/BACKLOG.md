@@ -66,8 +66,15 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 
 - [ ] **Backup chưa mang theo cài đặt hiển thị** (Claude, 2026-12-16, khi làm 3d): định dạng `settings.json` (SPEC 7.1) có sẵn chỗ cho
   cỡ chữ, ngày đầu tuần, công tắc tâm trạng và "Ngày này năm xưa", nhưng `RoomBackupSource.settings()` vẫn trả về rỗng và khôi
-  phục bỏ qua. Cần chủ dự án chốt: Gộp giữ cài đặt trên máy hay lấy của backup; có mang cả `theme`, `language` không. Xong khi:
-  có test khứ hồi và SPEC 7.5 ghi cách xử lý.
+  phục bỏ qua. **Chốt 2026-12-16 (chủ dự án): Gộp giữ cài đặt của máy, Thay thế lấy của backup; làm trong 3e-2.** Còn chốt lúc
+  làm: có mang cả `theme`, `language` không. Xong khi: có test khứ hồi và SPEC 7.5 ghi cách xử lý.
+- [ ] **Mục Thấp của review 3e-1 ở mã đã có trên `main`** (`docs/reviews/phase-3e-1.md`, 2026-12-16), chờ chủ dự án chọn:
+  - #6 (3c): bấm Back rồi khoá trước khi hiệu ứng chuyển màn xong thì ViewModel của màn vừa rời (nội dung bài, chữ đang tìm) ở lại
+    RAM tới khi mở lại app; chạm thẻ bài và tab cùng lúc thì trạng thái màn bài bị cất giữ.
+  - #10 (#72): lượt lưu lúc khoá bị huỷ sau 2 giây đúng lúc bài mới vừa được chèn thì sau khi mở khoá có thể thành hai bài.
+  - #11 (#72): chữ chờ từ lần khoá trước có thể ghi đè phần vừa viết thêm trong cùng bài. Cần chọn cách xử lý khi bài đã đổi.
+  - #12: khoá đúng lúc trình soạn hay màn xem bài đang gọi CSDL thì app có thể crash (`SessionLockedException` không được bắt).
+  Xong khi: mỗi mục có test tái hiện trước khi sửa.
 - [ ] **Mở `.pdpkg` trực tiếp từ app khác** (chủ dự án, 2026-12-15): nhận intent `VIEW`/`SEND` cho file gói (từ
   Telegram, Drive, trình quản lý file) và đi thẳng vào màn "Nhập gói chuyển". Khi app đang khoá: chỉ giữ URI trong RAM
   tới khi mở khoá (không ghi ra đĩa, không đọc gói trước khi mở khoá), rồi mở màn nhập; khoá lại hay tiến trình chết
@@ -78,12 +85,12 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   lượt 2 (transaction rollback, không mất dữ liệu). Hướng sửa: thêm giới hạn vào `PackageLimits` (ví dụ 50 tag/bài,
   10 000 tag/gói), kiểm ở cả writer lẫn reader; đổi luật định dạng nên cần review riêng. Xong khi: test cả hai phía.
 
-- [ ] **Review 3e-1 phải gồm bản sửa mất chữ khi khoá lúc đang soạn** (chủ dự án, 2026-12-16): `domain/Autosaver.kt` (`Autosaver`,
+- [x] (2026-12-16, `docs/reviews/phase-3e-1.md`) **Review 3e-1 phải gồm bản sửa mất chữ khi khoá lúc đang soạn** (chủ dự án, 2026-12-16): `domain/Autosaver.kt` (`Autosaver`,
   `AutosaveRegistry`), `ui/editor/EntryAutosave.kt`, `EditorViewModel.kt`, `resumeUnsavedText` trong `ui/LockNavigation.kt`, test
   `EditorLockTest`, `AutosaverTest`; SPEC 4.4, 6.6. Câu hỏi cho người review: còn đường nào làm mất chữ hay tạo bài trùng; chữ
   chờ nằm trong RAM khi app đang khoá (ngoại lệ có chủ ý) có bao giờ ra khỏi đó không. "Xoá toàn bộ dữ liệu" (3e-1) phải bỏ cả
   chữ đang chờ này. Xong khi báo cáo 3e-1 có mục này.
-- [ ] **Review 3e-1 phải gồm phần xoá trạng thái tab khi khoá của 3c** (chủ dự án, 2026-12-16): `ui/LockNavigation.kt`
+- [x] (2026-12-16, `docs/reviews/phase-3e-1.md`) **Review 3e-1 phải gồm phần xoá trạng thái tab khi khoá của 3c** (chủ dự án, 2026-12-16): `ui/LockNavigation.kt`
   (`leaveProtectedScreens`), `ui/MainTabs.kt` (`openTab`, `restoreHiddenTabs`), `ui/TabsGraph.kt`, test `MainTabsTest`,
   `NavLockInstrumentedTest`, `SearchScreenTest` (chữ và ngày đang tìm không vào saved state); mục 6.6 và 4.7 của SPEC. Câu hỏi
   cho người review: còn đường nào để trạng thái, ViewModel hay saved state của một tab sống qua lần khoá (app ở nền, tiến trình

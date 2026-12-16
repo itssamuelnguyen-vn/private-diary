@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.BorderStroke
+import android.view.Window
 import android.view.WindowManager
+import java.util.WeakHashMap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
@@ -125,17 +127,40 @@ fun RecoveryKeyScreen(onboarding: OnboardingInteractor, vm: OnboardingViewModel,
     // Background (and screen off, which stops the Activity): hide at once, not only after the lock timeout.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { onboarding.hideKey() }
     Screen(stringResource(R.string.recovery_title), step = onboardingStep(OnboardingSteps.KEY)) {
-        if (hidden) HiddenRecoveryKey(vm) else VisibleRecoveryKey(onboarding.recoveryGroups(), onContinue)
+        if (hidden) {
+            Text(stringResource(R.string.recovery_hidden), modifier = Modifier.testTag(UiTags.RECOVERY_HIDDEN))
+            HiddenRecoveryKey(vm.busy, vm.wrong, vm.lockoutMs, vm::reveal)
+        } else {
+            VisibleRecoveryKey(onboarding.recoveryGroups(), onContinue)
+        }
     }
 }
 
+/** How many places of a window want the screen on. Main thread only. */
+private val keepingScreenOn = WeakHashMap<Window, Int>()
+
+/**
+ * While the key is copied and typed back: a lock in between drops a new recovery key. Counted, because two screens are
+ * there at once while one replaces the other, and the old one goes last (review phase-3e-1 #16).
+ */
 @Composable
-private fun ColumnScope.VisibleRecoveryKey(groups: List<String>, onContinue: () -> Unit) {
-    val window = LocalActivity.current?.window
+internal fun KeepScreenOn() {
+    val window = LocalActivity.current?.window ?: return
     DisposableEffect(window) {
-        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+        keepingScreenOn[window] = (keepingScreenOn[window] ?: 0) + 1
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose {
+            val left = (keepingScreenOn[window] ?: 1) - 1
+            keepingScreenOn[window] = left
+            if (left == 0) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
     }
+}
+
+/** The 14 groups; also for a new recovery key (SPEC 6.3). */
+@Composable
+internal fun ColumnScope.VisibleRecoveryKey(groups: List<String>, onContinue: () -> Unit) {
+    KeepScreenOn()
     NoticeBox(stringResource(R.string.recovery_reminder), NoticeKind.NOTE, tag = UiTags.RECOVERY_REMINDER)
     Surface(
         color = Diary.colors.surface,
@@ -176,36 +201,36 @@ private fun KeyGroup(index: Int, group: String, modifier: Modifier) {
     }
 }
 
+/** The key is hidden; [onReveal] takes ownership of the password. Also for a new recovery key (SPEC 6.3). */
 @Composable
-private fun HiddenRecoveryKey(vm: OnboardingViewModel) {
+internal fun HiddenRecoveryKey(busy: Boolean, wrong: Boolean, lockoutMs: Long, onReveal: (Password) -> Unit) {
     val password = remember { TextFieldState() }
     val submit = {
-        if (password.text.isNotEmpty() && !vm.busy) {
+        if (password.text.isNotEmpty() && !busy) {
             val secret = Password.fromChars(password.text)
             password.clearSecret()
-            vm.reveal(secret)
+            onReveal(secret)
         }
     }
     Icon(DiaryIcons.Lock, contentDescription = null, tint = Diary.colors.muted, modifier = Modifier.size(32.dp))
-    Text(stringResource(R.string.recovery_hidden), modifier = Modifier.testTag(UiTags.RECOVERY_HIDDEN))
     PasswordField(
         password,
         stringResource(R.string.password),
         UiTags.RECOVERY_REVEAL_PASSWORD,
-        enabled = !vm.busy,
+        enabled = !busy,
         onKeyboardAction = { submit() },
     )
-    if (vm.wrong) ErrorText(stringResource(R.string.lock_wrong_password), UiTags.LOCK_ERROR)
-    if (vm.lockoutMs > 0) {
+    if (wrong) ErrorText(stringResource(R.string.lock_wrong_password), UiTags.LOCK_ERROR)
+    if (lockoutMs > 0) {
         ErrorText(
-            stringResource(R.string.change_locked_out, (vm.lockoutMs + MS_PER_SECOND - 1) / MS_PER_SECOND),
+            stringResource(R.string.change_locked_out, (lockoutMs + MS_PER_SECOND - 1) / MS_PER_SECOND),
             UiTags.LOCKOUT,
         )
     }
-    if (vm.busy) CircularProgressIndicator()
+    if (busy) CircularProgressIndicator()
     Button(
         onClick = submit,
-        enabled = !vm.busy && password.text.isNotEmpty(),
+        enabled = !busy && password.text.isNotEmpty(),
         modifier = Modifier.fillMaxWidth().testTag(UiTags.RECOVERY_REVEAL),
     ) { Text(stringResource(R.string.recovery_show_again)) }
 }
@@ -218,37 +243,53 @@ fun ConfirmRecoveryScreen(
     onBack: () -> Unit,
     onConfirmed: () -> Unit,
 ) {
+    Screen(stringResource(R.string.confirm_title), step = onboardingStep(OnboardingSteps.CONFIRM)) {
+        ConfirmGroups(indices, vm.busy, vm.confirmFailed, vm.errorCode, onBack) { a, b ->
+            vm.confirm(a, b, onConfirmed)
+        }
+    }
+}
+
+/** Two groups typed back, and the way back to the key. Also for a new recovery key (SPEC 6.3). */
+@Composable
+internal fun ConfirmGroups(
+    indices: Pair<Int, Int>,
+    busy: Boolean,
+    mismatch: Boolean,
+    errorCode: String?,
+    onBack: () -> Unit,
+    onConfirm: (String, String) -> Unit,
+) {
     val first = remember { TextFieldState() }
     val second = remember { TextFieldState() }
-    Screen(stringResource(R.string.confirm_title), step = onboardingStep(OnboardingSteps.CONFIRM)) {
-        Text(stringResource(R.string.confirm_body))
-        RecoveryKeyField(
-            first,
-            stringResource(R.string.confirm_group, indices.first + 1),
-            UiTags.CONFIRM_INPUT_PREFIX + indices.first,
-            enabled = !vm.busy,
-        )
-        RecoveryKeyField(
-            second,
-            stringResource(R.string.confirm_group, indices.second + 1),
-            UiTags.CONFIRM_INPUT_PREFIX + indices.second,
-            enabled = !vm.busy,
-        )
-        if (vm.confirmFailed) ErrorText(stringResource(R.string.confirm_mismatch), UiTags.CONFIRM_ERROR)
-        vm.errorCode?.let { ErrorText(stringResource(R.string.confirm_save_failed, it), UiTags.ONBOARDING_ERROR) }
-        Button(
-            onClick = {
-                val a = first.text.toString()
-                val b = second.text.toString()
-                first.clearSecret()
-                second.clearSecret()
-                vm.confirm(a, b, onConfirmed)
-            },
-            enabled = !vm.busy && first.text.isNotEmpty() && second.text.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth().testTag(UiTags.CONFIRM_SUBMIT),
-        ) { Text(stringResource(R.string.action_confirm)) }
-        OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.confirm_show_again))
-        }
+    KeepScreenOn()
+    Text(stringResource(R.string.confirm_body))
+    RecoveryKeyField(
+        first,
+        stringResource(R.string.confirm_group, indices.first + 1),
+        UiTags.CONFIRM_INPUT_PREFIX + indices.first,
+        enabled = !busy,
+    )
+    RecoveryKeyField(
+        second,
+        stringResource(R.string.confirm_group, indices.second + 1),
+        UiTags.CONFIRM_INPUT_PREFIX + indices.second,
+        enabled = !busy,
+    )
+    if (mismatch) ErrorText(stringResource(R.string.confirm_mismatch), UiTags.CONFIRM_ERROR)
+    errorCode?.let { ErrorText(stringResource(R.string.confirm_save_failed, it), UiTags.ONBOARDING_ERROR) }
+    Button(
+        onClick = {
+            val a = first.text.toString()
+            val b = second.text.toString()
+            first.clearSecret()
+            second.clearSecret()
+            onConfirm(a, b)
+        },
+        enabled = !busy && first.text.isNotEmpty() && second.text.isNotEmpty(),
+        modifier = Modifier.fillMaxWidth().testTag(UiTags.CONFIRM_SUBMIT),
+    ) { Text(stringResource(R.string.action_confirm)) }
+    OutlinedButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.confirm_show_again))
     }
 }

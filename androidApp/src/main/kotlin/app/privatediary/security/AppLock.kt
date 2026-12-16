@@ -15,6 +15,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
 /** Background timeout on the monotonic clock (SPEC 6.6, your requirement 3): no wall-clock time. */
@@ -35,7 +37,7 @@ class AutoLockTimer(private val clock: MonotonicClock, var timeoutMs: Long = DEF
     }
 
     companion object {
-        /** SPEC 4.15 default; choosing another value comes with the Settings screen in phase 3. */
+        /** SPEC 4.15 default, until the chosen time is read (LockSettings). */
         const val DEFAULT_TIMEOUT_MS = 30_000L
     }
 }
@@ -43,11 +45,16 @@ class AutoLockTimer(private val clock: MonotonicClock, var timeoutMs: Long = DEF
 /**
  * Locks the session (SPEC 6.6) when the screen turns off (at once), when the app has been in the background longer
  * than the timeout, and through the lock button (which calls [SessionManager.lock] directly).
+ *
+ * The timeout (SPEC 4.15) is never extended, whatever put the app in the background: "at once" also locks while a
+ * picker of Android is open, so nothing can be picked then (owner, 2026-12-16). The setting says so when it is chosen.
  */
 class AppLock(
     private val session: SessionManager,
     clock: MonotonicClock,
     private val autosave: AutosaveRegistry,
+    /** The chosen time, in seconds. */
+    private val timeoutSec: Flow<Int> = emptyFlow(),
 ) : DefaultLifecycleObserver {
     private val timer = AutoLockTimer(clock)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -61,6 +68,7 @@ class AppLock(
 
     fun register(app: Application) {
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
+        followSetting()
         // System broadcast; NOT_EXPORTED so no other app can send it to us (SPEC 9.1, T3).
         ContextCompat.registerReceiver(
             app,
@@ -70,7 +78,11 @@ class AppLock(
         )
     }
 
-    /** Settings (phase 3) and tests change the timeout; the default is 30 s. */
+    internal fun followSetting() {
+        scope.launch { timeoutSec.collect { setTimeoutMs(it * MS_PER_SECOND) } }
+    }
+
+    /** The setting and the tests change the timeout; the default is 30 s. */
     fun setTimeoutMs(ms: Long) {
         timer.timeoutMs = ms
     }
@@ -92,5 +104,9 @@ class AppLock(
         backgroundJob?.cancel()
         if (timer.shouldLockOnForeground()) session.lock()
         timer.onForeground()
+    }
+
+    private companion object {
+        const val MS_PER_SECOND = 1_000L
     }
 }

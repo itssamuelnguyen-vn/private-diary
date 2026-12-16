@@ -31,6 +31,7 @@ class UnlockInteractor(
     private val session: SessionManager,
     private val kekCopies: KekCopyKeeper,
     private val kdfDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val failureWipe: FailureWipe? = null,
 ) {
     private val gate = PasswordGate(attempts, kdfDispatcher)
 
@@ -47,6 +48,9 @@ class UnlockInteractor(
         data class Wrong(val lockoutMs: Long) : PasswordResult
 
         data class LockedOut(val remainingMs: Long) : PasswordResult
+
+        /** Wrong once too often, and the user wanted everything deleted then (SPEC 4.2, [FailureWipe]). */
+        data object Wiping : PasswordResult
     }
 
     sealed interface RecoveryResult {
@@ -60,6 +64,7 @@ class UnlockInteractor(
 
     suspend fun remainingLockoutMs(): Long = attempts.remainingLockoutMs()
 
+    /** The lock screen's password: the only check that can start [FailureWipe]. */
     suspend fun unlockWithPassword(password: Password): PasswordResult {
         val generation = session.lockGeneration()
         val loaded = withContext(kdfDispatcher) { keyfiles.read() }
@@ -82,7 +87,10 @@ class UnlockInteractor(
                     PasswordResult.Interrupted
                 }
             }
-            is PasswordGate.Outcome.Wrong -> PasswordResult.Wrong(r.lockoutMs)
+            is PasswordGate.Outcome.Wrong -> {
+                val wiping = withContext(NonCancellable) { failureWipe?.afterWrongPassword() == true }
+                if (wiping) PasswordResult.Wiping else PasswordResult.Wrong(r.lockoutMs)
+            }
             is PasswordGate.Outcome.LockedOut -> PasswordResult.LockedOut(r.remainingMs)
         }
     }

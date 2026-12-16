@@ -30,6 +30,9 @@ class KeyfileStore(directory: File) {
      */
     fun onUnlockSucceeded(loaded: LoadedKeyfile) = files.onUnlockSucceeded(loaded.source)
 
+    /** SPEC 4.15 "delete all data": after it nothing opens the diary any more. See [GuardedFileStore.delete]. */
+    fun delete() = files.delete()
+
     companion object {
         const val FILE_NAME = "keyfile.json"
     }

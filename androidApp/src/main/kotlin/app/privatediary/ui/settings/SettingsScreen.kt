@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import app.privatediary.R
 import app.privatediary.domain.AutoBackupSetup
 import app.privatediary.data.DisplaySettingsStore
+import app.privatediary.data.LockSettings
 import app.privatediary.domain.BiometricInteractor
 import app.privatediary.domain.Reminders
 import app.privatediary.security.BiometricUnlock
@@ -62,6 +63,9 @@ class SettingsNav(
     val onTrash: () -> Unit,
     val onImport: () -> Unit = {},
     val onTemplates: () -> Unit = {},
+    val onNewRecoveryKey: () -> Unit = {},
+    val onWipeAfterFailures: () -> Unit = {},
+    val onDeleteAll: () -> Unit = {},
 )
 
 /** What Settings reads (backup state, the theme choice). */
@@ -75,11 +79,13 @@ class SettingsSources(
     val importInterrupted: suspend () -> Boolean = { false },
     val display: DisplaySettingsStore,
     val reminders: Reminders,
+    val lock: LockSettings,
 )
 
 /**
  * SPEC 4.15, docs/design/android-ui.md section 5.9: grouped list rows instead of a column of buttons. Security (lock
- * now, fingerprint, change password), display (theme, language on API 33+, text size, first day of the week), writing
+ * now, auto-lock time, fingerprint, password, recovery key, deleting after 20 wrong passwords), display (theme,
+ * language on API 33+, text size, first day of the week), writing
  * (templates, moods, "on this day"), the reminder, data (backups, tags, trash). Items are not shown until they exist.
  */
 @Composable
@@ -87,6 +93,7 @@ fun SettingsScreen(sources: SettingsSources, nav: SettingsNav) {
     Screen(stringResource(R.string.settings_title), tag = UiTags.HOME, topBar = true) {
         SettingsGroup(stringResource(R.string.settings_group_security)) {
             SettingsItem(DiaryIcons.Lock, stringResource(R.string.home_lock), UiTags.HOME_LOCK, nav.onLock)
+            LockTimeRow(sources.lock)
             BiometricRow(sources.bio, nav.onEnableBio)
             SettingsItem(
                 DiaryIcons.Key,
@@ -94,6 +101,13 @@ fun SettingsScreen(sources: SettingsSources, nav: SettingsNav) {
                 UiTags.HOME_CHANGE_PASSWORD,
                 nav.onChangePassword,
             )
+            SettingsItem(
+                DiaryIcons.Key,
+                stringResource(R.string.new_key_title),
+                UiTags.SETTINGS_NEW_KEY,
+                nav.onNewRecoveryKey,
+            )
+            WipeAfterFailuresRow(sources.lock, nav.onWipeAfterFailures)
         }
         SettingsGroup(stringResource(R.string.settings_group_display)) {
             ThemeRow(sources.themes)
@@ -111,6 +125,12 @@ fun SettingsScreen(sources: SettingsSources, nav: SettingsNav) {
             ImportEntry(sources.importInterrupted, nav.onImport)
             SettingsItem(DiaryIcons.Tag, stringResource(R.string.tags_title), UiTags.SETTINGS_TAGS, nav.onTags)
             SettingsItem(DiaryIcons.Delete, stringResource(R.string.trash_title), UiTags.SETTINGS_TRASH, nav.onTrash)
+            SettingsItem(
+                DiaryIcons.Alert,
+                stringResource(R.string.delete_all_title),
+                UiTags.SETTINGS_DELETE_ALL,
+                nav.onDeleteAll,
+            )
         }
     }
 }
