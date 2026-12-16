@@ -107,6 +107,8 @@ object UiTags {
     const val CLOSE_DIALOG: String = "close_dialog"
     const val DRAFT_KEPT_OPEN: String = "draft_kept_open"
     const val DRAFT_KEPT_OPEN_DISMISS: String = "draft_kept_open_dismiss"
+    const val RECOVERED_NOTICE: String = "recovered_notice"
+    const val RECOVERED_NOTICE_DISMISS: String = "recovered_notice_dismiss"
     const val TAG_LIMIT: String = "tag_limit"
     const val TITLE: String = "title"
     const val UNEXPECTED_ERROR: String = "unexpected_error"

@@ -69,9 +69,9 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 - [x] (2026-12-16, `fix/review-3d`) **Review gộp 3d và bản sửa 3e-1** (`docs/reviews/phase-3d-and-3e-1-fixes.md`): #1–#11 và N1 (chạm đúp ←).
 - [ ] **Hộp chọn nơi lưu không mở được thì chưa báo** (review phase-3e-2 #9, 2026-12-16): khi ứng dụng Files của Android bị tắt, màn Sao lưu và
   màn Xuất chỉ quay về bước trước (không còn crash). Xong khi: có câu báo, có test.
-- [ ] **Desktop: khoá đúng lúc đang chuyển bài** (kiểm lại review phase-3f-1, 2026-12-16): `save()` thấy phiên đã khoá nên không ghi gì, rồi
+- [x] (2026-12-16, `fix/desktop-unsaved-text`) **Desktop: khoá đúng lúc đang chuyển bài** (kiểm lại review phase-3f-1, 2026-12-16): `save()` thấy phiên đã khoá nên không ghi gì, rồi
   `editor.clear()` có thể chạy trước bước lưu lúc khoá; mất vài giây chữ cuối. Rất hẹp. Xong khi: có test khoá giữa `select()`.
-- [ ] **Desktop: chữ giữ lại có thể ghi đè bản nháp vừa sửa** (Claude, 2026-12-16, khi sửa #11 cho Android): nếu bước lưu lúc khoá kéo
+- [x] (2026-12-16, `fix/desktop-unsaved-text`) **Desktop: chữ giữ lại có thể ghi đè bản nháp vừa sửa** (Claude, 2026-12-16, khi sửa #11 cho Android): nếu bước lưu lúc khoá kéo
   dài hơn thời hạn và chỉ báo lỗi sau khi người dùng đã mở khoá lại và viết tiếp chính bản nháp đó, `restoreUnsaved`
   (`MainScreenSlot.handOn` → `EditorViewModel.restoreUnsaved`) thay chữ mới bằng chữ cũ. Rất hiếm. Xong khi: desktop tạo "Bản khôi
   phục: ..." như SPEC 4.4/5.2, có test.

@@ -5,6 +5,7 @@ import app.privatediary.desktop.outbox.content
 import app.privatediary.desktop.randomPasswordText
 import app.privatediary.desktop.ui.main.EditorChange
 import app.privatediary.desktop.ui.main.MainViewModel
+import app.privatediary.desktop.ui.main.Shortcut
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -116,6 +117,73 @@ class MainScreenSlotTest {
         desktop.files.indexWriteError = null
         assertTypedDraftOpensAgain(drafts)
         assertEquals(listOf(drafts.typed), storedIds(), "discarded after the unlock")
+    }
+
+    /** Draft "B" open in [m], with [TYPED] not saved yet. */
+    private fun typeInB(m: MainViewModel): String {
+        val b = newDraft("B", "đã lưu")
+        m.select(b)
+        io.settle()
+        m.editor.edit(EditorChange.Body(TextFieldValue(TYPED)))
+        return b
+    }
+
+    @Test
+    fun `a lock while another draft is being opened still saves what was typed`() {
+        val m = open()
+        io.settle()
+        val b = typeInB(m)
+        val store = desktop.session.withOutbox { it }
+        m.select("gone") // asked for, not done yet
+        slot.drop()
+        io.settle()
+        slot.saveStep(store)
+        assertEquals(TYPED, storedBody(b))
+    }
+
+    @Test
+    fun `text of a lock that ends late becomes a draft of its own when its draft was changed meanwhile`() {
+        val m = open()
+        io.settle()
+        val b = typeInB(m)
+        val store = desktop.session.withOutbox { it }
+        slot.drop()
+        // The save step takes so long that the app is unlocked again, and the same draft edited.
+        val next = open()
+        io.settle()
+        next.select(b)
+        io.settle()
+        next.editor.edit(EditorChange.Body(TextFieldValue("viết sau khi mở khoá")))
+        next.onShortcut(Shortcut.SAVE)
+        io.settle()
+        desktop.files.failing = true
+        slot.saveStep(store)
+        desktop.files.failing = false
+        io.settle()
+        assertEquals("viết sau khi mở khoá", storedBody(b), "the newer text was overwritten")
+        val copy = desktop.session.withOutbox { o -> o.list() }.single { it.itemId != b }
+        assertEquals(S.RECOVERED_TITLE.format("B"), copy.title)
+        assertEquals(TYPED, storedBody(copy.itemId))
+        assertTrue(next.afterUnlock.recovered.value, "nothing was said")
+        assertFalse(next.afterUnlock.restoreFailed.value)
+    }
+
+    @Test
+    fun `text of a lock that ends late goes back into its draft when that did not change`() {
+        val m = open()
+        io.settle()
+        val b = typeInB(m)
+        val store = desktop.session.withOutbox { it }
+        slot.drop()
+        val next = open()
+        io.settle()
+        desktop.files.failing = true
+        slot.saveStep(store)
+        desktop.files.failing = false
+        io.settle()
+        assertEquals(TYPED, storedBody(b))
+        assertEquals(listOf(b), storedIds())
+        assertFalse(next.afterUnlock.recovered.value)
     }
 
     /** A saved draft with one JPEG image, open in [m]; returns (draft id, image id). */

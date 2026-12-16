@@ -207,9 +207,10 @@ private fun EditorColumn(model: MainViewModel, platform: MainPlatform, state: Ma
     }
 }
 
-/** Another draft, or the end of the app, was asked for, and the open one is not saved (SPEC 5.2). */
+/** What became of unsaved text (SPEC 5.2): a draft of its own, or the open draft that could not be left. */
 @Composable
-private fun DraftKeptNotice(model: MainViewModel) {
+private fun UnsavedTextNotices(model: MainViewModel) {
+    RecoveredNotice(model.afterUnlock)
     val leaving = model.leaving
     val kept by leaving.kept.collectAsState()
     val editor by model.editor.state.collectAsState()
@@ -222,6 +223,20 @@ private fun DraftKeptNotice(model: MainViewModel) {
         textTag = UiTags.DRAFT_KEPT_OPEN,
         closeTag = UiTags.DRAFT_KEPT_OPEN_DISMISS,
         onClose = leaving::dismiss,
+        autoHide = false,
+    )
+}
+
+/** Text a lock could not save is a draft of its own now, because its draft had changed (SPEC 5.2). */
+@Composable
+private fun RecoveredNotice(afterUnlock: MainViewModel.AfterUnlock) {
+    val recovered by afterUnlock.recovered.collectAsState()
+    if (!recovered) return
+    NoticeBar(
+        text = S.RECOVERED_NOTICE.text,
+        textTag = UiTags.RECOVERED_NOTICE,
+        closeTag = UiTags.RECOVERED_NOTICE_DISMISS,
+        onClose = afterUnlock::dismiss,
         autoHide = false,
     )
 }
@@ -250,7 +265,7 @@ private fun EditorNotices(model: MainViewModel, errors: UnexpectedErrors?, modif
                 autoHide = false,
             )
         }
-        DraftKeptNotice(model)
+        UnsavedTextNotices(model)
         if (discardFailed) {
             // The draft was not destroyed: it is listed again; stays until closed (SPEC 5.3).
             NoticeBar(
