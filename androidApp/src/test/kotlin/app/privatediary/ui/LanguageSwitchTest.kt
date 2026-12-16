@@ -104,7 +104,10 @@ class LanguageSwitchTest {
         val list = listOf(TimelineItem.Month(MonthKey(2026, 12)), card)
         val entryVm = EntryViewModel(e.id, entries, tags, Dispatchers.Unconfined)
         val editorVm =
-            EditorViewModel(e.id, entries, tags, AutosaveRegistry(), SavedStateHandle(), io = Dispatchers.Unconfined)
+            EditorViewModel(
+                e.id, entries, tags, AutosaveRegistry(), SavedStateHandle(), io = Dispatchers.Unconfined,
+                recoveredTitle = ::testRecoveredTitle,
+            )
         val searchVm = SearchViewModel(entries, tags, Dispatchers.Unconfined)
         val insights = FakeInsightsStore()
         insights.stats = DiaryStats(2, 3, Streaks(1, 1), listOf(TagUse("x", "x", 1)))

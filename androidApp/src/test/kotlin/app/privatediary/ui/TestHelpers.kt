@@ -6,6 +6,9 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithTag
 
+/** The name of an entry that keeps text whose own entry was changed, as the Vietnamese app writes it. */
+fun testRecoveredTitle(title: String) = if (title.isBlank()) "Bản khôi phục" else "Bản khôi phục: $title"
+
 fun hasTagPrefix(prefix: String) = SemanticsMatcher("test tag starts with $prefix") {
     it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
 }

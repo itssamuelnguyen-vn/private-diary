@@ -118,6 +118,7 @@ class DisplaySettingsUiTest {
     fun withoutMoodsTheEditorAsksForNone() {
         val vm = EditorViewModel(
             null, FakeEntryStore(), FakeTagStore(), AutosaveRegistry(), SavedStateHandle(), io = Dispatchers.Unconfined,
+            recoveredTitle = ::testRecoveredTitle,
         )
         show(DisplaySettings(moodEnabled = false)) { EditorScreen(vm, onDone = {}) }
         compose.onNodeWithTag(UiTags.EDITOR_BODY).assertExists()

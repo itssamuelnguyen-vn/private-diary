@@ -7,11 +7,13 @@ import app.privatediary.data.DiaryStats
 import app.privatediary.data.EntryDraft
 import app.privatediary.data.EntryStore
 import app.privatediary.data.InsightsStore
+import app.privatediary.data.KnownEntry
 import app.privatediary.data.MATCH_END
 import app.privatediary.data.MATCH_START
 import app.privatediary.data.MoodPeriod
 import app.privatediary.data.MoodPoint
 import app.privatediary.data.SEARCH_LIMIT
+import app.privatediary.data.SaveResult
 import app.privatediary.data.SearchHit
 import app.privatediary.data.SearchQuery
 import app.privatediary.data.SearchResults
@@ -37,6 +39,9 @@ class FakeEntryStore(var now: Long = 1_800_000_000_000L, val tags: FakeTagStore?
 
     /** Runs before every create and save: throws or waits, as a full disk or a busy database would. */
     var beforeWrite: suspend () -> Unit = {}
+
+    /** Runs once a create or save is in the database, before the caller hears of it. */
+    var afterWrite: suspend () -> Unit = {}
     private var nextId = 0
 
     override fun timeline(filter: TimelineFilter): PagingSource<Int, EntrySummary> {
@@ -56,25 +61,54 @@ class FakeEntryStore(var now: Long = 1_800_000_000_000L, val tags: FakeTagStore?
         isFavorite: Boolean,
     ): EntryEntity {
         beforeWrite()
-        val id = "e" + nextId++
+        return insert(newId(), title, body, entryDate, mood, isFavorite)
+    }
+
+    private suspend fun insert(
+        id: String,
+        title: String,
+        body: String,
+        entryDate: LocalDate?,
+        mood: Int?,
+        isFavorite: Boolean,
+    ): EntryEntity {
         val e = EntryEntity(
             id, (entryDate ?: LocalDate.of(2026, 12, 3)).toString(), 420, now + nextId, now, title, body, mood,
             isFavorite, wordCount = wordCount(title) + wordCount(body), origin = "android",
         )
         rows[id] = e
+        afterWrite()
         return e
     }
 
     override suspend fun get(id: String) = rows[id]
 
-    override suspend fun save(draft: EntryDraft) {
+    override val newId = { "e" + nextId++ }
+
+    override suspend fun save(draft: EntryDraft, known: KnownEntry?): SaveResult {
         beforeWrite()
-        val e = checkNotNull(rows[draft.id])
+        val e = rows[draft.id]
+        return when {
+            e == null -> create(draft, checkNotNull(known))
+            known != null && !known.isMine(e) -> SaveResult.Changed(e.title)
+            else -> update(e, draft)
+        }
+    }
+
+    private suspend fun update(e: EntryEntity, draft: EntryDraft): SaveResult {
         saves += draft
         rows[draft.id] = e.copy(
             entryDate = draft.entryDate, title = draft.title, body = draft.body, mood = draft.mood,
             isFavorite = draft.isFavorite, version = e.version + 1, updatedAt = now,
         )
+        afterWrite()
+        return SaveResult.Saved
+    }
+
+    private suspend fun create(draft: EntryDraft, known: KnownEntry): SaveResult {
+        if (known.content != null) return SaveResult.Changed("")
+        insert(draft.id, draft.title, draft.body, LocalDate.parse(draft.entryDate), draft.mood, draft.isFavorite)
+        return SaveResult.Saved
     }
 
     override suspend fun setFavorite(id: String, favorite: Boolean) {
@@ -178,15 +212,23 @@ class FakeTemplateStore : TemplateStore {
 
     /** Runs before every create and save: throws as a full disk would. */
     var beforeWrite: suspend () -> Unit = {}
+
+    /** Runs once a create is in the database, before the caller hears of it. */
+    var afterWrite: suspend () -> Unit = {}
     private var nextId = 0
 
     override suspend fun all() = list
 
     override suspend fun get(id: String) = list.firstOrNull { it.id == id }
 
-    override suspend fun create(name: String, body: String): TemplateEntity {
+    override fun newId() = "m" + nextId++
+
+    override suspend fun create(name: String, body: String, id: String): TemplateEntity {
         beforeWrite()
-        return TemplateEntity("m" + nextId++, name, body, list.size).also { list = list + it }
+        val created = TemplateEntity(id, name, body, list.size)
+        list = list.filterNot { it.id == id } + created
+        afterWrite()
+        return created
     }
 
     override suspend fun save(id: String, name: String, body: String) {
@@ -205,11 +247,16 @@ class FakeTemplateStore : TemplateStore {
 }
 
 class FakeTagStore : TagStore {
+    /** Runs before every query: throws as a database that has just been locked would. */
+    var beforeQuery: () -> Unit = {}
     val tags = linkedMapOf<String, TagEntity>()
     val links = mutableSetOf<Pair<String, String>>()
     private var nextId = 0
 
-    override suspend fun all() = tags.values.sortedBy { it.name }
+    override suspend fun all(): List<TagEntity> {
+        beforeQuery()
+        return tags.values.sortedBy { it.name }
+    }
 
     override suspend fun getOrCreate(name: String, color: Int?): TagEntity =
         tags.values.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
@@ -223,8 +270,10 @@ class FakeTagStore : TagStore {
         links -= entryId to tagId
     }
 
-    override suspend fun tagsOf(entryId: String) =
-        links.filter { it.first == entryId }.mapNotNull { tags[it.second] }.sortedBy { it.name }
+    override suspend fun tagsOf(entryId: String): List<TagEntity> {
+        beforeQuery()
+        return links.filter { it.first == entryId }.mapNotNull { tags[it.second] }.sortedBy { it.name }
+    }
 
     override suspend fun rename(id: String, name: String): Boolean {
         if (tags.values.any { it.id != id && it.name.equals(name, ignoreCase = true) }) return false
