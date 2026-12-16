@@ -45,7 +45,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import app.privatediary.R
 import app.privatediary.data.TagStore
 import app.privatediary.data.db.TagEntity
@@ -54,9 +53,9 @@ import app.privatediary.ui.UiTags
 import app.privatediary.ui.components.ContentTextField
 import app.privatediary.ui.components.ErrorText
 import app.privatediary.ui.components.Screen
+import app.privatediary.ui.components.launchUnlocked
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Tag colours (ARGB); index 0 = default (NULL in the database). */
@@ -74,12 +73,12 @@ class TagsViewModel(private val store: TagStore, private val io: CoroutineDispat
     }
 
     private fun reload() {
-        viewModelScope.launch { tags = withContext(io) { store.all() } }
+        launchUnlocked { tags = withContext(io) { store.all() } }
     }
 
     /** [onResult] true when renamed, false when the name is taken. */
     fun rename(id: String, name: String, onResult: (Boolean) -> Unit) {
-        viewModelScope.launch {
+        launchUnlocked {
             val ok = withContext(io) { store.rename(id, name) }
             onResult(ok)
             reload()
@@ -93,7 +92,7 @@ class TagsViewModel(private val store: TagStore, private val io: CoroutineDispat
     fun delete(id: String) = act { store.delete(id) }
 
     private fun act(block: suspend () -> Unit) {
-        viewModelScope.launch {
+        launchUnlocked {
             withContext(io) { block() }
             reload()
         }

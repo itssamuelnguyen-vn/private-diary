@@ -135,6 +135,41 @@ class MainTabsTest {
     }
 
     @Test
+    fun `a lock right after Back clears the screen that was just left too`() {
+        start()
+        for (leave in listOf<() -> Unit>({ nav.navigate(EntryView("e1")) }, { nav.openTab(MainTab.SEARCH) })) {
+            probes.clear()
+            compose.runOnUiThread { leave() }
+            compose.waitForIdle()
+            compose.runOnUiThread {
+                // Back, and the power button before the two screens have changed places.
+                nav.popBackStack()
+                leaveProtectedScreens(nav)
+                assertEquals(emptyList(), probes.filterNot { it.cleared }.map { it.tab }, "kept after the lock")
+            }
+            compose.waitForIdle()
+            compose.runOnUiThread { nav.goTo(Home) }
+            compose.waitForIdle()
+        }
+    }
+
+    @Test
+    fun `an entry and a tab tapped at once do not hide the entry from the lock`() {
+        start()
+        compose.runOnUiThread { nav.navigate(EntryView("e1")) }
+        compose.waitForIdle()
+        // The bar of the screen below can still be touched while the entry slides in.
+        compose.runOnUiThread { nav.openTab(MainTab.STATS) }
+        compose.waitForIdle()
+        compose.runOnUiThread {
+            leaveProtectedScreens(nav)
+            assertEquals(emptyList(), probes.filterNot { it.cleared }.map { it.tab }, "kept after the lock")
+        }
+        compose.waitForIdle()
+        assertFalse(SAVED in savedState(), "the state of the entry is still saved")
+    }
+
+    @Test
     fun `after a lock the saved state of the navigation holds no tab`() {
         start()
         MainTab.entries.forEach(::open)

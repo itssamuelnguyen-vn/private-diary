@@ -468,4 +468,8 @@
     <string name="settings_not_saved">The setting could not be saved. Try again.</string>
     <string name="new_key_dropped_title">The new recovery key is not in use</string>
     <string name="new_key_dropped">You had not finished typing the new key back, so the app dropped it. What you may have written down opens nothing: destroy it. The old recovery key still works as before.</string>
+    <string name="recovered_title">Recovered text</string>
+    <string name="recovered_title_of">Recovered text: %1$s</string>
+    <string name="recovered_notice_title">Unsaved text was kept</string>
+    <string name="recovered_notice">Some text could not be saved when the app locked. Its entry has changed since, so the app saved that text as a new entry on the same day, with a title that begins with “Recovered text”. The original entry was left as it is.</string>
 </resources>

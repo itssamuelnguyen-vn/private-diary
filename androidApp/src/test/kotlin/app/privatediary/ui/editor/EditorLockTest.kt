@@ -16,6 +16,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.privatediary.data.EntryDraft
+import app.privatediary.data.toDraft
 import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.security.SessionManager
 import app.privatediary.ui.Calendar
@@ -34,9 +36,12 @@ import app.privatediary.ui.awaitIdleUntil
 import app.privatediary.ui.goTo
 import app.privatediary.ui.resumeUnsavedText
 import app.privatediary.ui.screenEntries
+import app.privatediary.ui.testRecoveredTitle
+import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
@@ -77,6 +82,7 @@ class EditorLockTest {
                         EditorViewModel(
                             route.id, entries, FakeTagStore(), registry, createSavedStateHandle(),
                             Dispatchers.Unconfined, resumeUnsaved = route.unsaved,
+                            recoveredTitle = ::testRecoveredTitle,
                         )
                     }
                     Themed { EditorScreen(vm, onDone = { nav.popBackStack() }) }
@@ -204,6 +210,120 @@ class EditorLockTest {
         compose.awaitIdleUntil { !vm.saveFailed }
         assertEquals(listOf("bài mới chưa lưu được"), entries.rows.values.map { it.body })
         compose.onNodeWithTag(UiTags.EDITOR_SAVE_FAILED).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a creation the lock cut short after the insert does not make a second entry`() {
+        start()
+        edit(null)
+        entries.afterWrite = { awaitCancellation() }
+        typeAndLock("bài mới, ghi chậm")
+        entries.afterWrite = {}
+        unlockAndResume()
+        assertEquals(listOf("bài mới, ghi chậm"), entries.rows.values.map { it.body })
+        assertEquals(emptyList(), registry.waiting)
+    }
+
+    /** The lock could not save "chữ chờ"; after the unlock the entry is changed before the text is tried again. */
+    private fun changedWhileWaiting(title: String): String {
+        start()
+        val id = runBlocking { entries.create(title = title, body = "cũ", entryDate = LocalDate.of(2026, 12, 1)) }.id
+        edit(id)
+        entries.beforeWrite = { throw SQLiteFullException("test") }
+        typeAndLock("chữ chờ")
+        entries.beforeWrite = {}
+        runBlocking {
+            entries.save(EntryDraft(id, "2026-12-01", title, "viết thêm sau khi mở khoá", null, isFavorite = false))
+        }
+        return id
+    }
+
+    @Test
+    fun `waiting text never overwrites an entry that was changed since, it becomes an entry of its own`() {
+        val id = changedWhileWaiting("Đi chợ")
+        unlockAndResume()
+        assertEquals("viết thêm sau khi mở khoá", entries.rows[id]?.body, "the newer text was overwritten")
+        val copy = entries.rows.values.single { it.id != id }
+        assertEquals("chữ chờ", copy.body)
+        assertEquals("Bản khôi phục: Đi chợ", copy.title)
+        assertEquals("2026-12-01", copy.entryDate)
+        assertEquals(emptyList(), registry.waiting)
+        assertFalse(onEditor(), "the user is told, not asked")
+        assertTrue(registry.recovered.value)
+        // Once: nothing more is written later.
+        runBlocking { registry.flushAll() }
+        assertEquals(2, entries.rows.size)
+    }
+
+    @Test
+    fun `an entry without a title gives a recovered one without its name`() {
+        val id = changedWhileWaiting("")
+        unlockAndResume()
+        assertEquals("Bản khôi phục", entries.rows.values.single { it.id != id }.title)
+    }
+
+    @Test
+    fun `waiting text of an entry that was deleted meanwhile is kept too`() {
+        val id = changedWhileWaiting("Đi chợ")
+        runBlocking { entries.moveToTrash(id) }
+        unlockAndResume()
+        assertEquals("viết thêm sau khi mở khoá", entries.rows[id]?.body)
+        assertEquals(listOf("chữ chờ"), entries.rows.values.filterNot { it.isDeleted }.map { it.body })
+    }
+
+    @Test
+    fun `a copy the lock cut short is not made twice`() {
+        val id = changedWhileWaiting("Đi chợ")
+        unlock()
+        // The new entry is written, but the save is cancelled before it hears of it.
+        entries.afterWrite = { throw CancellationException("test") }
+        runBlocking { runCatching { registry.flushAll() } }
+        entries.afterWrite = {}
+        runBlocking { registry.flushAll() }
+        assertEquals(listOf("chữ chờ"), entries.rows.values.filter { it.id != id }.map { it.body })
+        assertEquals(emptyList(), registry.waiting)
+    }
+
+    @Test
+    fun `text the lock saved without hearing of it is not taken for a change by someone else`() {
+        start()
+        val id = existing()
+        edit(id)
+        entries.afterWrite = { awaitCancellation() }
+        typeAndLock("ghi xong, báo chậm")
+        entries.afterWrite = {}
+        unlockAndResume()
+        assertEquals(listOf("ghi xong, báo chậm"), entries.rows.values.map { it.body })
+        assertFalse(registry.recovered.value)
+    }
+
+    @Test
+    fun `an open editor whose entry changes goes on with the recovered one`() {
+        start()
+        val id = changedInTheOpenEditor()
+        val copy = entries.rows.values.single { it.id != id }
+        assertEquals("Bản khôi phục: Đi chợ", vm.title.text.toString())
+        compose.runOnIdle { vm.body.setTextAndPlaceCursorAtEnd("đang gõ thêm") }
+        compose.onNodeWithTag(UiTags.EDITOR_BACK).performClick()
+        compose.waitForIdle()
+        assertEquals("đang gõ thêm", entries.rows[copy.id]?.body)
+        assertEquals("Bản khôi phục: Đi chợ", entries.rows[copy.id]?.title)
+        assertEquals("nơi khác sửa", entries.rows[id]?.body)
+        assertEquals(2, entries.rows.size)
+    }
+
+    private fun changedInTheOpenEditor(): String {
+        val id = runBlocking { entries.create(title = "Đi chợ", body = "cũ") }.id
+        edit(id)
+        runBlocking {
+            entries.save(entries.rows.getValue(id).toDraft().copy(body = "nơi khác sửa"))
+        }
+        compose.runOnIdle { vm.body.setTextAndPlaceCursorAtEnd("đang gõ") }
+        compose.runOnIdle { vm.retrySave() }
+        compose.waitForIdle()
+        runBlocking { registry.flushAll() }
+        compose.waitForIdle()
+        return id
     }
 
     @Test

@@ -25,6 +25,8 @@ internal data class TemplateText(val name: String, val body: String) {
  */
 internal class TemplateAutosave(
     templateId: String?,
+    /** The id a new template gets, before it exists: a creation that was cut short is not made twice. */
+    val newId: String,
     private val store: TemplateStore,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
@@ -55,10 +57,10 @@ internal class TemplateAutosave(
             id != null -> withContext(io) { store.save(id, text.name, text.body) }
             text.blank -> Unit
             else -> {
-                // As for an entry: a creation that has begun is finished, or it would be made twice.
+                // As for an entry: what has begun is finished while the editor is open; the lock stays bounded.
                 val finish = if (scope.isActive) NonCancellable else EmptyCoroutineContext
                 withContext(finish) {
-                    val created = withContext(io) { store.create(text.name, text.body) }
+                    val created = withContext(io) { store.create(text.name, text.body, newId) }
                     templateId = created.id
                     onCreated(created.id)
                 }

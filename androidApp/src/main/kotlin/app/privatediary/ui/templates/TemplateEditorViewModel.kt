@@ -12,6 +12,7 @@ import androidx.lifecycle.viewModelScope
 import app.privatediary.data.TemplateStore
 import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.ui.components.clearSecret
+import app.privatediary.ui.components.launchUnlocked
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -47,6 +48,7 @@ class TemplateEditorViewModel(
 
     private val autosave = TemplateAutosave(
         kept?.templateId ?: savedState.get<String>(KEY_TEMPLATE_ID) ?: initialId,
+        kept?.newId ?: store.newId(),
         store,
         viewModelScope,
         io,
@@ -57,7 +59,7 @@ class TemplateEditorViewModel(
     init {
         registry.register(autosave)
         viewModelScope.launch { autosave.failed.collect { saveFailed = it } }
-        viewModelScope.launch {
+        launchUnlocked {
             val unsaved = kept?.unsaved
             if (unsaved == null) load() else resume(unsaved)
             known = current

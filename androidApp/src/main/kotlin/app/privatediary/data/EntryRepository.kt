@@ -2,6 +2,7 @@ package app.privatediary.data
 
 import androidx.paging.PagingSource
 import androidx.room.withTransaction
+import app.privatediary.data.db.DiaryDatabase
 import app.privatediary.data.db.EntryEntity
 import app.privatediary.data.db.EntrySummary
 import java.time.Instant
@@ -55,6 +56,51 @@ private fun checkMood(mood: Int?) {
     require(mood == null || mood in MIN_MOOD..MAX_MOOD) { "mood is 1..5 or none" }
 }
 
+/** The row of an entry written for the first time, at [now] in [zone]. */
+private fun EntryDraft.asNewEntry(now: Long, zone: ZoneId): EntryEntity {
+    val offsetMin = zone.rules.getOffset(Instant.ofEpochMilli(now)).totalSeconds / SECONDS_PER_MINUTE
+    return newEntry(id, entryDate, now, title, body, offsetMin, mood, isFavorite)
+}
+
+/**
+ * [EntryStore.save] in one transaction: the look at the row and the write belong together. An update bumps `version`
+ * and `updated_at` and recounts the words (SPEC 3.2).
+ */
+internal suspend fun DiaryDatabase.saveDraft(
+    draft: EntryDraft,
+    known: KnownEntry?,
+    now: Long,
+    newRow: (EntryDraft) -> EntryEntity,
+): SaveResult = withTransaction {
+    val row = entryDao().get(draft.id)
+    when {
+        row == null && known != null && known.version == null -> {
+            entryDao().insert(newRow(draft))
+            SaveResult.Saved(1)
+        }
+        row == null -> {
+            checkNotNull(known) { "no such entry" }
+            SaveResult.Changed("")
+        }
+        known != null && !known.isMine(row) -> SaveResult.Changed(row.title)
+        else -> {
+            entryDao().update(
+                row.copy(
+                    entryDate = draft.entryDate,
+                    title = draft.title,
+                    body = draft.body,
+                    mood = draft.mood,
+                    isFavorite = draft.isFavorite,
+                    wordCount = wordCount(draft.title) + wordCount(draft.body),
+                    updatedAt = now,
+                    version = row.version + 1,
+                ),
+            )
+            SaveResult.Saved(row.version + 1)
+        }
+    }
+}
+
 /**
  * Entries (SPEC 3, 4.4, 4.11). Every call runs on IO through [DatabaseHolder] and fails with
  * `SessionLockedException` while the app is locked. Nothing here logs titles, bodies or tags.
@@ -63,7 +109,7 @@ class EntryRepository(
     private val holder: DatabaseHolder,
     private val clock: () -> Long = System::currentTimeMillis,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
-    private val newId: () -> String = { Uuid7.generate(clock()) },
+    override val newId: () -> String = { Uuid7.generate(clock()) },
 ) : EntryStore {
     override fun timeline(filter: TimelineFilter): PagingSource<Int, EntrySummary> =
         holder.pagingSource { it.entryDao().timeline(filter.favoritesOnly, filter.tagId) }
@@ -77,38 +123,19 @@ class EntryRepository(
     ): EntryEntity {
         checkMood(mood)
         val now = clock()
-        val instant = Instant.ofEpochMilli(now)
-        val zoneId = zone()
-        val date = entryDate ?: instant.atZone(zoneId).toLocalDate()
-        val offsetMin = zoneId.rules.getOffset(instant).totalSeconds / SECONDS_PER_MINUTE
-        val entry = newEntry(newId(), date.toString(), now, title, body, offsetMin, mood, isFavorite)
+        val date = entryDate ?: Instant.ofEpochMilli(now).atZone(zone()).toLocalDate()
+        val entry = EntryDraft(newId(), date.toString(), title, body, mood, isFavorite).asNewEntry(now, zone())
         holder.withDb { it.entryDao().insert(entry) }
         return entry
     }
 
     override suspend fun get(id: String): EntryEntity? = holder.withDb { it.entryDao().get(id) }
 
-    /** Saves an editor's state: bumps `version` and `updated_at`, recounts the words (SPEC 3.2). */
-    override suspend fun save(draft: EntryDraft) {
+    override suspend fun save(draft: EntryDraft, known: KnownEntry?): SaveResult {
         checkMood(draft.mood)
         LocalDate.parse(draft.entryDate) // 'YYYY-MM-DD' only
-        holder.withDb { db ->
-            db.withTransaction {
-                val current = checkNotNull(db.entryDao().get(draft.id)) { "no such entry" }
-                db.entryDao().update(
-                    current.copy(
-                        entryDate = draft.entryDate,
-                        title = draft.title,
-                        body = draft.body,
-                        mood = draft.mood,
-                        isFavorite = draft.isFavorite,
-                        wordCount = wordCount(draft.title) + wordCount(draft.body),
-                        updatedAt = clock(),
-                        version = current.version + 1,
-                    ),
-                )
-            }
-        }
+        val now = clock()
+        return holder.withDb { it.saveDraft(draft, known, now) { new -> new.asNewEntry(now, zone()) } }
     }
 
     /** Timeline, newest first; pass the last row of a page as [after] for the next one. */

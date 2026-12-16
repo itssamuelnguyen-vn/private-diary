@@ -46,6 +46,8 @@ import app.privatediary.security.SessionState
 import app.privatediary.ui.components.DateLabels
 import app.privatediary.ui.editor.EditorScreen
 import app.privatediary.ui.editor.EditorViewModel
+import app.privatediary.ui.editor.RecoveredTextNotice
+import app.privatediary.ui.editor.recoveredTitle
 import app.privatediary.ui.entry.EntryScreen
 import app.privatediary.ui.entry.EntryViewModel
 import app.privatediary.ui.theme.ThemePreferenceStore
@@ -193,6 +195,7 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
                 unlockedGraph(nav, deps, state)
             }
             DroppedKeyNotice(deps.newRecoveryKey, state)
+            RecoveredTextNotice(deps.autosave, state)
         }
     }
 }
@@ -336,6 +339,7 @@ private fun NavGraphBuilder.unlockedGraph(nav: NavHostController, deps: Deps, st
                     createSavedStateHandle(),
                     initialDate = route.date?.let(DateLabels::parse),
                     resumeUnsaved = route.unsaved,
+                    recoveredTitle = recoveredTitle(nav.context),
                     templateStore = deps.templates,
                 )
             }

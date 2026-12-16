@@ -5,9 +5,12 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.privatediary.data.db.TagEntity
 import app.privatediary.domain.AutosaveRegistry
+import app.privatediary.security.SessionLockedException
 import app.privatediary.ui.FakeEntryStore
 import app.privatediary.ui.FakeTagStore
+import app.privatediary.ui.testRecoveredTitle
 import java.time.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -45,7 +48,8 @@ class EditorViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.vm(id: String?, saved: SavedStateHandle = SavedStateHandle()) =
-        EditorViewModel(id, entries, tags, registry, saved, io = dispatcher).also { advanceUntilIdle() }
+        EditorViewModel(id, entries, tags, registry, saved, io = dispatcher, recoveredTitle = ::testRecoveredTitle)
+            .also { advanceUntilIdle() }
 
     private fun type(state: androidx.compose.foundation.text.input.TextFieldState, text: String) {
         state.setTextAndPlaceCursorAtEnd(text)
@@ -55,7 +59,10 @@ class EditorViewModelTest {
     @Test
     fun aNewEntryFromTheCalendarIsAboutThatDay() = runTest(dispatcher) {
         val day = LocalDate.of(2026, 12, 1)
-        val vm = EditorViewModel(null, entries, tags, registry, SavedStateHandle(), dispatcher, initialDate = day)
+        val vm = EditorViewModel(
+            null, entries, tags, registry, SavedStateHandle(), dispatcher, initialDate = day,
+            recoveredTitle = ::testRecoveredTitle,
+        )
         advanceUntilIdle()
         type(vm.title, "viết bù")
         vm.saveAndLeave { }
@@ -147,6 +154,30 @@ class EditorViewModelTest {
         assertTrue(tags.tagsOf(e.id).isEmpty())
         vm.changeMood(null)
         assertNull(vm.mood)
+    }
+
+    @Test
+    fun `a lock while the editor asks the database neither crashes nor loses the text`() = runTest(dispatcher) {
+        val e = entries.create(title = "", body = "")
+        // Each place the editor asks for tags; an exception nobody caught fails this test when it ends.
+        val calls = listOf<(EditorViewModel) -> Unit>(
+            { it.addTag("nhà") },
+            { it.removeTag(TagEntity("t9", "x")) },
+        )
+        for ((i, call) in calls.withIndex()) {
+            tags.beforeQuery = {}
+            val vm = vm(e.id)
+            type(vm.body, "gõ $i")
+            runCurrent()
+            tags.beforeQuery = { throw SessionLockedException() }
+            call(vm)
+            val screens = ViewModelStore().apply { put("editor", vm) }
+            runCurrent()
+            screens.clear()
+            registry.flushAll()
+            assertEquals("gõ $i", entries.rows[e.id]?.body)
+        }
+        vm(e.id) // and while it loads
     }
 
     @Test

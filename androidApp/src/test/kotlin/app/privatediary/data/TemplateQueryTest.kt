@@ -43,6 +43,15 @@ class TemplateQueryTest {
     }
 
     @Test
+    fun `created again under the same id, it is the same template in the same place`() = runBlocking {
+        db.addTemplate("a", "một", "")
+        db.addTemplate("b", "", "")
+        db.addTemplate("a", "một hai", "ba")
+        val expected = listOf(TemplateEntity("a", "một hai", "ba", 0), TemplateEntity("b", "", "", 1))
+        assertEquals(expected, db.templateDao().all())
+    }
+
+    @Test
     fun `templates from a backup that share a position can still be moved`() = runBlocking {
         for (id in listOf("a", "b", "c")) db.templateDao().insert(TemplateEntity(id, id, "", 0))
         db.moveTemplate("c", up = true)
