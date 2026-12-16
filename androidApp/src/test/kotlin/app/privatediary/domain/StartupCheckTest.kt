@@ -18,7 +18,8 @@ class StartupCheckTest {
     private val attachments = File(dir, "att")
     private val database = FakeDatabaseFile()
     private val bio = FakeBiometricKeys()
-    private val check = StartupCheck(StoreKeyfileGateway(KeyfileStore(dir)), database, attachments, bio)
+    private val check =
+        StartupCheck(StoreKeyfileGateway(KeyfileStore(dir)), database, attachments, bio, WipeMarker(dir))
 
     @AfterTest
     fun cleanUp() {
@@ -89,6 +90,34 @@ class StartupCheckTest {
         check.wipeOrphanedData()
         assertFalse(database.present)
         assertEquals(StartRoute.ONBOARDING, check.route())
+    }
+
+    @Test
+    fun `the marker without a keyfile goes on deleting, with or without a database`() {
+        WipeMarker(dir).set()
+        for (present in listOf(true, false)) {
+            database.present = present
+            assertEquals(StartRoute.FINISH_WIPE, check.route())
+        }
+        assertTrue(WipeMarker(dir).exists(), "only a finished wipe removes the marker")
+    }
+
+    @Test
+    fun `the marker with a keyfile is removed, nothing is deleted, and the app starts locked`() {
+        for (name in listOf("keyfile.json", "keyfile.json.prev")) {
+            keyfile(name)
+            database.present = true
+            File(attachments, "a.bin").apply { parentFile?.mkdirs() }.writeText("x")
+            WipeMarker(dir).set()
+            assertEquals(StartRoute.LOCK, check.route())
+            assertFalse(WipeMarker(dir).exists())
+            assertTrue(database.present)
+            assertTrue(File(attachments, "a.bin").exists())
+            assertEquals(0, bio.deletes)
+            File(dir, name).delete()
+            // Nothing is left that could delete later, should the keyfile be lost for another reason.
+            assertEquals(StartRoute.KEY_MISSING, check.route())
+        }
     }
 
     @Test

@@ -305,7 +305,8 @@ Chỉ được chứa thứ không nhạy cảm, lưu bằng DataStore thường
 | Khoá | Ví dụ | Vì sao được để ngoài |
 | --- | --- | --- |
 | `theme` | `system` | Màn hình khoá cần biết để vẽ. DataStore riêng `ui_settings` chỉ chứa khoá này (`system`/`light`/`dark`, giá trị lạ hoặc file hỏng = `system`) |
-| `lock_timeout_sec` | `30` | Cần biết khi app đang khoá |
+| `lock_timeout_sec` | `30` | Cần biết khi app đang khoá. DataStore riêng `lock_settings`; chỉ nhận `0`, `30`, `60`, `300`, giá trị khác hoặc file hỏng = `30` |
+| `wipe_after_failures` | `false` | Cùng DataStore: "Xoá sau 20 lần sai" (4.2) phải đọc được khi app đang khoá. File hỏng = tắt. Người đọc được file của app (T1) biết tuỳ chọn đang bật hay tắt |
 | `biometric_enabled` | `true` | Quyết định có hiện nút vân tay |
 | `failed_attempts`, `lockout_until` | `3`, epoch | Chống đoán mật khẩu |
 | `reminder_time` | `21:30` | WorkManager đặt lịch khi app đang khoá. DataStore riêng `reminder` chỉ chứa khoá này; tắt nhắc thì khoá bị xoá |
@@ -318,6 +319,8 @@ trong `settings_secure`.
 CSDL `androidx.work.workdb` của WorkManager (SQLite thường, trong `no_backup`) ghi thời điểm xếp mỗi việc backup tự
 động, tức các lần khoá đến hạn backup: lộ mốc thời gian dùng app cho người đọc được file của app (T1), không có nội
 dung hay khoá nào; được chấp nhận để backup tự động chạy được (review 4b-3/4b-4 #12, mục 7.3).
+
+File rỗng `wipe_pending` trong `no_backup` (3e-1) là dấu "đang xoá toàn bộ dữ liệu" (4.1, 4.15); chỉ có trong lúc xoá.
 
 File `keyfile.json` (mục 6.2) cũng nằm ngoài CSDL, nhưng chỉ chứa khoá đã bọc và tham số KDF. Không có gợi ý mật khẩu, không có số lượng bài viết hay tiêu đề nào ở ngoài CSDL.
 
@@ -346,6 +349,10 @@ App có 15 màn hình dưới đây, cộng 2 màn hình kiểm tra lúc khởi 
 
 App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và không crash ở bất kỳ ô nào của bảng. Hàm xoá từ chối chạy nếu có keyfile (nhật ký đó vẫn mở được).
 
+**Ngoại lệ duy nhất (chủ dự án quyết định 2026-12-16):** khi "Xoá toàn bộ dữ liệu" (4.15) bị cắt ngang, lần mở app sau xoá nốt
+**chỉ khi CÓ dấu `wipe_pending` VÀ không còn keyfile** (cả `keyfile.json` lẫn `.prev`): lúc đó nhật ký đã không thể mở được nữa.
+Có dấu mà keyfile còn thì không xoá gì, gỡ dấu và vào màn hình khoá như thường. Không có dấu thì theo bảng trên.
+
 ### 4.2 Màn hình khoá
 
 - Nhập mật khẩu hoặc vân tay; có liên kết "Dùng recovery key".
@@ -353,9 +360,14 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
 - Sai mật khẩu: sau 5 lần sai, khoá 30 giây; từ đó mỗi lần sai tiếp thì gấp đôi (tối đa 1 giờ). Bộ đếm và mốc thời gian lưu trong DataStore.
   - Bộ đếm được tăng và ghi xuống đĩa **trước** khi chạy Argon2id, và chỉ reset khi mở khoá thành công (bằng mật khẩu, vân tay hay recovery key), nên tắt app giữa chừng không lách được.
   - Thời gian khoá đo bằng `SystemClock.elapsedRealtime`, không bao giờ dùng giờ hệ thống (người dùng tự chỉnh được). Mốc lưu kèm `Settings.Global.BOOT_COUNT`; nếu máy đã khởi động lại (BOOT_COUNT khác, hoặc `elapsedRealtime` nhỏ hơn mốc) thì thời gian khoá được tính lại đủ từ đầu kể từ lúc đó: khởi động lại máy chỉ làm khoá lâu hơn.
-  - Tính vào bộ đếm: mật khẩu ở màn hình khoá, mật khẩu cũ ở màn hình đổi mật khẩu (nếu không, người cầm máy đã mở khoá dò được mật khẩu qua màn hình đổi mật khẩu), mật khẩu nhập lại khi bật vân tay (6.3), mật khẩu nhập lại để hiện lại recovery key trong onboarding (4.1), mật khẩu app nhập lại trước mỗi backup thủ công và khi bật backup tự động (7.3), và mật khẩu nhập ở "Kiểm tra file backup" hoặc khi khôi phục, khi file mang salt của mật khẩu app hiện tại (7.4, 7.5; review 4b-3/4b-4 #13a). Không tính recovery key sai (256 bit, không dò được; lỗi gõ bị phát hiện trước khi dẫn xuất khoá), và recovery key vẫn dùng được khi đang bị khoá.
+  - Tính vào bộ đếm: mật khẩu ở màn hình khoá, mật khẩu cũ ở màn hình đổi mật khẩu (nếu không, người cầm máy đã mở khoá dò được mật khẩu qua màn hình đổi mật khẩu), mật khẩu nhập lại khi bật vân tay (6.3), mật khẩu nhập lại để hiện lại recovery key trong onboarding (4.1), mật khẩu app nhập lại trước mỗi backup thủ công và khi bật backup tự động (7.3), mật khẩu nhập lại khi tạo recovery key mới, bật/tắt "xoá sau 20 lần sai" và xoá toàn bộ dữ liệu (4.15), và mật khẩu nhập ở "Kiểm tra file backup" hoặc khi khôi phục, khi file mang salt của mật khẩu app hiện tại (7.4, 7.5; review 4b-3/4b-4 #13a). Không tính recovery key sai (256 bit, không dò được; lỗi gõ bị phát hiện trước khi dẫn xuất khoá), và recovery key vẫn dùng được khi đang bị khoá.
   - Kiểm tra khoá, tăng và ghi bộ đếm nằm trong một giao dịch DataStore duy nhất: hai lần thử song song (hai cửa sổ) đều bị tính. File bộ đếm hỏng được thay bằng trạng thái "đang bị khoá" (5 lần sai, mốc mới), không bao giờ về 0.
 - Tuỳ chọn "Xoá toàn bộ dữ liệu sau 20 lần sai": mặc định TẮT, khi bật phải cảnh báo rõ.
+  - **Hiện thực 3e-1 (2026-12-16).** Dùng chung bộ đếm ở trên. Chỉ **mật khẩu sai ở màn hình khoá** khi bộ đếm đã tới 20 mới gây
+    xoá (cách xoá: 4.15). Mật khẩu sai ở các ô nhập lại trong app được đếm nhưng không bao giờ gây xoá; mật khẩu đúng, lần thử
+    bị từ chối vì đang khoá, hay lần thử bị ngắt giữa chừng cũng không.
+  - Bật và tắt đều phải nhập lại mật khẩu (tính vào bộ đếm).
+  - Với thời gian khoá ở trên, gõ liên tục cũng mất ít nhất khoảng 9 giờ mới tới lần thứ 20.
 - Không hiển thị bất kỳ thông tin nào về nhật ký (số bài, ngày viết gần nhất...).
 
 ### 4.3 Trang chính (Dòng thời gian)
@@ -498,6 +510,24 @@ Danh sách máy desktop (tên, ngày ghép, lần đồng bộ cuối), nút "Gh
 | Dữ liệu | Backup & khôi phục, xuất Markdown (zip, không mã hoá, cảnh báo 2 bước), xoá toàn bộ dữ liệu (nhập mật khẩu để xác nhận) |
 | Riêng tư | Cảnh báo khi phát hiện dịch vụ trợ năng (accessibility) bên thứ ba đang bật; mẹo dùng Private Space của Android để ẩn app |
 | Giới thiệu | Phiên bản, giấy phép mã nguồn mở, mô tả ngắn cách app bảo vệ dữ liệu |
+
+Hiện thực 3e-1 (2026-12-16), nhóm Bảo mật và "Xoá toàn bộ dữ liệu":
+- **Thời gian tự khoá:** đúng 4 mức, dài nhất 5 phút, không có "Không bao giờ". "Ngay lập tức" khoá cả khi app vừa mở hộp chọn
+  của Android (không gia hạn, mục 7.3), nên khi đó không thêm được ảnh, không sao lưu ra file, không chọn được file để khôi
+  phục hay nhập; app cảnh báo điều này trước khi nhận lựa chọn.
+- **Xoá toàn bộ dữ liệu:** nhập lại mật khẩu (tính vào bộ đếm 4.2), rồi một câu hỏi cuối. Thứ tự:
+  1. ghi dấu `wipe_pending` (fsync), khoá app (lưu, đóng CSDL, xoá DEK);
+  2. xoá keyfile (`.tmp`, `.prev`, rồi `keyfile.json` sau cùng). Lỗi tới đây thì **không có gì bị xoá**: gỡ dấu, màn hình khoá báo;
+  3. khoá lần nữa (một lần mở khoá đang chạy không được mở lại CSDL), bỏ chữ đang chờ lưu (4.4);
+  4. huỷ mọi việc WorkManager (sao lưu tự động, nhắc nhở) và xoá bản ghi của chúng, xoá bản sao DEK của backup tự động, chờ backup
+     đang chạy dừng (tối đa 10 giây);
+  5. xoá CSDL, thư mục ảnh, KEK_bio;
+  6. xoá mọi cài đặt ngoài CSDL (giao diện, giờ nhắc, tự khoá, bộ đếm lần sai, ngôn ngữ của app), cache, quyền giữ tới các thư mục
+     đã chọn, thông báo và kênh thông báo;
+  7. gỡ dấu, vào màn giới thiệu như mới cài.
+  Lỗi từ bước 3 trở đi: giữ dấu, hiện "Thử lại"; app bị tắt thì lần mở sau làm nốt (4.1).
+- File backup ở thư mục người dùng chọn **không** bị xoá; app nói rõ trước khi xoá. Quyền hiện thông báo đã cấp thì app không tự
+  trả lại được.
 
 Hiện thực 3d (2026-12-16), các nhóm Hiển thị, Viết, Nhắc nhở:
 - **Cỡ chữ** 5 mức 85, 100, 115, 130, 150 %, **nhân** với cỡ chữ của máy, tối đa 200 %. Chỉ áp dụng sau khi mở khoá: cài đặt nằm
@@ -755,6 +785,10 @@ File `keyfile.json` ở `noBackupFilesDir`, không chứa bí mật nào ở d�
 - **Recovery key:** nhập key → mở bọc DEK → bắt buộc đặt mật khẩu mới ngay.
 - **Đổi mật khẩu:** cần đang mở khoá và nhập lại mật khẩu cũ; salt mới; bọc lại DEK; CSDL giữ nguyên.
 - **Tạo recovery key mới:** key cũ hết tác dụng với app, nhưng vẫn mở được các backup cũ đã tạo trước đó. Phải hiện cảnh báo này.
+  - **Hiện thực 3e-1 (2026-12-16).** Nhập lại mật khẩu (tính vào bộ đếm 4.2) → hiện 14 nhóm như 4.1 → gõ lại 2 nhóm → mới ghi
+    keyfile (chỉ thay mục `recovery`) và bản sao `KEK_rec` cho backup (7.3). Trước lúc ghi, key cũ vẫn dùng được.
+  - App vào nền thì key mới bị ẩn, nhập mật khẩu để xem lại; app khoá hoặc rời màn thì key mới bị bỏ, key cũ giữ nguyên.
+  - Xong thì mời "Sao lưu ngay".
 
 ### 6.4 Định dạng file ảnh mã hoá
 
@@ -1002,8 +1036,8 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
     thử lại (review 4b-2 #10).
   - **Giới hạn đã biết:** provider không cấp quyền bền thì sau khi tiến trình chết app chỉ báo (kèm tên file) mà không
     xoá được tài liệu dở.
-  - **Ghi chú cho việc sau:** khi làm "Tạo recovery key mới", phải ghi mới bản sao `KEK_rec` (`rotateRecoveryKey` hiện
-    xoá KEK_rec mới); nếu không, backup sẽ hỏi lại recovery key (vẫn an toàn nhờ phép kiểm với keyfile).
+  - "Tạo recovery key mới" (6.3) ghi mới luôn bản sao `KEK_rec`; không ghi được thì lần backup sau hỏi recovery key một lần (an
+    toàn nhờ phép kiểm với keyfile).
   - **App tự khoá khi người dùng còn ở hộp chọn** (fix/autolock-during-picker, 2026-12-15): app vẫn khoá đúng thời gian
     tự khoá (mục 6.6), không gia hạn, nên DEK không ở trong RAM lâu hơn. Hộp "Chọn nơi lưu" (tạo tài liệu rỗng ngay khi
     người dùng chọn) được đăng ký ở cấp Activity, nên kết quả luôn về `PickerGate` kể cả khi màn Sao lưu đã bị bỏ, và

@@ -28,6 +28,11 @@ interface KeyCrypto {
     /** The new keyfile and the copy of the new KEK_pass (SPEC 7.3); the caller closes the result. */
     fun changePassword(keyfile: Keyfile, oldPassword: Password, newPassword: Password): KeyfileService.Rewrapped
 
+    /**
+     * SPEC 6.3 "new recovery key": the new key, the keyfile with its slot and KEK_rec; the caller closes the result.
+     */
+    fun rotateRecoveryKey(keyfile: Keyfile, password: Password): KeyfileService.RotatedRecovery
+
     fun create(password: Password, params: KdfParams): KeyfileService.Created
 
     fun setBio(keyfile: Keyfile, bio: BioSlot?): Keyfile
@@ -51,6 +56,8 @@ class SodiumKeyCrypto(private val service: KeyfileService = KeyfileService()) : 
     override fun changePassword(keyfile: Keyfile, oldPassword: Password, newPassword: Password) =
         service.changePassword(keyfile, oldPassword, newPassword)
 
+    override fun rotateRecoveryKey(keyfile: Keyfile, password: Password) = service.rotateRecoveryKey(keyfile, password)
+
     override fun create(password: Password, params: KdfParams) = service.create(password, params)
 
     override fun setBio(keyfile: Keyfile, bio: BioSlot?) = service.setBio(keyfile, bio)
@@ -67,6 +74,9 @@ interface KeyfileGateway {
     fun write(keyfile: Keyfile)
 
     fun onUnlockSucceeded(loaded: LoadedKeyfile)
+
+    /** Deletes every copy (SPEC 4.15 "delete all data"); throws when the keyfile is still there. */
+    fun delete()
 }
 
 class StoreKeyfileGateway(private val store: KeyfileStore) : KeyfileGateway {
@@ -77,4 +87,6 @@ class StoreKeyfileGateway(private val store: KeyfileStore) : KeyfileGateway {
     override fun write(keyfile: Keyfile) = store.write(keyfile)
 
     override fun onUnlockSucceeded(loaded: LoadedKeyfile) = store.onUnlockSucceeded(loaded)
+
+    override fun delete() = store.delete()
 }

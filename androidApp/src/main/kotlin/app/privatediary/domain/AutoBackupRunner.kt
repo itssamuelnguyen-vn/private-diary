@@ -13,7 +13,10 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The folder of the automatic backup (Storage Access Framework tree), by URI string. Blocking. */
 interface BackupFolder : BackupDocuments {
@@ -91,8 +94,14 @@ class AutoBackupRunner(
 ) {
     enum class Outcome { NO_KEY, OFF, NOT_DUE, DONE, FAILED }
 
-    suspend fun runOnce(): Outcome {
-        val temp = vault.take() ?: return Outcome.NO_KEY
+    private val running = Mutex()
+
+    /** Waits for a cancelled run to end (its document deleted, its database closed); false after [timeoutMs]. */
+    suspend fun awaitIdle(timeoutMs: Long): Boolean =
+        withTimeoutOrNull(timeoutMs) { running.withLock { true } } ?: false
+
+    suspend fun runOnce(): Outcome = running.withLock {
+        val temp = vault.take() ?: return@withLock Outcome.NO_KEY
         var opened = false
         val env = try {
             environments.open(temp.dek).also { opened = true }
@@ -106,7 +115,7 @@ class AutoBackupRunner(
             env.expire()
             held.wipe()
         }
-        return try {
+        try {
             env.use { backUp(it, temp.deadlineElapsedMs, held) }
         } finally {
             timer.close()

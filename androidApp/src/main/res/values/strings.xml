@@ -425,4 +425,42 @@
     <string name="settings_reminder_allow">Mở cài đặt thông báo</string>
     <string name="reminder_channel">Nhắc viết</string>
     <string name="reminder_text">Đến giờ viết nhật ký</string>
+
+    <!-- Security settings (phase 3e-1, SPEC 4.2, 4.15, 6.3) -->
+    <string name="settings_lock_time">Thời gian tự khoá</string>
+    <string name="lock_time_now">Ngay lập tức</string>
+    <string name="lock_time_30s">30 giây</string>
+    <string name="lock_time_1m">1 phút</string>
+    <string name="lock_time_5m">5 phút</string>
+    <string name="lock_time_now_warning">App sẽ khoá ngay mỗi khi rời khỏi màn hình, kể cả khi đang mở hộp chọn của Android. Vì vậy sẽ không thêm được ảnh, không sao lưu ra tệp, không chọn được tệp để khôi phục hay nhập. Khi cần làm các việc đó, hãy đổi sang 30 giây.</string>
+    <string name="lock_time_now_choose">Vẫn chọn</string>
+    <string name="settings_wipe_failures">Xoá dữ liệu sau 20 lần sai mật khẩu</string>
+    <string name="wipe_failures_warning">Khi bật, nhập sai mật khẩu đến lần thứ 20 ở màn hình khoá sẽ xoá vĩnh viễn toàn bộ nhật ký trên máy này. Không hoàn tác được, khoá khôi phục cũng không cứu được.</string>
+    <string name="wipe_failures_body">Nhập sai trong app cũng được đếm, nhưng không gây xoá. Mở khoá đúng thì đếm lại từ đầu. Hãy có bản sao lưu ở nơi khác trước khi bật.</string>
+    <string name="wipe_failures_off_body">Tuỳ chọn này đang bật. Nhập mật khẩu để tắt.</string>
+    <string name="wipe_failures_turn_on">Bật</string>
+    <string name="wipe_failures_turn_off">Tắt</string>
+    <string name="delete_all_title">Xoá toàn bộ dữ liệu</string>
+    <string name="delete_all_warning">Toàn bộ nhật ký trên máy này sẽ bị xoá vĩnh viễn. Không hoàn tác được.</string>
+    <string name="delete_all_what">Sẽ xoá: mọi bài viết, ảnh, tag, mẫu bài, mật khẩu, khoá khôi phục, vân tay, lịch nhắc, sao lưu tự động và mọi cài đặt. App trở lại như mới cài.</string>
+    <string name="delete_all_backups_stay">Các tệp sao lưu bạn đã lưu ở thư mục khác không bị xoá, và vẫn mở được bằng mật khẩu hoặc khoá khôi phục lúc tạo chúng.</string>
+    <string name="delete_all_continue">Tiếp tục</string>
+    <string name="delete_all_ask_title">Xoá toàn bộ nhật ký?</string>
+    <string name="delete_all_ask">Đây là bước cuối. Sau khi bấm, không ai lấy lại được nhật ký từ máy này.</string>
+    <string name="delete_all_confirm">Xoá tất cả</string>
+    <string name="wiping_title">Đang xoá dữ liệu</string>
+    <string name="wiping_body">Nhật ký đã không thể mở được nữa. App đang dọn phần còn lại.</string>
+    <string name="wiping_failed">Chưa xoá được hết (mã: %1$s). Hãy thử lại.</string>
+    <string name="wiping_retry">Thử lại</string>
+    <string name="lock_wipe_refused">Chưa xoá được dữ liệu (mã: %1$s). Không có gì bị xoá.</string>
+    <string name="new_key_title">Tạo khoá khôi phục mới</string>
+    <string name="new_key_body">Khoá khôi phục mới thay cho khoá cũ trên máy này. Khoá cũ chỉ hết tác dụng sau khi bạn chép và gõ lại khoá mới.</string>
+    <string name="new_key_old_backups">Các bản sao lưu đã tạo trước đây vẫn chỉ mở được bằng khoá khôi phục cũ (hoặc mật khẩu lúc đó). Đừng vứt khoá cũ khi còn giữ chúng.</string>
+    <string name="new_key_create">Tạo khoá mới</string>
+    <string name="new_key_failed">Không tạo được khoá khôi phục mới (mã: %1$s). Khoá cũ vẫn dùng được.</string>
+    <string name="new_key_hidden">Khoá khôi phục mới đã được ẩn vì app chuyển sang nền. Nhập mật khẩu để xem lại.</string>
+    <string name="new_key_done">Khoá khôi phục mới đã có hiệu lực. Khoá cũ không còn mở được nhật ký trên máy này.</string>
+    <string name="new_key_backup_hint">Nên sao lưu ngay, để có một bản sao lưu mở được bằng khoá mới.</string>
+    <string name="new_key_backup_now">Sao lưu ngay</string>
+    <string name="new_key_later">Để sau</string>
 </resources>

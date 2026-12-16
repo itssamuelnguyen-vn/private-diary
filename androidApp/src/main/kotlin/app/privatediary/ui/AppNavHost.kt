@@ -3,6 +3,9 @@ package app.privatediary.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import app.privatediary.data.DisplaySettingsStore
+import app.privatediary.data.LockSettings
+import app.privatediary.domain.NewRecoveryKey
+import app.privatediary.domain.WipeDiary
 import app.privatediary.data.TemplateStore
 import app.privatediary.domain.Reminders
 import app.privatediary.ui.theme.AppFontScale
@@ -26,7 +29,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import app.privatediary.domain.BiometricInteractor
 import app.privatediary.domain.DiaryDatabaseFile
-import app.privatediary.domain.StartRoute
 import app.privatediary.domain.KekCopyKeeper
 import app.privatediary.domain.ManualBackup
 import app.privatediary.domain.StartupCheck
@@ -121,6 +123,14 @@ internal data class Editor(val id: String? = null, val date: String? = null, val
 @Serializable internal data object Templates
 @Serializable internal data class TemplateEdit(val id: String? = null, val unsaved: Boolean = false)
 
+/** Security settings with a screen of their own (SPEC 4.2, 4.15). */
+@Serializable internal data object CreateRecoveryKey
+@Serializable internal data object WipeAfterFailures
+@Serializable internal data object DeleteAll
+
+/** Everything is being deleted (SPEC 4.1, 4.15): public, there is nothing left to unlock. */
+@Serializable internal data object Wiping
+
 /** The services the screens need, resolved once from Koin. */
 internal class Deps(
     val session: SessionManager,
@@ -145,6 +155,9 @@ internal class Deps(
     val importPackage: ImportPackage,
     val autoBackup: AutoBackupSetup,
     val themes: ThemePreferenceStore,
+    val lockSettings: LockSettings,
+    val newRecoveryKey: NewRecoveryKey,
+    val wipe: WipeDiary,
 )
 
 /** [nav] is a parameter only so the instrumented tests can inspect the back stack. */
@@ -154,7 +167,8 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
-        koinInject(), koinInject(), koinInject(), koinInject(),
+        koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
+        koinInject(),
     )
     // Not lifecycle-aware on purpose (finding 6): the state must be current even while the app is in the background.
     val state by deps.session.state.collectAsState()
@@ -162,15 +176,12 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
         when {
             deps.session.state.value == SessionState.Unlocked -> homeOrDatabaseMissing(deps.database)
             deps.onboarding.hasPendingSetup -> ShowRecoveryKey
-            else -> when (deps.startup.route()) {
-                StartRoute.LOCK -> Lock
-                StartRoute.KEY_MISSING -> KeyMissing
-                StartRoute.ONBOARDING -> Intro
-            }
+            else -> deps.startup.startScreen()
         }
     }
     LeaveProtectedScreensOnLock(nav, deps.session)
     FollowSession(nav, state, deps)
+    FollowWipe(nav, deps.wipe, deps.startup, start)
     val display by deps.display.current.collectAsState()
     LaunchedEffect(state) { if (state == SessionState.Unlocked && deps.database.exists()) deps.display.load() }
     CompositionLocalProvider(LocalDisplaySettings provides display) {
@@ -178,6 +189,7 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
             NavHost(nav, startDestination = start) {
                 onboardingGraph(nav, deps, state)
                 lockGraph(nav, deps)
+                wipingGraph(deps.wipe)
                 unlockedGraph(nav, deps, state)
             }
         }
@@ -284,7 +296,9 @@ private fun NavGraphBuilder.lockGraph(nav: NavHostController, deps: Deps) {
         )
     }
     composable<Lock> {
-        val vm = viewModel { LockViewModel(deps.unlock, deps.bio, deps.clock) }
+        val vm = viewModel {
+            LockViewModel(deps.unlock, deps.bio, deps.clock, takeRefusedWipe = deps.wipe::takeRefused)
+        }
         LockScreen(vm, onUseRecoveryKey = { nav.navigate(RecoveryUnlock) })
     }
     composable<RecoveryUnlock> {
@@ -354,6 +368,7 @@ private fun NavGraphBuilder.databaseMissingGraph(nav: NavHostController, deps: D
 
 private fun NavGraphBuilder.unlockedSettingsGraph(nav: NavHostController, deps: Deps, state: SessionState) {
     backupGraph(nav, deps, state)
+    securityGraph(nav, deps, state)
     // Phase 5d: import a transfer package (SPEC 5.4), in both flavors.
     composable<ImportTransferPackage> {
         Protected(state) {

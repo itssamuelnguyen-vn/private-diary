@@ -568,6 +568,29 @@ Lỗi mất dữ liệu có từ Giai đoạn 2b: tắt màn hình khi đang gõ
 - [ ] Mẫu bài: gõ Telex trong mẫu rồi bấm nút nguồn ngay: mở khoá, mẫu đủ chữ; chèn vào bài mới ở giữa câu; hoàn tác một lần là mất.
 - [ ] TalkBack: công tắc đọc trạng thái; nút lên/xuống/xoá của mẫu; hộp chọn giờ.
 
+## Giai đoạn 3e-1: cài đặt bảo mật (`phase-3e-1`, 2026-12-16)
+
+**Chỉ làm trên nhật ký thử.** Các mục này xoá dữ liệu thật trên máy.
+
+- [ ] `ui/WipeInstrumentedTest` (4 test): xoá từ Cài đặt; lần sai thứ 20 (tắt thì không xoá, bật thì xoá); bị cắt ngang sau khi mất tệp
+  khoá thì xoá nốt; bị cắt ngang trước đó thì không xoá gì.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.ui.WipeInstrumentedTest"`
+- [ ] Chạy lại `ui/OnboardingKeyInstrumentedTest`, `ui/FlowsInstrumentedTest`, `security/LockInstrumentedTest` (màn khoá khôi phục và
+  `AppLock` đã sửa).
+- [ ] Sau "Xoá tất cả": Cài đặt Android → Ứng dụng → Nhật Ký → Bộ nhớ: dữ liệu gần bằng lúc mới cài; làm lại thiết lập, bật vân tay, viết một
+  bài, khoá, mở: bình thường. File sao lưu cũ ở thư mục ngoài còn nguyên và khôi phục được.
+- [ ] Xoá khi đang bật nhắc nhở và sao lưu tự động: tới giờ không có thông báo; khoá app không sinh file sao lưu mới.
+- [ ] Bấm "Xoá tất cả" rồi vuốt tắt app ngay: mở lại thì hoặc còn nguyên (màn hình khoá), hoặc xoá nốt rồi vào màn giới thiệu; không có
+  trạng thái thứ ba.
+- [ ] "Ngay lập tức": về màn hình chính rồi quay lại là màn hình khoá; mở hộp chọn nơi lưu bản sao lưu thì bị khoá và có thông báo sau
+  khi mở khoá; xoay máy, kéo thanh thông báo, hộp vân tay và hộp xin quyền thông báo **không** làm khoá.
+- [ ] 1 phút, 5 phút: khoá đúng lúc khi app ở nền; khởi động lại app thì vẫn nhớ.
+- [ ] Tạo khoá khôi phục mới: chép, gõ lại 2 nhóm; mở bằng khoá mới được, khoá cũ bị từ chối; bản sao lưu mới mở bằng khoá mới, bản cũ
+  bằng khoá cũ. Chụp màn hình khi đang hiện 14 nhóm bị chặn.
+- [ ] Đang hiện 14 nhóm: về màn hình chính rồi quay lại trong 30 giây → bị ẩn, mật khẩu hiện lại đúng khoá đó; tắt màn hình → khoá app, khoá
+  cũ vẫn dùng được.
+- [ ] TalkBack: các màn trên, nhất là hộp hỏi cuối và công tắc "Xoá dữ liệu sau 20 lần sai".
+
 ## Desktop — cần ngồi trước laptop
 
 Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,

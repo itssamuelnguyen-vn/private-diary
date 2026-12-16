@@ -47,7 +47,7 @@ internal class TemplateAutosave(
 
     suspend fun trySave(): Boolean = saver.trySave()
 
-    fun discard() = saver.discard()
+    override fun discard() = saver.discard()
 
     private suspend fun save(text: TemplateText) = mutex.withLock {
         val id = templateId

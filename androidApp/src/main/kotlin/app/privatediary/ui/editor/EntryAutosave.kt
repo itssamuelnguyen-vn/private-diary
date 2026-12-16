@@ -58,7 +58,7 @@ internal class EntryAutosave(
 
     suspend fun trySave(): Boolean = saver.trySave()
 
-    fun discard() = saver.discard()
+    override fun discard() = saver.discard()
 
     private suspend fun save(snapshot: EditorSnapshot) {
         val id = ensureEntry(snapshot) ?: return

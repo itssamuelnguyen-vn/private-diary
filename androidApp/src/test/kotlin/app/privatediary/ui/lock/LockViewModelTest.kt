@@ -1,6 +1,7 @@
 package app.privatediary.ui.lock
 
 import app.privatediary.domain.BiometricInteractor
+import app.privatediary.domain.FailureWipe
 import app.privatediary.domain.FakeCrypto
 import app.privatediary.domain.FakeKeyfiles
 import app.privatediary.domain.FakeSecureSettings
@@ -14,6 +15,8 @@ import app.privatediary.security.FakeClock
 import app.privatediary.security.InMemoryAttemptStore
 import app.privatediary.security.SessionManager
 import app.privatediary.security.SessionState
+import app.privatediary.shared.crypto.Password
+import app.privatediary.shared.crypto.fromChars
 import java.security.ProviderException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -118,6 +121,33 @@ class LockViewModelTest {
         assertFalse(vm.bioUsable)
         assertEquals(LockMessage.BioDisabled, vm.message)
         assertEquals(1, keys.deletes)
+    }
+
+    @Test
+    fun `while everything is being deleted nothing more can be typed`() = runTest(dispatcher) {
+        // SPEC 4.2: the 20th failure.
+        repeat(19) { attempts.beforeAttempt().also { clock.elapsedMs += 3_600_000 } }
+        var wipes = 0
+        val wiping = UnlockInteractor(
+            keyfiles, crypto, attempts, session,
+            testKeeper(FakeSecureSettings(), session, keyfiles, dispatcher), dispatcher,
+            FailureWipe({ true }, attempts::failures) { wipes++ },
+        )
+        crypto.passwordCorrect = false
+        val vm = LockViewModel(wiping, bio, clock, io = dispatcher)
+        advanceUntilIdle()
+        clock.elapsedMs += 3_600_000
+        vm.submit(Password.fromChars("x".repeat(12))) // content irrelevant: the fake KDF ignores it
+        advanceUntilIdle()
+        assertEquals(1, wipes)
+        assertTrue(vm.busy)
+        assertNull(vm.message)
+    }
+
+    @Test
+    fun `a wipe that was refused is told on the lock screen`() = runTest(dispatcher) {
+        val vm = LockViewModel(unlock, bio, clock, io = dispatcher, takeRefusedWipe = { "IO/IOException" })
+        assertEquals(LockMessage.WipeRefused("IO/IOException"), vm.message)
     }
 
     @Test

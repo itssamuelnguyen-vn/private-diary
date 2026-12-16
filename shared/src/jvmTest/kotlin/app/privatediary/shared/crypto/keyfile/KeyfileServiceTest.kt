@@ -17,6 +17,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlin.test.assertFalse
 
 /** SPEC 6.2 (key tree, AD), 6.3 (unlock flows, password change, new recovery key), 10.1 "AEAD / key wrapping". */
@@ -189,6 +190,16 @@ class KeyfileServiceTest {
         }
         assertContentEquals(s.created.dek, unlockPass(rotated.keyfile, s.password))
         assertContentEquals(s.created.keyfile.pass.salt, rotated.keyfile.pass.salt)
+    }
+
+    @Test
+    fun `a rotated recovery key comes with its KEK, and closing wipes both`() {
+        val s = setup()
+        val rotated = Password.fromChars(s.password).use { service.rotateRecoveryKey(s.created.keyfile, it) }
+        assertTrue(KeyfileKeks(sodium).recoveryKekMatches(rotated.keyfile, rotated.recoveryKek))
+        rotated.close()
+        assertTrue(rotated.recoveryKek.all { it == 0.toByte() })
+        assertTrue(rotated.recoveryKey.bytes.all { it == 0.toByte() })
     }
 
     @Test
