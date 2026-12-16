@@ -9,12 +9,14 @@ import app.privatediary.desktop.outbox.PendingDestroy
 import app.privatediary.desktop.security.DesktopVault
 import app.privatediary.desktop.security.LockReason
 import app.privatediary.desktop.security.SessionLockedException
+import app.privatediary.desktop.security.SessionState
 import app.privatediary.desktop.ui.AppEnvironment
 import app.privatediary.desktop.ui.ScreenModel
 import app.privatediary.desktop.ui.export.ExportViewModel
 import app.privatediary.desktop.ui.settings.SettingsViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -83,6 +85,8 @@ class MainViewModel(
     /** Whether the open draft can be left without losing text (SPEC 5.2). */
     val leaving = Leaving()
 
+    private val opening = Opening(scope)
+
     init {
         if (unfinishedDiscards.isEmpty()) refresh() else discards.retry(unfinishedDiscards)
         when {
@@ -102,13 +106,24 @@ class MainViewModel(
             mutableKept.value = false
         }
 
-        /** Saves the open draft; false, and [kept] says so, when that failed. */
+        /**
+         * Saves the open draft; false, and [kept] says so, when that failed. False too once the app locked meanwhile:
+         * its text then belongs to the lock's save step, which must still find it in the editor.
+         */
         suspend fun saved(): Boolean {
-            editor.save()
-            val failed = editor.state.value?.saveStatus == SaveStatus.FAILED
-            mutableKept.value = failed
-            return !failed
+            var tries = 0
+            do {
+                editor.save()
+                val status = editor.state.value?.saveStatus
+                // Typed on while it was being saved: once more.
+            } while (status == SaveStatus.UNSAVED && !locked() && ++tries < MAX_SAVES)
+            val status = editor.state.value?.saveStatus
+            mutableKept.value = status == SaveStatus.FAILED && !locked()
+            return !locked() && (status == null || status == SaveStatus.SAVED)
         }
+
+        /** The session locks a moment before this screen is dropped; a save in between writes nothing. */
+        private fun locked() = dropped || env.session.state.value == SessionState.LOCKED
     }
 
     /** The draft open at the last lock, read back from the outbox, or text that lock could not save (SPEC 5.2). */
@@ -118,21 +133,57 @@ class MainViewModel(
         /** Text the last lock could not save could not be saved after the unlock either: it stays in the editor. */
         val restoreFailed: StateFlow<Boolean> = mutableRestoreFailed.asStateFlow()
 
+        private val mutableRecovered = MutableStateFlow(false)
+
+        /** It was saved as a draft of its own, because its draft had changed (SPEC 5.2): told once. */
+        val recovered: StateFlow<Boolean> = mutableRecovered.asStateFlow()
+
         fun dismiss() {
             mutableRestoreFailed.value = false
+            mutableRecovered.value = false
+            mutableLateFailed.value = false
         }
 
-        /** Shows [state] (text a lock could not save) in the editor and saves it; see [restoreFailed]. */
+        private val mutableLateFailed = MutableStateFlow(false)
+
+        /** Text that came late still cannot be written: it waits in RAM for the next lock ([LateText]). */
+        val lateFailed: StateFlow<Boolean> = mutableLateFailed.asStateFlow()
+
+        /**
+         * Shows [state] (text a lock could not save) in the editor and saves it; see [restoreFailed]. Not dispatched:
+         * it is in the editor when this returns, where a lock coming at once finds it.
+         */
         fun restore(state: EditorState) {
-            scope.launch {
-                val saved = editor.restoreUnsaved(state)
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                val restored = editor.restoreUnsaved(state)
                 if (dropped) return@launch
-                val id = editor.state.value?.itemId
-                attachments.load(id, state.attachments)
-                mutableState.update { it.copy(selectedId = id, selectedDamaged = false) }
-                mutableRestoreFailed.value = !saved
+                val shown = editor.state.value
+                attachments.load(shown?.itemId, shown?.attachments.orEmpty())
+                mutableState.update { it.copy(selectedId = shown?.itemId, selectedDamaged = false) }
+                mutableRestoreFailed.value = restored == null
+                if (restored == Restored.COPY) tellRecovered()
                 refresh()
             }
+        }
+
+        /** Text of a lock became a draft of its own (now, or in the lock's save step). */
+        fun tellRecovered() {
+            mutableRecovered.value = true
+        }
+
+        /** The same from an older lock, which ended after the next unlock (any thread): the editor is left alone. */
+        fun restoreLate(states: List<EditorState>) {
+            states.forEach(editor.late::hold)
+            background({ writeLate() }) { restored ->
+                if (restored == Restored.COPY) tellRecovered()
+                mutableLateFailed.value = editor.late.isHeld
+                refresh()
+            }
+        }
+
+        /** Not once this screen was dropped: its late text has then gone on to the next one. */
+        private fun writeLate(): Restored? = outbox { store ->
+            if (dropped) null else editor.late.write(store) { it == editor.state.value?.itemId || it == opening.itemId }
         }
 
         /**
@@ -141,7 +192,7 @@ class MainViewModel(
          */
         fun reopen(itemId: String) {
             if (discards.isPending(itemId)) return
-            scope.launch {
+            opening.launch(itemId) {
                 val draft = withContext(io) {
                     try {
                         outbox { it.load(itemId) }
@@ -316,7 +367,7 @@ class MainViewModel(
      */
     fun select(itemId: String) {
         if (itemId == editor.state.value?.itemId || discards.isPending(itemId)) return
-        scope.launch {
+        opening.launch(itemId) {
             if (!leaving.saved()) return@launch
             val draft = withContext(io) {
                 try {
@@ -327,7 +378,8 @@ class MainViewModel(
                     null
                 }
             }
-            if (discards.isPending(itemId)) return@launch
+            // Saved once more: the user may have typed while it was loading.
+            if (dropped || discards.isPending(itemId) || !leaving.saved()) return@launch
             if (draft == null) {
                 editor.clear()
                 attachments.load(null, emptyList())
@@ -353,11 +405,14 @@ class MainViewModel(
      * open again; the discard itself stays pending until the outbox has done it ([Discards]).
      */
     fun confirmDiscard() {
-        val id = state.value.selectedId ?: editor.state.value?.itemId
-        editor.clear()
+        val shown = state.value.selectedId ?: editor.state.value?.itemId
+        val id = editor.clear().let { shown ?: it }
         attachments.load(null, emptyList())
         mutableState.update { it.copy(confirmDiscard = false, selectedId = null, selectedDamaged = false) }
-        if (id != null) discards.retry(listOf(PendingDestroy.Draft(id)))
+        if (id != null) {
+            editor.late.discard(id)
+            discards.retry(listOf(PendingDestroy.Draft(id)))
+        }
     }
 
     /** Runs a keyboard shortcut; true when it was one (SPEC 5.2). */
@@ -404,5 +459,27 @@ class MainViewModel(
         null
     } catch (expected: OutboxException.Closed) {
         null
+    }
+}
+
+/** A user who never stops typing is not waited for without end. */
+private const val MAX_SAVES = 20
+
+/** The draft being read for the editor ([itemId]): late text is not written into it behind the editor's back. */
+private class Opening(private val scope: CoroutineScope) {
+    @Volatile
+    var itemId: String? = null
+        private set
+
+    /** Runs [block], which reads draft [id] and shows it. */
+    fun launch(id: String, block: suspend () -> Unit) {
+        itemId = id
+        scope.launch {
+            try {
+                block()
+            } finally {
+                if (itemId == id) itemId = null
+            }
+        }
     }
 }

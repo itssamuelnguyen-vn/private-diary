@@ -90,6 +90,16 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun `closing the pane tells which draft it was`() = runTest(dispatcher) {
+        editor.startNew()
+        assertEquals(null, editor.clear())
+        editor.startNew()
+        editor.edit(EditorChange.Title("vừa tạo"))
+        val id = editor.save()
+        assertEquals(id, editor.clear())
+    }
+
+    @Test
     fun `Ctrl+Enter saves, marks Ready, and again goes back to Draft`() = runTest(dispatcher) {
         editor.startNew()
         editor.edit(EditorChange.Title("gửi đi"))

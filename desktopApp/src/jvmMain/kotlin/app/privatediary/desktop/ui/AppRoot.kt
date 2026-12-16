@@ -16,6 +16,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -38,6 +39,7 @@ import app.privatediary.desktop.ui.main.MainScreen
 import app.privatediary.desktop.ui.main.shortcutOf
 import app.privatediary.desktop.ui.onboarding.SetupScreen
 import app.privatediary.desktop.ui.theme.AppTheme
+import kotlinx.coroutines.launch
 
 /**
  * The whole UI inside the window: the theme, the app clipboard ([clipboard]: every copy is sensitive, SPEC 9.2) and
@@ -155,6 +157,7 @@ private fun ScreenContent(
     onQuit: () -> Unit,
     errors: UnexpectedErrors?,
 ) {
+    val scope = rememberCoroutineScope()
     when (screen) {
         is Screen.OneDriveWarning -> OneDriveWarningScreen(screen.folder, controller::confirmOneDrive, onQuit)
         Screen.NoDataDirectory -> StartupMessageScreen(S.CANNOT_START_TITLE.text, S.NO_DATA_DIRECTORY.text, onQuit)
@@ -163,7 +166,8 @@ private fun ScreenContent(
         is Screen.KeyfileProblem -> StartupMessageScreen(
             S.CANNOT_START_TITLE.text,
             if (screen.newerVersion) S.KEYFILE_NEWER.text else S.KEYFILE_DAMAGED.text,
-            onQuit,
+            // The one start-up screen that can come after a lock, so with text the lock could not save.
+            { scope.launch { if (controller.closing.mayClose()) onQuit() } },
         )
         is Screen.Setup -> {
             val state by screen.model.state.collectAsState()

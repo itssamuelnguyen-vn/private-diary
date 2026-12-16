@@ -1,6 +1,5 @@
 package app.privatediary
 
-import android.content.ActivityNotFoundException
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,6 +25,7 @@ import app.privatediary.ui.AppNavHost
 import app.privatediary.ui.components.AppPickers
 import app.privatediary.ui.components.LocalAppPickers
 import app.privatediary.ui.components.SaveKind
+import app.privatediary.ui.components.openPicker
 import org.koin.core.context.GlobalContext
 import app.privatediary.ui.theme.DiaryTheme
 import app.privatediary.ui.theme.ThemeMode
@@ -53,12 +53,8 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun save(kind: SaveKind, name: String) = try {
-        saveDocument.getValue(kind).launch(name)
-    } catch (expected: ActivityNotFoundException) {
-        // The Files app of Android is turned off: as if the user had cancelled, never a crash.
-        pickerGate.onCreated(null)
-    }
+    private fun save(kind: SaveKind, name: String) =
+        saveDocument.getValue(kind).openPicker(this, name) { pickerGate.onCreated(null) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val captureAllowed = secureWindow()

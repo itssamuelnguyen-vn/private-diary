@@ -16,7 +16,7 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   nhau, đều chờ bước xuất gói chạy Argon2id); chạy riêng thì qua. Hướng sửa: cho test dùng tham số Argon2 nhẹ (như
   `TEST_KDF` ở `shared`), **không** nới thời gian chờ. Xong khi: `check` đầy đủ chạy 3 lần liền không hết giờ.
 
-- [ ] **Sửa trước Giai đoạn 7: file sao lưu có sẵn có thể bị xoá trước khi bản mới bắt đầu ghi** (kiểm lại review
+- [x] (2026-12-16, `fix/backup-keep-existing-file`) **Sửa trước Giai đoạn 7: file sao lưu có sẵn có thể bị xoá trước khi bản mới bắt đầu ghi** (kiểm lại review
   fix-trash-purge-and-picker #1, 2026-12-15). `ManualBackup` gỡ dấu "file có sẵn chưa bị ghi" (`UntouchedMark.writingOver`)
   ngay *trước* `openOutput("wt")`. Nếu `openOutput` ném lỗi, hoặc tiến trình bị giết đúng giữa hai bước, nhánh Failed
   hay `takeInterrupted` xoá một file cũ chưa bị ghi đè. Khe rất hẹp. Hướng sửa: mở luồng ghi trước, gỡ dấu ngay sau
@@ -68,11 +68,11 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 - [x] (2026-12-16, `phase-3e-2`) **Backup mang theo sáu cài đặt hiển thị**, gồm cả giao diện và ngôn ngữ: Gộp giữ của máy, Thay thế lấy
   của backup (SPEC 7.1, 7.5).
 - [x] (2026-12-16, `fix/review-3d`) **Review gộp 3d và bản sửa 3e-1** (`docs/reviews/phase-3d-and-3e-1-fixes.md`): #1–#11 và N1 (chạm đúp ←).
-- [ ] **Hộp chọn nơi lưu không mở được thì chưa báo** (review phase-3e-2 #9, 2026-12-16): khi ứng dụng Files của Android bị tắt, màn Sao lưu và
+- [x] (2026-12-16, `fix/backup-keep-existing-file`; gồm cả các hộp chọn để mở file) **Hộp chọn nơi lưu không mở được thì chưa báo** (review phase-3e-2 #9, 2026-12-16): khi ứng dụng Files của Android bị tắt, màn Sao lưu và
   màn Xuất chỉ quay về bước trước (không còn crash). Xong khi: có câu báo, có test.
-- [ ] **Desktop: khoá đúng lúc đang chuyển bài** (kiểm lại review phase-3f-1, 2026-12-16): `save()` thấy phiên đã khoá nên không ghi gì, rồi
+- [x] (2026-12-16, `fix/desktop-unsaved-text`) **Desktop: khoá đúng lúc đang chuyển bài** (kiểm lại review phase-3f-1, 2026-12-16): `save()` thấy phiên đã khoá nên không ghi gì, rồi
   `editor.clear()` có thể chạy trước bước lưu lúc khoá; mất vài giây chữ cuối. Rất hẹp. Xong khi: có test khoá giữa `select()`.
-- [ ] **Desktop: chữ giữ lại có thể ghi đè bản nháp vừa sửa** (Claude, 2026-12-16, khi sửa #11 cho Android): nếu bước lưu lúc khoá kéo
+- [x] (2026-12-16, `fix/desktop-unsaved-text`) **Desktop: chữ giữ lại có thể ghi đè bản nháp vừa sửa** (Claude, 2026-12-16, khi sửa #11 cho Android): nếu bước lưu lúc khoá kéo
   dài hơn thời hạn và chỉ báo lỗi sau khi người dùng đã mở khoá lại và viết tiếp chính bản nháp đó, `restoreUnsaved`
   (`MainScreenSlot.handOn` → `EditorViewModel.restoreUnsaved`) thay chữ mới bằng chữ cũ. Rất hiếm. Xong khi: desktop tạo "Bản khôi
   phục: ..." như SPEC 4.4/5.2, có test.
@@ -139,6 +139,11 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   màn hình viết, các hộp thoại, hộp chọn file hiển thị sắc nét, không chữ nào bị cắt. Nguồn: `docs/PENDING-DEVICE.md`,
   mục "Giao diện mới" (100 % và 150 % kiểm ở phase 5c), dời sang Giai đoạn 7 theo quyết định của chủ dự án ngày
   2026-12-06.
+
+- [ ] **Desktop: khoá đúng lúc màn chính đang mở ra.** Giữa lúc `AppController.showMain` kiểm phiên và lúc `MainScreenSlot.open`
+  đặt màn chính có một khe cỡ micro giây. Khoá từ luồng khác chạy trọn trong khe đó thì màn chính mở trên phiên đã khoá,
+  và chữ đang chờ mất ở lần khoá sau. Sửa: kiểm lại phiên sau khi đặt, đã khoá thì trả chữ về ô chờ. Nguồn:
+  `docs/reviews/fix-desktop-late-text.md`, lượt 2 #5.
 
 ## Bảo trì build
 

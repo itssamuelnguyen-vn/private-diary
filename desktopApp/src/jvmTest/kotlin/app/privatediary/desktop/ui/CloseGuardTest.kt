@@ -13,6 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.Rule
@@ -84,6 +85,17 @@ class CloseGuardTest {
         app.waitFor(UiTags.LOCK_SCREEN)
         assertFalse(mayClose())
         app.waitFor(UiTags.CLOSE_DIALOG)
+    }
+
+    @Test
+    fun `a saved draft on the screen does not hide that an older lock still holds text`() {
+        type("đã lưu")
+        var held = true
+        val guard = CloseGuard(app.desktop.session, app.scope, Dispatchers.IO, { main }, { held })
+        assertFalse(runBlocking { guard.mayClose() })
+        guard.stay()
+        held = false
+        assertTrue(runBlocking { guard.mayClose() })
     }
 
     @Test

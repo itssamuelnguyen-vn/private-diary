@@ -1,6 +1,7 @@
 package app.privatediary.desktop.ui.main
 
 import app.privatediary.desktop.outbox.Draft
+import app.privatediary.desktop.outbox.DraftContent
 import app.privatediary.desktop.outbox.OutboxStore
 
 /**
@@ -17,17 +18,25 @@ class DraftSaver(private val current: () -> EditorState?) {
     private var editVersion = 0L
     private var savedVersion = 0L
     private var savedItemId: String? = null
+    private var savedContent: DraftContent? = null
 
     /** Called on every content edit, after the editor state changed. */
     fun onEdited() {
         synchronized(lock) { editVersion++ }
     }
 
-    /** A different draft is shown: nothing of it is unsaved. */
-    fun reset(itemId: String?) = synchronized(lock) {
-        editVersion = 0
+    /**
+     * A different draft is shown, which the outbox holds as [content] (null: not yet): nothing of it is unsaved. Waits
+     * for a save in progress; returns the id of the draft that was shown, which that save may just have given it.
+     * [unsaved]: what is shown is not what the outbox holds.
+     */
+    fun reset(itemId: String?, content: DraftContent? = null, unsaved: Boolean = false): String? = synchronized(lock) {
+        val before = savedItemId
+        editVersion = if (unsaved) 1 else 0
         savedVersion = 0
         savedItemId = itemId
+        savedContent = content
+        before
     }
 
     val hasUnsaved: Boolean get() = synchronized(lock) { editVersion != savedVersion }
@@ -45,8 +54,12 @@ class DraftSaver(private val current: () -> EditorState?) {
         val draft = if (id == null) store.newDraft(state.content()) else store.save(id, state.content())
         savedItemId = draft.itemId
         savedVersion = version
+        savedContent = draft.content
         draft
     }
+
+    /** What the outbox held of this draft when it was last read or written here. */
+    val base: DraftContent? get() = synchronized(lock) { savedContent }
 
     /** The id given at the first save of a new draft (null until then). */
     val itemId: String? get() = synchronized(lock) { savedItemId }
