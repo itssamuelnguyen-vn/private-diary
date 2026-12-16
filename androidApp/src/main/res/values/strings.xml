@@ -347,7 +347,8 @@
     <string name="editor_photos_adding">Đang thêm ảnh…</string>
     <string name="editor_photo_remove">Bỏ ảnh %1$d</string>
     <string name="editor_photo_remove_action">Bỏ ảnh</string>
-    <string name="editor_photo_remove_confirm">Bỏ ảnh này khỏi bài? Ảnh bị xoá khỏi nhật ký, không lấy lại được.</string>
+    <string name="editor_photo_remove_confirm">Bỏ ảnh %1$d khỏi bài? Ảnh bị xoá khỏi nhật ký, không lấy lại được.</string>
+    <string name="editor_photo_remove_failed">Chưa bỏ được ảnh. Ảnh vẫn còn trong bài; hãy thử lại.</string>
     <plurals name="editor_photos_not_images">
         <item quantity="other">%1$d ảnh không đọc được nên không thêm.</item>
     </plurals>
@@ -360,6 +361,7 @@
     <string name="editor_photos_entry_gone">Bài đã bị xoá nên không thêm ảnh được.</string>
     <string name="action_understood">Đã hiểu</string>
     <string name="photo_description">Ảnh %1$d</string>
+    <string name="photo_damaged">Không mở được ảnh này</string>
     <string name="view_photo_open">Xem ảnh lớn</string>
     <string name="viewer_title">Ảnh</string>
     <string name="viewer_counter">%1$d/%2$d</string>

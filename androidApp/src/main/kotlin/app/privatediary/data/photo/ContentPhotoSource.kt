@@ -13,8 +13,8 @@ import java.io.IOException
  */
 class ContentPhotoSource(private val resolver: ContentResolver) : PhotoSource {
     override fun read(uri: String, maxBytes: Int, check: () -> Unit): ByteArray {
-        val stream = try {
-            resolver.openInputStream(uri.toUri())
+        val document = try {
+            resolver.openAssetFileDescriptor(uri.toUri(), "r")
         } catch (expected: IOException) {
             null
         } catch (expected: SecurityException) {
@@ -23,7 +23,9 @@ class ContentPhotoSource(private val resolver: ContentResolver) : PhotoSource {
             null
         } ?: throw PhotoException.Unreadable()
         return try {
-            stream.use { WipingBuffer.readAll(GuardedInput(it, check), maxBytes) }
+            document.use {
+                it.createInputStream().use { s -> WipingBuffer.readAll(GuardedInput(s, check), maxBytes, it.length) }
+            }
         } catch (expected: IOException) {
             throw PhotoException.Unreadable()
         }

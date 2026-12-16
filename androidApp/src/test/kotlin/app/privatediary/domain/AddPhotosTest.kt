@@ -94,6 +94,21 @@ class AddPhotosTest {
     }
 
     @Test
+    fun `a photo that does not fit in memory is too large, and the next one is still added`() = runBlocking {
+        setUp()
+        var first = true
+        codecHook = {
+            if (first) {
+                first = false
+                throw OutOfMemoryError("test")
+            }
+        }
+        val result = photos.add("e1", pick("huge", "small"))
+        assertEquals(AddPhotos.Result.Done(added = 1, notImages = 0, tooLarge = 1, overLimit = 0), result)
+        assertTrue(readBuffers.all { buffer -> buffer.all { it == 0.toByte() } }, "a picked photo was not wiped")
+    }
+
+    @Test
     fun `the 21st photo is refused`() = runBlocking {
         setUp(existing = 19)
         val result = photos.add("e1", pick("a", "b", "c"))

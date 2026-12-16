@@ -1,19 +1,37 @@
 package app.privatediary.data.photo
 
+import android.database.SQLException
 import app.privatediary.domain.PhotoException
+import app.privatediary.domain.PhotoFile
 import app.privatediary.domain.PhotoStore
 import app.privatediary.security.SessionLockedException
 import app.privatediary.shared.crypto.CryptoException
 import app.privatediary.shared.crypto.wipe
 import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+
+/** What there is to show of a photo. */
+sealed interface PhotoImage<out V> {
+    class Ready<out V>(val image: V) : PhotoImage<V>
+
+    /** The photo is in the diary but cannot be shown: its file is missing, altered, cut short or no picture. */
+    data object Damaged : PhotoImage<Nothing>
+
+    /** Nothing to show and nothing wrong: the app locked, or the photo was removed. */
+    data object Gone : PhotoImage<Nothing>
+}
 
 /**
  * Photos for display (SPEC 4.3, 4.5; phase 3a): read the encrypted file, decrypt it into RAM, decode it for the size
  * shown ([decode]: long edge at most `maxEdge`), wipe the plaintext, keep the image in [cache] (RAM only). Never
  * after a lock: the generation is read before the work and [PhotoCache.put] refuses an image decoded under an
  * earlier one, so a decode that finishes after a lock is released and never returned.
+ *
+ * At most [MAX_AT_ONCE] photos are read and decoded at the same time: each needs about three times its file in RAM,
+ * and an entry from a transfer package may hold any number of photos (review phase-3a #2).
  */
 class PhotoImages<V : Any>(
     private val store: PhotoStore,
@@ -22,34 +40,47 @@ class PhotoImages<V : Any>(
     private val cache: PhotoCache<V>,
     private val io: CoroutineDispatcher,
 ) {
+    private val turns = Semaphore(MAX_AT_ONCE)
+
     /**
-     * The image of photo [photoId] for a long edge of at most [maxEdge] px, or null: locked, no such photo, or a
-     * missing, damaged or unreadable file (shown as a placeholder). Never throws except for cancellation.
+     * The image of photo [photoId] for a long edge of at most [maxEdge] px. A missing, altered or unreadable file is
+     * [PhotoImage.Damaged], never ignored (SPEC 6.4, 6.7). Never throws except for cancellation.
      */
-    suspend fun load(photoId: String, maxEdge: Int): V? {
+    suspend fun load(photoId: String, maxEdge: Int): PhotoImage<V> {
         val generation = cache.generation()
-        cache.get(generation, photoId, maxEdge)?.let { return it }
+        cache.get(generation, photoId, maxEdge)?.let { return PhotoImage.Ready(it) }
         return withContext(io) {
-            val image = try {
-                decoded(photoId, maxEdge)
-            } catch (expected: SessionLockedException) {
-                null
-            } catch (expected: IOException) {
-                null
-            } catch (expected: CryptoException) {
-                null
-            } catch (expected: PhotoException) {
-                null
+            turns.withPermit {
+                when (val image = decoded(photoId, maxEdge)) {
+                    is PhotoImage.Ready ->
+                        if (cache.put(generation, photoId, maxEdge, image.image)) image else PhotoImage.Gone
+                    else -> image
+                }
             }
-            image?.takeIf { cache.put(generation, photoId, maxEdge, it) }
         }
     }
 
     /** Drops the cached images of a removed photo. */
     fun forget(photoId: String) = cache.forget(photoId)
 
-    private suspend fun decoded(photoId: String, maxEdge: Int): V? {
-        val file = store.file(photoId) ?: return null
+    private suspend fun decoded(photoId: String, maxEdge: Int): PhotoImage<V> = try {
+        store.file(photoId)?.let { PhotoImage.Ready(decoded(photoId, it, maxEdge)) } ?: PhotoImage.Gone
+    } catch (expected: SessionLockedException) {
+        PhotoImage.Gone
+    } catch (expected: IOException) {
+        PhotoImage.Damaged
+    } catch (expected: CryptoException) {
+        PhotoImage.Damaged
+    } catch (expected: PhotoException) {
+        PhotoImage.Damaged
+    } catch (expected: SQLException) {
+        PhotoImage.Damaged
+    } catch (expected: OutOfMemoryError) {
+        // One picture too large for what is left of the heap: the rest of the entry stays usable.
+        PhotoImage.Damaged
+    }
+
+    private fun decoded(photoId: String, file: PhotoFile, maxEdge: Int): V {
         val plaintext = try {
             readFile(file.fileName, photoId, file.fileKey)
         } finally {
@@ -60,5 +91,9 @@ class PhotoImages<V : Any>(
         } finally {
             plaintext.wipe()
         }
+    }
+
+    private companion object {
+        const val MAX_AT_ONCE = 2
     }
 }

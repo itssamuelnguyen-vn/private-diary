@@ -2,6 +2,7 @@ package app.privatediary.data.photo
 
 import app.privatediary.security.SessionManager
 import app.privatediary.security.SessionState
+import java.lang.ref.WeakReference
 
 /**
  * The decoded photos in RAM (SPEC 6.6, 9.1; phase 3a, instead of Coil): a least-recently-used cache of at most
@@ -10,7 +11,8 @@ import app.privatediary.security.SessionState
  * nor kept; [get] never returns one of an earlier session. [clear] runs from the lock listener and again as a close
  * step of the lock: everything goes and is [release]d (Android: erased, then recycled, on the main thread).
  *
- * Images pushed out by the size limit or [forget] are only dropped, not released: a screen may still be drawing them.
+ * Images pushed out by the size limit, replaced or [forget]ten are not released at once: a screen may still be drawing
+ * them. They are remembered (weakly, so they can be garbage collected) and released by [clear] too.
  * Thread-safe.
  */
 class PhotoCache<V : Any>(
@@ -23,6 +25,7 @@ class PhotoCache<V : Any>(
 
     private val guard = Any()
     private val entries = LinkedHashMap<Key, V>(INITIAL_CAPACITY, LOAD_FACTOR, true)
+    private val dropped = mutableListOf<WeakReference<V>>()
     private var bytes = 0L
 
     /** The generation to pass to [get] and [put]; read it before the decode starts. */
@@ -40,7 +43,7 @@ class PhotoCache<V : Any>(
     fun put(generation: Long, photoId: String, maxEdge: Int, value: V): Boolean {
         val kept = synchronized(guard) {
             if (current(generation)) {
-                entries.put(Key(generation, photoId, maxEdge), value)?.let { bytes -= sizeOf(it) }
+                entries.put(Key(generation, photoId, maxEdge), value)?.let(::drop)
                 bytes += sizeOf(value)
                 trim()
                 true
@@ -58,8 +61,8 @@ class PhotoCache<V : Any>(
         while (it.hasNext()) {
             val e = it.next()
             if (e.key.photoId == photoId) {
-                bytes -= sizeOf(e.value)
                 it.remove()
+                drop(e.value)
             }
         }
     }
@@ -67,8 +70,9 @@ class PhotoCache<V : Any>(
     /** Lock listener and close step of the lock (SPEC 6.6): drops and releases everything. */
     fun clear() {
         val all = synchronized(guard) {
-            entries.values.toList().also {
+            (entries.values + dropped.mapNotNull { it.get() }).also {
                 entries.clear()
+                dropped.clear()
                 bytes = 0
             }
         }
@@ -83,9 +87,16 @@ class PhotoCache<V : Any>(
         val it = entries.entries.iterator()
         while (bytes > maxBytes && entries.size > 1 && it.hasNext()) {
             val e = it.next()
-            bytes -= sizeOf(e.value)
             it.remove()
+            drop(e.value)
         }
+    }
+
+    /** Called under [guard]: [value] has left [entries]. */
+    private fun drop(value: V) {
+        bytes -= sizeOf(value)
+        dropped.removeAll { it.get() == null }
+        dropped += WeakReference(value)
     }
 
     private fun current(generation: Long) =

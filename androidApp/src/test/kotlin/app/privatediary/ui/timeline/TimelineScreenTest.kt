@@ -18,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import android.graphics.Bitmap
 import androidx.compose.ui.test.assertIsSelected
 import app.privatediary.data.TimelineFilter
+import app.privatediary.data.photo.PhotoImage
 import app.privatediary.data.db.EntrySummary
 import app.privatediary.data.db.TagEntity
 import app.privatediary.ui.NoPhotoLoader
@@ -166,7 +167,10 @@ class TimelineScreenTest {
     @Test
     fun `a card with photos shows its first photo as a thumbnail`() {
         val asked = mutableListOf<String>()
-        loader = PhotoLoader { id, _ -> asked += id; Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888) }
+        loader = PhotoLoader { id, _ ->
+            asked += id
+            PhotoImage.Ready(Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888))
+        }
         val withPhoto = TimelineItem.Card(e("a", "2026-12-13", "Ảnh").copy(firstPhotoId = "ph1"), emptyList())
         val without = TimelineItem.Card(e("b", "2026-12-12", "Không ảnh"), emptyList())
         show(listOf(withPhoto, without))

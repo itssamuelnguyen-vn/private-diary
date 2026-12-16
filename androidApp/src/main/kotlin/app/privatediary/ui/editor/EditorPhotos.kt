@@ -35,6 +35,14 @@ class EditorPhotos(
     var report: AddPhotos.Result? by mutableStateOf(null)
         private set
 
+    /** The last removal failed: the photo is still there. */
+    var removeFailed by mutableStateOf(false)
+        private set
+
+    /** The system picker is being opened or is open. */
+    var picking by mutableStateOf(false)
+        private set
+
     /** How many photos the entry can still take (SPEC 4.4: at most 20). */
     val left: Int get() = PhotoSizing.remaining(list.size)
 
@@ -43,7 +51,7 @@ class EditorPhotos(
     /** Loads the photos of [id] (the editor's entry). */
     suspend fun load(id: String) {
         entryId = id
-        list = withContext(io) { actions.photos(id) }
+        refresh(id)
     }
 
     /** Adds the photos the picker returned ([uris]); the entry is created first if it is new. */
@@ -53,10 +61,13 @@ class EditorPhotos(
         scope.launch {
             try {
                 unlessLocked {
-                    val id = ensureEntry() ?: return@unlessLocked
-                    entryId = id
-                    report = failSafe { actions.add(id, uris) } ?: AddPhotos.Result.Failed(0)
-                    list = withContext(io) { actions.photos(id) }
+                    report = failSafe {
+                        ensureEntry()?.let { id ->
+                            entryId = id
+                            actions.add(id, uris)
+                        }
+                    } ?: AddPhotos.Result.Failed(0)
+                    entryId?.let { refresh(it) }
                 }
             } finally {
                 adding = false
@@ -69,14 +80,28 @@ class EditorPhotos(
         val id = entryId ?: return
         scope.launch {
             unlessLocked {
-                failSafe { withContext(io) { actions.remove(photoId) } }
-                list = withContext(io) { actions.photos(id) }
+                removeFailed = failSafe { withContext(io) { actions.remove(photoId) } } == null
+                refresh(id)
             }
         }
     }
 
+    /** Reads the photo ids again; a list that cannot be read stays as it was. */
+    private suspend fun refresh(id: String) {
+        failSafe { withContext(io) { actions.photos(id) } }?.let { list = it }
+    }
+
+    /** Call right before launching the picker. False: do not launch it, one is open already (a double tap). */
+    fun startPicking(): Boolean = !picking.also { picking = true }
+
+    /** The picker answered, whatever the answer, or could not be opened. */
+    fun pickerClosed() {
+        picking = false
+    }
+
     fun dismissReport() {
         report = null
+        removeFailed = false
     }
 
     /**

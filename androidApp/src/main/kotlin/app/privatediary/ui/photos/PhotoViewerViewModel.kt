@@ -1,5 +1,6 @@
 package app.privatediary.ui.photos
 
+import android.database.SQLException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,6 +25,8 @@ class PhotoViewerViewModel(private val entryId: String, private val photos: Phot
                 photos.photos(entryId)
             } catch (expected: SessionLockedException) {
                 emptyList() // locked meanwhile: this screen is about to be dropped (SPEC 6.6)
+            } catch (expected: SQLException) {
+                emptyList() // the entry behind this screen still shows what can be read
             }
         }
     }

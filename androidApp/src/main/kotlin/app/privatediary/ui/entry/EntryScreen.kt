@@ -31,6 +31,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
@@ -157,14 +160,22 @@ private fun EntryBody(e: EntryEntity, tags: List<TagEntity>, photos: @Composable
     }
 }
 
-/** The photos, three to a row, square, in their order (SPEC 4.5); a tap opens the viewer at that photo. */
+/**
+ * The photos, three to a row, square, in their order (SPEC 4.5); a tap opens the viewer at that photo. The page is one
+ * scrolling column, so every row exists, but only the rows on screen load and hold their images (review phase-3a #2).
+ */
 @Composable
 private fun PhotoGrid(photos: List<PhotoInfo>, loader: PhotoLoader, onPhoto: (Int) -> Unit) {
     if (photos.isEmpty()) return
     val open = stringResource(R.string.view_photo_open)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         photos.chunked(GRID_COLUMNS).forEachIndexed { row, cells ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            var onScreen by remember { mutableStateOf(false) }
+            Row(
+                // Clipped by the scrolling page: empty while the row is outside it.
+                Modifier.onGloballyPositioned { onScreen = !it.boundsInWindow().isEmpty },
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 cells.forEachIndexed { column, photo ->
                     val index = row * GRID_COLUMNS + column
                     EncryptedPhoto(
@@ -175,6 +186,7 @@ private fun PhotoGrid(photos: List<PhotoInfo>, loader: PhotoLoader, onPhoto: (In
                         Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(8.dp))
                             .clickable(onClickLabel = open, role = Role.Button) { onPhoto(index) }
                             .testTag(UiTags.VIEW_PHOTO_PREFIX + index),
+                        visible = onScreen,
                     )
                 }
                 repeat(GRID_COLUMNS - cells.size) { Spacer(Modifier.weight(1f)) }

@@ -230,6 +230,7 @@ object UiTags {
     const val VIEWER_PAGE_PREFIX = "viewer_page_"
     const val VIEWER_COUNTER = "viewer_counter"
     const val PHOTOS_STOPPED = "photos_stopped"
+    const val PHOTO_DAMAGED = "photo_damaged"
 
     // Phase 3b: search (SPEC 4.7).
     const val TIMELINE_SEARCH = "timeline_search"

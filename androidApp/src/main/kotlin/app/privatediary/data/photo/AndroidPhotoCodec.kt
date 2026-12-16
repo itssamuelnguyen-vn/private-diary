@@ -52,11 +52,22 @@ class AndroidPhotoCodec : PhotoCodec {
             decoder.isMutableRequired = true
             // A truncated file is an error, never a half-grey picture.
             decoder.setOnPartialImageListener { false }
-        }
+        }.also(::dropGainmap)
     } catch (expected: IOException) {
         throw PhotoException.NotAnImage()
     } catch (expected: IllegalArgumentException) {
         throw PhotoException.NotAnImage()
+    }
+
+    /**
+     * Android 14 and later attach the HDR gain map of an Ultra HDR photo to the bitmap, and the JPEG encoder would
+     * then write it back with an XMP block: a second picture and metadata SPEC 4.4 does not allow (review #4).
+     */
+    private fun dropGainmap(bitmap: Bitmap) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
+        val contents = bitmap.gainmap?.gainmapContents ?: return
+        bitmap.gainmap = null
+        contents.drop()
     }
 
     /** True when any pixel is not fully opaque (a PNG with an unused alpha channel is opaque: JPEG). */

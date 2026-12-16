@@ -1,9 +1,11 @@
 package app.privatediary.data
 
+import androidx.paging.PagingSource
 import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.TestApp
 import app.privatediary.data.db.EntryQueries
+import app.privatediary.data.db.EntrySummary
 import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.domain.NewPhoto
 import app.privatediary.domain.PhotoInsert
@@ -125,18 +127,33 @@ class AttachmentDbInstrumentedTest {
         all.filterIndexed { i, _ -> i % 3 == 0 }.forEach { e ->
             repeat(3) { photos.insert(photo(Uuid7.generate(), e.id), 20) {} }
         }
-        entries.page(limit = 50) // warm-up
-        val times = List(5) {
-            val start = System.nanoTime()
-            val first = entries.page(limit = 50)
-            val second = entries.page(after = first.last(), limit = 50)
-            assertEquals(50, first.size)
-            assertTrue(first.any { it.firstPhotoId != null })
-            assertEquals(50, second.size)
-            (System.nanoTime() - start) / 2_000_000
-        }.sorted()
-        val median = times[2]
-        println("PERF list page of 50 among 5000 with photos: median $median ms, all $times")
-        assertTrue(median < 100, "list page took $median ms (threshold 100 ms)")
+        // What the screen runs (review phase-3a #15): Paging's source of the timeline, which counts the rows and then
+        // reads by offset, for the first page and one deep in the list, without and with the photo filter.
+        for (filter in listOf(TimelineFilter(), TimelineFilter(withPhotos = true))) {
+            for (offset in listOf(null, 1_500)) {
+                page(filter, offset) // warm-up
+                val times = List(5) {
+                    val start = System.nanoTime()
+                    val rows = page(filter, offset)
+                    val ms = (System.nanoTime() - start) / 1_000_000
+                    assertEquals(50, rows.size)
+                    assertTrue(rows.any { it.firstPhotoId != null })
+                    ms
+                }.sorted()
+                val name = "withPhotos=${filter.withPhotos} offset=${offset ?: 0}"
+                println("PERF timeline page of 50 among 5000, $name: median ${times[2]} ms, all $times")
+                assertTrue(times[2] < 100, "$name took ${times[2]} ms (threshold 100 ms)")
+            }
+        }
+    }
+
+    private suspend fun page(filter: TimelineFilter, offset: Int?): List<EntrySummary> {
+        val params = if (offset == null) {
+            PagingSource.LoadParams.Refresh<Int>(null, 50, placeholdersEnabled = false)
+        } else {
+            PagingSource.LoadParams.Append(offset, 50, placeholdersEnabled = false)
+        }
+        val result = entries.timeline(filter).load(params)
+        return (result as PagingSource.LoadResult.Page).data
     }
 }

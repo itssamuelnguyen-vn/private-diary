@@ -3,7 +3,10 @@ package app.privatediary.data.photo
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Gainmap
 import android.graphics.Paint
+import android.os.Build
+import androidx.annotation.RequiresApi
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -25,6 +28,18 @@ object TestImages {
         val jpeg = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }.toByteArray()
         bitmap.recycle()
         return insertAfterSoi(jpeg, app1Exif())
+    }
+
+    /** An Ultra HDR JPEG, as recent cameras make: a gain map is stored with the picture, described by an XMP block. */
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    fun ultraHdrJpeg(width: Int, height: Int): ByteArray {
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.GRAY)
+        val contents = Bitmap.createBitmap(width / 2, height / 2, Bitmap.Config.ARGB_8888)
+        contents.eraseColor(Color.WHITE)
+        bitmap.gainmap = Gainmap(contents)
+        return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }.toByteArray()
+            .also { bitmap.recycle() }
     }
 
     /** A PNG of [width] x [height]: the left half fully transparent, the right half opaque green. */
@@ -50,6 +65,7 @@ object TestImages {
         part.isNotEmpty() && part.size <= data.size &&
             (0..data.size - part.size).any { i -> part.indices.all { j -> data[i + j] == part[j] } }
 
+    val XMP_NAMESPACE = "http://ns.adobe.com/".encodeToByteArray()
     val EXIF_HEADER = byteArrayOf(0x45, 0x78, 0x69, 0x66, 0, 0) // "Exif\0\0"
 
     private fun insertAfterSoi(jpeg: ByteArray, segment: ByteArray): ByteArray {

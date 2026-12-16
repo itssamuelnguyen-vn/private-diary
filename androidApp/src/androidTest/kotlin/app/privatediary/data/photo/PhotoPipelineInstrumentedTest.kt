@@ -2,6 +2,7 @@ package app.privatediary.data.photo
 
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.domain.PhotoException
 import app.privatediary.domain.PhotoFormat
@@ -10,6 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -44,6 +46,18 @@ class PhotoPipelineInstrumentedTest {
         assertTrue(Color.red(top) > 200 && Color.blue(top) < 60, "top is not red: ${Integer.toHexString(top)}")
         assertTrue(Color.blue(bottom) > 200 && Color.red(bottom) < 60, "bottom is not blue")
         decoded.recycle()
+    }
+
+    @Test
+    fun theGainMapOfAnUltraHdrPhotoAndItsXmpAreDropped() {
+        assumeTrue("gain maps exist from Android 14 on", Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+        val input = TestImages.ultraHdrJpeg(800, 600)
+        assertTrue(TestImages.contains(input, TestImages.XMP_NAMESPACE), "the fixture has no XMP gain map")
+        val photo = codec.normalize(input)
+        assertFalse(TestImages.contains(photo.bytes, TestImages.XMP_NAMESPACE), "XMP left in the output")
+        val shown = codec.decode(input, 256)
+        assertFalse(shown.hasGainmap(), "a gain map stays in RAM, where nothing erases it")
+        shown.drop()
     }
 
     @Test

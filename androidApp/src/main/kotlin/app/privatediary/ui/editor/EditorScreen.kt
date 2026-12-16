@@ -114,7 +114,8 @@ fun EditorScreen(vm: EditorViewModel, loader: PhotoLoader, onDone: () -> Unit) {
         },
         bottomBar = {
             if (!preview && vm.loaded) {
-                val photo = PhotoTool(enabled = vm.photos.left > 0 && !vm.photos.adding, onClick = pickPhotos)
+                val canAdd = vm.photos.left > 0 && !vm.photos.adding && !vm.photos.picking
+                val photo = PhotoTool(enabled = canAdd, onClick = pickPhotos)
                 MarkdownToolbar(vm.body, Modifier.navigationBarsPadding().imePadding(), photo)
             }
         },
@@ -139,15 +140,22 @@ fun EditorScreen(vm: EditorViewModel, loader: PhotoLoader, onDone: () -> Unit) {
         }
     }
     if (picking) DatePick(vm.date, onPicked = { vm.changeDate(it) }, onClose = { picking = false })
-    removing?.let { id ->
-        RemovePhotoDialog(
-            onConfirm = {
-                vm.photos.remove(id)
-                removing = null
-            },
-            onDismiss = { removing = null },
-        )
-    }
+    RemovePhoto(vm.photos, removing, onClose = { removing = null })
+}
+
+/** Asks before removing the photo [id]; nothing while there is none, or once it is no longer in the entry. */
+@Composable
+private fun RemovePhoto(photos: EditorPhotos, id: String?, onClose: () -> Unit) {
+    val index = photos.list.indexOfFirst { it.id == id }
+    if (id == null || index < 0) return
+    RemovePhotoDialog(
+        number = index + 1,
+        onConfirm = {
+            photos.remove(id)
+            onClose()
+        },
+        onDismiss = onClose,
+    )
 }
 
 /**
@@ -159,6 +167,7 @@ fun EditorScreen(vm: EditorViewModel, loader: PhotoLoader, onDone: () -> Unit) {
 private fun rememberPhotoPicker(photos: EditorPhotos): () -> Unit {
     val gate = LocalAppPickers.current?.gate
     val onResult = { uris: List<Uri> ->
+        photos.pickerClosed()
         // gate is null only in the JVM screen tests (no Activity-level pickers there).
         if (gate?.delivered() != false) photos.add(uris.map(Uri::toString))
     }
@@ -170,7 +179,7 @@ private fun rememberPhotoPicker(photos: EditorPhotos): () -> Unit {
     }
     return {
         val left = photos.left
-        if (left > 0) {
+        if (left > 0 && photos.startPicking()) {
             gate?.expect(PickerGate.Kind.OPEN) {}
             val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
             if (left > 1) many.launch(request) else one.launch(request)

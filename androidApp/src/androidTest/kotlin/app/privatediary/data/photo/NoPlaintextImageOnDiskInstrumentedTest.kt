@@ -19,7 +19,7 @@ import app.privatediary.shared.crypto.Sha256
 import app.privatediary.shared.crypto.Sodium
 import java.io.File
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -96,7 +96,7 @@ class NoPlaintextImageOnDiskInstrumentedTest {
             list.forEach(Bitmap::drop)
         }
         val images = PhotoImages(store, files::read, real::decode, cache, Dispatchers.IO)
-        for (photo in store.photos(entry.id)) assertNotNull(images.load(photo.id, 2560))
+        for (photo in store.photos(entry.id)) assertIs<PhotoImage.Ready<Bitmap>>(images.load(photo.id, 2560))
         cache.clear()
 
         val found = appFiles().filter { looksPlain(it) }

@@ -23,6 +23,24 @@ class WipingBufferTest {
     }
 
     @Test
+    fun `the stated size is only a hint`() {
+        val data = ByteArray(200_000) { (it % 251).toByte() }
+        for (expected in listOf(200_000L, 10L, 250_000L, -1L, 0L)) {
+            assertContentEquals(data, WipingBuffer.readAll(ByteArrayInputStream(data), 300_000, expected), "$expected")
+        }
+        assertFailsWith<PhotoException.TooLarge> {
+            WipingBuffer.readAll(ByteArrayInputStream(data), 199_999, expected = 10)
+        }
+    }
+
+    @Test
+    fun `a document said to be too large is refused before it is read`() {
+        val input = ByteArrayInputStream(ByteArray(10))
+        assertFailsWith<PhotoException.TooLarge> { WipingBuffer.readAll(input, 1_000, expected = 1_001) }
+        assertEquals(10, input.available(), "it was read")
+    }
+
+    @Test
     fun `taking the bytes leaves the buffer empty`() {
         val buffer = WipingBuffer(4)
         buffer.write(ByteArray(3_000) { 5 }, 0, 3_000)

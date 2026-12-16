@@ -7,7 +7,11 @@ import app.privatediary.shared.attachment.AttachmentCipher
 import app.privatediary.shared.crypto.Sodium
 import app.privatediary.shared.crypto.wipe
 import java.io.File
+import java.io.FileDescriptor
+import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.channels.FileChannel
+import java.nio.file.StandardOpenOption
 
 /**
  * The encrypted attachment files of SPEC 3.4 (`noBackupFilesDir/att/<file_name>.bin`, format 6.4). Plaintext only
@@ -47,12 +51,7 @@ class AttachmentFiles(
 
     private fun writeFile(file: File, encrypted: ByteArray) {
         if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Attachment folder not created")
-        try {
-            file.writeBytes(encrypted)
-        } catch (e: IOException) {
-            file.delete()
-            throw e
-        }
+        writeDurably(file, encrypted)
     }
 
     override fun delete(fileName: String): Boolean = try {
@@ -68,6 +67,28 @@ class AttachmentFiles(
         // file_name is a random name chosen by the app (SPEC 3.2); anything else never leaves the folder.
         if (!AttachmentSweep.SAFE_NAME.matches(fileName)) throw IOException("Unexpected attachment file name")
         return File(dir, "$fileName.bin")
+    }
+}
+
+/**
+ * Writes [bytes] into the new [file] and forces them to the disk ([sync], then the folder), so a row committed after
+ * this never outlives its file, even if the phone loses power (SPEC 3.4; review phase-3a #5). Throws `IOException`;
+ * an incomplete file is deleted first.
+ */
+internal fun writeDurably(file: File, bytes: ByteArray, sync: (FileDescriptor) -> Unit = FileDescriptor::sync) {
+    try {
+        FileOutputStream(file).use {
+            it.write(bytes)
+            sync(it.fd)
+        }
+    } catch (e: IOException) {
+        file.delete()
+        throw e
+    }
+    try {
+        FileChannel.open(checkNotNull(file.parentFile).toPath(), StandardOpenOption.READ).use { it.force(true) }
+    } catch (expected: IOException) {
+        // No folder fsync on this file system (Windows, where the JVM tests run); the file itself is on the disk.
     }
 }
 

@@ -89,6 +89,25 @@ class PhotoCacheTest {
     }
 
     @Test
+    fun `images pushed out, replaced or forgotten are released by the lock`() {
+        unlock()
+        val g = cache.generation()
+        val pushedOut = Img("pushed out", 60)
+        val replaced = Img("replaced", 60)
+        val forgotten = Img("forgotten", 60)
+        cache.put(g, "p1", 320, pushedOut)
+        cache.put(g, "p2", 320, replaced)
+        cache.put(g, "p2", 320, forgotten)
+        cache.forget("p2")
+        assertEquals(0, cache.size())
+        assertTrue(released.isEmpty(), "they may still be on screen before the lock")
+        cache.clear()
+        assertEquals(setOf(pushedOut, replaced, forgotten), released.toSet())
+        cache.clear()
+        assertEquals(3, released.size, "released twice")
+    }
+
+    @Test
     fun `the loader never returns an image decoded after a lock, and wipes the plaintext`() = runBlocking {
         unlock()
         val store = FakePhotoStore(session)
@@ -103,12 +122,12 @@ class PhotoCacheTest {
             cache = cache,
             io = Dispatchers.Unconfined,
         )
-        assertEquals("decoded", images.load("p1", 320)?.name)
+        assertEquals("decoded", (images.load("p1", 320) as? PhotoImage.Ready)?.image?.name)
         assertTrue(plaintexts.single().all { it == 0.toByte() }, "the decrypted file was not wiped")
 
         cache.clear()
         lockWhileDecoding = true
-        assertNull(images.load("p1", 320), "an image decoded across a lock was returned")
+        assertEquals(PhotoImage.Gone, images.load("p1", 320), "an image decoded across a lock was returned")
         assertEquals(0, cache.size())
     }
 
@@ -121,6 +140,6 @@ class PhotoCacheTest {
             cache = cache,
             io = Dispatchers.Unconfined,
         )
-        assertNull(images.load("p1", 320))
+        assertEquals(PhotoImage.Gone, images.load("p1", 320))
     }
 }

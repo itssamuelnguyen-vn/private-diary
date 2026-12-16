@@ -120,6 +120,9 @@ class AddPhotos(
             return@withContext Outcome.TOO_LARGE
         } catch (expected: PhotoException) {
             return@withContext Outcome.NOT_IMAGE
+        } catch (expected: OutOfMemoryError) {
+            // Within the limits, but more than this phone's heap can take now; its arrays are already wiped.
+            return@withContext Outcome.TOO_LARGE
         }
         try {
             guard.check()

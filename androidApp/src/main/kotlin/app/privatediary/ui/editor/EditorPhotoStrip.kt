@@ -1,6 +1,5 @@
 package app.privatediary.ui.editor
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,7 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
@@ -51,7 +51,8 @@ private const val THUMB_DP = 88
 @Composable
 internal fun EditorPhotoStrip(photos: EditorPhotos, loader: PhotoLoader, onRemove: (String) -> Unit) {
     val list = photos.list
-    val report = photos.report?.let { reportLines(it) }.orEmpty()
+    val report = photos.report?.let { reportLines(it) }.orEmpty() +
+        if (photos.removeFailed) listOf(stringResource(R.string.editor_photo_remove_failed)) else emptyList()
     if (list.isEmpty() && !photos.adding && report.isEmpty()) return
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -80,11 +81,14 @@ internal fun EditorPhotoStrip(photos: EditorPhotos, loader: PhotoLoader, onRemov
             }
         }
         if (list.isNotEmpty()) {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()).testTag(UiTags.EDITOR_PHOTO_STRIP),
+            // Lazy: only the thumbnails on screen are decoded.
+            LazyRow(
+                Modifier.testTag(UiTags.EDITOR_PHOTO_STRIP),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                list.forEachIndexed { index, photo -> Thumbnail(photo.id, index, loader, onRemove) }
+                itemsIndexed(list, key = { _, photo -> photo.id }) { index, photo ->
+                    Thumbnail(photo.id, index, loader, onRemove)
+                }
             }
         }
         if (report.isNotEmpty()) Report(report, photos::dismissReport)
@@ -142,9 +146,9 @@ private fun reportLines(result: AddPhotos.Result): List<String> = when (result) 
     is AddPhotos.Result.Stopped -> emptyList()
 }
 
-/** "Remove this photo?" (SPEC 3.4: it is deleted for good), the confirm button in `danger`. */
+/** "Remove photo [number]?" (SPEC 3.4: it is deleted for good), the confirm button in `danger`. */
 @Composable
-internal fun RemovePhotoDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun RemovePhotoDialog(number: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     SecureAlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
@@ -156,6 +160,6 @@ internal fun RemovePhotoDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
         icon = { Icon(DiaryIcons.Delete, contentDescription = null, tint = Diary.colors.danger) },
-        text = { Text(stringResource(R.string.editor_photo_remove_confirm)) },
+        text = { Text(stringResource(R.string.editor_photo_remove_confirm, number)) },
     )
 }

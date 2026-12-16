@@ -12,6 +12,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.ui.FakeEntryStore
+import app.privatediary.data.photo.PhotoImage
+import app.privatediary.ui.photos.PhotoLoader
 import app.privatediary.ui.FakePhotoActions
 import app.privatediary.ui.FakeTagStore
 import app.privatediary.ui.NoPhotoLoader
@@ -87,6 +89,20 @@ class EntryScreenTest {
         compose.onNodeWithContentDescription("Đã xong").assertExists()
         compose.onNodeWithContentDescription("Chưa xong").assertExists()
         assertEquals(0, compose.onAllNodesWithText("[x]", substring = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `an entry with many photos loads only those on screen`() {
+        val e = runBlocking { entries.create(title = "t", body = "b") }
+        photos.fill(e.id, 90)
+        val vm = vm(e.id)
+        val asked = mutableSetOf<String>()
+        val loader = PhotoLoader { id, _ -> PhotoImage.Gone.also { asked += id } }
+        compose.setContent { Themed { EntryScreen(vm, loader, EntryNav({}, {}, {})) } }
+        compose.awaitIdleUntil { vm.photos.size == 90 && asked.isNotEmpty() }
+        assertTrue(asked.size < 45, "${asked.size} of 90 photos loaded at once")
+        compose.onNodeWithTag(UiTags.VIEW_PHOTO_PREFIX + 89).performScrollTo()
+        compose.awaitIdleUntil { photos.photos.last().id in asked }
     }
 
     @Test

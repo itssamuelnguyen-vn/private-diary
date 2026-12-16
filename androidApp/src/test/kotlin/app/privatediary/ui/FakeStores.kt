@@ -13,6 +13,7 @@ import app.privatediary.data.SearchResults
 import app.privatediary.data.TagStore
 import app.privatediary.data.TimelineFilter
 import app.privatediary.data.db.EntryEntity
+import app.privatediary.data.photo.PhotoImage
 import app.privatediary.data.db.EntrySummary
 import app.privatediary.data.db.TagEntity
 import app.privatediary.data.wordCount
@@ -187,9 +188,16 @@ class FakePhotoActions : PhotoActions {
     val photos = mutableListOf<PhotoInfo>()
     val added = mutableListOf<List<String>>()
     var notice = false
+
+    /** Thrown by the next calls, as a full disk or a damaged database would. */
+    var listError: Exception? = null
+    var removeError: Exception? = null
     private var next = 0
 
-    override suspend fun photos(entryId: String) = photos.filter { it.entryId == entryId }
+    override suspend fun photos(entryId: String): List<PhotoInfo> {
+        listError?.let { throw it }
+        return photos.filter { it.entryId == entryId }
+    }
 
     override suspend fun add(entryId: String, uris: List<String>): AddPhotos.Result {
         added += uris
@@ -199,6 +207,7 @@ class FakePhotoActions : PhotoActions {
     }
 
     override suspend fun remove(photoId: String) {
+        removeError?.let { throw it }
         photos.removeAll { it.id == photoId }
     }
 
@@ -211,4 +220,4 @@ class FakePhotoActions : PhotoActions {
 }
 
 /** No image at all: every photo shows its placeholder. */
-val NoPhotoLoader = PhotoLoader { _, _ -> null }
+val NoPhotoLoader = PhotoLoader { _, _ -> PhotoImage.Gone }

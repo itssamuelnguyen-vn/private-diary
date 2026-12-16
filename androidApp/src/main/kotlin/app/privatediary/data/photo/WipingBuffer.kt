@@ -26,8 +26,14 @@ internal class WipingBuffer(initialSize: Int) : OutputStream() {
         count += len
     }
 
-    /** A copy of the bytes written; this buffer is wiped. Security: the caller wipes the copy. */
-    fun takeBytes(): ByteArray = buf.copyOf(count).also { wipe() }
+    /** The bytes written, without a second copy when they fill the buffer; it is empty afterwards. The caller wipes. */
+    fun takeBytes(): ByteArray {
+        if (count < buf.size) return buf.copyOf(count).also { wipe() }
+        return buf.also {
+            buf = ByteArray(MIN_SIZE)
+            count = 0
+        }
+    }
 
     fun wipe() {
         buf.fill(0)
@@ -47,10 +53,14 @@ internal class WipingBuffer(initialSize: Int) : OutputStream() {
 
         /**
          * Reads [input] to its end, at most [maxBytes]. Throws [PhotoException.TooLarge] past it; every buffer used
-         * is wiped, also when this throws. Security: the caller wipes the result.
+         * is wiped, also when this throws. [expected] is the size the provider states (negative: unknown). Over
+         * [maxBytes] nothing is read; otherwise it is only a hint: when it is right, one array of that size is all that
+         * is used (review phase-3a #3).
+         * Security: the caller wipes the result.
          */
-        fun readAll(input: InputStream, maxBytes: Int): ByteArray {
-            val out = WipingBuffer(CHUNK)
+        fun readAll(input: InputStream, maxBytes: Int, expected: Long = -1): ByteArray {
+            if (expected > maxBytes) throw PhotoException.TooLarge()
+            val out = WipingBuffer(if (expected in 1..maxBytes) expected.toInt() else CHUNK)
             val chunk = ByteArray(CHUNK)
             try {
                 while (true) {
