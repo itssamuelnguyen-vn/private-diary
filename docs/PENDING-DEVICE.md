@@ -594,6 +594,19 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
 - [ ] TalkBack: tab đọc tên đầy đủ và trạng thái chọn; ngày trong lịch đọc ngày, số bài, tâm trạng; từng cột của biểu đồ đọc kỳ
   và giá trị.
 
+## Không mất chữ khi khoá lúc đang soạn (`fix/editor-text-on-lock`, 2026-12-16)
+
+Lỗi mất dữ liệu có từ Giai đoạn 2b: tắt màn hình khi đang gõ làm mất chữ gõ từ lần tự lưu gần nhất.
+
+- [ ] `ui/EditorScreenOffInstrumentedTest` (tắt màn hình thật: chạy riêng, sau cùng): chữ vừa gõ có trong CSDL sau khi khoá.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.ui.EditorScreenOffInstrumentedTest"`
+- [ ] Kiểm tay: gõ liên tục trong trình soạn (bài mới và bài cũ) rồi bấm nút nguồn ngay khi còn đang gõ; mở khoá: đủ chữ, kể cả
+  phím cuối, không có bài trùng. Làm với Gboard Telex khi từ cuối còn gạch chân.
+- [ ] Kiểm tay: gõ liên tục khoảng 30 giây không nghỉ rồi `adb shell am force-stop app.privatediary`: mất nhiều nhất khoảng 10
+  giây chữ cuối.
+- [ ] Nếu làm được: máy gần hết bộ nhớ, gõ tới khi báo "Chưa lưu được bài…", khoá, mở khoá: trình soạn hiện lại đủ chữ và báo;
+  giải phóng bộ nhớ rồi "Thử lại": lưu được.
+
 ## Desktop — cần ngồi trước laptop
 
 Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,

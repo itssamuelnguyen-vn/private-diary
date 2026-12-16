@@ -373,8 +373,16 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
 
 - Trường: tiêu đề, nội dung Markdown, ngày (cho phép chọn ngày trong quá khứ), tâm trạng 1–5, tag (gõ để tạo mới hoặc chọn tag có sẵn), ảnh, yêu thích.
 - Thanh công cụ định dạng: đậm, nghiêng, tiêu đề, danh sách, checklist, trích dẫn, đường kẻ. Chuyển qua lại chế độ Sửa / Xem.
-- **Tự lưu**: debounce 2 giây sau lần gõ cuối, và luôn lưu khi app vào nền (trước khi khoá). Không bao giờ mất chữ đã gõ.
-  - Giới hạn đã biết: nếu app bị giết đột ngột (force-stop, hết pin, crash) trong vòng 2 giây sau lần gõ cuối mà chưa kịp vào nền, phần chữ gõ trong khoảng đó có thể mất. App bị hệ thống giết khi đang ở nền thì không mất, vì đã lưu lúc `ON_STOP`. Khi khoá, việc lưu bị giới hạn 2 giây (mục 6.6); quá hạn thì vài chữ cuối có thể mất.
+- **Tự lưu**: debounce 2 giây sau lần gõ cuối, gõ liên tục không nghỉ thì ít nhất mỗi 10 giây, và luôn lưu khi app vào nền (trước khi khoá). Không bao giờ mất chữ đã gõ.
+  - **Khoá khi đang soạn (2026-12-16).** Khi khoá, màn soạn bị xoá ngay, trước bước lưu (mục 6.6). Chữ chưa lưu của nó (chỉ tiêu
+    đề, nội dung, ngày, tâm trạng, yêu thích; không có ô nhập hay lịch sử hoàn tác) ở lại trong RAM tới khi bước lưu lúc khoá
+    xong: lưu được thì bỏ khỏi RAM ngay; **lưu lỗi hoặc quá 2 giây thì không bỏ**, giữ trong ô chờ, thử lưu lại ngay sau khi mở
+    khoá, và vẫn lỗi thì mở trình soạn với chữ đó kèm thông báo (giống desktop, mục 5.2). Ô chờ chỉ nằm trong RAM, không bao giờ
+    ghi ra đĩa, nên app bị tắt hẳn trong lúc đó thì mất. Đây là sửa một lỗi mất dữ liệu có từ Giai đoạn 2b: màn soạn bị xoá kéo
+    theo chữ gõ từ lần tự lưu gần nhất khi tắt màn hình lúc đang gõ.
+  - **Không lưu được** (máy hết chỗ, lỗi ghi): trình soạn báo rõ, giữ chữ và tự thử lại mỗi 10 giây, có nút "Thử lại"; rời đi thì
+    phải xác nhận bỏ phần chữ đó.
+  - Giới hạn đã biết: nếu app bị giết đột ngột (force-stop, hết pin, crash) khi chưa kịp vào nền, phần chữ gõ từ lần tự lưu gần nhất (tối đa 10 giây) có thể mất. App bị hệ thống giết khi đang ở nền thì không mất, vì đã lưu lúc `ON_STOP`. Khi khoá, việc lưu bị giới hạn 2 giây (mục 6.6); quá hạn thì chữ được giữ lại như trên.
   - Nội dung bài không bao giờ nằm trong `rememberSaveable`/SavedState: trình soạn thảo chỉ giữ id bài, Activity tạo lại thì nạp lại từ CSDL (bản tự lưu là nguồn sự thật).
 - Hoàn tác / làm lại trong phiên sửa; đếm số từ (tiêu đề + nội dung, như cột `word_count`); chế độ tập trung (ẩn mọi thứ trừ văn bản).
 - Chèn mẫu (template) khi tạo bài mới.
@@ -541,7 +549,7 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
 - Bố cục (5c, `docs/design/desktop-ui.md` mục 5): ba cột, thanh điều hướng (thu thành dải icon 64 dp khi cửa sổ hẹp hơn 1100 dp), danh sách outbox (lọc Tất cả / Sẵn sàng gửi, nhóm theo tháng của ngày viết, mới nhất trước) và trình soạn thảo. Cửa sổ nhỏ nhất 960×600 dp.
 - Trình soạn thảo có đủ trường như mục 4.4: tiêu đề, Markdown, ngày, tâm trạng, tag (nhập tự do; điện thoại tự ghép với tag có sẵn theo tên, không phân biệt hoa thường), ảnh (kéo thả hoặc chọn file; xử lý xoay, thu nhỏ, bỏ EXIF như Android).
 - Phím tắt: `Ctrl+N` bài mới, `Ctrl+S` lưu, `Ctrl+B/I` đậm/nghiêng, `Ctrl+Enter` đánh dấu Sẵn sàng gửi, `Ctrl+L` khoá app, `F11` chế độ tập trung toàn màn hình.
-- Tự lưu (đã mã hoá) 2 giây sau lần gõ cuối và khi khoá app.
+- Tự lưu (đã mã hoá) 2 giây sau lần gõ cuối và khi khoá app. Lưu lỗi lúc khoá thì giữ chữ và thử lại sau khi mở khoá; Android làm giống vậy từ 2026-12-16 (mục 4.4).
 - Bộ đếm từ, xem trước Markdown.
 
 **Hiện thực (5c).**
@@ -838,7 +846,7 @@ DEK_desktop mã hoá outbox/index.bin, chứa:
     không bao giờ được hiện hay giữ lại. Cache bị xoá ở listener khoá và lần nữa ở bước đóng của việc khoá; bitmap bị
     xoá điểm ảnh và thu hồi trên luồng chính (kể cả ảnh đã bị đẩy khỏi cache mà chưa được dọn khỏi RAM), và màn hình không bao giờ vẽ một bitmap đã thu hồi. ViewModel của màn
     ảnh bị bỏ cùng back stack, chỉ giữ id.
-  - Thứ tự thực hiện (giai đoạn 2a): `lock()` chuyển sang Locked **ngay** trên luồng gọi (main), chạy các listener khoá (màn hình khoá hiện ra, back stack bị xoá); từ lúc đó mọi truy vấn CSDL mới bị từ chối (`SessionLockedException`). Sau đó, trên **một luồng riêng**, tuần tự: lưu (flush tự lưu) → đóng CSDL → xoá DEK. Bước lưu bị giới hạn 2 giây; quá hạn thì vẫn đóng CSDL và xoá DEK (chấp nhận mất vài chữ cuối). Chỉ chính các bước dọn dẹp này được dùng CSDL sau khi đã Locked. Mở khoá lại ngay: truy vấn đầu tiên chờ việc dọn dẹp lần trước xong rồi mới mở lại CSDL.
+  - Thứ tự thực hiện (giai đoạn 2a): `lock()` chuyển sang Locked **ngay** trên luồng gọi (main), chạy các listener khoá (màn hình khoá hiện ra, back stack bị xoá); từ lúc đó mọi truy vấn CSDL mới bị từ chối (`SessionLockedException`). Sau đó, trên **một luồng riêng**, tuần tự: lưu (flush tự lưu) → đóng CSDL → xoá DEK. Bước lưu bị giới hạn 2 giây; quá hạn thì vẫn đóng CSDL và xoá DEK (chữ chưa kịp lưu được giữ trong RAM tới lần mở khoá sau, mục 4.4). Chỉ chính các bước dọn dẹp này được dùng CSDL sau khi đã Locked. Mở khoá lại ngay: truy vấn đầu tiên chờ việc dọn dẹp lần trước xong rồi mới mở lại CSDL.
   - Bước đóng CSDL chờ các truy vấn đang chạy dở (ghi, nạp một trang của timeline, dọn thùng rác) xong rồi mới đóng thật, tối đa 2 giây; quá hạn thì vẫn đóng để luôn xoá được DEK. Lý do: đóng khi một transaction ghi còn đang chạy thì kết nối của nó không bao giờ được trả lại (Room thử mở lại CSDL bằng khoá đã xoá) và giữ khoá ghi, lần mở khoá sau gặp `database is locked` (thấy trên điện thoại ngày 2026-12-05). Mọi kết nối đặt `PRAGMA busy_timeout = 5000` (chờ tối đa 5 giây khi kết nối khác đang giữ khoá ghi) làm lưới an toàn.
   - CSDL mở lười ở truy vấn đầu tiên sau khi mở khoá, trên luồng IO: khoá SQLCipher = `kdf(DEK, id 1, "pdsqlcph")`, truyền dạng `x'<hex>'`, `PRAGMA cipher_memory_security = ON`; ngay khi mở thì xoá thật bài quá 30 ngày trong thùng rác, sau đó mỗi giờ khi CSDL còn mở. Việc dọn thùng rác lỗi (ví dụ CSDL vẫn bận sau `busy_timeout`) không bao giờ làm thất bại việc mở khoá: bỏ qua và thử lại sau 1 phút.
   - Việc xoá back stack chạy từ listener khoá của `SessionManager`, không qua recomposition, vì Compose dừng recompose khi Activity đã `onStop`. Mọi màn hình đều cần mở khoá, trừ onboarding, màn hình khoá và màn hình recovery key. Các entry bị pop bị huỷ (DESTROYED) và ViewModel của chúng bị xoá ngay cả khi app đang ở nền; phần composable còn lại được giải phóng ngay khi app quay lại, trước khung hình đầu tiên.

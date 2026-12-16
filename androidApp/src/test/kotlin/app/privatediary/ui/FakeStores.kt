@@ -39,6 +39,9 @@ class FakeEntryStore(var now: Long = 1_800_000_000_000L, val tags: FakeTagStore?
     /** The first photo of an entry, by entry id (what the timeline shows as its thumbnail). */
     val firstPhotos = mutableMapOf<String, String>()
     val saves = mutableListOf<EntryDraft>()
+
+    /** Runs before every create and save: throws or waits, as a full disk or a busy database would. */
+    var beforeWrite: suspend () -> Unit = {}
     private var nextId = 0
 
     override fun timeline(filter: TimelineFilter): PagingSource<Int, EntrySummary> {
@@ -58,6 +61,7 @@ class FakeEntryStore(var now: Long = 1_800_000_000_000L, val tags: FakeTagStore?
         mood: Int?,
         isFavorite: Boolean,
     ): EntryEntity {
+        beforeWrite()
         val id = "e" + nextId++
         val e = EntryEntity(
             id, (entryDate ?: LocalDate.of(2026, 12, 3)).toString(), 420, now + nextId, now, title, body, mood,
@@ -70,6 +74,7 @@ class FakeEntryStore(var now: Long = 1_800_000_000_000L, val tags: FakeTagStore?
     override suspend fun get(id: String) = rows[id]
 
     override suspend fun save(draft: EntryDraft) {
+        beforeWrite()
         val e = checkNotNull(rows[draft.id])
         saves += draft
         rows[draft.id] = e.copy(

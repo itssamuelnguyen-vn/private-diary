@@ -221,6 +221,8 @@ số thứ tự "2/5" (`labelLarge`, `muted`) ở đáy. Route chỉ mang id bà
   `muted`) kèm vòng xoay nhỏ "Đang thêm ảnh…"; hàng ảnh thu nhỏ 88 dp bo 12 cuộn ngang, mỗi ảnh có nút "×" 48 dp ở góc
   trên phải (nền `surface` mờ, mô tả "Bỏ ảnh 1") → hộp hỏi lại (nút `danger` "Bỏ ảnh"); lý do không thêm được trong
   khung cảnh báo, nút chữ "Đã hiểu" để ẩn.
+- **Không lưu được** (SPEC 4.4): khung cảnh báo trên vùng viết, nút chữ "Thử lại"; chế độ tập trung tạm thoát. Back khi đó hỏi
+  "Ở lại" / "Bỏ chữ và rời đi" (`danger`).
 - **Chế độ tập trung:** ẩn app bar, tâm trạng, tag, thanh định dạng; chỉ còn tiêu đề và nội dung; nút nổi nhỏ "Thoát
   tập trung".
 - **Hộp chọn ngày:** `SecureDatePickerDialog`, màu theo token.

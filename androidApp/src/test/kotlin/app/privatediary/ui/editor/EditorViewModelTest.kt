@@ -3,6 +3,7 @@ package app.privatediary.ui.editor
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.ui.FakeEntryStore
@@ -171,7 +172,7 @@ class EditorViewModelTest {
         runCurrent()
         registry.flushAll() // what the lock does before closing the database
         assertEquals("trước khi khoá", entries.rows[e.id]?.body)
-        vm.clearForTest()
+        ViewModelStore().apply { put("editor", vm) }.clear()
         type(vm.body, "sau")
         runCurrent()
         registry.flushAll()

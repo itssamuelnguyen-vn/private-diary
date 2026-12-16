@@ -423,4 +423,11 @@
         <item quantity="one">Show %1$d more entry</item>
         <item quantity="other">Show %1$d more entries</item>
     </plurals>
+    <!-- Text that could not be saved (SPEC 4.4) -->
+    <string name="editor_save_failed">The entry could not be saved (phone full or write error). The text is still in the editor and the app keeps trying: do not close the app.</string>
+    <string name="editor_unsaved_after_lock">The entry you were writing could not be saved when the app locked, and still cannot be saved. The text is still in the editor: do not close the app, try again.</string>
+    <string name="editor_save_retry">Try again</string>
+    <string name="editor_leave_unsaved_ask">What you just wrote could not be saved. If you leave now, that text is lost.</string>
+    <string name="editor_stay">Stay</string>
+    <string name="editor_leave_unsaved">Drop the text and leave</string>
 </resources>

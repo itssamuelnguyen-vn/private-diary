@@ -2,6 +2,8 @@ package app.privatediary.domain
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -52,10 +54,64 @@ class AutosaverTest {
         b.edit("2")
         registry.flushAll()
         assertEquals(setOf("A:1", "B:2"), saved.toSet())
-        registry.unregister(a)
-        a.edit("3")
+        registry.release(a)
         registry.flushAll()
-        assertTrue("A:3" !in saved)
+        assertEquals(2, saved.size, "nothing was pending in the editor that closed")
+    }
+
+    @Test
+    fun typingWithoutAPauseIsSavedAtLeastEveryTenSeconds() = runTest {
+        val saver = Autosaver<String>(backgroundScope, StandardTestDispatcher(testScheduler)) { saved += it }
+        val times = mutableListOf<Int>()
+        repeat(70) { i -> // 35 seconds, a key every half second: the 2 s pause never comes
+            val before = saved.size
+            saver.edit("text $i")
+            advanceTimeBy(500)
+            runCurrent()
+            if (saved.size > before) times += i
+        }
+        assertEquals(3, saved.size, "saved at keys $times")
+        advanceTimeBy(2_100)
+        runCurrent()
+        assertEquals("text 69", saved.last())
+    }
+
+    @Test
+    fun aFailedAutosaveIsToldAndTriedAgainWithoutAnotherKey() = runTest {
+        var fail = true
+        val saver = Autosaver<String>(backgroundScope, StandardTestDispatcher(testScheduler)) {
+            if (fail) error("disk full")
+            saved += it
+        }
+        saver.edit("keep me")
+        advanceTimeBy(2_100)
+        runCurrent()
+        assertTrue(saver.failed.value, "a failed save is not told (or crashed the editor)")
+        fail = false
+        advanceTimeBy(10_000)
+        runCurrent()
+        assertEquals(listOf("keep me"), saved)
+        assertFalse(saver.failed.value)
+    }
+
+    @Test
+    fun workOfAClosedEditorIsKeptUntilItIsSavedAndThenDropped() = runTest {
+        var fail = true
+        val registry = AutosaveRegistry()
+        val saver = Autosaver<String>(backgroundScope, StandardTestDispatcher(testScheduler)) {
+            if (fail) error("disk full")
+            saved += it
+        }
+        registry.register(saver)
+        saver.edit("typed last")
+        registry.release(saver)
+        registry.flushAll()
+        assertEquals(listOf<UnsavedWork>(saver), registry.waiting)
+        fail = false
+        registry.flushAll()
+        assertEquals(listOf("typed last"), saved)
+        assertEquals(emptyList(), registry.waiting)
+        assertNull(saver.unsaved, "the text stays in RAM after it was saved")
     }
 
     @Test

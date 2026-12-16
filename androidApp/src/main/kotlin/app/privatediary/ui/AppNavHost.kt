@@ -95,10 +95,11 @@ import org.koin.compose.koinInject
 @Serializable internal data class PhotoViewer(val entryId: String, val index: Int)
 
 /**
- * [id] null: a new entry, about [date] (`YYYY-MM-DD`, from the calendar) or today. Only these are ever in a route or
- * saved state, never content (SPEC 4.4).
+ * [id] null: a new entry, about [date] (`YYYY-MM-DD`, from the calendar) or today. [unsaved]: shows the text the last
+ * lock could not save, which waits in RAM. Only these are ever in a route or saved state, never content (SPEC 4.4).
  */
-@Serializable internal data class Editor(val id: String? = null, val date: String? = null)
+@Serializable
+internal data class Editor(val id: String? = null, val date: String? = null, val unsaved: Boolean = false)
 @Serializable internal data object Tags
 
 /** Calendar (SPEC 4.6) and statistics (SPEC 4.9). */
@@ -157,7 +158,7 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
         }
     }
     LeaveProtectedScreensOnLock(nav, deps.session)
-    FollowSession(nav, state, deps.database)
+    FollowSession(nav, state, deps)
     NavHost(nav, startDestination = start) {
         onboardingGraph(nav, deps, state)
         lockGraph(nav, deps)
@@ -170,13 +171,16 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
  * created silently); a protected route restored after process death goes to the lock screen.
  */
 @Composable
-private fun FollowSession(nav: NavHostController, state: SessionState, database: DiaryDatabaseFile) {
+private fun FollowSession(nav: NavHostController, state: SessionState, deps: Deps) {
     LaunchedEffect(state) {
         val current = nav.currentDestination ?: return@LaunchedEffect
         val onLockScreens = current.hasRoute(Lock::class) || current.hasRoute(RecoveryUnlock::class)
         when {
             state == SessionState.Locked -> leaveProtectedScreens(nav)
-            onLockScreens -> nav.goTo(homeOrDatabaseMissing(database))
+            onLockScreens -> {
+                nav.goTo(homeOrDatabaseMissing(deps.database))
+                if (deps.database.exists()) resumeUnsavedText(nav, deps.autosave)
+            }
         }
     }
 }
