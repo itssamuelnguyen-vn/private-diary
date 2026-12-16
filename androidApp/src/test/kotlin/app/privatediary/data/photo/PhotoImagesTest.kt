@@ -1,5 +1,8 @@
 package app.privatediary.data.photo
 
+import android.database.sqlite.SQLiteException
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.privatediary.data.backup.AttachmentLostException
 import app.privatediary.domain.FakePhotoStore
 import app.privatediary.domain.NewPhoto
 import app.privatediary.domain.PhotoException
@@ -15,8 +18,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
+import org.junit.runner.RunWith
 
 /** SPEC 6.4, 6.7, review phase-3a #1, #2: a photo that cannot be shown is said to be; few are decoded at once. */
+@RunWith(AndroidJUnit4::class) // only for Android's SQLiteException
 class PhotoImagesTest {
     private val session = SessionManager().apply {
         open(ByteArray(32) { 1 }, lockGeneration()) // TEST FIXTURE ONLY — not a real secret
@@ -35,15 +40,27 @@ class PhotoImagesTest {
     ) = PhotoImages(store, { _, _, _ -> read() }, { _, _ -> decode() }, cache, Dispatchers.IO)
 
     @Test
-    fun `a missing, altered or cut file and a file that is no picture are damaged`() = runBlocking<Unit> {
+    fun `a lost, altered or cut file and a file that is no picture are damaged`() = runBlocking<Unit> {
         addPhoto("p1")
         val failures = listOf(
-            images(read = { throw IOException("missing") }),
+            images(read = { throw AttachmentLostException("missing") }),
             images(read = { throw CryptoException.AuthenticationFailed() }),
             images(read = { throw CryptoException.TruncatedStream() }),
             images(decode = { throw PhotoException.NotAnImage() }),
         )
         for (images in failures) assertEquals(PhotoImage.Damaged, images.load("p1", 320))
+    }
+
+    @Test
+    fun `a read error, a database error and a full memory are temporary, not damage`() = runBlocking<Unit> {
+        addPhoto("p1")
+        val failures = listOf(
+            images(read = { throw IOException("test") }),
+            images(read = { throw SQLiteException("test") }),
+            images(read = { throw OutOfMemoryError("test") }),
+            images(decode = { throw OutOfMemoryError("test") }),
+        )
+        for (images in failures) assertEquals(PhotoImage.NotLoaded, images.load("p1", 320))
     }
 
     @Test
@@ -54,7 +71,7 @@ class PhotoImagesTest {
     @Test
     fun `running out of memory is not a crash, the plaintext is wiped and the next try can work`() = runBlocking<Unit> {
         addPhoto("p1")
-        assertEquals(PhotoImage.Damaged, images(decode = { throw OutOfMemoryError("test") }).load("p1", 320))
+        assertEquals(PhotoImage.NotLoaded, images(decode = { throw OutOfMemoryError("test") }).load("p1", 320))
         assertTrue(plaintexts.single().all { it == 0.toByte() }, "the plaintext was not wiped")
         assertIs<PhotoImage.Ready<String>>(images().load("p1", 320))
     }

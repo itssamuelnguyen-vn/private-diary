@@ -5,6 +5,8 @@ import java.io.ByteArrayInputStream
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import org.junit.Test
 
 /** SPEC 4.4 (phase 3a): a picked photo is read into RAM only, at most 64 MiB, with every buffer it outgrows wiped. */
@@ -38,6 +40,17 @@ class WipingBufferTest {
         val input = ByteArrayInputStream(ByteArray(10))
         assertFailsWith<PhotoException.TooLarge> { WipingBuffer.readAll(input, 1_000, expected = 1_001) }
         assertEquals(10, input.available(), "it was read")
+    }
+
+    @Test
+    fun `a full buffer hands over its array instead of copying it, and forgets it`() {
+        val buffer = WipingBuffer(3_000)
+        buffer.write(ByteArray(3_000) { 5 }, 0, 3_000)
+        val array = buffer.array
+        val taken = buffer.takeBytes()
+        assertSame(array, taken, "a second copy of a photo of up to 64 MiB")
+        buffer.wipe()
+        assertTrue(taken.all { it == 5.toByte() }, "wiping the buffer wiped what it had handed over")
     }
 
     @Test

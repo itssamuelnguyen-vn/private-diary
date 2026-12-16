@@ -35,6 +35,10 @@ class EditorPhotos(
     var report: AddPhotos.Result? by mutableStateOf(null)
         private set
 
+    /** The photos of the entry could not be read: [list] may be empty or out of date ([retryList]). */
+    var listFailed by mutableStateOf(false)
+        private set
+
     /** The last removal failed: the photo is still there. */
     var removeFailed by mutableStateOf(false)
         private set
@@ -88,7 +92,15 @@ class EditorPhotos(
 
     /** Reads the photo ids again; a list that cannot be read stays as it was. */
     private suspend fun refresh(id: String) {
-        failSafe { withContext(io) { actions.photos(id) } }?.let { list = it }
+        val read = failSafe { withContext(io) { actions.photos(id) } }
+        listFailed = read == null
+        if (read != null) list = read
+    }
+
+    /** Reads the photos again after [listFailed]. */
+    fun retryList() {
+        val id = entryId ?: return
+        scope.launch { unlessLocked { refresh(id) } }
     }
 
     /** Call right before launching the picker. False: do not launch it, one is open already (a double tap). */

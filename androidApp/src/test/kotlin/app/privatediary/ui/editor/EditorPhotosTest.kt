@@ -46,6 +46,24 @@ class EditorPhotosTest {
     }
 
     @Test
+    fun `a list that cannot be read is said to be, until it can`() = runTest {
+        actions.fill("e1", 2)
+        val photos = photos()
+        assertFalse(photos.listFailed)
+        actions.listError = IOException("test")
+        photos.load("e1")
+        assertTrue(photos.listFailed)
+        photos.retryList()
+        advanceUntilIdle()
+        assertTrue(photos.listFailed)
+        actions.listError = null
+        photos.retryList()
+        advanceUntilIdle()
+        assertFalse(photos.listFailed)
+        assertEquals(2, photos.list.size)
+    }
+
+    @Test
     fun `a photo that cannot be removed stays and the user is told`() = runTest {
         actions.fill("e1", 2)
         val photos = photos()

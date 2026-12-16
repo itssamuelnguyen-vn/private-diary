@@ -541,6 +541,7 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
 - [ ] Ảnh hỏng (review phase-3a #1): trên nhật ký thử, bản debug, dùng `run-as` cắt cụt một file trong `no_backup/att` và
   xoá một file khác: lưới ảnh, dải ảnh, màn xem và dòng thời gian báo "Không mở được ảnh này" hoặc biểu tượng cảnh báo;
   bỏ ảnh đó khỏi bài được; sau đó sao lưu chạy lại được.
+- [ ] TalkBack ở màn xem ảnh với một ảnh hỏng (review phase-3a N2): câu "Không mở được ảnh này" được đọc đúng một lần.
 - [ ] Bấm nhanh hai lần nút ảnh (review phase-3a #10): chỉ một hộp chọn mở ra; đóng hộp không chọn gì thì nút sáng lại;
   xoay máy khi hộp đang mở rồi chọn ảnh: ảnh vẫn được thêm.
 - [ ] Khôi phục và nhập gói nhiều ảnh nay có `fsync` từng file (review phase-3a #5): ghi lại thời gian khôi phục 500 ảnh.

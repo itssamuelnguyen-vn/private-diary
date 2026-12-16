@@ -46,40 +46,22 @@ private const val THUMB_DP = 88
 /**
  * The photos of the entry in the editor (SPEC 4.4, docs/design/android-ui.md section 5.5): "3/20 ảnh", a row of
  * thumbnails decoded in RAM, each with a remove button (asks first), the progress while adding and what the last
- * add could not do. Nothing when the entry has no photo and nothing is happening.
+ * add could not do. A list that could not be read says so and offers to try again, never "0/20". Nothing when the
+ * entry has no photo and nothing is happening.
  */
 @Composable
 internal fun EditorPhotoStrip(photos: EditorPhotos, loader: PhotoLoader, onRemove: (String) -> Unit) {
     val list = photos.list
     val report = photos.report?.let { reportLines(it) }.orEmpty() +
         if (photos.removeFailed) listOf(stringResource(R.string.editor_photo_remove_failed)) else emptyList()
-    if (list.isEmpty() && !photos.adding && report.isEmpty()) return
+    val problem = photos.listFailed || report.isNotEmpty()
+    if (list.isEmpty() && !photos.adding && !problem) return
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                // The quantity is the limit (20): "photos" agrees with it, not with the count before the slash.
-                pluralStringResource(
-                    R.plurals.editor_photos_count,
-                    PhotoSizing.MAX_PER_ENTRY,
-                    list.size,
-                    PhotoSizing.MAX_PER_ENTRY,
-                ),
-                style = MaterialTheme.typography.labelSmall,
-                color = Diary.colors.muted,
-                modifier = Modifier.testTag(UiTags.EDITOR_PHOTO_COUNT),
-            )
-            if (photos.adding) {
-                CircularProgressIndicator(Modifier.size(16.dp).testTag(UiTags.EDITOR_PHOTO_ADDING), strokeWidth = 2.dp)
-                Text(
-                    stringResource(R.string.editor_photos_adding),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Diary.colors.muted,
-                )
-            }
-        }
+        Status(photos)
+        if (photos.listFailed) ListFailed(photos::retryList)
         if (list.isNotEmpty()) {
             // Lazy: only the thumbnails on screen are decoded.
             LazyRow(
@@ -92,6 +74,49 @@ internal fun EditorPhotoStrip(photos: EditorPhotos, loader: PhotoLoader, onRemov
             }
         }
         if (report.isNotEmpty()) Report(report, photos::dismissReport)
+    }
+}
+
+/** "3/20 ảnh", unless the list could not be read, and the progress while adding. */
+@Composable
+private fun Status(photos: EditorPhotos) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!photos.listFailed) {
+            Text(
+                // The quantity is the limit (20): "photos" agrees with it, not with the count before the slash.
+                pluralStringResource(
+                    R.plurals.editor_photos_count,
+                    PhotoSizing.MAX_PER_ENTRY,
+                    photos.list.size,
+                    PhotoSizing.MAX_PER_ENTRY,
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = Diary.colors.muted,
+                modifier = Modifier.testTag(UiTags.EDITOR_PHOTO_COUNT),
+            )
+        }
+        if (photos.adding) {
+            CircularProgressIndicator(Modifier.size(16.dp).testTag(UiTags.EDITOR_PHOTO_ADDING), strokeWidth = 2.dp)
+            Text(
+                stringResource(R.string.editor_photos_adding),
+                style = MaterialTheme.typography.labelSmall,
+                color = Diary.colors.muted,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ListFailed(onRetry: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        NoticeBox(
+            stringResource(R.string.editor_photos_list_failed),
+            NoticeKind.WARNING,
+            tag = UiTags.EDITOR_PHOTOS_LIST_FAILED,
+        )
+        TextButton(onRetry, Modifier.align(Alignment.End).testTag(UiTags.EDITOR_PHOTOS_LIST_RETRY)) {
+            Text(stringResource(R.string.photo_retry))
+        }
     }
 }
 

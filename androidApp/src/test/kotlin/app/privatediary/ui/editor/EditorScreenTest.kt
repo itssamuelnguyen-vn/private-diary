@@ -219,9 +219,28 @@ class EditorScreenTest {
         assertEquals(0, compose.onAllNodesWithTag(UiTags.EDITOR_PHOTO_PREFIX + "2").fetchSemanticsNodes().size)
         compose.onNodeWithTag(UiTags.EDITOR_PHOTO_REMOVE_PREFIX + "0").performClick()
         assertEquals(2, photos.photos.size, "removed without asking")
+        compose.onNodeWithText("Bỏ ảnh 1 khỏi bài?", substring = true).assertExists()
         compose.onNodeWithTag(UiTags.DIALOG_CONFIRM).performClick()
         compose.awaitIdleUntil { vm.photos.list.size == 1 }
         assertEquals(1, photos.photos.size)
+    }
+
+    @Test
+    @Config(qualifiers = "+vi")
+    fun `photos that cannot be listed are not shown as no photos`() {
+        val id = runBlocking { entries.create(title = "t", body = "b") }.id
+        photos.fill(id, 2)
+        photos.listError = java.io.IOException("test")
+        val vm = vm(id)
+        compose.setContent { EditorScreen(vm, NoPhotoLoader, onDone = {}) }
+        compose.awaitIdleUntil { vm.loaded }
+        compose.onNodeWithText("Không đọc được danh sách ảnh của bài này.").assertExists()
+        assertEquals(0, compose.onAllNodesWithTag(UiTags.EDITOR_PHOTO_COUNT).fetchSemanticsNodes().size)
+        photos.listError = null
+        compose.onNodeWithTag(UiTags.EDITOR_PHOTOS_LIST_RETRY).performClick()
+        compose.awaitIdleUntil { vm.photos.list.size == 2 }
+        compose.onNodeWithText("2/20 ảnh").assertExists()
+        assertEquals(0, compose.onAllNodesWithTag(UiTags.EDITOR_PHOTOS_LIST_FAILED).fetchSemanticsNodes().size)
     }
 
     @Test

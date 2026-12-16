@@ -398,7 +398,7 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
   - Dải ảnh trong trình soạn (dưới tag): "n/20 ảnh", ảnh thu nhỏ, nút "×" (hỏi lại bằng `SecureAlertDialog`, xoá vĩnh
     viễn), tiến trình "Đang thêm ảnh…", và lý do ảnh không thêm được (không đọc được, quá lớn, quá 20 ảnh, không lưu được,
     bài đã bị xoá) hay không bỏ được. Hộp hỏi nói rõ bỏ ảnh số mấy. Mỗi lúc chỉ mở một hộp chọn ảnh. Lỗi CSDL được báo,
-    không làm app crash.
+    không làm app crash; không đọc được danh sách ảnh thì dải ảnh nói vậy kèm nút "Thử lại", không hiện "0/20 ảnh".
 - Mọi ô nhập đặt cờ không cho bàn phím học nội dung (mục 9.1).
 
 ### 4.5 Xem bài
@@ -411,10 +411,11 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
   phóng to (`transformable`), chỉ kéo được khi đã phóng to, chưa phóng to thì vuốt ngang chuyển ảnh. Ảnh chỉ được giải
   mã trong RAM (mục 6.6). Dòng thời gian (4.3): ảnh thu nhỏ 56 dp của ảnh đầu tiên (`position` nhỏ nhất, rồi `id`)
   trên thẻ bài, lấy bằng truy vấn con dùng `min()` để không sắp xếp gì (10.4); chip lọc "Có ảnh".
-- **Ảnh hỏng (review phase-3a #1).** File mất, bị sửa, bị cắt cụt hay không giải mã được thì ô ảnh hiện biểu tượng cảnh báo
-  và "Không mở được ảnh này" (ô nhỏ chỉ có biểu tượng; TalkBack luôn đọc câu này), khác với ô đang tải (6.4, 6.7). Ảnh hỏng
-  vẫn bỏ khỏi bài được. Mỗi lúc đọc và giải mã tối đa 2 ảnh, và chỉ nạp ảnh đang ở trên màn hình, để bài nhập vào có rất
-  nhiều ảnh vẫn mở được; hết bộ nhớ khi giải mã một ảnh thì chỉ ảnh đó báo không mở được.
+- **Ảnh hỏng (review phase-3a #1, N1).** File mất, bị sửa, bị cắt cụt hay không giải mã được thì ô ảnh hiện biểu tượng cảnh
+  báo và "Không mở được ảnh này", khác với ô đang tải (6.4, 6.7); ảnh đó vẫn bỏ khỏi bài được. Lỗi tạm thời (hết bộ nhớ, lỗi
+  đọc file hay CSDL) hiện "Chưa tải được ảnh" và nút "Thử lại", không nói ảnh hỏng, để không ai xoá nhầm ảnh còn tốt. Ô nhỏ
+  chỉ có biểu tượng (ảnh hỏng) hoặc nút thử lại; TalkBack luôn đọc câu báo, đúng một lần. Mỗi lúc đọc và giải mã tối đa 2 ảnh, và chỉ nạp ảnh đang ở trên màn hình, để bài nhập vào có rất
+  nhiều ảnh vẫn mở được; hết bộ nhớ khi giải mã một ảnh thì chỉ ảnh đó báo chưa tải được.
 
 ### 4.6 Lịch
 

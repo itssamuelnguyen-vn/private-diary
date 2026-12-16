@@ -1,5 +1,6 @@
 package app.privatediary.ui.photos
 
+import android.database.sqlite.SQLiteException
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -30,6 +31,15 @@ class PhotoViewerScreenTest {
         compose.awaitIdleUntil { vm.list != null }
         compose.onNodeWithTag(UiTags.VIEWER_PAGE_PREFIX + 1).assertExists()
         assertEquals("2/3", compose.textOf(UiTags.VIEWER_COUNTER))
+    }
+
+    @Test
+    fun `a database error leaves the viewer empty instead of crashing`() {
+        val photos = FakePhotoActions().apply { listError = SQLiteException("test") }
+        val vm = PhotoViewerViewModel("e1", photos)
+        compose.setContent { Themed { PhotoViewerScreen(vm, startIndex = 0, NoPhotoLoader, onBack = {}) } }
+        compose.awaitIdleUntil { vm.list != null }
+        assertEquals(emptyList(), vm.list)
     }
 
     @Test

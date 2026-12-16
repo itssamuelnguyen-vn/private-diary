@@ -1,6 +1,7 @@
 package app.privatediary.data.photo
 
 import android.database.SQLException
+import app.privatediary.data.backup.AttachmentLostException
 import app.privatediary.domain.PhotoException
 import app.privatediary.domain.PhotoFile
 import app.privatediary.domain.PhotoStore
@@ -19,6 +20,9 @@ sealed interface PhotoImage<out V> {
 
     /** The photo is in the diary but cannot be shown: its file is missing, altered, cut short or no picture. */
     data object Damaged : PhotoImage<Nothing>
+
+    /** The photo could not be loaded this time (out of memory, read or database error): trying again may work. */
+    data object NotLoaded : PhotoImage<Nothing>
 
     /** Nothing to show and nothing wrong: the app locked, or the photo was removed. */
     data object Gone : PhotoImage<Nothing>
@@ -43,8 +47,9 @@ class PhotoImages<V : Any>(
     private val turns = Semaphore(MAX_AT_ONCE)
 
     /**
-     * The image of photo [photoId] for a long edge of at most [maxEdge] px. A missing, altered or unreadable file is
-     * [PhotoImage.Damaged], never ignored (SPEC 6.4, 6.7). Never throws except for cancellation.
+     * The image of photo [photoId] for a long edge of at most [maxEdge] px. A lost or altered file is
+     * [PhotoImage.Damaged], never ignored (SPEC 6.4, 6.7); a failure that may pass is [PhotoImage.NotLoaded], so a
+     * healthy photo is never called damaged. Never throws except for cancellation.
      */
     suspend fun load(photoId: String, maxEdge: Int): PhotoImage<V> {
         val generation = cache.generation()
@@ -67,17 +72,19 @@ class PhotoImages<V : Any>(
         store.file(photoId)?.let { PhotoImage.Ready(decoded(photoId, it, maxEdge)) } ?: PhotoImage.Gone
     } catch (expected: SessionLockedException) {
         PhotoImage.Gone
-    } catch (expected: IOException) {
+    } catch (expected: AttachmentLostException) {
         PhotoImage.Damaged
     } catch (expected: CryptoException) {
         PhotoImage.Damaged
     } catch (expected: PhotoException) {
         PhotoImage.Damaged
+    } catch (expected: IOException) {
+        PhotoImage.NotLoaded
     } catch (expected: SQLException) {
-        PhotoImage.Damaged
+        PhotoImage.NotLoaded
     } catch (expected: OutOfMemoryError) {
         // One picture too large for what is left of the heap: the rest of the entry stays usable.
-        PhotoImage.Damaged
+        PhotoImage.NotLoaded
     }
 
     private fun decoded(photoId: String, file: PhotoFile, maxEdge: Int): V {

@@ -231,6 +231,10 @@ object UiTags {
     const val VIEWER_COUNTER = "viewer_counter"
     const val PHOTOS_STOPPED = "photos_stopped"
     const val PHOTO_DAMAGED = "photo_damaged"
+    const val PHOTO_NOT_LOADED = "photo_not_loaded"
+    const val PHOTO_RETRY = "photo_retry"
+    const val EDITOR_PHOTOS_LIST_FAILED = "editor_photos_list_failed"
+    const val EDITOR_PHOTOS_LIST_RETRY = "editor_photos_list_retry"
 
     // Phase 3b: search (SPEC 4.7).
     const val TIMELINE_SEARCH = "timeline_search"

@@ -191,7 +191,8 @@ chính và nút phụ ở thanh đáy cố định (§4).
      `##` bằng Lora 600.
   5. Lưới ảnh (Giai đoạn 3a): 3 cột, ô vuông, cách nhau 4 dp, bo 8; mô tả "Ảnh 1", hành động "Xem ảnh lớn". Bấm mở màn
      xem ảnh (§5.4a). Ảnh hỏng: biểu tượng cảnh báo và "Không mở được ảnh này" (`labelSmall`, `muted`) giữa ô, ở cả dải
-     ảnh và màn xem ảnh; ô hẹp hơn 96 dp chỉ có biểu tượng.
+     ảnh và màn xem ảnh; ô hẹp hơn 96 dp (nhân với cỡ chữ) chỉ có biểu tượng. Lỗi tạm thời: "Chưa tải
+     được ảnh" và nút chữ "Thử lại"; ô hẹp chỉ có nút biểu tượng thử lại ở góc dưới trái.
   6. Chân: "248 từ · Viết từ laptop" (`muted`).
 - Xoá → hộp xác nhận (như hiện nay) → về dòng thời gian.
 

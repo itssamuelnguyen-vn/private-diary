@@ -15,6 +15,9 @@ internal class WipingBuffer(initialSize: Int) : OutputStream() {
 
     val size: Int get() = count
 
+    /** The array in use, for the tests: whether [takeBytes] copied it. */
+    internal val array: ByteArray get() = buf
+
     override fun write(b: Int) {
         grow(1)
         buf[count++] = b.toByte()
