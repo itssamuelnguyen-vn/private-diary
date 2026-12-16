@@ -53,6 +53,7 @@ enum class S {
     EXPORT_DONE_HINT,
     EXPORT_TITLE,
     EXPORT_TO_PHONE,
+    EXPORT_TOO_MANY_TAGS,
     EXPORT_USB_HINT,
     FAVORITE,
     FORMAT_BOLD,
@@ -183,6 +184,8 @@ enum class S {
 
     // Composed strings (docs/design/android-ui-audit.md D4) and the language setting (D1).
     TAG_CHIP,
+    TAG_LIMIT,
+    TAG_OVER_LIMIT,
     WITH_SHORTCUT,
     LANGUAGE,
     LANGUAGE_VI,

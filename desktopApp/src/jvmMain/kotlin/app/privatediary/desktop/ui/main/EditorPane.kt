@@ -89,6 +89,7 @@ private fun EditorPaneContent(
                         AttachmentGrid(state.attachments, thumbnails, actions.onRemoveImage, actions.onAddImages)
                         TagEditor(
                             state.tags,
+                            refused = state.tagRefused,
                             onAdd = { actions.onChange(EditorChange.AddTag(it)) },
                             onRemove = { actions.onChange(EditorChange.RemoveTag(it)) },
                         )

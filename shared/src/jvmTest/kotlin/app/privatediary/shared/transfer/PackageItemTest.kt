@@ -5,6 +5,7 @@ import app.privatediary.shared.backup.zipOf
 import app.privatediary.shared.crypto.Sodium
 import app.privatediary.shared.model.OutboxItem
 import app.privatediary.shared.model.PackageAttachmentInfo
+import java.io.ByteArrayOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -91,6 +92,43 @@ class PackageItemTest {
         refusedItem(item(tags = listOf("a\nb")))
         refusedItem(item(tags = listOf("a\u007Fb")))
         refusedItem(item(tags = listOf("a\u0085b")))
+    }
+
+    private fun tags(count: Int, prefix: String = "t") = List(count) { "$prefix$it" }
+
+    private fun tooManyTags(inOneItem: Boolean, block: () -> Unit) =
+        assertEquals(inOneItem, assertFailsWith<PackageException.TooManyTags> { block() }.inOneItem)
+
+    @Test
+    fun `takes 50 tags in an item and refuses the 51st on both sides`() {
+        assertEquals(50, PackageLimits.DEFAULT.maxTagsPerItem)
+        assertEquals(tags(50), read(archive(listOf(item(tags = tags(50))))).items.single().tags)
+        val over = item(tags = tags(51))
+        tooManyTags(inOneItem = true) { read(archive(listOf(over))) }
+        tooManyTags(inOneItem = true) { writePackage(MemoryPackage(listOf(over)), wrap) }
+        tooManyTags(inOneItem = true) { PackageWriter(Sodium.primitives).checkItem(over) }
+    }
+
+    @Test
+    fun `counts the tags of an item once merged`() {
+        val twice = tags(50) + tags(50, "T") // the same names, in capitals
+        assertEquals(50, read(archive(listOf(item(tags = twice)))).items.single().tags.size)
+    }
+
+    @Test
+    fun `refuses a package with more different tags than the limit, on both sides`() {
+        assertEquals(10_000, PackageLimits.DEFAULT.maxTags)
+        val limits = PackageLimits(maxTags = 3)
+        val reader = PackageReader(limits = limits)
+        val writer = PackageWriter(limits = limits)
+        // Used again, and in another spelling, a tag counts once: three different ones in all.
+        val fits = listOf(item(tags = listOf("a", "b")), item(tags = listOf("A", "c")), item(tags = listOf("b", "C")))
+        verifyPackage(writePackage(MemoryPackage(fits), wrap), passwordSecret(pw), reader).close()
+        writer.write(ByteArrayOutputStream(), MemoryPackage(fits), wrap)
+        val over = fits + item(tags = listOf("d"))
+        val file = writePackage(MemoryPackage(over), wrap)
+        tooManyTags(inOneItem = false) { verifyPackage(file, passwordSecret(pw), reader) }
+        tooManyTags(inOneItem = false) { writer.write(ByteArrayOutputStream(), MemoryPackage(over), wrap) }
     }
 
     @Test

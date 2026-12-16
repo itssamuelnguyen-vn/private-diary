@@ -103,6 +103,7 @@ object UiTags {
     const val STRENGTH_BAR: String = "strength_bar"
     const val STRENGTH_LABEL: String = "strength_label"
     const val TAG_INPUT: String = "tag_input"
+    const val TAG_LIMIT: String = "tag_limit"
     const val TITLE: String = "title"
     const val UNEXPECTED_ERROR: String = "unexpected_error"
     const val UNEXPECTED_ERROR_DISMISS: String = "unexpected_error_dismiss"

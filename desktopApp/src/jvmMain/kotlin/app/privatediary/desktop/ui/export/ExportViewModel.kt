@@ -9,6 +9,7 @@ import app.privatediary.desktop.outbox.PendingDestroy
 import app.privatediary.desktop.security.DesktopSession
 import app.privatediary.desktop.security.SessionLockedException
 import app.privatediary.desktop.ui.ScreenModel
+import app.privatediary.shared.transfer.PackageException
 import java.io.IOException
 import java.nio.file.Path
 import kotlinx.coroutines.CoroutineDispatcher
@@ -28,6 +29,9 @@ enum class ExportError {
     TARGET_EXISTS,
     WRITE_FAILED,
     PICKER_FAILED,
+
+    /** A draft saved before the limit of SPEC 5.4 has too many tags, or the drafts together do. */
+    TOO_MANY_TAGS,
 }
 
 /** The export dialog. The transfer password stays in the dialog's fields (SPEC 6.6). */
@@ -174,6 +178,10 @@ class ExportViewModel(
         null to ExportError.NOTHING_READY
     } catch (expected: OutboxException.TargetExists) {
         null to ExportError.TARGET_EXISTS
+    } catch (expected: PackageException.TooManyTags) {
+        null to ExportError.TOO_MANY_TAGS
+    } catch (expected: PackageException) {
+        null to ExportError.WRITE_FAILED
     } catch (expected: OutboxException) {
         null to ExportError.WRITE_FAILED
     } catch (expected: IOException) {

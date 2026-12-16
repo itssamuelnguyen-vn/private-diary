@@ -87,7 +87,7 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   tới khi mở khoá (không ghi ra đĩa, không đọc gói trước khi mở khoá), rồi mở màn nhập; khoá lại hay tiến trình chết
   thì bỏ URI. Xong khi: có test cho cả hai trường hợp (đang mở khoá, đang khoá) và mục kiểm trên máy.
 
-- [ ] **Giới hạn số tag trong một gói `.pdpkg`** (review phase-5d #3, 2026-12-15): reader của `shared` chưa giới hạn
+- [x] (2026-12-16, `phase-3f-1`, SPEC 5.4) **Giới hạn số tag trong một gói `.pdpkg`** (review phase-5d #3, 2026-12-15): reader của `shared` chưa giới hạn
   số tag mỗi bài hay tổng số tag; một gói 2 GiB cố ý tạo ra có thể chứa hàng chục triệu tag và làm app hết bộ nhớ ở
   lượt 2 (transaction rollback, không mất dữ liệu). Hướng sửa: thêm giới hạn vào `PackageLimits` (ví dụ 50 tag/bài,
   10 000 tag/gói), kiểm ở cả writer lẫn reader; đổi luật định dạng nên cần review riêng. Xong khi: test cả hai phía.
