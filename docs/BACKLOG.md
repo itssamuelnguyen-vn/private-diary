@@ -82,7 +82,7 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   - #11 (#72): chữ chờ từ lần khoá trước có thể ghi đè phần vừa viết thêm trong cùng bài. Cần chọn cách xử lý khi bài đã đổi.
   - #12: khoá đúng lúc trình soạn hay màn xem bài đang gọi CSDL thì app có thể crash (`SessionLockedException` không được bắt).
   Xong khi: mỗi mục có test tái hiện trước khi sửa.
-- [ ] **Mở `.pdpkg` trực tiếp từ app khác** (chủ dự án, 2026-12-15): nhận intent `VIEW`/`SEND` cho file gói (từ
+- [x] (2026-12-16, `phase-3f-2`, SPEC 5.4) **Mở `.pdpkg` trực tiếp từ app khác** (chủ dự án, 2026-12-15): nhận intent `VIEW`/`SEND` cho file gói (từ
   Telegram, Drive, trình quản lý file) và đi thẳng vào màn "Nhập gói chuyển". Khi app đang khoá: chỉ giữ URI trong RAM
   tới khi mở khoá (không ghi ra đĩa, không đọc gói trước khi mở khoá), rồi mở màn nhập; khoá lại hay tiến trình chết
   thì bỏ URI. Xong khi: có test cho cả hai trường hợp (đang mở khoá, đang khoá) và mục kiểm trên máy.

@@ -50,13 +50,40 @@
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         tools:targetApi="33">
 
-        <!-- Only the launcher Activity is exported (SPEC 9.1, T3). -->
+        <!-- Exported: this one for the launcher, and ReceivePackageActivity below (SPEC 9.1, T3). -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          "Open with" and "share" for a .pdpkg (SPEC 5.4, phase 3f-2). Draws nothing and reads nothing: it hands the
+          address over and finishes. In a task of its own for that moment, so that the task of the app always starts
+          with MainActivity. Android does not know the type of .pdpkg, so this is the type such files arrive with.
+        -->
+        <activity
+            android:name=".ReceivePackageActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/receive_package_label"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data
+                    android:mimeType="application/octet-stream"
+                    android:scheme="content" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
 

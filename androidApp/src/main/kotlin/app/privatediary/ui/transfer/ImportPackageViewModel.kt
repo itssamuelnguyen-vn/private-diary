@@ -52,18 +52,42 @@ sealed interface Deletion {
     data object Deleted : Deletion
 
     data class NotDeleted(val name: String?) : Deletion
+
+    /** Not asked: the file came from another app, which keeps it. */
+    data object Elsewhere : Deletion
 }
 
 class ImportPackageViewModel(private val import: ImportPackage) : ViewModel() {
     var step by mutableStateOf<ImportStep>(ImportStep.Idle)
         private set
 
+    /** Another app handed over a package while one was being imported: it was not opened. */
+    var ignored by mutableStateOf(false)
+        private set
+    private var fromOtherApp = false
+
     /** The picker returned [uri] (null: cancelled). */
     fun picked(uri: String?) {
-        if (uri == null) {
-            step = ImportStep.Idle
-            return
-        }
+        fromOtherApp = false
+        ignored = false
+        if (uri == null) step = ImportStep.Idle else inspect(uri)
+    }
+
+    /** Another app handed over the package [uri] (SPEC 5.4, phase 3f-2). One that is being imported goes first. */
+    fun received(uri: String) {
+        ignored = isBusy()
+        if (ignored) return
+        fromOtherApp = true
+        inspect(uri)
+    }
+
+    private fun isBusy() = when (val now = step) {
+        ImportStep.Idle, is ImportStep.Refused, is ImportStep.Failed, ImportStep.Interrupted -> false
+        is ImportStep.Done -> now.deletion == null || now.deletion == Deletion.Deleting
+        ImportStep.Checking, is ImportStep.AskPassword, is ImportStep.Ready, ImportStep.Running -> true
+    }
+
+    private fun inspect(uri: String) {
         step = ImportStep.Checking
         guarded {
             step = when (val r = import.inspect(uri)) {
@@ -93,7 +117,8 @@ class ImportPackageViewModel(private val import: ImportPackage) : ViewModel() {
         step = ImportStep.Running
         guarded {
             step = when (val r = import.run()) {
-                is ImportPackage.Result.Done -> ImportStep.Done(r.report, r.uri)
+                is ImportPackage.Result.Done ->
+                    ImportStep.Done(r.report, r.uri, if (fromOtherApp) Deletion.Elsewhere else null)
                 is ImportPackage.Result.NotEnoughSpace ->
                     ImportStep.Ready(ready.summary, ready.preview, ready.alreadyHere, spaceShort = r)
                 ImportPackage.Result.Interrupted -> ImportStep.Interrupted
@@ -127,6 +152,7 @@ class ImportPackageViewModel(private val import: ImportPackage) : ViewModel() {
     /** Back to the start; the checked package's key is wiped. */
     fun cancel() {
         import.discard()
+        ignored = false
         step = ImportStep.Idle
     }
 

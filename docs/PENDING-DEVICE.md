@@ -636,6 +636,20 @@ Lỗi mất dữ liệu có từ Giai đoạn 2b: tắt màn hình khi đang gõ
 - [ ] Giới thiệu: đúng phiên bản và bản build; mở từng giấy phép đọc được, cuộn mượt với giấy phép dài.
 - [ ] TalkBack và cỡ chữ lớn nhất: màn xuất, các hộp hỏi, danh sách giấy phép.
 
+## Giai đoạn 3f-2: mở `.pdpkg` từ app khác (`phase-3f-2`, 2026-12-16)
+
+Cần một gói `.pdpkg` thật xuất từ laptop. **Mục đầu tiên quyết định có giữ Activity trung chuyển hay không** (SPEC 5.4).
+
+- [ ] Gửi gói cho mình qua Telegram, bấm vào file → "Mở bằng" → Nhật Ký, app đang mở khoá: vào thẳng bước mật khẩu, gõ mật khẩu, nhập được
+  (quyền đọc đi qua được Activity trung chuyển). Lặp lại với Google Drive và ứng dụng Tệp; với cả "Chia sẻ".
+- [ ] Như trên khi app đang khoá, và khi app đã bị vuốt tắt: mở khoá xong vào thẳng bước mật khẩu.
+- [ ] App mở khoá nhưng để nền quá thời gian tự khoá, rồi mở gói từ Telegram: hiện màn hình khoá, mở khoá xong vào bước mật khẩu.
+- [ ] App đang khoá, mở gói, tắt màn hình, bật lại, mở khoá: vào nhật ký, không có màn nhập.
+- [ ] Đang viết bài dở, mở gói từ Telegram: màn nhập nằm trên, Back về đúng bài, đủ chữ.
+- [ ] Sau khi mở gói, bấm icon app từ màn hình chính và mở từ Gần đây: chỉ có một app, không quay lại màn nhập, Back không ra bản thứ hai.
+- [ ] Đang ở hộp chọn nơi lưu bản sao lưu, bấm icon app: hộp chọn vẫn còn. Mở gói từ Telegram lúc đó: hộp chọn đóng, không có file rỗng sót lại.
+- [ ] Mở một file lạ khác (`.bin`) bằng Nhật Ký: báo không phải gói chuyển.
+
 ## Desktop — cần ngồi trước laptop
 
 Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,

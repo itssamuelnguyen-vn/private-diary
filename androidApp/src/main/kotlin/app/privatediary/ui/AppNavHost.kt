@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import app.privatediary.data.DisplaySettingsStore
 import app.privatediary.data.LockSettings
 import app.privatediary.domain.ExportMarkdown
+import app.privatediary.domain.IncomingPackage
 import app.privatediary.domain.NewRecoveryKey
 import app.privatediary.domain.SecureSettingsStore
 import app.privatediary.domain.WipeDiary
@@ -165,6 +166,7 @@ internal class Deps(
     val wipe: WipeDiary,
     val secureSettings: SecureSettingsStore,
     val export: ExportMarkdown,
+    val incoming: IncomingPackage,
 )
 
 /** [nav] is a parameter only so the instrumented tests can inspect the back stack. */
@@ -175,7 +177,7 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
-        koinInject(), koinInject(), koinInject(),
+        koinInject(), koinInject(), koinInject(), koinInject(),
     )
     // Not lifecycle-aware on purpose (finding 6): the state must be current even while the app is in the background.
     val state by deps.session.state.collectAsState()
@@ -191,7 +193,9 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
     FollowWipe(nav, deps.wipe, deps.startup, onFinished = {
         deps.newRecoveryKey.forgetDropped()
         deps.export.forgetInterrupted()
+        deps.incoming.forget()
     })
+    FollowIncomingPackage(nav, deps.incoming, deps.session)
     val display by deps.display.current.collectAsState()
     LaunchedEffect(state) { if (state == SessionState.Unlocked && deps.database.exists()) deps.display.load() }
     CompositionLocalProvider(LocalDisplaySettings provides display) {
@@ -399,6 +403,7 @@ private fun NavGraphBuilder.unlockedSettingsGraph(nav: NavHostController, deps: 
     composable<ImportTransferPackage> { entry ->
         Protected(state) {
             val vm = viewModel { ImportPackageViewModel(deps.importPackage) }
+            TakeIncomingPackage(deps.incoming, vm)
             ImportPackageScreen(vm, onBack = { nav.back(entry) })
         }
     }

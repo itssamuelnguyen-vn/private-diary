@@ -17,12 +17,14 @@ import app.privatediary.domain.FakePackageReader
 import app.privatediary.domain.FakeRestoreStore
 import app.privatediary.domain.FakeRestoreTransactions
 import app.privatediary.domain.ImportPackage
+import app.privatediary.domain.IncomingPackage
 import app.privatediary.domain.StoreSettings
 import app.privatediary.domain.entry
 import app.privatediary.domain.pkgItem
 import app.privatediary.security.SessionManager
 import app.privatediary.shared.crypto.Password
 import app.privatediary.shared.crypto.fromChars
+import app.privatediary.ui.TakeIncomingPackage
 import app.privatediary.ui.UiTags
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -126,5 +128,63 @@ class ImportPackageScreenTest {
         compose.onNodeWithTag(UiTags.IMPORT_NOT_DELETED).assertExists()
         assertEquals(1, compose.onAllNodesWithText(name, substring = true).fetchSemanticsNodes().size)
         assertTrue(documents.exists(uri))
+    }
+
+    /** Shows the import screen as the app does, with the diary open. */
+    private fun opened(incoming: IncomingPackage): ImportPackageViewModel {
+        // TEST FIXTURE ONLY — not a real secret
+        check(session.open(ByteArray(32) { 9 }, session.lockGeneration()))
+        val vm = ImportPackageViewModel(import)
+        compose.setContent {
+            TakeIncomingPackage(incoming, vm)
+            ImportPackageScreen(vm, onBack = {})
+        }
+        compose.waitForIdle()
+        return vm
+    }
+
+    @Test
+    fun aPackageFromAnotherAppStartsAtThePasswordAndIsNeverOfferedForDeletion() {
+        documents.create(uri, name, byteArrayOf(1))
+        val incoming = IncomingPackage(session)
+        val vm = opened(incoming)
+        compose.runOnIdle { incoming.offer(uri) }
+        compose.onNodeWithTag(UiTags.IMPORT_PASSWORD).assertExists()
+        // TEST FIXTURE ONLY — not a real secret
+        vm.withPassword(Password.fromChars("chuyen-giao-thu"))
+        compose.waitForIdle()
+        compose.onNodeWithTag(UiTags.IMPORT_CONFIRM).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(UiTags.IMPORT_DONE).assertExists()
+        compose.onNodeWithTag(UiTags.IMPORT_ELSEWHERE).assertExists()
+        compose.onNodeWithTag(UiTags.IMPORT_DELETE_ASK).assertDoesNotExist()
+        assertTrue(documents.exists(uri))
+    }
+
+    @Test
+    fun aSecondPackageIsIgnoredAndSaidWhileOneIsBeingImported() {
+        val second = "content://test/second.pdpkg"
+        documents.create(uri, name, byteArrayOf(1))
+        documents.create(second, "second.pdpkg", byteArrayOf(1))
+        val incoming = IncomingPackage(session)
+        val vm = opened(incoming)
+        compose.runOnIdle { incoming.offer(uri) }
+        compose.runOnIdle { incoming.offer(second) }
+        compose.onNodeWithTag(UiTags.IMPORT_IGNORED).assertExists()
+        assertEquals(uri, (vm.step as ImportStep.AskPassword).uri)
+        compose.runOnIdle { vm.cancel() }
+        compose.onNodeWithTag(UiTags.IMPORT_IGNORED).assertDoesNotExist()
+        compose.runOnIdle { incoming.offer(second) }
+        compose.waitForIdle()
+        assertEquals(second, (vm.step as ImportStep.AskPassword).uri)
+    }
+
+    @Test
+    fun aFileThatIsNoPackageOrCannotBeReadIsRefused() {
+        val incoming = IncomingPackage(session)
+        opened(incoming)
+        compose.runOnIdle { incoming.offer("content://test/gone") }
+        compose.onNodeWithTag(UiTags.IMPORT_ERROR).assertExists()
+        compose.onNodeWithTag(UiTags.IMPORT_PASSWORD).assertDoesNotExist()
     }
 }
