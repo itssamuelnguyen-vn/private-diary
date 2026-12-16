@@ -80,11 +80,34 @@ class MainViewModel(
     /** Confirmed discards until the outbox has done them (SPEC 5.3). */
     val discards = Discards()
 
+    /** Whether the open draft can be left without losing text (SPEC 5.2). */
+    val leaving = Leaving()
+
     init {
         if (unfinishedDiscards.isEmpty()) refresh() else discards.retry(unfinishedDiscards)
         when {
             unsaved != null -> afterUnlock.restore(unsaved)
             reopenId != null -> afterUnlock.reopen(reopenId)
+        }
+    }
+
+    /** A draft that cannot be saved is not left: what was typed exists on the screen only. */
+    inner class Leaving {
+        private val mutableKept = MutableStateFlow(false)
+
+        /** The open draft was kept on the screen because it could not be saved. */
+        val kept: StateFlow<Boolean> = mutableKept.asStateFlow()
+
+        fun dismiss() {
+            mutableKept.value = false
+        }
+
+        /** Saves the open draft; false, and [kept] says so, when that failed. */
+        suspend fun saved(): Boolean {
+            editor.save()
+            val failed = editor.state.value?.saveStatus == SaveStatus.FAILED
+            mutableKept.value = failed
+            return !failed
         }
     }
 
@@ -277,21 +300,24 @@ class MainViewModel(
         }
     }
 
-    /** Ctrl+N: saves the current draft and starts a new one. */
+    /** Ctrl+N: saves the current draft and starts a new one; stays when it cannot be saved ([Leaving]). */
     fun newDraft() {
         scope.launch {
-            editor.save()
+            if (!leaving.saved()) return@launch
             editor.startNew()
             attachments.load(null, emptyList())
             mutableState.update { it.copy(selectedId = null, selectedDamaged = false) }
         }
     }
 
-    /** Saves the current draft, then opens [itemId] (or marks it damaged); never a draft whose discard is pending. */
+    /**
+     * Saves the current draft, then opens [itemId] (or marks it damaged); never a draft whose discard is pending. Stays
+     * when the current one cannot be saved ([Leaving]).
+     */
     fun select(itemId: String) {
         if (itemId == editor.state.value?.itemId || discards.isPending(itemId)) return
         scope.launch {
-            editor.save()
+            if (!leaving.saved()) return@launch
             val draft = withContext(io) {
                 try {
                     outbox { it.load(itemId) }
@@ -314,7 +340,10 @@ class MainViewModel(
         }
     }
 
-    fun requestDiscard() = mutableState.update { it.copy(confirmDiscard = it.selectedId != null) }
+    fun requestDiscard() = mutableState.update { 
+        // Also a new draft that was never saved: when it cannot be, this is the way out of it.
+        it.copy(confirmDiscard = it.selectedId != null || editor.state.value != null)
+    }
 
     fun cancelDiscard() = mutableState.update { it.copy(confirmDiscard = false) }
 
@@ -363,6 +392,7 @@ class MainViewModel(
         export.onLocked()
         mutableState.value = MainUiState()
         afterUnlock.dismiss()
+        leaving.dismiss()
     }
 
     private fun titleOf(itemId: String): String =

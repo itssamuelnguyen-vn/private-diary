@@ -1,5 +1,7 @@
 package app.privatediary.shared.transfer
 
+import app.privatediary.shared.container.TagNames
+
 /**
  * Zip bomb guards of a package (SPEC 5.4, the values of SPEC 7.1): counted on the bytes really read, never taken from
  * sizes declared in the file.
@@ -8,6 +10,8 @@ data class PackageLimits(
     val maxHeaderBytes: Int = HEADER_BYTES,
     val maxAttachments: Int = ATTACHMENTS,
     val maxItems: Int = ITEMS,
+    val maxTagsPerItem: Int = TAGS_PER_ITEM,
+    val maxTags: Int = TAGS,
     val maxManifestBytes: Long = MANIFEST_BYTES,
     val maxItemsBytes: Long = ITEMS_BYTES,
     val maxItemLineBytes: Int = ITEM_LINE_BYTES,
@@ -23,6 +27,12 @@ data class PackageLimits(
 
         /** SPEC 5.4: the confirmation list of pass 1 is held in RAM, one line per item. */
         const val ITEMS = 10_000
+
+        /** SPEC 5.4: tags of one item, counted once merged (phase 3f-1). */
+        const val TAGS_PER_ITEM = 50
+
+        /** SPEC 5.4: different tags of a package ([TagNames.key]); the phone holds them in RAM and in its table. */
+        const val TAGS = 10_000
         const val MANIFEST_BYTES = 64L * MIB
         const val ITEMS_BYTES = 2 * GIB
         const val ITEM_LINE_BYTES = 16 * MIB

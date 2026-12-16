@@ -45,6 +45,7 @@ import app.privatediary.desktop.ui.main.DateLabels
 import app.privatediary.desktop.ui.main.StateChip
 import app.privatediary.desktop.ui.theme.AppTheme
 import app.privatediary.desktop.ui.wipe
+import app.privatediary.shared.transfer.PackageLimits
 import java.nio.file.Path
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -115,7 +116,7 @@ fun ExportDialog(
             NewPasswordForm(password, confirm, words, submit, !state.busy, S.TRANSFER_PASSWORD.text)
             NoteBox(S.EXPORT_USB_HINT.text, UiTags.EXPORT_NOTE)
         }
-        state.error?.let { ExportErrorLine(it) }
+        state.error?.let { ExportErrorLine(it, state.ready) }
     }
 }
 
@@ -196,15 +197,20 @@ internal fun <T> FramedList(items: List<T>, modifier: Modifier = Modifier, row: 
 }
 
 @Composable
-private fun ExportErrorLine(error: ExportError) {
+private fun ExportErrorLine(error: ExportError, ready: List<DraftSummary>) {
     val text = when (error) {
-        ExportError.PASSWORD_TOO_SHORT, ExportError.PASSWORD_TOO_WEAK -> S.PASSWORD_NOT_ACCEPTED
-        ExportError.NOTHING_READY -> S.NOTHING_READY
-        ExportError.TARGET_EXISTS -> S.TARGET_EXISTS
-        ExportError.WRITE_FAILED -> S.WRITE_FAILED
-        ExportError.PICKER_FAILED -> S.SAVE_PICKER_FAILED
+        ExportError.PASSWORD_TOO_SHORT, ExportError.PASSWORD_TOO_WEAK -> S.PASSWORD_NOT_ACCEPTED.text
+        ExportError.NOTHING_READY -> S.NOTHING_READY.text
+        ExportError.TARGET_EXISTS -> S.TARGET_EXISTS.text
+        ExportError.WRITE_FAILED -> S.WRITE_FAILED.text
+        ExportError.PICKER_FAILED -> S.SAVE_PICKER_FAILED.text
+        ExportError.TOO_MANY_TAGS_IN_DRAFT -> {
+            val title = ready.firstOrNull { it.tags.size > PackageLimits.TAGS_PER_ITEM }?.title.orEmpty()
+            S.EXPORT_DRAFT_TAGS.format(title.ifBlank { S.UNTITLED.text }, PackageLimits.TAGS_PER_ITEM)
+        }
+        ExportError.TOO_MANY_TAGS -> S.EXPORT_TOO_MANY_TAGS.format(PackageLimits.TAGS)
     }
-    ErrorLine(text.text)
+    ErrorLine(text)
 }
 
 /**

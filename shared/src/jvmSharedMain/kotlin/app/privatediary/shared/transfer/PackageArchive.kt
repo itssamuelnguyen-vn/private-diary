@@ -72,9 +72,10 @@ internal object PackageRules {
     /**
      * Checks [item] and returns it with its tags normalized: trimmed, refused when empty, longer than 64 characters
      * (counted after NFC) or holding an invisible character ([TagNames]), and merged when their [TagNames.key] is
-     * equal (case and Unicode form ignored); the first spelling stays, byte for byte.
+     * equal (case and Unicode form ignored); the first spelling stays, byte for byte. More than
+     * [PackageLimits.maxTagsPerItem] of them once merged: [PackageException.TooManyTags].
      */
-    fun normalizeItem(item: OutboxItem): OutboxItem {
+    fun normalizeItem(item: OutboxItem, limits: PackageLimits): OutboxItem {
         ensureThat(ArchivePaths.UUID.matches(item.itemId)) { PackageException.InvalidItem("Item id") }
         ensureThat(ContentRules.isRealDate(item.entryDate)) { PackageException.InvalidItem("Entry date") }
         ensureThat(ContentRules.isMood(item.mood)) { PackageException.InvalidItem("Mood") }
@@ -82,16 +83,19 @@ internal object PackageRules {
         ensureThat(ContentRules.isTimestamp(item.createdAt) && ContentRules.isTimestamp(item.updatedAt)) {
             PackageException.InvalidItem("Timestamps")
         }
-        return item.copy(tags = normalizeTags(item.tags))
+        return item.copy(tags = normalizeTags(item.tags, limits.maxTagsPerItem))
     }
 
-    private fun normalizeTags(tags: List<String>): List<String> {
+    private fun normalizeTags(tags: List<String>, max: Int): List<String> {
         val seen = HashSet<String>()
-        val out = ArrayList<String>(tags.size)
+        val out = ArrayList<String>()
         for (raw in tags) {
             val name = raw.trim()
             TagNames.problem(name)?.let { throw PackageException.InvalidItem(it) }
-            if (seen.add(TagNames.key(name))) out += name
+            if (!seen.add(TagNames.key(name))) continue
+            // At the first one too many: nothing grows with the length of a hostile list.
+            ensureThat(out.size < max) { PackageException.TooManyTags(inOneItem = true) }
+            out += name
         }
         return out
     }
@@ -99,17 +103,21 @@ internal object PackageRules {
 
 /**
  * Items against the manifest: unique item ids; every attachment id of an item is in the manifest, under that item,
- * referred to once; and at [finish], no attachment of the manifest is left without its item.
+ * referred to once; and at [finish], no attachment of the manifest is left without its item. Counts the different tags
+ * of the package as the items go by.
  */
-internal class PackageContentCheck(manifest: PackageManifest) {
+internal class PackageContentCheck(manifest: PackageManifest, private val limits: PackageLimits) {
     val expected: Map<String, PackageAttachmentInfo> = manifest.attachments.associateBy { it.id }
     private val itemIds = HashSet<String>()
+    private val tagKeys = HashSet<String>()
     private val referenced = HashSet<String>()
 
     /** The normalized item. */
     fun item(item: OutboxItem): OutboxItem {
-        val normalized = PackageRules.normalizeItem(item)
+        val normalized = PackageRules.normalizeItem(item, limits)
         ensureThat(itemIds.add(item.itemId)) { PackageException.InvalidItem("Duplicate item id") }
+        normalized.tags.mapTo(tagKeys, TagNames::key)
+        ensureThat(tagKeys.size <= limits.maxTags) { PackageException.TooManyTags(inOneItem = false) }
         for (id in item.attachmentIds) {
             val info = expected[id] ?: throw PackageException.ManifestMismatch("Attachment not in the manifest")
             ensureThat(info.itemId == item.itemId) { PackageException.ManifestMismatch("Attachment of another item") }

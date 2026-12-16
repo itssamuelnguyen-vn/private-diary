@@ -9,6 +9,8 @@ import app.privatediary.shared.crypto.KdfParams
 import app.privatediary.shared.model.OutboxItem
 import app.privatediary.shared.model.PackageAttachmentInfo
 import app.privatediary.shared.model.PackageManifest
+import app.privatediary.shared.transfer.PackageException
+import app.privatediary.shared.transfer.PackageLimits
 import app.privatediary.shared.transfer.PackageReader
 import app.privatediary.shared.transfer.PackageSecret
 import app.privatediary.shared.transfer.PackageSink
@@ -170,6 +172,37 @@ class OutboxExportTest {
         PlaintextScan.assertClean(
             target.parent, listOf("TIÊU-ĐỀ-gói-3b9e", "Đà Lạt", "Laptop"), listOf(image.copyOfRange(500, 532)),
         )
+    }
+
+    @Test
+    fun `a ready draft from before the tag limit opens, but is sent only once it has fewer tags`() {
+        val dir = root.resolve("old")
+        val dek = newDek()
+        OutboxStore.initialize(dir, dek.copyOf(), "Laptop", options()).use { old ->
+            old.markReady(old.newDraft(content(tags = listOf("một"))).itemId)
+        }
+        val tags = List(PackageLimits.TAGS_PER_ITEM + 1) { "t$it" }
+        val index = dir.resolve(OutboxIndexCodec.FILE_NAME).readBytes()
+        val item = OutboxIndexCodec.decode(index, dek, sodium).items.single()
+        val disk = OutboxDisk(dir, options())
+        val saved = disk.readDraft(item)
+        disk.writeDraft(
+            StoredDraft(
+                saved.itemId, saved.createdAt, saved.updatedAt, saved.revision, saved.content.copy(tags = tags),
+                saved.attachments,
+            ),
+            item.key,
+        )
+        OutboxStore.open(dir, dek.copyOf(), options()).use { old ->
+            val content = old.load(item.itemId).content
+            assertEquals(tags, content.tags)
+            assertFailsWith<OutboxException.InvalidDraft> { old.save(item.itemId, content) }
+            assertFailsWith<PackageException.TooManyTags> { exporter.exportWithPassword(old, target, pw, TEST_KDF) }
+            assertEquals(emptyList(), outboxFiles(target.parent), "a part of the package was left")
+            old.save(item.itemId, content.copy(tags = tags.drop(1)))
+            exporter.exportWithPassword(old, target, pw, TEST_KDF)
+        }
+        assertEquals(tags.drop(1), readBack().second.items.single().tags)
     }
 
     @Test

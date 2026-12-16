@@ -57,6 +57,9 @@ sealed class PackageException(message: String, cause: Throwable? = null) : Excep
     /** An item that cannot become an entry: id, date, mood or tag name. */
     class InvalidItem(reason: String) : PackageException(reason)
 
+    /** Too many tags [inOneItem], or too many different ones in the whole package ([PackageLimits]). */
+    class TooManyTags(val inOneItem: Boolean) : PackageException("Too many tags")
+
     /** The file given to [PackageReader.read] is not the one [PackageReader.verify] checked. */
     class ChangedBetweenPasses : PackageException("The package changed after it was verified")
 }

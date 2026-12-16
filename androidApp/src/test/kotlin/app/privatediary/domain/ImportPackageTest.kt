@@ -125,8 +125,10 @@ class ImportPackageTest {
     fun `a damaged package shows no list`() = runTest(dispatcher) {
         unlock()
         documents.create(uri, "p.pdpkg", byteArrayOf(1))
-        reader.openError = PackageException.Corrupted("test")
-        assertEquals(ImportPackage.OpenResult.Damaged, import.open(uri, password()))
+        for (error in listOf(PackageException.Corrupted("test"), PackageException.TooManyTags(inOneItem = true))) {
+            reader.openError = error
+            assertEquals(ImportPackage.OpenResult.Damaged, import.open(uri, password()))
+        }
         assertEquals(ImportPackage.Result.NotOpened, import.run())
     }
 

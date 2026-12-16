@@ -18,6 +18,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -25,6 +27,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalClipboard
+import app.privatediary.desktop.ui.icons.AppIcons
 import app.privatediary.desktop.ui.lock.KeyMissingScreen
 import app.privatediary.desktop.ui.lock.LockScreen
 import app.privatediary.desktop.ui.lock.OneDriveWarningScreen
@@ -74,8 +77,37 @@ fun AppRoot(
                     }
                 }
             }
+            CloseQuestion(controller.closing, onQuit)
         }
     }
+}
+
+/** Irreversible: the text is nowhere else. Enter never closes, the focus starts on "Huỷ". */
+@Composable
+private fun CloseQuestion(closing: CloseGuard, onQuit: () -> Unit) {
+    val asking by closing.asking.collectAsState()
+    if (!asking) return
+    val cancelFocus = remember { FocusRequester() }
+    SecureDialog(
+        tag = UiTags.CLOSE_DIALOG,
+        icon = AppIcons.Alert,
+        title = S.CLOSE_UNSAVED_TITLE.text,
+        description = S.CLOSE_UNSAVED_BODY.text,
+        onCancel = closing::stay,
+        onConfirm = onQuit,
+        confirmEnabled = true,
+        irreversible = true,
+        cancelFocus = cancelFocus,
+        footer = {
+            SecondaryButton(
+                S.CANCEL.text,
+                closing::stay,
+                UiTags.CANCEL,
+                modifier = Modifier.focusRequester(cancelFocus),
+            )
+            PrimaryButton(S.CLOSE_UNSAVED.text, onQuit, UiTags.CLOSE_CONFIRM, danger = true)
+        },
+    )
 }
 
 /** The last unexpected error (SPEC 5.5): the error's type only, until the user closes it. */
