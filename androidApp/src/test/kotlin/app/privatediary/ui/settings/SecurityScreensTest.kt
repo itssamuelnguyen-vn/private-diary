@@ -1,6 +1,10 @@
 package app.privatediary.ui.settings
 
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -32,6 +36,7 @@ import app.privatediary.shared.crypto.keyfile.KeyfileService
 import app.privatediary.ui.Themed
 import app.privatediary.ui.UiTags
 import app.privatediary.ui.awaitIdleUntil
+import app.privatediary.ui.onboarding.KeepScreenOn
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
@@ -112,6 +117,26 @@ class SecurityScreensTest {
         compose.onNodeWithTag(UiTags.WIPING_ERROR).assertExists()
         compose.onNodeWithTag(UiTags.WIPING_RETRY).performClick()
         compose.runOnIdle { assertEquals(1, retries) }
+    }
+
+    @Test
+    fun theScreenStaysOnWhileOneOfTwoOverlappingScreensNeedsIt() {
+        var old by mutableStateOf(true)
+        var new by mutableStateOf(false)
+        compose.setContent {
+            if (old) KeepScreenOn()
+            if (new) KeepScreenOn()
+        }
+        fun on() = compose.runOnIdle {
+            compose.activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
+        }
+        assertTrue(on())
+        new = true
+        assertTrue(on())
+        old = false
+        assertTrue(on(), "the screen that goes last took it away")
+        new = false
+        assertEquals(false, on())
     }
 
     @Test

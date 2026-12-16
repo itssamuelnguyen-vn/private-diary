@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.BorderStroke
+import android.view.Window
 import android.view.WindowManager
+import java.util.WeakHashMap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
@@ -134,13 +136,24 @@ fun RecoveryKeyScreen(onboarding: OnboardingInteractor, vm: OnboardingViewModel,
     }
 }
 
-/** While the key is copied and typed back: a lock in between drops a new recovery key. */
+/** How many places of a window want the screen on. Main thread only. */
+private val keepingScreenOn = WeakHashMap<Window, Int>()
+
+/**
+ * While the key is copied and typed back: a lock in between drops a new recovery key. Counted, because two screens are
+ * there at once while one replaces the other, and the old one goes last (review phase-3e-1 #16).
+ */
 @Composable
-private fun KeepScreenOn() {
-    val window = LocalActivity.current?.window
+internal fun KeepScreenOn() {
+    val window = LocalActivity.current?.window ?: return
     DisposableEffect(window) {
-        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+        keepingScreenOn[window] = (keepingScreenOn[window] ?: 0) + 1
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose {
+            val left = (keepingScreenOn[window] ?: 1) - 1
+            keepingScreenOn[window] = left
+            if (left == 0) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
     }
 }
 

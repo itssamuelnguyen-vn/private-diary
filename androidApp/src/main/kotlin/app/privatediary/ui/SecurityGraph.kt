@@ -88,7 +88,8 @@ internal fun FollowWipe(nav: NavHostController, wipe: WipeDiary, startup: Startu
             // The lock is clearing the screens: it leads to the lock screen first.
             WipeDiary.State.Starting -> Unit
             WipeDiary.State.Running, is WipeDiary.State.Unfinished -> if (!nav.isAt<Wiping>()) nav.goTo(Wiping)
-            is WipeDiary.State.Refused -> nav.goTo(Lock)
+            // Unless a lock screen made meanwhile has told it already: it is then the right one.
+            is WipeDiary.State.Refused -> if (wipe.state.value == state) nav.goTo(Lock)
             WipeDiary.State.Finished -> {
                 onFinished()
                 wipe.acknowledge()

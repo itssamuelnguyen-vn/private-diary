@@ -106,3 +106,60 @@ Tổng: Cao 0, Trung bình 1 (#1), Thấp 11 (#2 đến #12), Thông tin 3 (#13 
 - Khoá sau 1 và 5 phút khi Android đóng băng app ở nền.
 - WorkManager, quyền thư mục và ngôn ngữ app sau khi xoá, trên Android 16 và 17.
 - Tốc độ thật của bước khoá và đóng CSDL, tức độ rộng thật của các khe #3 và #4.
+
+## Kiểm lại sau khi sửa (d80f1b1)
+
+Ngày 2026-12-16, cùng người review. Đã đọc `git diff 55b9a75..d80f1b1` và mã nguồn `room-runtime` 2.8.5. Không chạy Gradle, app hay điện thoại. Lúc kiểm, CI của `d80f1b1` **còn đang chạy**, chưa có kết quả.
+
+### Kết luận
+
+**Đạt: không còn mục Cao hay Trung bình.** Điều kiện gộp còn lại là CI xanh. Có một lỗi mới mức Thấp (#16), nên sửa trước khi gộp vì chỉ vài dòng.
+
+### Các mục đã sửa
+
+| # | Kết quả | Bằng chứng |
+|---|---|---|
+| 1 | Hết | `FollowWipe` ở `Idle` gọi `leaveStaleScreen` (`A/ui/SecurityGraph.kt`). Khôi phục về `Wiping`, `Lock` hay `RecoveryUnlock` mà không còn tệp khoá thì chuyển tới đúng màn. `FollowSession` chạy trước nên các màn cần mở khoá cũng được đưa về `Lock` rồi mới xét. `FollowWipeTest` có test khôi phục saved state bằng Navigation thật |
+| 2 | Hết | `begin()` khoá trước, ghi dấu sau; `setMarker()` dọn cache và thử lại một lần (`A/domain/WipeDiary.kt`). Dấu không ghi được thì phiên đã khoá và chưa xoá gì; có test |
+| 3 | Hết | `route()` không còn tác dụng phụ; `forgetStaleWipe()` chỉ chạy khi tạo `WipeDiary` và trong `finish()`. Có test gọi `route()` giữa lúc xoá |
+| 4 | Hết | Ghi, xoá và tạo tệp khoá dùng chung một khoá; `write` từ chối khi không còn tệp (`A/domain/KeyCrypto.kt`). Màn khoá không tự mở vân tay khi đang xoá. Có test |
+| 5 | Hết | `awaitIdle` trả `false` thì ném `IOException`, thành `Unfinished` và giữ quyền thư mục (`A/data/AndroidWipe.kt`). Hệ quả chấp nhận được: nhà cung cấp treo mãi thì phải tắt app rồi mở lại để xoá nốt; tệp khoá lúc đó đã mất |
+| 7 | Hết | Số đếm `hides` được so ở cả `keep()` và `reveal()` (`A/domain/NewRecoveryKey.kt`). Có test cho cả hai |
+| 8 | Hết | Lỗi đọc lại thành `KeyfileWriteFailed` (`J/crypto/keyfile/GuardedFileStore.kt`), nên `isInPlace` được kiểm. `keepForBackups` không còn làm hỏng kết quả. Phần đọc lại chưa có test riêng |
+| 9 | Hết một phần | Có hộp báo sau khi mở khoá hoặc rời màn, và màn hình giữ sáng ở bước gõ lại. Còn lại: lời báo chỉ nằm trong RAM, nên Android giết app khi đang khoá thì không báo (Thông tin). Cách giữ sáng gây ra #16 |
+| 13 | Hết phần của 3e-1 | Test mở khoá nay chạy đúng giữa hai lần khoá, và bắt buộc phải có lần khoá thứ hai. Có test backup không dừng kịp và test xoá ngôn ngữ. Ca Back rồi khoá đi cùng #6 |
+| 14 | Hết | (a) `retryWhen` đọc lại sau lỗi, có test. (b) `IOException` được bắt ở cả hai cài đặt. (c) Bằng chứng đã dùng thì bỏ qua |
+| 15 | Hết | (a) Luôn gọi `deleteDatabase` rồi kiểm không còn `diary.db*`, có test. (b) Đã ghi giới hạn vào SPEC 4.15 |
+
+### Phát hiện mới
+
+| # | Mức độ | file:dòng | Mô tả và kịch bản | Cách sửa đề xuất |
+|---|---|---|---|---|
+| 16 | Thấp | `A/ui/onboarding/OnboardingScreens.kt:139-145`, `:150`, `:252` | `KeepScreenOn` đặt và gỡ cờ chung của cửa sổ. Trong **thiết lập lần đầu**, màn hiện khoá và màn gõ lại là hai màn Navigation, cùng tồn tại trong lúc chuyển cảnh. Màn cũ bị bỏ **sau** khi màn mới đã đặt cờ, nên gỡ mất cờ. Bấm "Xem lại khoá" từ bước gõ lại: 14 nhóm hiện ra nhưng màn hình không còn giữ sáng, trái SPEC 4.1. Trước bản sửa không có lỗi này. Màn gõ lại cũng không được giữ sáng như ý định. Không mất khoá: thiết lập lần đầu chỉ ẩn khoá, nhập mật khẩu là xem lại được. Màn "Tạo khoá khôi phục mới" không bị, vì hai bước nằm trong cùng một màn. Suy ra từ mã, chưa thử trên máy | Đặt `keepScreenOn` theo từng view thay vì cờ cửa sổ, hoặc đếm số nơi đang cần. Thêm test đi tới rồi quay lại |
+| 17 | Thông tin | `A/ui/SecurityGraph.kt` (nhánh `Refused`); `A/ui/lock/LockViewModel.kt:60` | Nếu việc xoá bị từ chối trước khi màn khoá kịp vẽ, màn khoá đầu tiên lấy mất lời báo, rồi `goTo(Lock)` thay nó bằng màn mới không có lời báo. Không xoá gì và vẫn mở khoá được; chỉ thiếu câu "Không có gì bị xoá". Rất hiếm | Ở `Refused`, chỉ gỡ lời báo khi người dùng mở khoá hoặc thử lại |
+
+### Các điểm được yêu cầu soi kỹ, không thấy lỗi
+
+- **`write` từ chối khi không còn tệp khoá:**
+  - `exists()` tính cả `.prev`, nên khôi phục từ `.prev` vẫn ghi được.
+  - Thiết lập lại sau khi xoá dùng `create`. Trong mã chính, chỉ `OnboardingInteractor` tạo tệp khoá mới.
+- **Khoá trước, ghi dấu sau:** tiến trình chết giữa hai bước thì không có dấu và chưa xoá gì; lần mở sau là màn khoá bình thường.
+- **`Starting` và `inProgress`:** màn khoá tạo trong lúc này bị vô hiệu vĩnh viễn, nhưng mọi kết cục đều thay nó: `Refused` tạo màn khoá mới, các trạng thái khác sang `Wiping` hoặc màn đầu.
+- **`leaveStaleScreen`:** chỉ tác động khi đang ở `Wiping`, `Lock` hoặc `RecoveryUnlock`, nên không đụng các màn thiết lập lần đầu hay `KeyMissing`.
+- **`forgetStaleWipe` khi tạo `WipeDiary`:** Koin giữ một bản duy nhất và tạo nó trước khi giao diện chọn màn đầu. Không lượt xoá nào bắt đầu được trước đó.
+- **Hộp báo khoá mới bị bỏ:** chỉ hiện khi đã mở khoá, không hiện khi khoá mới đã có hiệu lực, và được xoá khi lượt xoá dữ liệu xong.
+- **Kiểm `diary.db*` sau khi xoá:** Room có thể tạo tệp `.lck`, nhưng chỉ khi dùng `SQLiteDriver`. App dùng `openHelperFactory`, nên phép kiểm không làm việc xoá kẹt.
+
+### Bốn mục chưa sửa (#6, #10, #11, #12)
+
+Giữ mức **Thấp** cho cả bốn, không mục nào đáng là Trung bình:
+
+- **#6:** dễ gặp nhất, nhưng chỉ để lại chữ trong RAM của app đang khoá. Không hiện ra màn hình, chỉ T8 đọc được.
+- **#10:** tạo bài trùng, không mất chữ. Cần lượt lưu lúc khoá kéo dài quá 2 giây.
+- **#11:** có thể mất chữ thật, nên ưu tiên sửa trước. Vẫn là Thấp vì cần đồng thời lưu lúc khoá thất bại **và** người dùng sửa đúng bài đó trước khi chữ chờ được xử lý.
+- **#12:** khe chỉ vài mili giây; phần có thể mất là chữ chưa tự lưu, tối đa 10 giây.
+
+### Sau lần kiểm lại (ghi bởi người sửa, chưa kiểm lại lần nữa)
+
+- #16: cờ giữ sáng nay được đếm theo cửa sổ, có test hai màn chồng nhau.
+- #17: `Refused` chỉ dựng lại màn khoá khi lời báo chưa được lấy.
