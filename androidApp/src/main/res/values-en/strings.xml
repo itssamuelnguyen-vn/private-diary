@@ -368,4 +368,21 @@
     <string name="timeline_filter_photos">With photos</string>
     <string name="photos_stopped_by_lock">Adding photos stopped because the app locked. Photos already added stay in the entry; add the missing ones again.</string>
     <string name="editor_photos_failed">The photo could not be saved in the diary (phone full or write error). Photos already added stay in the entry.</string>
+    <!-- Search (phase 3b, SPEC 4.7) -->
+    <string name="search_title">Search</string>
+    <string name="search_hint">Search your diary</string>
+    <string name="search_clear">Clear the search text</string>
+    <string name="search_start">Type to search, or pick a filter.</string>
+    <string name="search_none">No entries found.</string>
+    <string name="search_failed">The search failed. Try again.</string>
+    <plurals name="search_limit">
+        <item quantity="one">Only the first %1$d entry is shown. Narrow the search with a filter.</item>
+        <item quantity="other">Only the first %1$d entries are shown. Narrow the search with a filter.</item>
+    </plurals>
+    <string name="search_filter_date">Date</string>
+    <string name="search_filter_mood">Mood</string>
+    <string name="search_mood_any">Any mood</string>
+    <string name="search_date_from">From %1$s</string>
+    <string name="search_date_range">%1$s – %2$s</string>
+    <string name="search_date_clear">Clear dates</string>
 </resources>

@@ -366,4 +366,20 @@
     <string name="timeline_filter_photos">Có ảnh</string>
     <string name="photos_stopped_by_lock">Đã dừng thêm ảnh vì app khoá. Ảnh đã thêm xong vẫn ở trong bài; hãy thêm lại những ảnh còn thiếu.</string>
     <string name="editor_photos_failed">Không lưu được ảnh vào nhật ký (máy hết chỗ hoặc lỗi ghi). Ảnh đã thêm xong vẫn còn trong bài.</string>
+    <!-- Search (phase 3b, SPEC 4.7) -->
+    <string name="search_title">Tìm kiếm</string>
+    <string name="search_hint">Tìm trong nhật ký</string>
+    <string name="search_clear">Xoá chữ đang tìm</string>
+    <string name="search_start">Gõ để tìm, hoặc chọn một bộ lọc.</string>
+    <string name="search_none">Không tìm thấy bài nào.</string>
+    <string name="search_failed">Không tìm được. Hãy thử lại.</string>
+    <plurals name="search_limit">
+        <item quantity="other">Chỉ hiện %1$d bài đầu. Hãy lọc thêm.</item>
+    </plurals>
+    <string name="search_filter_date">Ngày</string>
+    <string name="search_filter_mood">Tâm trạng</string>
+    <string name="search_mood_any">Mọi tâm trạng</string>
+    <string name="search_date_from">Từ %1$s</string>
+    <string name="search_date_range">%1$s – %2$s</string>
+    <string name="search_date_clear">Bỏ lọc ngày</string>
 </resources>

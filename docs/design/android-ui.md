@@ -156,8 +156,8 @@ chính và nút phụ ở thanh đáy cố định (§4).
 
 ### 5.3 Dòng thời gian (tab "Nhật ký")
 
-- **Top app bar:** lớn dần khi cuộn (`LargeTopAppBar` thu thành `TopAppBar`). Tiêu đề "Nhật ký"; phải: icon Cài đặt,
-  menu ⋮ (Quản lý tag, Thùng rác). Icon tìm chỉ thêm khi đã có màn Tìm kiếm (Giai đoạn 3).
+- **Top app bar:** lớn dần khi cuộn (`LargeTopAppBar` thu thành `TopAppBar`). Tiêu đề "Nhật ký"; phải: icon Tìm kiếm
+  (Giai đoạn 3b, cho tới khi có thanh điều hướng dưới), icon Cài đặt, menu ⋮ (Quản lý tag, Thùng rác).
 - **Hàng bộ lọc** cuộn ngang, ngay dưới app bar: `FilterChip` "Yêu thích", "Có ảnh" (icon ảnh), rồi các tag.
 - **Thông báo một lần sau khi mở khoá** (Giai đoạn 3a), ngay dưới app bar, khung cảnh báo (§4): hộp chọn bị bỏ dở vì
   app khoá; "Đã dừng thêm ảnh vì app khoá…".
@@ -222,10 +222,18 @@ số thứ tự "2/5" (`labelLarge`, `muted`) ở đáy. Route chỉ mang id bà
   tập trung".
 - **Hộp chọn ngày:** `SecureDatePickerDialog`, màu theo token.
 
-### 5.6 Tìm kiếm (Giai đoạn 3, chỉ mô tả)
+### 5.6 Tìm kiếm (Giai đoạn 3b)
 
-App bar là ô tìm (`SearchBar` M3, không lưu lịch sử, SPEC 4.7). Dưới: hàng bộ lọc (khoảng ngày, tag, tâm trạng, có ảnh,
-yêu thích). Kết quả dùng thẻ của 5.3, trích đoạn tô đậm từ khớp (nền `goldSoft`). Rỗng: "Không tìm thấy bài nào".
+- **Thanh trên là ô tìm:** back, ô không viền gợi ý "Tìm trong nhật ký", nút "×" khi có chữ; cao ít nhất 64 dp và cao thêm
+  theo cỡ chữ. Mở màn là gõ được ngay. Không dùng `SearchBar` của M3: dạng mở rộng của nó tự mở một cửa sổ riêng, và ô
+  của nó không đi qua `ContentTextField` (bàn phím không học, SPEC 9.1). Không lưu lịch sử (SPEC 4.7).
+- **Hàng bộ lọc** cuộn ngang, `FilterChip`: Ngày (icon lịch, mở `DateRangePicker` trong `SecureDatePickerDialog`; chip ghi
+  "1/12/2026 – 5/12/2026" hoặc "Từ 1/12/2026"), Yêu thích, Có ảnh, Tâm trạng (menu 5 mức kèm pha trăng và "Mọi tâm
+  trạng"), rồi các tag.
+- **Kết quả** dùng thẻ của 5.3; từ khớp trong tiêu đề và trích đoạn in đậm, nền `goldSoft`. Quá 200 bài: dòng `muted` ở đầu
+  danh sách "Chỉ hiện 200 bài đầu. Hãy lọc thêm."
+- **Chưa tìm:** "Gõ để tìm, hoặc chọn một bộ lọc." **Rỗng:** "Không tìm thấy bài nào." **Lỗi:** khung cảnh báo "Không tìm
+  được. Hãy thử lại."
 
 ### 5.7 Lịch (Giai đoạn 3, chỉ mô tả)
 

@@ -37,6 +37,8 @@ import app.privatediary.security.SessionState
 import app.privatediary.ui.components.PickerLockNotice
 import app.privatediary.ui.photos.PhotoLoader
 import app.privatediary.ui.photos.PhotosStoppedNotice
+import app.privatediary.ui.search.SearchScreen
+import app.privatediary.ui.search.SearchViewModel
 import app.privatediary.ui.settings.SettingsNav
 import app.privatediary.ui.settings.SettingsScreen
 import app.privatediary.ui.settings.SettingsSources
@@ -104,6 +106,9 @@ import org.koin.compose.koinInject
 /** [id] null: a new entry. Only the id is ever in a route or saved state, never content (SPEC 4.4). */
 @Serializable internal data class Editor(val id: String? = null)
 @Serializable internal data object Tags
+
+/** Search (SPEC 4.7): what is typed is never in the route or in saved state. */
+@Serializable internal data object Search
 @Serializable internal data object Trash
 
 /** The services the screens need, resolved once from Koin. */
@@ -277,6 +282,7 @@ private fun NavGraphBuilder.unlockedGraph(nav: NavHostController, deps: Deps, st
                 TimelineNav(
                     onOpen = { nav.navigate(EntryView(it)) },
                     onNew = { nav.navigate(Editor()) },
+                    onSearch = { nav.navigate(Search) },
                     onSettings = { nav.navigate(Settings) },
                     onTags = { nav.navigate(Tags) },
                     onTrash = { nav.navigate(Trash) },
@@ -290,6 +296,17 @@ private fun NavGraphBuilder.unlockedGraph(nav: NavHostController, deps: Deps, st
         }
     }
     entryGraph(nav, deps, state)
+    composable<Search> {
+        Protected(state) {
+            val vm = viewModel { SearchViewModel(deps.entries, deps.tags) }
+            SearchScreen(
+                vm,
+                deps.photoLoader,
+                onBack = { nav.popBackStack() },
+                onOpen = { nav.navigate(EntryView(it)) },
+            )
+        }
+    }
     composable<Tags> {
         Protected(state) {
             val vm = viewModel { TagsViewModel(deps.tags) }

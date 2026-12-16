@@ -285,6 +285,7 @@ CREATE VIRTUAL TABLE entries_fts USING fts5(
 - Bảng `entries` giữ `rowid` ngầm (không khai báo `WITHOUT ROWID`) để FTS dùng làm `content_rowid`.
 - Bảng FTS nằm trong cùng file SQLCipher nên cũng được mã hoá.
 - `remove_diacritics 2` bỏ dấu thanh và dấu mũ (`nhật` → `nhat`) nhưng **không** đổi `đ`/`Đ` thành `d`: `đ` là một chữ cái riêng, không phải `d` cộng dấu, nên index lưu `đường` thành `đuong` (đo trên điện thoại ngày 2026-12-05, SQLite 3.54.1 của SQLCipher 4.21.0). Xử lý ở phía truy vấn, không đổi schema: mỗi từ gõ vào thành một chuỗi FTS5 trong ngoặc kép, các từ nối bằng `AND` tường minh, và mỗi chữ `d`/`đ` trong từ (tối đa 3 chữ đầu) được thử cả hai cách: `duong` → `("duong" OR "đuong")`. Gõ `duong`, `DUONG` hay `đường` đều ra bài có `đường`. Giới hạn để câu `MATCH` không phình to: tối đa 8 biến thể mỗi từ, chỉ 10 từ đầu được tìm, mỗi từ cắt còn 50 ký tự (theo code point).
+- **Từ đang gõ dở (quyết định 2026-12-16, Giai đoạn 3b).** Từ **cuối cùng** khớp cả khi mới là phần đầu của một từ (`"nha" *`): gõ `nha` đã ra `nhật`; các từ trước phải khớp nguyên từ. Gõ quá 10 từ thì không từ nào khớp theo phần đầu (từ đang gõ đã bị cắt). Từ không có chữ cái hay chữ số nào (`-`, `...`) bị bỏ qua, vì index không có từ như vậy và một vế rỗng làm cả câu không ra gì.
 - Room không hỗ trợ FTS5 bằng annotation: tạo bằng SQL thuần trong `RoomDatabase.Callback.onCreate` và trong migration.
 - **Kiểm tra bắt buộc:** chạy `PRAGMA compile_options` với SQLCipher đã đóng gói và xác nhận có `ENABLE_FTS5`. Nếu không có, dùng FTS4 (Room hỗ trợ `@Fts4`) và báo lại cho tôi.
 
@@ -415,6 +416,18 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
 - Tìm toàn văn qua FTS5, bỏ dấu tiếng Việt; kết quả có đoạn trích, tô đậm từ khớp (`snippet()`).
 - Bộ lọc: khoảng ngày, tag, tâm trạng, có ảnh, yêu thích.
 - Không lưu lịch sử tìm kiếm.
+- **Hiện thực 3b (2026-12-16).** Mở bằng icon tìm trên thanh tiêu đề của dòng thời gian (thanh điều hướng dưới: Giai đoạn 3c).
+  - Tìm ngay khi gõ, sau khi ngừng gõ 200 ms; đổi bộ lọc thì tìm ngay; lần tìm mới huỷ lần cũ. Chỉ có bộ lọc, không có
+    chữ, cũng tìm được. Quay lại từ một bài thì tìm lại, vì bài có thể vừa bị sửa hay xoá.
+  - Bộ lọc, phải khớp tất cả: khoảng ngày (gồm cả hai đầu; chỉ chọn ngày đầu nghĩa là "từ ngày đó"), một tag, một mức
+    tâm trạng, có ảnh, yêu thích.
+  - Thứ tự: có chữ thì bài khớp nhất trước (`ORDER BY rank`, tức bm25, do chính FTS5 sắp xếp nên tiêu đề và đoạn trích
+    chỉ được dựng cho các dòng trả về); chỉ có bộ lọc thì ngày mới nhất trước. Bài trong thùng rác không bao giờ ra.
+  - Tối đa **200 bài** (quyết định 2026-12-16); còn nữa thì hiện "Chỉ hiện 200 bài đầu. Hãy lọc thêm."
+  - Từ khớp được tô trong tiêu đề (`highlight()`) và trong đoạn trích khoảng 16 từ quanh chỗ khớp (`snippet()`), đã bỏ ký
+    hiệu Markdown như thẻ ở dòng thời gian. Chữ gõ vào luôn là tham số, không bao giờ thành SQL hay cú pháp FTS5.
+  - Chữ đang tìm chỉ nằm trong ViewModel của màn này: không vào route, saved state, đĩa hay log; khoá app là mất (6.6).
+    Ô tìm dùng `ContentTextField` (bàn phím không học, 9.1); menu tâm trạng và hộp chọn ngày qua lớp bọc an toàn.
 
 ### 4.8 Ngày này năm xưa
 
@@ -1415,6 +1428,9 @@ Dự án chia thành 8 giai đoạn (0–7). Mỗi giai đoạn có sản phẩm
 - **Đã làm code 3a (2026-12-15), nhánh `phase-3a`:** ảnh trong bài (4.3, 4.4, 4.5 "Hiện thực 3a", 3.4, 6.6), bước dọn
   file mồ côi chỉ chạy khi lượt dọn thùng rác lúc mở không bận (7.5, `BACKLOG`). Còn kiểm trên điện thoại:
   `docs/PENDING-DEVICE.md`, mục "Giai đoạn 3a".
+- **Đã làm code 3b (2026-12-16), nhánh `phase-3b`:** tìm kiếm (4.7 "Hiện thực 3b", 3.3 "Từ đang gõ dở"). Còn kiểm trên
+  điện thoại: `docs/PENDING-DEVICE.md`, mục "Giai đoạn 3b". Thẻ kết quả có ảnh thu nhỏ như
+  dòng thời gian.
 
 **Giai đoạn 4**
 

@@ -534,6 +534,29 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
 - [ ] Sao lưu rồi khôi phục (Thay thế) một nhật ký có ảnh thêm từ trình soạn: ảnh mở được, đúng thứ tự.
 - [ ] `adb logcat` khi thêm, xem, xoá ảnh: không có tiêu đề, nội dung hay đường dẫn ảnh.
 
+## Giai đoạn 3b: tìm kiếm (`phase-3b`, 2026-12-16)
+
+- [ ] `data/SearchInstrumentedTest` (FTS5 thật của SQLCipher, 6 test): từ cuối khớp khi đang gõ dở; từ khớp được đánh dấu
+  trong tiêu đề và đoạn trích; chữ cùng mọi bộ lọc; bài khớp nhất trước, kế hoạch truy vấn không có `TEMP B-TREE`; khoá
+  thì bị từ chối; 10.000 bài dưới 300 ms.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.SearchInstrumentedTest"`
+- [ ] Hiệu năng (mục 10.4), bản `benchmark`: tìm trong 10.000 bài, trung vị < 300 ms cho cả 7 truy vấn (kể cả gõ một chữ
+  cái "n"). Ghi các dòng `PERF search` vào đây.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullBenchmarkAndroidTest -PtestBuildType=benchmark -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.SearchInstrumentedTest#tenThousandEntriesAreSearchedQuickly"`
+- [ ] Chạy lại `data/DatabaseInstrumentedTest` và `data/DiaryMigrationInstrumentedTest`: các test tìm kiếm cũ nay đi qua truy
+  vấn mới.
+- [ ] Kiểm tay: icon kính lúp trên dòng thời gian mở màn tìm, bàn phím hiện sẵn (Gboard có biểu tượng ẩn danh). Gõ tiếng
+  Việt bằng Telex/VNI: kết quả hiện dần, không nháy, không mất chữ đang gõ. Từ khớp được tô nền vàng nhạt, đọc rõ ở cả
+  giao diện sáng và tối.
+- [ ] Kiểm tay bộ lọc: hộp chọn khoảng ngày cuộn và chọn được trên máy nhỏ, cỡ chữ lớn nhất; chỉ chọn ngày đầu thì chip ghi
+  "Từ …"; "Bỏ lọc ngày"; menu tâm trạng; tag; kết hợp nhiều bộ lọc. Chụp màn hình khi hộp ngày hay menu đang mở: bị chặn.
+- [ ] Kiểm tay: mở một bài từ kết quả, sửa hoặc xoá, quay lại: kết quả cập nhật, chữ đang tìm và bộ lọc còn nguyên, bàn phím
+  không tự bật.
+- [ ] Khoá khi đang ở màn tìm (tắt màn hình): mở khoá về dòng thời gian; mở lại màn tìm thì ô trống. Giết tiến trình từ Tuỳ
+  chọn nhà phát triển khi app ở nền: chữ đang tìm không quay lại.
+- [ ] TalkBack: ô tìm, nút xoá chữ, các chip (đang chọn hay không), thẻ kết quả đọc đúng.
+- [ ] `adb logcat` khi tìm: không có chữ đang tìm, tiêu đề hay nội dung.
+
 ## Desktop — cần ngồi trước laptop
 
 Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,

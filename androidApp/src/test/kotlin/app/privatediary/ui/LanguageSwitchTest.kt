@@ -24,6 +24,8 @@ import app.privatediary.ui.editor.EditorViewModel
 import app.privatediary.ui.entry.EntryNav
 import app.privatediary.ui.entry.EntryScreen
 import app.privatediary.ui.entry.EntryViewModel
+import app.privatediary.ui.search.SearchScreen
+import app.privatediary.ui.search.SearchViewModel
 import app.privatediary.ui.timeline.MonthKey
 import app.privatediary.ui.timeline.TimelineContent
 import app.privatediary.ui.timeline.TimelinePhotos
@@ -41,8 +43,8 @@ import org.robolectric.annotation.Config
 
 /**
  * docs/design/android-ui.md section 6: with the app in one language, no string of the other language is left on the
- * main screens (timeline, entry view, editor with its menu). The strings that differ between values/ and values-en/
- * are read from the resources themselves, so a new string is covered without editing this test.
+ * main screens (timeline, entry view, editor with its menu, search). The strings that differ between values/ and
+ * values-en/ are read from the resources themselves, so a new string is covered without editing this test.
  */
 @RunWith(AndroidJUnit4::class)
 class LanguageSwitchTest {
@@ -90,7 +92,7 @@ class LanguageSwitchTest {
         val e = runBlocking {
             entries.create(title = "t", body = "- [x] a", entryDate = LocalDate.of(2026, 12, 13), mood = 4)
         }
-        val nav = TimelineNav({}, {}, {}, {}, {})
+        val nav = TimelineNav({}, {}, {}, {}, {}, {})
         val card = TimelineItem.Card(EntrySummary(e.id, "2026-12-13", 0, "t", "b", 4, true, 1, "desktop"), emptyList())
         val list = listOf(TimelineItem.Month(MonthKey(2026, 12)), card)
         val photos = FakePhotoActions()
@@ -98,6 +100,7 @@ class LanguageSwitchTest {
         val editorVm = EditorViewModel(
             e.id, entries, tags, AutosaveRegistry(), SavedStateHandle(), photos, io = Dispatchers.Unconfined,
         )
+        val searchVm = SearchViewModel(entries, tags, Dispatchers.Unconfined)
         var step by mutableIntStateOf(0)
         compose.setContent {
             Themed {
@@ -107,14 +110,15 @@ class LanguageSwitchTest {
                         TimelinePhotos(NoPhotoLoader, {}),
                     )
                     1 -> EntryScreen(entryVm, NoPhotoLoader, EntryNav({}, {}, {}))
-                    else -> EditorScreen(editorVm, NoPhotoLoader, onDone = {})
+                    2 -> EditorScreen(editorVm, NoPhotoLoader, onDone = {})
+                    else -> SearchScreen(searchVm, NoPhotoLoader, {}, {})
                 }
             }
         }
-        for (s in 0..2) {
+        for (s in 0..3) {
             compose.runOnIdle { step = s }
             compose.waitForIdle()
-            if (s != 1) compose.onNodeWithTag(UiTags.TOP_BAR_MORE).performClick()
+            if (s == 0 || s == 2) compose.onNodeWithTag(UiTags.TOP_BAR_MORE).performClick()
             compose.waitForIdle()
             assertNoForeign(shown, other)
         }

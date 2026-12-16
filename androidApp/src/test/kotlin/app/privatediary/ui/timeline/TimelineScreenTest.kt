@@ -64,6 +64,7 @@ class TimelineScreenTest {
     private fun nav() = TimelineNav(
         onOpen = { opened += "open:$it" },
         onNew = { opened += "new" },
+        onSearch = { opened += "search" },
         onSettings = { opened += "settings" },
         onTags = { opened += "tags" },
         onTrash = { opened += "trash" },
@@ -102,6 +103,13 @@ class TimelineScreenTest {
         compose.onNodeWithTag(UiTags.TIMELINE_FAB).performClick()
         compose.onNodeWithTag(UiTags.TIMELINE_SETTINGS).performClick()
         compose.runOnIdle { assertEquals(listOf("open:c", "new", "settings"), opened) }
+    }
+
+    @Test
+    fun theSearchIconLeadsToTheSearch() {
+        show(items)
+        compose.onNodeWithTag(UiTags.TIMELINE_SEARCH).performClick()
+        compose.runOnIdle { assertEquals(listOf("search"), opened) }
     }
 
     @Test
@@ -149,6 +157,7 @@ class TimelineScreenTest {
     @Test
     fun atTheLargestFontTheTopBarActionsStayOnScreen() {
         show(items, fontScale = 2f)
+        assertTrue(compose.isOnScreen(UiTags.TIMELINE_SEARCH), "search icon off screen")
         assertTrue(compose.isOnScreen(UiTags.TIMELINE_SETTINGS), "settings icon off screen")
         assertTrue(compose.isOnScreen(UiTags.TOP_BAR_MORE), "menu off screen")
         assertTrue(compose.isOnScreen(UiTags.TIMELINE_FAB), "FAB off screen")
