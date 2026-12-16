@@ -517,4 +517,5 @@
     <string name="receive_package_refused">Không nhận được file này. Hãy lưu file vào máy, rồi chọn nó ở Cài đặt, mục Nhập gói chuyển.</string>
     <string name="import_ignored">Đang nhập dở một gói nên gói vừa mở bị bỏ qua. Nhập xong hoặc huỷ gói này rồi mở lại gói kia.</string>
     <string name="import_elsewhere">File gói vẫn còn ở nơi bạn đã mở nó (Telegram, Drive, trình quản lý tệp…). Gói chỉ được bảo vệ bằng mật khẩu chuyển giao, nên hãy tự xoá khi không cần nữa.</string>
+    <string name="picker_missing">Không mở được hộp chọn file của Android. Hãy bật lại ứng dụng Tệp trong Cài đặt của Android.</string>
 </resources>

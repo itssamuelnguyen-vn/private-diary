@@ -1,5 +1,7 @@
 package app.privatediary.ui.transfer
 
+import androidx.compose.ui.platform.LocalContext
+import app.privatediary.ui.components.openPicker
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -57,6 +59,7 @@ private const val PACKAGE_MIME = "application/octet-stream"
  */
 @Composable
 fun ImportPackageScreen(vm: ImportPackageViewModel, onBack: () -> Unit) {
+    val context = LocalContext.current
     val pickers = LocalAppPickers.current
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         pickers?.gate?.delivered()
@@ -73,7 +76,7 @@ fun ImportPackageScreen(vm: ImportPackageViewModel, onBack: () -> Unit) {
                 Button(
                     onClick = {
                         pickers?.gate?.expect(PickerGate.Kind.OPEN) {}
-                        open.launch(arrayOf(PACKAGE_MIME, "*/*"))
+                        open.openPicker(context, arrayOf(PACKAGE_MIME, "*/*")) { pickers?.gate?.delivered() }
                     },
                     modifier = Modifier.fillMaxWidth().testTag(UiTags.IMPORT_PICK),
                 ) { Text(stringResource(R.string.import_pick)) }

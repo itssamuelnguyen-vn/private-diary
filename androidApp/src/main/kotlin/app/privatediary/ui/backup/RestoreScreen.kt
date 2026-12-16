@@ -1,5 +1,7 @@
 package app.privatediary.ui.backup
 
+import androidx.compose.ui.platform.LocalContext
+import app.privatediary.ui.components.openPicker
 import app.privatediary.ui.components.PickerLockNotice
 import app.privatediary.ui.components.LocalAppPickers
 import app.privatediary.domain.PickerGate
@@ -48,6 +50,7 @@ import app.privatediary.ui.components.clearSecret
  */
 @Composable
 fun RestoreScreen(vm: RestoreViewModel, afterSetup: Boolean, onDone: () -> Unit, onBack: (() -> Unit)?) {
+    val context = LocalContext.current
     val pickers = LocalAppPickers.current
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         pickers?.gate?.delivered()
@@ -59,7 +62,7 @@ fun RestoreScreen(vm: RestoreViewModel, afterSetup: Boolean, onDone: () -> Unit,
         when (val step = vm.step) {
             RestoreStep.Idle -> PickFile(afterSetup, onPick = {
                 pickers?.gate?.expect(PickerGate.Kind.OPEN) {}
-                open.launch(arrayOf(BACKUP_MIME, "*/*"))
+                open.openPicker(context, arrayOf(BACKUP_MIME, "*/*")) { pickers?.gate?.delivered() }
             }, onDone)
             is RestoreStep.AskSecret -> AskSecret(vm, step)
             RestoreStep.Checking, RestoreStep.Running -> {
