@@ -4,9 +4,8 @@ import app.privatediary.desktop.outbox.DraftState
 import app.privatediary.desktop.outbox.OutboxException
 import app.privatediary.desktop.outbox.OutboxStore
 import app.privatediary.desktop.ui.S
-import java.io.IOException
 
-/** What became of [LateText]. */
+/** What became of text a lock could not save. */
 enum class Restored {
     /** Back in its own draft. */
     SAVED,
@@ -16,67 +15,80 @@ enum class Restored {
 }
 
 /**
- * Text of a lock whose save step failed only after the next unlock, when the user may be writing again (SPEC 5.2). It
- * never goes through the editor, so it cannot take the place of what is written there, and it waits here until it is
- * in the outbox, where the save step of the next lock finds it ([finish]). It never overwrites a draft that changed
- * meanwhile: it then becomes a draft of its own ("Bản khôi phục", SPEC 4.4). Thread-safe.
+ * Text of an earlier lock whose save step ended only after the next unlock, when the user may be writing again (SPEC
+ * 5.2). It never goes through the editor, so it cannot take the place of what is written there, and it waits here
+ * until it is in the outbox, where the save step of the next lock finds it ([finish]). It never overwrites a draft
+ * that changed meanwhile: it then becomes a draft of its own ("Bản khôi phục", SPEC 4.4). Thread-safe; only [write]
+ * and [finish] wait for the disk, never [hold], [discard] or [isHeld] (the screen's thread).
  */
 class LateText {
-    private var text: EditorState? = null
+    private val guard = Any()
+
+    /** Held while writing: one write at a time. */
+    private val writing = Any()
+
+    @Volatile
+    private var texts: List<EditorState> = emptyList()
+
+    @Volatile
+    private var mutableDiscarded: Set<String> = emptySet()
 
     /** Destroyed on purpose since the unlock: their text must not come back. */
-    private val discarded = HashSet<String>()
+    val discarded: Set<String> get() = mutableDiscarded
 
-    val isHeld: Boolean
-        @Synchronized get() = text != null
+    val isHeld: Boolean get() = texts.isNotEmpty()
 
-    @Synchronized
-    fun hold(state: EditorState) {
-        if (state.itemId !in discarded) text = state
+    fun hold(state: EditorState) = synchronized(guard) {
+        if (state.itemId !in mutableDiscarded) texts = texts + state
     }
 
     /** The user discarded the draft [itemId]. */
-    @Synchronized
-    fun discard(itemId: String) {
-        discarded += itemId
-        if (text?.itemId == itemId) text = null
+    fun discard(itemId: String) = synchronized(guard) {
+        mutableDiscarded = mutableDiscarded + itemId
+        texts = texts.filterNot { it.itemId == itemId }
     }
 
     /**
-     * Writes it into [store]; null when nothing waits. [openId]: the draft open in the editor, which is left alone.
-     * Throws the errors of the store, and then still holds it.
+     * Writes all of it into [store]; null when nothing was written. [isOpen]: whether a draft is in the editor, or on
+     * its way there; it is then left alone. Throws the errors of the store, and then still holds what is not written.
      */
-    @Synchronized
-    fun write(store: OutboxStore, openId: String?): Restored? {
-        val t = text ?: return null
+    fun write(store: OutboxStore, isOpen: (String) -> Boolean): Restored? = synchronized(writing) {
+        val done = texts.mapNotNull { writeOne(store, it, isOpen) }
+        if (Restored.COPY in done) Restored.COPY else done.firstOrNull()
+    }
+
+    private fun writeOne(store: OutboxStore, t: EditorState, isOpen: (String) -> Boolean): Restored? {
         val id = t.itemId
         val stored = id?.let { store.contentOrNull(it) }
+        if (texts.none { it === t }) return null // discarded meanwhile
         val restored = when {
             id == null -> Restored.SAVED.also { store.newDraft(t.content()) }
-            stored != null && stored == t.base && id != openId -> Restored.SAVED.also { store.save(id, t.content()) }
+            stored != null && stored == t.base && !isOpen(id) -> Restored.SAVED.also { store.save(id, t.content()) }
             else -> Restored.COPY.also { store.newDraft(t.asCopy(keepTags = stored == null).content()) }
         }
-        text = null
+        synchronized(guard) { texts = texts.filterNot { it === t } }
         return restored
     }
 
-    /** The last try of a lock, after the open draft ([own]): what still is not written goes on to the next unlock. */
-    @Synchronized
-    fun finish(store: OutboxStore, own: LockSave): LockSave = try {
-        write(store, openId = null)
-        own
-    } catch (expected: OutboxException) {
-        handOver(own)
-    } catch (expected: IOException) {
-        handOver(own)
+    /**
+     * The last try of a lock, after the open draft ([ownId]: its id when it could not be written, so it is left
+     * alone). What still is not written stays here ([left]), for the screen of the next unlock.
+     */
+    fun finish(store: OutboxStore, ownId: String?) {
+        try {
+            copiedAtLock = write(store) { it == ownId } == Restored.COPY
+        } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
+            // Boundary of the lock's save step: whatever went wrong, the text is not written and stays in [left].
+        }
     }
 
-    /** Only one text goes on: what was written last comes first. */
-    private fun handOver(own: LockSave): LockSave {
-        val t = text
-        text = null
-        return if (own is LockSave.Saved && t != null) LockSave.Unsaved(t) else own
-    }
+    /** What is still not written. */
+    val left: List<EditorState> get() = texts
+
+    /** The lock's save step made a draft of its own of some of it: told after the next unlock. */
+    @Volatile
+    var copiedAtLock = false
+        private set
 
     override fun toString(): String = "LateText(***)"
 }
@@ -91,7 +103,7 @@ internal fun OutboxStore.contentOrNull(itemId: String) = try {
 }
 
 /** Photos stay with the first draft, and so do the tags while it exists (SPEC 4.4). */
-private fun EditorState.asCopy(keepTags: Boolean) = copy(
+internal fun EditorState.asCopy(keepTags: Boolean) = copy(
     itemId = null,
     draftState = DraftState.DRAFT,
     title = if (title.isBlank()) S.RECOVERED_UNTITLED.text else S.RECOVERED_TITLE.format(title),

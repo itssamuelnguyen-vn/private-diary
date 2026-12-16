@@ -179,35 +179,41 @@ class EditorViewModel(
         val outcome = try {
             saver.save(store)
             LockSave.Saved(state?.itemId ?: saver.itemId)
-        } catch (expected: OutboxException) {
-            lockSaveFailed(state, saver)
-        } catch (expected: IOException) {
+        } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
+            // Boundary of the lock's save step: whatever went wrong, the text is not known to be saved and goes on.
             lockSaveFailed(state, saver)
         }
         mutableState.value = null
         saver.reset(null)
-        return late.finish(store, outcome)
+        late.finish(store, ownId = (outcome as? LockSave.Unsaved)?.state?.itemId)
+        return outcome
     }
 
     /**
      * After an unlock: [state], which the last lock could not save, is shown again at once, before anything suspends (a
-     * lock coming right now must find it here), and saved. Its draft is gone (a new, empty outbox): it becomes a new
-     * one. Returns false when this save failed too: the text then stays here, marked unsaved.
+     * lock coming right now must find it here), and saved. Nothing can have changed its draft since: that outbox was
+     * closed, and text of older locks never comes this way ([LateText]). Its draft is gone (a new, empty outbox): it
+     * becomes one of its own. Returns null when it could not be saved: it then stays here, marked so.
      */
-    suspend fun restoreUnsaved(state: EditorState): Boolean {
+    suspend fun restoreUnsaved(state: EditorState): Restored? {
         mutableState.value = state.copy(preview = false, saveStatus = SaveStatus.UNSAVED, base = null)
         saver.reset(state.itemId, state.base, unsaved = true)
         persist()
-        val id = state.itemId
-        if (id != null && withContext(io) { session.outboxOrNull { it.contentOrNull(id) == null } } == true) {
-            val now = mutableState.value
-            if (!closed && now?.itemId == id) {
-                mutableState.value = now.copy(itemId = null, attachments = emptyList())
-                saver.reset(null, unsaved = true)
-                persist()
-            }
+        val now = mutableState.value
+        val gone = now?.itemId != null && now.saveStatus == SaveStatus.FAILED &&
+            withContext(io) { isGone(session, now.itemId) }
+        val shown = mutableState.value
+        val copied = gone && !closed && shown != null && shown.itemId == state.itemId
+        if (copied) {
+            mutableState.value = shown.asCopy(keepTags = true)
+            saver.reset(null, unsaved = true)
+            persist()
         }
-        return mutableState.value?.saveStatus == SaveStatus.SAVED
+        return when {
+            mutableState.value?.saveStatus == SaveStatus.FAILED -> null
+            copied -> Restored.COPY
+            else -> Restored.SAVED
+        }
     }
 
     /** The app locked: no more saves from here; the screen is dropped. */
@@ -237,6 +243,13 @@ private fun runSave(closed: Boolean, session: DesktopSession, saver: DraftSaver,
             SaveOutcome.FAILED
         }
     }
+
+/** Whether the outbox holds draft [itemId] no more; false when that cannot be told. */
+private fun isGone(session: DesktopSession, itemId: String): Boolean = try {
+    session.outboxOrNull { it.contentOrNull(itemId) == null } == true
+} catch (expected: IOException) {
+    false
+}
 
 /** The lock could not write [state] (its first save may have given it an id): the text is handed on. */
 private fun lockSaveFailed(state: EditorState?, saver: DraftSaver): LockSave =

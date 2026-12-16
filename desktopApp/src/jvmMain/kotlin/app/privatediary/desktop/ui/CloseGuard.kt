@@ -56,7 +56,7 @@ class CloseGuard(
         main.editor.save()
         if (main.editor.late.isHeld) return true
         return when (main.editor.state.value?.saveStatus) {
-            SaveStatus.SAVED -> false
+            SaveStatus.SAVED -> heldByLock() // an older lock may still be saving another draft
             SaveStatus.FAILED -> true
             // Nothing open, or the app locked meanwhile: the text is then with the lock.
             SaveStatus.UNSAVED, null -> withContext(io) { lockHoldsText() }

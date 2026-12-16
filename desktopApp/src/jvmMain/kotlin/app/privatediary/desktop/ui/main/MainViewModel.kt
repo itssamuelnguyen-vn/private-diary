@@ -86,6 +86,10 @@ class MainViewModel(
     /** Whether the open draft can be left without losing text (SPEC 5.2). */
     val leaving = Leaving()
 
+    /** The draft being read for the editor: late text is not written into it behind the editor's back. */
+    @Volatile
+    private var opening: String? = null
+
     init {
         if (unfinishedDiscards.isEmpty()) refresh() else discards.retry(unfinishedDiscards)
         when {
@@ -154,28 +158,34 @@ class MainViewModel(
          */
         fun restore(state: EditorState) {
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                val saved = editor.restoreUnsaved(state)
+                val restored = editor.restoreUnsaved(state)
                 if (dropped) return@launch
                 val shown = editor.state.value
                 attachments.load(shown?.itemId, shown?.attachments.orEmpty())
                 mutableState.update { it.copy(selectedId = shown?.itemId, selectedDamaged = false) }
-                mutableRestoreFailed.value = !saved
+                mutableRestoreFailed.value = restored == null
+                if (restored == Restored.COPY) tellRecovered()
                 refresh()
             }
         }
 
-        /** The same from a lock that ended after this screen had opened (any thread): the editor is left alone. */
-        fun restoreLate(state: EditorState) {
-            editor.late.hold(state)
+        /** Text of a lock became a draft of its own (now, or in the lock's save step). */
+        fun tellRecovered() {
+            mutableRecovered.value = true
+        }
+
+        /** The same from an older lock, which ended after the next unlock (any thread): the editor is left alone. */
+        fun restoreLate(states: List<EditorState>) {
+            states.forEach(editor.late::hold)
             background({ writeLate() }) { restored ->
-                mutableRecovered.value = restored == Restored.COPY
+                if (restored == Restored.COPY) tellRecovered()
                 mutableLateFailed.value = editor.late.isHeld
                 refresh()
             }
         }
 
         private fun writeLate(): Restored? = try {
-            outbox { editor.late.write(it, editor.state.value?.itemId) }
+            outbox { store -> editor.late.write(store) { it == editor.state.value?.itemId || it == opening } }
         } catch (expected: OutboxException) {
             null
         } catch (expected: IOException) {
@@ -188,6 +198,7 @@ class MainViewModel(
          */
         fun reopen(itemId: String) {
             if (discards.isPending(itemId)) return
+            opening = itemId
             scope.launch {
                 val draft = withContext(io) {
                     try {
@@ -201,6 +212,7 @@ class MainViewModel(
                 if (draft == null || dropped || editor.state.value != null) return@launch
                 val shown = discards.visible(draft)
                 editor.open(shown)
+                opening = null
                 attachments.load(shown.itemId, shown.attachments)
                 mutableState.update { it.copy(selectedId = itemId, selectedDamaged = false) }
             }
@@ -365,6 +377,7 @@ class MainViewModel(
         if (itemId == editor.state.value?.itemId || discards.isPending(itemId)) return
         scope.launch {
             if (!leaving.saved()) return@launch
+            opening = itemId
             val draft = withContext(io) {
                 try {
                     outbox { it.load(itemId) }
@@ -384,6 +397,7 @@ class MainViewModel(
                 editor.open(shown)
                 attachments.load(shown.itemId, shown.attachments)
             }
+            opening = null
             mutableState.update { it.copy(selectedId = itemId, selectedDamaged = draft == null) }
         }
     }

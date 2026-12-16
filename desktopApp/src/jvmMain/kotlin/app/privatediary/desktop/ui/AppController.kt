@@ -167,11 +167,8 @@ class AppController(
     /** Routes a final unlock result (the lock screen keeps the ones it shows itself). */
     private fun afterUnlock(result: DesktopVault.UnlockResult) {
         val v = vault ?: return
+        if (result == DesktopVault.UnlockResult.Unlocked) return showMain()
         mutableScreen.value = when (result) {
-            DesktopVault.UnlockResult.Unlocked -> {
-                showMain()
-                mutableScreen.value
-            }
             DesktopVault.UnlockResult.OutboxMissing,
             DesktopVault.UnlockResult.OutboxDamaged,
             DesktopVault.UnlockResult.OutboxFromNewerVersion,

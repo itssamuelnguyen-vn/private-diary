@@ -5,6 +5,7 @@ import app.privatediary.desktop.outbox.PendingDestroy
 import app.privatediary.desktop.ui.main.EditorState
 import app.privatediary.desktop.ui.main.LockSave
 import app.privatediary.desktop.ui.main.MainViewModel
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -21,7 +22,15 @@ class MainScreenSlot {
     private var main: MainViewModel? = null
 
     /** The screen just dropped by a lock, until its save step ran. */
-    private val leaving = AtomicReference<MainViewModel?>(null)
+    private val leaving = AtomicReference<Dropped?>(null)
+
+    /** [number] counts the locks: a save step may end after the one of a later lock. */
+    private class Dropped(val main: MainViewModel, val number: Int)
+
+    private var lastDrop = 0
+
+    /** Drafts discarded on a screen, with the number of the lock that ended it (ids only). */
+    private val discardedIn = HashMap<String, Int>()
 
     @Volatile
     private var reopenId: String? = null
@@ -35,12 +44,18 @@ class MainScreenSlot {
     /** The main screen now; null while locked. */
     val current: MainViewModel? get() = main
 
-    /** A lock has dropped the screen and its save step has not said yet what became of the text. */
+    /** Text of older locks: their draft may have changed since, so it never goes into the editor ([LateText]). */
     @Volatile
-    private var ending = false
+    private var late: List<EditorState> = emptyList()
+
+    /** A lock's save step made a draft of its own of late text: told after the unlock. */
+    private var copied = false
+
+    /** Locks that dropped a screen and whose save step has not said yet what became of the text. */
+    private val ending = AtomicInteger()
 
     /** Whether text a lock could not save, or is still saving, waits for the next unlock. */
-    val holdsUnsavedText: Boolean get() = unsaved != null || ending
+    val holdsUnsavedText: Boolean get() = unsaved != null || late.isNotEmpty() || ending.get() > 0
 
     /** Whether discards the last lock could not finish wait for the next unlock. */
     val holdsPendingDiscards: Boolean get() = discards.isNotEmpty()
@@ -55,14 +70,24 @@ class MainScreenSlot {
             unsaved = null
             discards = emptySet()
             main = it
+            if (copied) it.afterUnlock.tellRecovered()
+            copied = false
+            if (late.isNotEmpty()) it.afterUnlock.restoreLate(late)
+            late = emptyList()
         }
 
     /** The lock listener: the main screen is dropped now; its editor text only after [saveStep]. */
     fun drop() {
-        val m = synchronized(this) { main.also { main = null } } ?: return
-        ending = true
-        m.onLocked()
-        leaving.set(m)
+        val dropped = synchronized(this) {
+            val m = main ?: return
+            main = null
+            lastDrop++
+            ending.incrementAndGet()
+            m.editor.late.discarded.forEach { discardedIn[it] = lastDrop }
+            Dropped(m, lastDrop)
+        }
+        dropped.main.onLocked()
+        leaving.set(dropped)
     }
 
     /**
@@ -71,33 +96,48 @@ class MainScreenSlot {
      * afterwards); a discard not done keeps its id for the next unlock.
      */
     fun saveStep(store: OutboxStore) {
-        val m = leaving.getAndSet(null) ?: return
+        val dropped = leaving.getAndSet(null) ?: return
+        val m = dropped.main
         var failed = m.discards.pendingSteps()
         try {
             failed = m.discards.finishForLock(store)
         } finally {
-            handOn(m.saveForLock(store), failed)
+            try {
+                handOn(dropped, m.saveForLock(store), failed)
+            } finally {
+                ending.decrementAndGet()
+            }
         }
     }
 
-    /** Keeps for [open] what the save step gives: the text or the id of the open draft, and discards not done. */
-    private fun handOn(result: LockSave, failed: Set<PendingDestroy>) {
-        val late = synchronized(this) {
-            when (result) {
-                is LockSave.Saved -> reopenId = result.itemId
-                is LockSave.Unsaved -> unsaved = result.state
+    /**
+     * Keeps for [open] what the save step gives: the text or the id of the open draft, and discards not done. A save
+     * step that outlived its time limit can end after the next unlock, or after the next lock too: its text is then
+     * late, and goes to the screen that is open, if any.
+     */
+    private fun handOn(dropped: Dropped, result: LockSave, failed: Set<PendingDestroy>) {
+        val left = dropped.main.editor.late
+        var texts = left.left
+        val open = synchronized(this) {
+            val own = (result as? LockSave.Unsaved)?.state
+            if (main == null && dropped.number == lastDrop) {
+                reopenId = (result as? LockSave.Saved)?.itemId
+                unsaved = own
+            } else if (own != null) {
+                texts = texts + own
             }
-            discards = discards + failed
-            // A save step that outlived its time limit can end after the next unlock: what it hands on goes to that
-            // screen.
-            main?.also {
-                if (result is LockSave.Unsaved) unsaved = null
-                discards = emptySet()
+            // What was discarded on a later screen does not come back.
+            texts = texts.filter { (discardedIn[it.itemId] ?: 0) <= dropped.number }
+            main.also {
+                if (it == null) {
+                    late = late + texts
+                    copied = copied || left.copiedAtLock
+                    discards = discards + failed
+                }
             }
-        }
-        ending = false
-        if (late == null) return
-        if (result is LockSave.Unsaved) late.afterUnlock.restoreLate(result.state)
-        if (failed.isNotEmpty()) late.discards.retry(failed)
+        } ?: return
+        if (left.copiedAtLock) open.afterUnlock.tellRecovered()
+        if (texts.isNotEmpty()) open.afterUnlock.restoreLate(texts)
+        if (failed.isNotEmpty()) open.discards.retry(failed)
     }
 }
