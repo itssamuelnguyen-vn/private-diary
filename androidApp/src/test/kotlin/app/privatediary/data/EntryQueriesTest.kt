@@ -35,6 +35,6 @@ class EntryQueriesTest {
         // The timeline list is checked against EntrySummary by Room at compile time; the raw search query is not.
         val timeline = outputColumns("SELECT ${EntryQueries.SUMMARY_COLUMNS} FROM entries")
         assertEquals(10, timeline.size)
-        assertEquals(timeline, outputColumns(EntryQueries.SEARCH))
+        assertEquals(timeline, outputColumns("SELECT ${EntryQueries.SEARCH_COLUMNS} FROM entries e"))
     }
 }

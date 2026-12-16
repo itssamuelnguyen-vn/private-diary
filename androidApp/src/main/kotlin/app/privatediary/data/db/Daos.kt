@@ -3,6 +3,7 @@ package app.privatediary.data.db
 import androidx.room.ColumnInfo
 import androidx.paging.PagingSource
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -95,18 +96,24 @@ interface TrashDao {
     suspend fun purgeTrashedBefore(cutoff: Long): Int
 }
 
-/** Full-text search (SPEC 3.3). */
+/** One row of a search: the entry and, when text was searched, its title and a piece of its body with marks. */
+data class SearchRow(
+    @Embedded val entry: EntrySummary,
+    @ColumnInfo(name = "marked_title") val markedTitle: String?,
+    @ColumnInfo(name = "marked_body") val markedBody: String?,
+) {
+    override fun toString() = "SearchRow(${entry.id})"
+}
+
+/** Search (SPEC 3.3, 4.7). */
 @Dao
 interface SearchDao {
-    /** entries_fts is a virtual table Room does not know: raw queries only ([EntryQueries]). */
+    /** entries_fts is a virtual table Room does not know: raw queries only (`SearchSql`). */
     @RawQuery
-    suspend fun summaries(query: SupportSQLiteQuery): List<EntrySummary>
+    suspend fun rows(query: SupportSQLiteQuery): List<SearchRow>
 
     @RawQuery
     suspend fun countRaw(query: SupportSQLiteQuery): Int
-
-    suspend fun search(match: String, limit: Int): List<EntrySummary> =
-        summaries(SimpleSQLiteQuery(EntryQueries.SEARCH, arrayOf<Any>(match, limit)))
 
     /** Rows in the FTS index (its docsize shadow table), to check the triggers. */
     suspend fun ftsRows(): Int = countRaw(SimpleSQLiteQuery("SELECT count(*) FROM entries_fts_docsize"))
@@ -137,12 +144,13 @@ object EntryQueries {
             "(entry_date = :date AND (created_at < :createdAt OR (created_at = :createdAt AND id < :id)))) " +
             "$NEWEST_FIRST LIMIT :limit"
 
-    /** Full-text search: the same columns as [SUMMARY_COLUMNS] (checked by EntryQueriesTest; Room cannot check it). */
-    const val SEARCH =
-        "SELECT e.id, e.entry_date, e.created_at, e.title, substr(e.body, 1, 200) AS preview, e.mood, " +
-            "e.is_favorite, e.word_count, e.origin, e.deleted_at " +
-            "FROM entries_fts JOIN entries e ON e.rowid = entries_fts.rowid " +
-            "WHERE entries_fts MATCH ? AND e.is_deleted = 0 ORDER BY bm25(entries_fts) LIMIT ?"
+    /** Search: the same columns as [SUMMARY_COLUMNS] (checked by EntryQueriesTest; Room cannot check it). */
+    const val SEARCH_COLUMNS =
+        "e.id, e.entry_date, e.created_at, e.title, substr(e.body, 1, 200) AS preview, e.mood, " +
+            "e.is_favorite, e.word_count, e.origin, e.deleted_at"
+
+    /** [NEWEST_FIRST] for a search without text. */
+    const val SEARCH_NEWEST_FIRST = "e.entry_date DESC, e.created_at DESC, e.id DESC"
 }
 
 @Dao

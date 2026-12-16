@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
@@ -62,6 +63,7 @@ private const val MAX_WIDTH_DP = 640
 class TimelineNav(
     val onOpen: (String) -> Unit,
     val onNew: () -> Unit,
+    val onSearch: () -> Unit,
     val onSettings: () -> Unit,
     val onTags: () -> Unit,
     val onTrash: () -> Unit,
@@ -69,7 +71,7 @@ class TimelineNav(
 
 /**
  * SPEC 4.3, docs/design/android-ui.md section 5.3. No bottom bar until calendar, search and stats exist (phase 3):
- * the top bar leads to Settings and, in its ⋮ menu, to the tags and the trash. Photos come in phase 3.
+ * the top bar leads to the search, to Settings and, in its ⋮ menu, to the tags and the trash. Photos come in phase 3.
  */
 @Composable
 fun TimelineScreen(vm: TimelineViewModel, nav: TimelineNav) {
@@ -104,22 +106,7 @@ internal fun TimelineContent(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             DiaryTopBar(stringResource(R.string.timeline_title), onBack = null, scrollBehavior = scroll) {
-                IconAction(
-                    DiaryIcons.Settings,
-                    stringResource(R.string.settings_title),
-                    nav.onSettings,
-                    UiTags.TIMELINE_SETTINGS,
-                )
-                OverflowMenu(
-                    listOf(
-                        MenuEntry(stringResource(R.string.tags_title), UiTags.TIMELINE_MENU_TAGS, onClick = nav.onTags),
-                        MenuEntry(
-                            stringResource(R.string.trash_title),
-                            UiTags.TIMELINE_MENU_TRASH,
-                            onClick = nav.onTrash,
-                        ),
-                    ),
-                )
+                TimelineActions(nav)
             }
         },
         floatingActionButton = {
@@ -153,6 +140,33 @@ internal fun TimelineContent(
             }
         }
     }
+}
+
+/** Search, Settings and the ⋮ menu (tags, trash). */
+@Composable
+private fun TimelineActions(nav: TimelineNav) {
+    IconAction(
+        DiaryIcons.Search,
+        stringResource(R.string.search_title),
+        nav.onSearch,
+        UiTags.TIMELINE_SEARCH,
+    )
+    IconAction(
+        DiaryIcons.Settings,
+        stringResource(R.string.settings_title),
+        nav.onSettings,
+        UiTags.TIMELINE_SETTINGS,
+    )
+    OverflowMenu(
+        listOf(
+            MenuEntry(stringResource(R.string.tags_title), UiTags.TIMELINE_MENU_TAGS, onClick = nav.onTags),
+            MenuEntry(
+                stringResource(R.string.trash_title),
+                UiTags.TIMELINE_MENU_TRASH,
+                onClick = nav.onTrash,
+            ),
+        ),
+    )
 }
 
 @Composable
@@ -212,10 +226,20 @@ private fun FilterBar(filter: TimelineFilter, tags: List<TagEntity>, onFavorites
     }
 }
 
+/** The title and the excerpt of a card found by a search, with the matches highlighted (SPEC 4.7). */
+internal class MarkedText(val title: AnnotatedString, val excerpt: AnnotatedString)
+
+/** The card of an entry, on the timeline and in the search results ([marked] then replaces its title and excerpt). */
 @Composable
-private fun EntryCard(item: TimelineItem.Card, dates: DateLabels, onOpen: (String) -> Unit) {
+internal fun EntryCard(
+    item: TimelineItem.Card,
+    dates: DateLabels,
+    onOpen: (String) -> Unit,
+    marked: MarkedText? = null,
+) {
     val e = item.entry
-    val excerpt = PlainExcerpt.of(e.preview)
+    val title = marked?.title ?: AnnotatedString(e.title)
+    val excerpt = marked?.excerpt ?: AnnotatedString(PlainExcerpt.of(e.preview))
     val date = DateLabels.parse(e.entryDate)
     val c = Diary.colors
     Card(
@@ -239,8 +263,8 @@ private fun EntryCard(item: TimelineItem.Card, dates: DateLabels, onOpen: (Strin
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                CardTitle(e.title.ifBlank { excerpt }, e.mood, e.isFavorite)
-                if (e.title.isNotBlank() && excerpt.isNotEmpty()) {
+                CardTitle(if (title.isBlank()) excerpt else title, e.mood, e.isFavorite)
+                if (title.isNotBlank() && excerpt.isNotEmpty()) {
                     Text(
                         excerpt,
                         style = MaterialTheme.typography.bodyMedium,
@@ -256,7 +280,7 @@ private fun EntryCard(item: TimelineItem.Card, dates: DateLabels, onOpen: (Strin
 }
 
 @Composable
-private fun CardTitle(title: String, mood: Int?, favorite: Boolean) {
+private fun CardTitle(title: AnnotatedString, mood: Int?, favorite: Boolean) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),

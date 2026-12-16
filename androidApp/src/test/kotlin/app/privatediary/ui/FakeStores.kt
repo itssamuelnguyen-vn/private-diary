@@ -4,6 +4,12 @@ import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import app.privatediary.data.EntryDraft
 import app.privatediary.data.EntryStore
+import app.privatediary.data.MATCH_END
+import app.privatediary.data.MATCH_START
+import app.privatediary.data.SEARCH_LIMIT
+import app.privatediary.data.SearchHit
+import app.privatediary.data.SearchQuery
+import app.privatediary.data.SearchResults
 import app.privatediary.data.TagStore
 import app.privatediary.data.TimelineFilter
 import app.privatediary.data.db.EntryEntity
@@ -72,6 +78,43 @@ class FakeEntryStore(var now: Long = 1_800_000_000_000L, val tags: FakeTagStore?
         check(rows[id]?.isDeleted == true)
         rows.remove(id)
     }
+
+    /** Entries with photos, for the filter: this store has no photo rows. */
+    val photoEntries = mutableSetOf<String>()
+    val searches = mutableListOf<SearchQuery>()
+    var searchError: Exception? = null
+    var searchLimit = SEARCH_LIMIT
+
+    /** The whole text as one string, ignoring case; the FTS index itself is tested on the phone. */
+    override suspend fun search(query: SearchQuery): SearchResults {
+        searches += query
+        searchError?.let { throw it }
+        val text = query.text.trim()
+        val found = rows.values.filter { !it.isDeleted && matches(it, query, text) }.sortedByDescending { it.entryDate }
+        val hits = found.take(searchLimit).map { e ->
+            val marks = text.isNotEmpty()
+            SearchHit(
+                e.summary(),
+                tags?.tagsOf(e.id).orEmpty(),
+                if (marks) mark(e.title, text) else null,
+                if (marks) mark(e.body, text) else null,
+            )
+        }
+        return SearchResults(hits, more = found.size > searchLimit)
+    }
+
+    private fun matches(e: EntryEntity, query: SearchQuery, text: String): Boolean = listOf(
+        e.title.contains(text, ignoreCase = true) || e.body.contains(text, ignoreCase = true),
+        query.from == null || e.entryDate >= query.from.toString(),
+        query.to == null || e.entryDate <= query.to.toString(),
+        query.mood == null || e.mood == query.mood,
+        query.tagId == null || tags?.links?.contains(e.id to query.tagId) == true,
+        !query.favoritesOnly || e.isFavorite,
+        !query.withPhotos || e.id in photoEntries,
+    ).all { it }
+
+    private fun mark(value: String, text: String): String =
+        value.replace(Regex(Regex.escape(text), RegexOption.IGNORE_CASE)) { "$MATCH_START${it.value}$MATCH_END" }
 
     private fun EntryEntity.summary() = EntrySummary(
         id, entryDate, createdAt, title, body.take(200), mood, isFavorite, wordCount, origin, deletedAt,

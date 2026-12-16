@@ -337,4 +337,22 @@
     <string name="import_failed_storage">The entries could not be saved. Your diary is unchanged.</string>
     <string name="import_interrupted">The app locked, so the import stopped. Your diary is unchanged; import it again.</string>
     <string name="import_again">Choose a package again</string>
+    <!-- Search (phase 3b, SPEC 4.7) -->
+    <string name="search_title">Search</string>
+    <string name="search_hint">Search your diary</string>
+    <string name="search_clear">Clear the search text</string>
+    <string name="search_start">Type to search, or pick a filter.</string>
+    <string name="search_none">No entries found.</string>
+    <string name="search_failed">The search failed. Try again.</string>
+    <plurals name="search_limit">
+        <item quantity="one">Only the first %1$d entry is shown. Narrow the search with a filter.</item>
+        <item quantity="other">Only the first %1$d entries are shown. Narrow the search with a filter.</item>
+    </plurals>
+    <string name="search_filter_date">Date</string>
+    <string name="search_filter_photos">With photos</string>
+    <string name="search_filter_mood">Mood</string>
+    <string name="search_mood_any">Any mood</string>
+    <string name="search_date_from">From %1$s</string>
+    <string name="search_date_range">%1$s – %2$s</string>
+    <string name="search_date_clear">Clear dates</string>
 </resources>

@@ -141,11 +141,7 @@ class EntryRepository(
         check(deleted == 1) { "only an entry in the trash can be deleted for good" }
     }
 
-    /** Full-text search without diacritics (SPEC 3.3). The text typed is never FTS syntax. */
-    suspend fun search(text: String, limit: Int = DEFAULT_PAGE): List<EntrySummary> {
-        val match = ftsMatch(text) ?: return emptyList()
-        return holder.withDb { it.searchDao().search(match, limit) }
-    }
+    override suspend fun search(query: SearchQuery): SearchResults = holder.withDb { it.search(query) }
 
     companion object {
         const val DEFAULT_PAGE = 50
@@ -154,19 +150,23 @@ class EntryRepository(
          * Each word becomes a quoted FTS5 string, joined by AND (all words must match); quotes inside are dropped.
          * The tokenizer removes diacritics but keeps đ, a letter of its own (SPEC 3.3), so each d or đ of a word (the
          * first [MAX_STROKE_EXPANSIONS]) is tried both ways: "duong" → ("duong" OR "đuong"), which finds "đường".
-         * Only the first [MAX_WORDS] words count, each cut to [MAX_WORD_LENGTH] code points.
+         * Only the first [MAX_WORDS] words count, each cut to [MAX_WORD_LENGTH] code points. A word without a letter or
+         * a digit is ignored: the index holds no such word, so it would match nothing.
+         *
+         * The last word may still be being typed, so it also matches as the start of a longer word (`"nha" *` finds
+         * "nhật"); not when words beyond the limit were dropped, since the last one is then not here.
          */
         internal fun ftsMatch(text: String): String? {
             val words = text.split(Regex("\\s+"))
                 .map { it.replace("\"", "") }
-                .filter { it.isNotBlank() }
-                .take(MAX_WORDS)
-                .map { it.takeCodePoints(MAX_WORD_LENGTH) }
+                .filter { word -> word.codePoints().anyMatch(Character::isLetterOrDigit) }
             if (words.isEmpty()) return null
+            val searched = words.take(MAX_WORDS).map { it.takeCodePoints(MAX_WORD_LENGTH) }
+            val typing = if (words.size <= MAX_WORDS) searched.lastIndex else -1
             // Explicit AND: FTS5 refuses an implicit AND next to a parenthesized OR group.
-            return words.joinToString(" AND ") { word ->
-                val variants = strokeVariants(word.lowercase())
-                if (variants.size == 1) "\"${variants[0]}\"" else variants.joinToString(" OR ", "(", ")") { "\"$it\"" }
+            return searched.withIndex().joinToString(" AND ") { (i, word) ->
+                val strings = strokeVariants(word.lowercase()).map { if (i == typing) "\"$it\" *" else "\"$it\"" }
+                strings.singleOrNull() ?: strings.joinToString(" OR ", "(", ")")
             }
         }
 

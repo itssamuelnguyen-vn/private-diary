@@ -10,7 +10,7 @@ import java.time.LocalDate
 data class TimelineFilter(val favoritesOnly: Boolean = false, val tagId: String? = null)
 
 /**
- * What the UI needs from the entries (SPEC 4.3-4.5, 4.11). Implemented by [EntryRepository] (SQLCipher); an
+ * What the UI needs from the entries (SPEC 4.3-4.5, 4.7, 4.11). Implemented by [EntryRepository] (SQLCipher); an
  * interface so the screens can be tested on the JVM, where SQLCipher's native library is not available.
  */
 interface EntryStore {
@@ -38,6 +38,9 @@ interface EntryStore {
     suspend fun trash(): List<EntrySummary>
 
     suspend fun deleteForever(id: String)
+
+    /** Search (SPEC 4.7): full text without diacritics, and filters. What is typed is never FTS or SQL syntax. */
+    suspend fun search(query: SearchQuery): SearchResults
 }
 
 /** Tags (SPEC 4.10). Implemented by [TagRepository]. */
