@@ -38,6 +38,8 @@ import app.privatediary.ui.editor.EditorScreen
 import app.privatediary.ui.editor.EditorViewModel
 import app.privatediary.ui.entry.EntryScreen
 import app.privatediary.ui.entry.EntryViewModel
+import app.privatediary.ui.search.SearchScreen
+import app.privatediary.ui.search.SearchViewModel
 import app.privatediary.ui.settings.SettingsNav
 import app.privatediary.ui.settings.SettingsScreen
 import app.privatediary.ui.settings.SettingsSources
@@ -102,6 +104,9 @@ import org.koin.compose.koinInject
 /** [id] null: a new entry. Only the id is ever in a route or saved state, never content (SPEC 4.4). */
 @Serializable internal data class Editor(val id: String? = null)
 @Serializable internal data object Tags
+
+/** Search (SPEC 4.7): what is typed is never in the route or in saved state. */
+@Serializable internal data object Search
 @Serializable internal data object Trash
 
 /** The services the screens need, resolved once from Koin. */
@@ -272,6 +277,7 @@ private fun NavGraphBuilder.unlockedGraph(nav: NavHostController, deps: Deps, st
                 TimelineNav(
                     onOpen = { nav.navigate(EntryView(it)) },
                     onNew = { nav.navigate(Editor()) },
+                    onSearch = { nav.navigate(Search) },
                     onSettings = { nav.navigate(Settings) },
                     onTags = { nav.navigate(Tags) },
                     onTrash = { nav.navigate(Trash) },
@@ -291,6 +297,12 @@ private fun NavGraphBuilder.unlockedGraph(nav: NavHostController, deps: Deps, st
             val id = entry.toRoute<Editor>().id
             val vm = viewModel { EditorViewModel(id, deps.entries, deps.tags, deps.autosave, createSavedStateHandle()) }
             EditorScreen(vm, onDone = { nav.popBackStack() })
+        }
+    }
+    composable<Search> {
+        Protected(state) {
+            val vm = viewModel { SearchViewModel(deps.entries, deps.tags) }
+            SearchScreen(vm, onBack = { nav.popBackStack() }, onOpen = { nav.navigate(EntryView(it)) })
         }
     }
     composable<Tags> {

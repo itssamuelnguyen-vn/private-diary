@@ -25,6 +25,7 @@ object DiaryIcons {
      * around a circle of r 3.
      */
     val Settings: ImageVector by lazy { icon("settings", GEAR, "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6Z") }
+    val Search: ImageVector by lazy { icon("search", "M10.5 4.5a6 6 0 1 0 0 12a6 6 0 1 0 0-12Z", "M15 15l5 5") }
     val Edit: ImageVector by lazy { icon("edit", "M15.5 4.5l4 4L9 19H5v-4Z", "M13.5 6.5l4 4") }
     val Delete: ImageVector by lazy {
         icon("delete", "M4.5 7h15M10 4h4", "M6.5 7l1 12a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1l1-12", "M10 11v5.5M14 11v5.5")

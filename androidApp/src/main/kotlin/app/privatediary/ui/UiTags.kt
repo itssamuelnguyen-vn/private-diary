@@ -214,4 +214,20 @@ object UiTags {
     const val IMPORT_NOT_DELETED = "import_not_deleted"
     const val SETTINGS_IMPORT = "settings_import"
     const val SETTINGS_IMPORT_INTERRUPTED = "settings_import_interrupted"
+
+    // Phase 3b: search (SPEC 4.7).
+    const val TIMELINE_SEARCH = "timeline_search"
+    const val SEARCH_FIELD = "search_field"
+    const val SEARCH_CLEAR = "search_clear"
+    const val SEARCH_DATE = "search_date"
+    const val SEARCH_DATE_CLEAR = "search_date_clear"
+    const val SEARCH_FAVORITES = "search_favorites"
+    const val SEARCH_PHOTOS = "search_photos"
+    const val SEARCH_MOOD = "search_mood"
+    const val SEARCH_MOOD_ANY = "search_mood_any"
+    const val SEARCH_MOOD_PREFIX = "search_mood_level_"
+    const val SEARCH_TAG_PREFIX = "search_tag_"
+    const val SEARCH_RESULTS = "search_results"
+    const val SEARCH_MORE = "search_more"
+    const val SEARCH_ERROR = "search_error"
 }
