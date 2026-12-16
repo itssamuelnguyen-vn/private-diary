@@ -231,9 +231,10 @@ private fun UnsavedTextNotices(model: MainViewModel) {
 @Composable
 private fun RecoveredNotice(afterUnlock: MainViewModel.AfterUnlock) {
     val recovered by afterUnlock.recovered.collectAsState()
-    if (!recovered) return
+    val failed by afterUnlock.lateFailed.collectAsState()
+    if (!recovered && !failed) return
     NoticeBar(
-        text = S.RECOVERED_NOTICE.text,
+        text = if (failed) S.LATE_TEXT_FAILED.text else S.RECOVERED_NOTICE.text,
         textTag = UiTags.RECOVERED_NOTICE,
         closeTag = UiTags.RECOVERED_NOTICE_DISMISS,
         onClose = afterUnlock::dismiss,

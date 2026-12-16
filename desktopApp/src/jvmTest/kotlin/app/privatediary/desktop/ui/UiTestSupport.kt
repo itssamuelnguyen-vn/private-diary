@@ -150,6 +150,12 @@ internal class ManualIo(private val scheduler: TestCoroutineScheduler) : Executo
         synchronized(tasks) { tasks += command }
     }
 
+    /** Runs the screen, then one IO task; what follows it on the screen has not run yet when this returns. */
+    fun step() {
+        scheduler.runCurrent()
+        synchronized(tasks) { tasks.removeFirstOrNull() }?.run()
+    }
+
     /** Runs the screen and IO work until both are idle, leaving the first [held] IO tasks (oldest first) waiting. */
     fun settle(held: Int = 0) {
         while (true) {
