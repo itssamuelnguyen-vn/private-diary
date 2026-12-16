@@ -74,6 +74,12 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   lượt 2 (transaction rollback, không mất dữ liệu). Hướng sửa: thêm giới hạn vào `PackageLimits` (ví dụ 50 tag/bài,
   10 000 tag/gói), kiểm ở cả writer lẫn reader; đổi luật định dạng nên cần review riêng. Xong khi: test cả hai phía.
 
+- [ ] **Review 3e-1 phải gồm phần xoá trạng thái tab khi khoá của 3c** (chủ dự án, 2026-12-16): `ui/LockNavigation.kt`
+  (`leaveProtectedScreens`), `ui/MainTabs.kt` (`openTab`, `restoreHiddenTabs`), `ui/TabsGraph.kt`, test `MainTabsTest`,
+  `NavLockInstrumentedTest`, `SearchScreenTest` (chữ và ngày đang tìm không vào saved state); mục 6.6 và 4.7 của SPEC. Câu hỏi
+  cho người review: còn đường nào để trạng thái, ViewModel hay saved state của một tab sống qua lần khoá (app ở nền, tiến trình
+  bị giết rồi dựng lại, khoá đúng lúc đang chuyển tab)? Xong khi báo cáo 3e-1 có mục này.
+
 ## Giai đoạn 7: gia cố và phát hành
 
 - [ ] **Cảnh báo khi hiện khoá khôi phục mà có dịch vụ trợ năng đang bật (Android).** Màn hiển thị 14 nhóm là chữ

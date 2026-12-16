@@ -27,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -40,13 +41,13 @@ import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import app.privatediary.R
+import app.privatediary.data.TaggedEntry
 import app.privatediary.data.TimelineFilter
 import app.privatediary.data.db.TagEntity
 import app.privatediary.ui.UiTags
 import app.privatediary.ui.components.DateLabels
 import app.privatediary.ui.components.DiaryTopBar
 import app.privatediary.ui.components.EmptyState
-import app.privatediary.ui.components.IconAction
 import app.privatediary.ui.components.MenuEntry
 import app.privatediary.ui.components.MoodMoon
 import app.privatediary.ui.components.OverflowMenu
@@ -63,19 +64,18 @@ private const val MAX_WIDTH_DP = 640
 class TimelineNav(
     val onOpen: (String) -> Unit,
     val onNew: () -> Unit,
-    val onSearch: () -> Unit,
-    val onSettings: () -> Unit,
     val onTags: () -> Unit,
     val onTrash: () -> Unit,
 )
 
 /**
- * SPEC 4.3, docs/design/android-ui.md section 5.3. No bottom bar until calendar, search and stats exist (phase 3):
- * the top bar leads to the search, to Settings and, in its ⋮ menu, to the tags and the trash. Photos come in phase 3.
+ * SPEC 4.3, docs/design/android-ui.md section 5.3. The tabs lead to the other main screens, the ⋮ menu of the top bar
+ * to the tags and the trash. "On this day" comes first while no filter is on. Photos come in phase 3.
  */
 @Composable
 fun TimelineScreen(vm: TimelineViewModel, nav: TimelineNav) {
     val items = vm.items.collectAsLazyPagingItems()
+    LaunchedEffect(vm) { vm.refreshOnThisDay() }
     TimelineContent(
         filter = vm.filter,
         tags = vm.tags,
@@ -85,6 +85,7 @@ fun TimelineScreen(vm: TimelineViewModel, nav: TimelineNav) {
         onFavorites = vm::toggleFavorites,
         onTag = vm::toggleTag,
         nav = nav,
+        onThisDay = vm.onThisDay,
     )
 }
 
@@ -100,6 +101,7 @@ internal fun TimelineContent(
     onFavorites: () -> Unit,
     onTag: (String) -> Unit,
     nav: TimelineNav,
+    onThisDay: List<TaggedEntry> = emptyList(),
 ) {
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
@@ -125,7 +127,7 @@ internal fun TimelineContent(
                 val filtered = filter != TimelineFilter()
                 if (tags.isNotEmpty() || filtered || count > 0) FilterBar(filter, tags, onFavorites, onTag)
                 when {
-                    count > 0 -> Entries(count, itemAt, nav.onOpen)
+                    count > 0 -> Entries(count, itemAt, nav.onOpen, if (filtered) emptyList() else onThisDay)
                     !loaded -> Unit
                     filtered -> EmptyState(DiaryIcons.Book, stringResource(R.string.timeline_empty_filtered))
                     else -> EmptyState(DiaryIcons.Book, stringResource(R.string.timeline_empty)) {
@@ -142,21 +144,9 @@ internal fun TimelineContent(
     }
 }
 
-/** Search, Settings and the ⋮ menu (tags, trash). */
+/** The ⋮ menu: tags and trash. */
 @Composable
 private fun TimelineActions(nav: TimelineNav) {
-    IconAction(
-        DiaryIcons.Search,
-        stringResource(R.string.search_title),
-        nav.onSearch,
-        UiTags.TIMELINE_SEARCH,
-    )
-    IconAction(
-        DiaryIcons.Settings,
-        stringResource(R.string.settings_title),
-        nav.onSettings,
-        UiTags.TIMELINE_SETTINGS,
-    )
     OverflowMenu(
         listOf(
             MenuEntry(stringResource(R.string.tags_title), UiTags.TIMELINE_MENU_TAGS, onClick = nav.onTags),
@@ -170,7 +160,12 @@ private fun TimelineActions(nav: TimelineNav) {
 }
 
 @Composable
-private fun Entries(count: Int, itemAt: (Int) -> TimelineItem?, onOpen: (String) -> Unit) {
+private fun Entries(
+    count: Int,
+    itemAt: (Int) -> TimelineItem?,
+    onOpen: (String) -> Unit,
+    onThisDay: List<TaggedEntry>,
+) {
     val dates = rememberDateLabels()
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag(UiTags.TIMELINE_LIST),
@@ -178,6 +173,7 @@ private fun Entries(count: Int, itemAt: (Int) -> TimelineItem?, onOpen: (String)
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (onThisDay.isNotEmpty()) item { OnThisDayCard(onThisDay, dates, onOpen) }
         items(count = count) { index ->
             when (val item = itemAt(index)) {
                 is TimelineItem.Month -> Text(

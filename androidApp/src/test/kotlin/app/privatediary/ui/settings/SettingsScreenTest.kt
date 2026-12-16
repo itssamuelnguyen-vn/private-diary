@@ -59,7 +59,6 @@ class SettingsScreenTest {
                 SettingsScreen(
                     SettingsSources(bio, themes, { false }, { false }, { null }),
                     SettingsNav(
-                        onBack = { opened += "back" },
                         onBackup = { opened += "backup" },
                         onLock = { opened += "lock" },
                         onChangePassword = { opened += "password" },
@@ -80,8 +79,9 @@ class SettingsScreenTest {
         for (tag in rows) {
             compose.onNodeWithTag(tag).performClick()
         }
-        compose.onNodeWithTag(UiTags.TOP_BAR_BACK).performClick()
-        compose.runOnIdle { assertEquals(listOf("lock", "password", "backup", "tags", "back"), opened) }
+        // A tab: it has a title and no way back of its own.
+        compose.onNodeWithTag(UiTags.TOP_BAR_BACK).assertDoesNotExist()
+        compose.runOnIdle { assertEquals(listOf("lock", "password", "backup", "tags"), opened) }
     }
 
     @Test

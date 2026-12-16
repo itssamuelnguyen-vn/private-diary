@@ -51,13 +51,15 @@ class EditorViewModel(
     private val registry: AutosaveRegistry,
     private val savedState: SavedStateHandle,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** The day a new entry is about; today unless it was started from a day of the calendar. */
+    initialDate: LocalDate? = null,
 ) : ViewModel() {
     val title = TextFieldState()
     val body = TextFieldState()
 
     var loaded by mutableStateOf(false)
         private set
-    var date: LocalDate by mutableStateOf(LocalDate.now())
+    var date: LocalDate by mutableStateOf(initialDate ?: LocalDate.now())
         private set
     var mood: Int? by mutableStateOf(null)
         private set

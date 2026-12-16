@@ -1,5 +1,6 @@
 package app.privatediary.ui.timeline
 
+import android.database.SQLException
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -14,11 +15,14 @@ import androidx.paging.cachedIn
 import androidx.paging.insertSeparators
 import androidx.paging.map
 import app.privatediary.data.EntryStore
+import app.privatediary.data.InsightsStore
 import app.privatediary.data.TagStore
+import app.privatediary.data.TaggedEntry
 import app.privatediary.data.TimelineFilter
 import app.privatediary.data.db.EntrySummary
 import app.privatediary.data.db.TagEntity
 import app.privatediary.security.SessionLockedException
+import java.time.LocalDate
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -43,13 +47,20 @@ sealed interface TimelineItem {
 class TimelineViewModel(
     private val entries: EntryStore,
     private val tagStore: TagStore,
+    private val insights: InsightsStore,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Today in the phone's time zone. */
+    private val today: () -> LocalDate = LocalDate::now,
 ) : ViewModel() {
     private val filterFlow = MutableStateFlow(TimelineFilter())
 
     var filter: TimelineFilter by mutableStateOf(TimelineFilter())
         private set
     var tags: List<TagEntity> by mutableStateOf(emptyList())
+        private set
+
+    /** The entries about this day in earlier years (SPEC 4.8). */
+    var onThisDay: List<TaggedEntry> by mutableStateOf(emptyList())
         private set
 
     val items: Flow<PagingData<TimelineItem>> = filterFlow
@@ -81,6 +92,19 @@ class TimelineViewModel(
 
     fun refreshTags() {
         viewModelScope.launch { tags = withContext(io) { tagStore.all() } }
+    }
+
+    /** The screen is shown, maybe on another day than before or after an entry was changed. */
+    fun refreshOnThisDay() {
+        viewModelScope.launch {
+            onThisDay = try {
+                withContext(io) { insights.onThisDay(today()) }
+            } catch (expected: SessionLockedException) {
+                emptyList() // locked meanwhile: this screen is being removed
+            } catch (expected: SQLException) {
+                emptyList() // an extra: the timeline below still shows the diary
+            }
+        }
     }
 
     fun toggleFavorites() = applyFilter(filter.copy(favoritesOnly = !filter.favoritesOnly))

@@ -62,7 +62,6 @@ object UiTags {
     const val CHANGE_DONE = "change_done"
 
     // Phase 2b
-    const val TIMELINE_SETTINGS = "timeline_settings"
     const val TIMELINE_MENU_TAGS = "timeline_menu_tags"
     const val TIMELINE_MENU_TRASH = "timeline_menu_trash"
     const val TIMELINE_EMPTY_NEW = "timeline_empty_new"
@@ -216,7 +215,6 @@ object UiTags {
     const val SETTINGS_IMPORT_INTERRUPTED = "settings_import_interrupted"
 
     // Phase 3b: search (SPEC 4.7).
-    const val TIMELINE_SEARCH = "timeline_search"
     const val SEARCH_FIELD = "search_field"
     const val SEARCH_CLEAR = "search_clear"
     const val SEARCH_DATE = "search_date"
@@ -230,4 +228,28 @@ object UiTags {
     const val SEARCH_RESULTS = "search_results"
     const val SEARCH_MORE = "search_more"
     const val SEARCH_ERROR = "search_error"
+
+    // Phase 3c: tabs, calendar, statistics, "on this day" (SPEC 4.3, 4.6, 4.8, 4.9).
+    const val TABS = "tabs"
+    const val TAB_DIARY = "tab_diary"
+    const val TAB_CALENDAR = "tab_calendar"
+    const val TAB_SEARCH = "tab_search"
+    const val TAB_STATS = "tab_stats"
+    const val TAB_SETTINGS = "tab_settings"
+    const val CALENDAR_PREVIOUS = "calendar_previous"
+    const val CALENDAR_NEXT = "calendar_next"
+    const val CALENDAR_MONTH = "calendar_month"
+    const val CALENDAR_TODAY = "calendar_today"
+    const val CALENDAR_DAY_PREFIX = "calendar_day_"
+    const val CALENDAR_SHEET = "calendar_sheet"
+    const val CALENDAR_WRITE = "calendar_write"
+    const val STATS_SCREEN = "stats_screen"
+    const val STATS_PERIOD_PREFIX = "stats_period_"
+    const val STATS_MOOD_PREFIX = "stats_mood_"
+    const val STATS_MOOD_VALUE = "stats_value"
+    const val STATS_TAG_PREFIX = "stats_tag_"
+    const val INSIGHTS_ERROR = "insights_error"
+    const val ON_THIS_DAY = "on_this_day"
+    const val ON_THIS_DAY_MORE = "on_this_day_show_more"
+    const val ON_THIS_DAY_PREFIX = "on_this_day_entry_"
 }

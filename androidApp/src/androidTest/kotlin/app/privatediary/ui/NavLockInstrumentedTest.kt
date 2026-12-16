@@ -112,10 +112,51 @@ class NavLockInstrumentedTest {
     fun lockButtonClearsTheWholeBackStack() {
         val nav = unlockedOnChangePassword()
         val old = protectedEntries(nav)
-        assertEquals(2, old.size, "Home and ChangePassword")
+        assertEquals(3, old.size, "Home, Settings and ChangePassword")
         val stores = storesOf(old)
         TestApp.onMain { session.lock() }
         assertOnlyTheLockScreenAndDestroyed(nav, old, stores)
+    }
+
+    /** Opens every tab from "change password", so four of them are kept out of the back stack by the navigation. */
+    private fun openEveryTab(nav: NavHostController) {
+        TestApp.onMain { nav.popBackStack() }
+        for (tab in MainTab.entries) {
+            compose.waitForTag(tab.tag)
+            compose.onNodeWithTag(tab.tag).performClick()
+            compose.waitForIdle()
+        }
+        compose.waitForTag(UiTags.HOME)
+        assertEquals(2, protectedEntries(nav).size, "the diary and Settings; the other tabs are out of sight")
+    }
+
+    /** Nothing is left to come back: each tab would be restored if the navigation still kept it. */
+    private fun assertNoTabIsKept(nav: NavHostController) = TestApp.onMain {
+        val kept = MainTab.entries.filter { nav.clearBackStack(it.route) }
+        assertEquals(emptyList(), kept, "tabs kept by the navigation after the lock")
+    }
+
+    @Test
+    fun aLockForgetsEveryTabAlsoThoseOutOfSight() {
+        val nav = unlockedOnChangePassword()
+        openEveryTab(nav)
+        val old = protectedEntries(nav)
+        val stores = storesOf(old)
+        TestApp.onMain { session.lock() }
+        assertOnlyTheLockScreenAndDestroyed(nav, old, stores)
+        assertNoTabIsKept(nav)
+    }
+
+    @Test
+    fun aLockInTheBackgroundForgetsEveryTabBeforeTheAppComesBack() {
+        val nav = unlockedOnChangePassword()
+        openEveryTab(nav)
+        TestApp.get<AppLock>().setTimeoutMs(1_000)
+        TestApp.shell("input keyevent KEYCODE_HOME")
+        assertTrue(TestApp.waitUntil(10_000) { session.state.value == SessionState.Locked }, "not locked in background")
+        scenario?.onActivity { assertTrue(!it.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
+        assertTrue(TestApp.waitUntil(5_000) { protectedEntries(nav).isEmpty() }, "a protected screen is still there")
+        assertNoTabIsKept(nav)
     }
 
     @Test
