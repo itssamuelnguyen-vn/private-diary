@@ -35,8 +35,12 @@ class MainScreenSlot {
     /** The main screen now; null while locked. */
     val current: MainViewModel? get() = main
 
-    /** Whether text a lock could not save waits for the next unlock. */
-    val holdsUnsavedText: Boolean get() = unsaved != null
+    /** A lock has dropped the screen and its save step has not said yet what became of the text. */
+    @Volatile
+    private var ending = false
+
+    /** Whether text a lock could not save, or is still saving, waits for the next unlock. */
+    val holdsUnsavedText: Boolean get() = unsaved != null || ending
 
     /** Whether discards the last lock could not finish wait for the next unlock. */
     val holdsPendingDiscards: Boolean get() = discards.isNotEmpty()
@@ -56,6 +60,7 @@ class MainScreenSlot {
     /** The lock listener: the main screen is dropped now; its editor text only after [saveStep]. */
     fun drop() {
         val m = synchronized(this) { main.also { main = null } } ?: return
+        ending = true
         m.onLocked()
         leaving.set(m)
     }
@@ -90,8 +95,9 @@ class MainScreenSlot {
                 discards = emptySet()
             }
         }
+        ending = false
         if (late == null) return
-        if (result is LockSave.Unsaved) late.afterUnlock.restore(result.state)
+        if (result is LockSave.Unsaved) late.afterUnlock.restoreLate(result.state)
         if (failed.isNotEmpty()) late.discards.retry(failed)
     }
 }

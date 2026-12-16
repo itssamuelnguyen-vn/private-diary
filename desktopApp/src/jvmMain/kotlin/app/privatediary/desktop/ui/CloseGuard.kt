@@ -54,6 +54,7 @@ class CloseGuard(
 
     private suspend fun saveFails(main: MainViewModel): Boolean {
         main.editor.save()
+        if (main.editor.late.isHeld) return true
         return when (main.editor.state.value?.saveStatus) {
             SaveStatus.SAVED -> false
             SaveStatus.FAILED -> true

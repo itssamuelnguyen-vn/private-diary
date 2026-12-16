@@ -28,10 +28,11 @@ class DraftSaver(private val current: () -> EditorState?) {
     /**
      * A different draft is shown, which the outbox holds as [content] (null: not yet): nothing of it is unsaved. Waits
      * for a save in progress; returns the id of the draft that was shown, which that save may just have given it.
+     * [unsaved]: what is shown is not what the outbox holds.
      */
-    fun reset(itemId: String?, content: DraftContent? = null): String? = synchronized(lock) {
+    fun reset(itemId: String?, content: DraftContent? = null, unsaved: Boolean = false): String? = synchronized(lock) {
         val before = savedItemId
-        editVersion = 0
+        editVersion = if (unsaved) 1 else 0
         savedVersion = 0
         savedItemId = itemId
         savedContent = content

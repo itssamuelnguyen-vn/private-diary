@@ -9,12 +9,15 @@ import app.privatediary.desktop.outbox.PendingDestroy
 import app.privatediary.desktop.security.DesktopVault
 import app.privatediary.desktop.security.LockReason
 import app.privatediary.desktop.security.SessionLockedException
+import app.privatediary.desktop.security.SessionState
 import app.privatediary.desktop.ui.AppEnvironment
 import app.privatediary.desktop.ui.ScreenModel
 import app.privatediary.desktop.ui.export.ExportViewModel
 import app.privatediary.desktop.ui.settings.SettingsViewModel
+import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -107,12 +110,19 @@ class MainViewModel(
          * its text then belongs to the lock's save step, which must still find it in the editor.
          */
         suspend fun saved(): Boolean {
-            editor.save()
-            if (dropped) return false
-            val failed = editor.state.value?.saveStatus == SaveStatus.FAILED
-            mutableKept.value = failed
-            return !failed
+            var tries = 0
+            do {
+                editor.save()
+                val status = editor.state.value?.saveStatus
+                // Typed on while it was being saved: once more.
+            } while (status == SaveStatus.UNSAVED && !locked() && ++tries < MAX_SAVES)
+            val status = editor.state.value?.saveStatus
+            mutableKept.value = status == SaveStatus.FAILED && !locked()
+            return !locked() && (status == null || status == SaveStatus.SAVED)
         }
+
+        /** The session locks a moment before this screen is dropped; a save in between writes nothing. */
+        private fun locked() = dropped || env.session.state.value == SessionState.LOCKED
     }
 
     /** The draft open at the last lock, read back from the outbox, or text that lock could not save (SPEC 5.2). */
@@ -130,20 +140,46 @@ class MainViewModel(
         fun dismiss() {
             mutableRestoreFailed.value = false
             mutableRecovered.value = false
+            mutableLateFailed.value = false
         }
 
-        /** Shows [state] (text a lock could not save) in the editor and saves it; see [restoreFailed]. */
+        private val mutableLateFailed = MutableStateFlow(false)
+
+        /** Text that came late still cannot be written: it waits in RAM for the next lock ([LateText]). */
+        val lateFailed: StateFlow<Boolean> = mutableLateFailed.asStateFlow()
+
+        /**
+         * Shows [state] (text a lock could not save) in the editor and saves it; see [restoreFailed]. Not dispatched:
+         * it is in the editor when this returns, where a lock coming at once finds it.
+         */
         fun restore(state: EditorState) {
-            scope.launch {
-                val restored = editor.restoreUnsaved(state)
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                val saved = editor.restoreUnsaved(state)
                 if (dropped) return@launch
                 val shown = editor.state.value
                 attachments.load(shown?.itemId, shown?.attachments.orEmpty())
                 mutableState.update { it.copy(selectedId = shown?.itemId, selectedDamaged = false) }
-                mutableRestoreFailed.value = restored == Restored.NOT_SAVED
-                mutableRecovered.value = restored == Restored.COPY
+                mutableRestoreFailed.value = !saved
                 refresh()
             }
+        }
+
+        /** The same from a lock that ended after this screen had opened (any thread): the editor is left alone. */
+        fun restoreLate(state: EditorState) {
+            editor.late.hold(state)
+            background({ writeLate() }) { restored ->
+                mutableRecovered.value = restored == Restored.COPY
+                mutableLateFailed.value = editor.late.isHeld
+                refresh()
+            }
+        }
+
+        private fun writeLate(): Restored? = try {
+            outbox { editor.late.write(it, editor.state.value?.itemId) }
+        } catch (expected: OutboxException) {
+            null
+        } catch (expected: IOException) {
+            null
         }
 
         /**
@@ -338,7 +374,8 @@ class MainViewModel(
                     null
                 }
             }
-            if (dropped || discards.isPending(itemId)) return@launch
+            // Saved once more: the user may have typed while it was loading.
+            if (dropped || discards.isPending(itemId) || !leaving.saved()) return@launch
             if (draft == null) {
                 editor.clear()
                 attachments.load(null, emptyList())
@@ -368,7 +405,10 @@ class MainViewModel(
         val id = editor.clear().let { shown ?: it }
         attachments.load(null, emptyList())
         mutableState.update { it.copy(confirmDiscard = false, selectedId = null, selectedDamaged = false) }
-        if (id != null) discards.retry(listOf(PendingDestroy.Draft(id)))
+        if (id != null) {
+            editor.late.discard(id)
+            discards.retry(listOf(PendingDestroy.Draft(id)))
+        }
     }
 
     /** Runs a keyboard shortcut; true when it was one (SPEC 5.2). */
@@ -417,3 +457,6 @@ class MainViewModel(
         null
     }
 }
+
+/** A user who never stops typing is not waited for without end. */
+private const val MAX_SAVES = 20

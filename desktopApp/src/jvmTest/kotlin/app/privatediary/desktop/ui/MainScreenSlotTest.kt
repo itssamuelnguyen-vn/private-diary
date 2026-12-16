@@ -186,6 +186,138 @@ class MainScreenSlotTest {
         assertFalse(next.afterUnlock.recovered.value)
     }
 
+    /** A lock that could not save [TYPED], typed in "B"; returns the id of B. */
+    private fun lockThatCannotSave(m: MainViewModel): String {
+        val b = typeInB(m)
+        desktop.files.failing = true
+        lock()
+        desktop.files.failing = false
+        assertTrue(slot.holdsUnsavedText)
+        return b
+    }
+
+    @Test
+    fun `text a lock could not save survives another lock right after the unlock`() {
+        val m = open()
+        io.settle()
+        val b = lockThatCannotSave(m)
+        open() // nothing of it has run yet
+        lock()
+        assertEquals(TYPED, storedBody(b))
+    }
+
+    @Test
+    fun `what is typed while the draft is saved or another one loads is not left behind`() {
+        val a = newDraft("A", "bài kia")
+        val m = open()
+        io.settle()
+        val b = typeInB(m)
+        m.select(a)
+        io.step() // B is saved
+        m.editor.edit(EditorChange.Body(TextFieldValue("$TYPED, và thêm")))
+        io.step() // saved again
+        io.step() // A is read
+        m.editor.edit(EditorChange.Body(TextFieldValue("$TYPED, và thêm nữa")))
+        io.settle()
+        assertEquals("$TYPED, và thêm nữa", storedBody(b))
+        assertEquals(a, m.editor.state.value?.itemId)
+    }
+
+    @Test
+    fun `text that comes late does not take the place of what is being written`() {
+        val m = open()
+        io.settle()
+        val b = typeInB(m)
+        val store = desktop.session.withOutbox { it }
+        slot.drop()
+        val next = open()
+        io.settle()
+        next.newDraft()
+        io.settle()
+        next.editor.edit(EditorChange.Body(TextFieldValue("bài mới")))
+        desktop.files.failing = true
+        slot.saveStep(store)
+        desktop.files.failing = false
+        next.editor.edit(EditorChange.Body(TextFieldValue("bài mới, viết tiếp")))
+        io.settle()
+        assertEquals("bài mới, viết tiếp", next.editor.state.value?.body?.text)
+        assertEquals(TYPED, storedBody(b))
+    }
+
+    @Test
+    fun `text that comes late and cannot be written waits for the next lock`() {
+        val m = open()
+        io.settle()
+        val b = typeInB(m)
+        val store = desktop.session.withOutbox { it }
+        slot.drop()
+        val next = open()
+        io.settle()
+        desktop.files.failing = true
+        slot.saveStep(store)
+        io.settle()
+        assertTrue(next.afterUnlock.lateFailed.value, "nothing was said")
+        desktop.files.failing = false
+        lock()
+        assertEquals(TYPED, storedBody(b))
+        assertFalse(slot.holdsUnsavedText)
+    }
+
+    @Test
+    fun `text that comes late does not bring back a draft the user discarded`() {
+        val m = open()
+        io.settle()
+        val b = typeInB(m)
+        val store = desktop.session.withOutbox { it }
+        slot.drop()
+        val next = open()
+        io.settle()
+        next.select(b)
+        io.settle()
+        next.requestDiscard()
+        next.confirmDiscard()
+        io.settle()
+        slot.saveStep(store)
+        io.settle()
+        assertEquals(emptyList(), storedIds())
+    }
+
+    @Test
+    fun `text whose draft is gone after the unlock becomes a new draft`() {
+        val m = open()
+        io.settle()
+        val b = lockThatCannotSave(m)
+        desktop.session.withOutbox { it.discard(b) } // as after "create an empty outbox"
+        val next = open()
+        io.settle()
+        assertEquals(listOf(TYPED), storedIds().map(::storedBody))
+        assertFalse(next.afterUnlock.restoreFailed.value)
+    }
+
+    @Test
+    fun `half an emoji does not make a draft look changed`() {
+        val b = newDraft("B", "đã lưu")
+        val m = open()
+        io.settle()
+        m.select(b)
+        io.settle()
+        m.editor.edit(EditorChange.Body(TextFieldValue("cắt đôi " + 0xD83D.toChar())))
+        m.onShortcut(Shortcut.SAVE)
+        io.settle()
+        m.editor.edit(EditorChange.Body(TextFieldValue(TYPED)))
+        val store = desktop.session.withOutbox { it }
+        slot.drop()
+        val next = open()
+        io.settle()
+        desktop.files.failing = true
+        slot.saveStep(store)
+        desktop.files.failing = false
+        io.settle()
+        assertEquals(listOf(b), storedIds())
+        assertEquals(TYPED, storedBody(b))
+        assertFalse(next.afterUnlock.recovered.value)
+    }
+
     /** A saved draft with one JPEG image, open in [m]; returns (draft id, image id). */
     private fun openDraftWithImage(m: MainViewModel): Pair<String, String> {
         val surface = Surface.makeRasterN32Premul(8, 8)

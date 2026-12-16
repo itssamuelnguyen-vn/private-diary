@@ -290,7 +290,12 @@ class OutboxStore private constructor(
         } catch (e: PackageException.TooManyTags) {
             throw OutboxException.InvalidDraft("Too many tags", e)
         }
-        return content.copy(tags = normalized.tags)
+        // As it will read back: otherwise the same text would look changed (SPEC 5.2, "Bản khôi phục").
+        return content.copy(
+            title = content.title.wellFormed(),
+            body = content.body.wellFormed(),
+            tags = normalized.tags,
+        )
     }
 
     private fun checkAttachment(draft: StoredDraft, data: ByteArray, mime: String, width: Int?, height: Int?) {
