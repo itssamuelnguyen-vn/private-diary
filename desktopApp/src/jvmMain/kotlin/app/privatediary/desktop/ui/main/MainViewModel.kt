@@ -94,7 +94,6 @@ class MainViewModel(
     /** A draft that cannot be saved is not left: what was typed exists on the screen only. */
     inner class Leaving {
         private val mutableKept = MutableStateFlow(false)
-        private var closeRefused = false
 
         /** The open draft was kept on the screen because it could not be saved. */
         val kept: StateFlow<Boolean> = mutableKept.asStateFlow()
@@ -108,15 +107,7 @@ class MainViewModel(
             editor.save()
             val failed = editor.state.value?.saveStatus == SaveStatus.FAILED
             mutableKept.value = failed
-            if (!failed) closeRefused = false
             return !failed
-        }
-
-        /** The window is being closed: refused once while text would be lost; asked again, the user means it. */
-        suspend fun mayClose(): Boolean {
-            if (saved() || closeRefused) return true
-            closeRefused = true
-            return false
         }
     }
 
@@ -349,7 +340,10 @@ class MainViewModel(
         }
     }
 
-    fun requestDiscard() = mutableState.update { it.copy(confirmDiscard = it.selectedId != null) }
+    fun requestDiscard() = mutableState.update { 
+        // Also a new draft that was never saved: when it cannot be, this is the way out of it.
+        it.copy(confirmDiscard = it.selectedId != null || editor.state.value != null)
+    }
 
     fun cancelDiscard() = mutableState.update { it.copy(confirmDiscard = false) }
 

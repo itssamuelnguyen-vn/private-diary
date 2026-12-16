@@ -26,7 +26,6 @@ import app.privatediary.desktop.ui.UnexpectedErrors
 import app.privatediary.desktop.ui.handleShortcut
 import app.privatediary.desktop.ui.main.MainPlatform
 import app.privatediary.desktop.ui.main.MainViewModel
-import app.privatediary.desktop.ui.mayClose
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -66,7 +65,7 @@ fun main() {
                 title = S.APP_TITLE.text,
                 state = windowState,
                 icon = icon,
-                onCloseRequest = { scope.launch { if (controller.screen.value.mayClose(scope)) quit() } },
+                onCloseRequest = { scope.launch { if (controller.closing.mayClose()) quit() } },
                 darkTitleBar = themeMode.isDark(systemDark),
                 onPreviewKeyEvent = { handleShortcut(controller, it) },
             ) {

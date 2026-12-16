@@ -72,22 +72,14 @@ class LeavingTest {
     }
 
     @Test
-    fun `the window closes at once when everything is saved`() = runTest(dispatcher) {
-        main.select(newDraft("Đã lưu"))
+    fun `a new draft that was never saved can be discarded`() = runTest(dispatcher) {
+        main.newDraft()
         advanceUntilIdle()
-        assertTrue(main.leaving.mayClose())
-    }
-
-    @Test
-    fun `closing the window over unsaved text needs a second try`() = runTest(dispatcher) {
-        val id = openUnsavable()
-        assertFalse(main.leaving.mayClose())
-        assertStillOpen(id)
-        assertTrue(main.leaving.mayClose(), "the user was told, and closes it")
-        // Saved in between: the next time it is refused once again.
-        main.editor.edit(EditorChange.RemoveTag(badTag))
-        assertTrue(main.leaving.mayClose())
         main.editor.edit(EditorChange.AddTag(badTag))
-        assertFalse(main.leaving.mayClose())
+        main.requestDiscard()
+        assertTrue(main.state.value.confirmDiscard)
+        main.confirmDiscard()
+        advanceUntilIdle()
+        assertEquals(null, main.editor.state.value)
     }
 }

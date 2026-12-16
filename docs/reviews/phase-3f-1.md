@@ -83,10 +83,23 @@ Tổng: Cao 0, Trung bình 2 (#1, #2), Thấp 3 (#3 đến #5), Thông tin 3 (#6
 | # | Trạng thái | Cách xử lý |
 |---|---|---|
 | 1 | Đã sửa | Tên dài hơn 256 điểm mã bị từ chối trước khi chạy NFC. Test: tag 800 000 dấu bị từ chối ngay; 64 ký tự ở cách viết dài nhất vẫn nhận. Cùng chỗ yếu trong `.pdbak`: BACKLOG |
-| 2 | Đã sửa | Không lưu được thì không rời bài: chọn bài khác, `Ctrl+N` và đóng cửa sổ đều ở lại và báo; đóng thêm lần nữa mới bỏ. Chế độ tập trung hiện "Không lưu được". Test ở `LeavingTest` (bước đóng cửa sổ: thử tới `mayClose`, chưa bấm cửa sổ thật) |
+| 2 | Đã sửa | Không lưu được thì không rời bài: chọn bài khác và `Ctrl+N` ở lại và báo. Đóng cửa sổ thì hỏi (xem "Kiểm lại"). Chế độ tập trung hiện "Không lưu được". Test: `LeavingTest`, `CloseGuardTest` (gọi đúng hàm của nút X, chưa bấm cửa sổ thật) |
 | 3 | Ghi giới hạn | SPEC 5.4 và BACKLOG: ngưỡng thô là luật định dạng mới, chờ chủ dự án |
 | 4 | Đã sửa | Tag chưa có chỗ ở lại trong ô, tag đã có thì rời ô. Có test |
 | 5 | Đã sửa | Hai câu riêng; câu cho một bài nêu tiêu đề bài đầu tiên quá giới hạn |
 | 6 | Đã sửa | "10.000" và "10,000" |
 | 7 | Đã sửa phần lớn | Thêm NFC/NFD ở tag thứ 50, đúng 10 000 tag, nhiều tag cách bằng dấu phẩy, chuyển bài, `Damaged` khi nhập. Chưa có test riêng cho bước lưu lúc khoá với bài quá 50 tag (đường giữ chữ đã có test với lỗi lưu khác) |
 | 8 | Đã sửa (a), (b) | (c) Commit đầu nói rộng hơn mã; giới hạn thật ghi ở SPEC 5.4 |
+
+## Kiểm lại (2026-12-16, cùng người review, tại `482a5f6`)
+
+#1 đã sửa hẳn. Còn 1 mục Trung bình và 3 mục Thấp quanh việc đóng cửa sổ; cách "đóng thêm lần nữa mới bỏ" đã được thay bằng một hộp hỏi.
+
+| Mức độ | Nội dung | Trạng thái |
+|---|---|---|
+| Trung bình | Đóng cửa sổ ở màn khoá khi còn chữ lần khoá trước chưa lưu được: mất, không báo | Đã sửa: `CloseGuard` hỏi ở mọi màn hình. Có test |
+| Thấp | Bấm đúp nút X được coi là đồng ý | Đã sửa: chỉ nút trong hộp hỏi mới là đồng ý. Có test |
+| Thấp | Lời đồng ý cũ còn hiệu lực | Đã sửa: không còn nhớ gì |
+| Thấp | Bài mới chưa lưu được lần nào thì không huỷ được | Đã sửa. Có test |
+| Thông tin | Dòng báo ở lại sai lúc; đĩa chậm; lỗi lạ khi lưu | Đã sửa: dòng báo tắt khi bài đổi trạng thái; đĩa không trả lời hay lỗi lạ thì hỏi |
+| Thông tin | Khoá đúng lúc đang chuyển bài có thể mất vài giây chữ cuối (có từ trước, rất hẹp) | Chưa sửa, ghi BACKLOG |
