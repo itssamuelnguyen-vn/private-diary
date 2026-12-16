@@ -16,7 +16,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.privatediary.R
 import app.privatediary.data.reminder.ReminderNotification
 import app.privatediary.domain.Reminders
@@ -60,9 +60,15 @@ internal fun ReminderRows(reminders: Reminders) {
     var time by remember { mutableStateOf<LocalTime?>(null) }
     var blocked by remember { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        time = reminders.time()
-        blocked = time != null && !ReminderNotification.isAllowed(context)
+    // Every time the app is in front again: the user may come from Android's notification settings.
+    LifecycleResumeEffect(reminders) {
+        val read = scope.launch {
+            val before = blocked
+            time = reminders.time()
+            blocked = (time != null || before) && !ReminderNotification.isAllowed(context)
+            reminders.repair()
+        }
+        onPauseOrDispose { read.cancel() }
     }
     fun turnOn(at: LocalTime) {
         scope.launch {

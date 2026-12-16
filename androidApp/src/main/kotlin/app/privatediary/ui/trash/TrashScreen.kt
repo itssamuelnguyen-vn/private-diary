@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import app.privatediary.R
 import app.privatediary.data.db.EntrySummary
 import app.privatediary.ui.UiTags
+import app.privatediary.ui.components.ActionFailed
 import app.privatediary.ui.components.EmptyState
 import app.privatediary.ui.components.Screen
 import app.privatediary.ui.tags.ConfirmDialog
@@ -37,6 +38,7 @@ import app.privatediary.ui.timeline.PlainExcerpt
 fun TrashScreen(vm: TrashViewModel, onBack: () -> Unit) {
     var toDelete by rememberSaveable { mutableStateOf<String?>(null) }
     Screen(stringResource(R.string.trash_title), onBack = onBack) {
+        if (vm.failed) ActionFailed()
         if (vm.items.isEmpty()) EmptyState(DiaryIcons.Delete, stringResource(R.string.trash_empty))
         vm.items.forEach { e -> TrashCard(e, vm, onDelete = { toDelete = e.id }) }
     }

@@ -50,6 +50,7 @@ import app.privatediary.data.TagStore
 import app.privatediary.data.db.TagEntity
 import app.privatediary.security.SecureAlertDialog
 import app.privatediary.ui.UiTags
+import app.privatediary.ui.components.ActionFailed
 import app.privatediary.ui.components.ContentTextField
 import app.privatediary.ui.components.ErrorText
 import app.privatediary.ui.components.Screen
@@ -68,17 +69,24 @@ class TagsViewModel(private val store: TagStore, private val io: CoroutineDispat
     var tags: List<TagEntity> by mutableStateOf(emptyList())
         private set
 
+    /** The last thing asked for failed; nothing else changed. */
+    var failed by mutableStateOf(false)
+        private set
+
     init {
         reload()
     }
 
     private fun reload() {
-        launchUnlocked { tags = withContext(io) { store.all() } }
+        launchUnlocked({ failed = true }) {
+            tags = withContext(io) { store.all() }
+            failed = false
+        }
     }
 
     /** [onResult] true when renamed, false when the name is taken. */
     fun rename(id: String, name: String, onResult: (Boolean) -> Unit) {
-        launchUnlocked {
+        launchUnlocked({ failed = true }) {
             val ok = withContext(io) { store.rename(id, name) }
             onResult(ok)
             reload()
@@ -92,7 +100,7 @@ class TagsViewModel(private val store: TagStore, private val io: CoroutineDispat
     fun delete(id: String) = act { store.delete(id) }
 
     private fun act(block: suspend () -> Unit) {
-        launchUnlocked {
+        launchUnlocked({ failed = true }) {
             withContext(io) { block() }
             reload()
         }
@@ -115,6 +123,7 @@ fun TagsScreen(vm: TagsViewModel, onBack: () -> Unit) {
         dialogTag = null
     }
     Screen(stringResource(R.string.tags_title), onBack = onBack) {
+        if (vm.failed) ActionFailed()
         if (vm.tags.isEmpty()) EmptyState(DiaryIcons.Tag, stringResource(R.string.tags_empty))
         vm.tags.forEach { tag ->
             TagCard(tag, canMerge = vm.tags.size > 1, onColor = { vm.setColor(tag.id, it) }, open = open)

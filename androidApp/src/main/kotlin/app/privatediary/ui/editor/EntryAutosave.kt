@@ -4,6 +4,7 @@ import app.privatediary.data.EntryDraft
 import app.privatediary.data.EntryStore
 import app.privatediary.data.KnownEntry
 import app.privatediary.data.SaveResult
+import app.privatediary.data.wellFormed
 import app.privatediary.domain.Autosaver
 import app.privatediary.domain.UnsavedWork
 import java.time.LocalDate
@@ -37,7 +38,18 @@ internal data class EditorSnapshot(
  * The row an editor writes to. A new entry has its [id] from the beginning, before it [exists], so every save, also one
  * the lock cut short, goes to the same entry (review phase-3e-1 #10).
  */
-internal data class EntryTarget(val id: String, val exists: Boolean, val known: KnownEntry = KnownEntry(null))
+internal data class EntryTarget(
+    val id: String,
+    val exists: Boolean,
+    val known: KnownEntry = KnownEntry(null),
+    /** The title of the entry that was changed, while its text waits to be written as this new one. */
+    val recovering: String? = null,
+) {
+    override fun toString() = "EntryTarget(id=$id, exists=$exists)"
+}
+
+/** Text went to a new entry called [title], made from the title [typed] in the editor. */
+internal class Moved(val typed: String, val title: String)
 
 /** What to do with text whose entry was changed by something else meanwhile (SPEC 4.4). */
 internal class Recovery(
@@ -71,12 +83,10 @@ internal class EntryAutosave(
     /** The entry, once it exists. */
     val entryId: String? get() = target.id.takeIf { target.exists }
 
-    /** The title of the entry that was changed, while its text waits to be written as a new one. */
-    private var recovering: String? = null
-    private val mutableMoved = MutableStateFlow<String?>(null)
+    private val mutableMoved = MutableStateFlow<Moved?>(null)
 
-    /** The title of the new entry the text went to, after the old one was changed by something else. */
-    val moved: StateFlow<String?> = mutableMoved.asStateFlow()
+    /** The new entry the text went to, after the old one was changed by something else. */
+    val moved: StateFlow<Moved?> = mutableMoved.asStateFlow()
 
     private val writing = Mutex()
     private val saver = Autosaver<EditorSnapshot>(scope, io) { save(it) }
@@ -87,7 +97,7 @@ internal class EntryAutosave(
 
     /** The row holds [content], as the editor shows it: what is written from now on is a change of it. */
     fun loaded(content: EntryDraft) {
-        target = target.copy(exists = true, known = KnownEntry(content))
+        target = EntryTarget(target.id, exists = true, KnownEntry(content))
     }
 
     fun edit(snapshot: EditorSnapshot) = saver.edit(snapshot)
@@ -117,33 +127,33 @@ internal class EntryAutosave(
         withContext(if (scope.isActive) NonCancellable else EmptyCoroutineContext) {
             var result = put(snapshot)
             while (result is SaveResult.Changed) {
-                recovering = result.title
-                target = EntryTarget(entries.newId(), exists = false)
+                target = EntryTarget(entries.newId(), exists = false, recovering = result.title)
                 result = put(snapshot)
             }
         }
 
     private suspend fun put(s: EditorSnapshot): SaveResult {
         // The title typed here first: it may be what was not saved.
-        val title = recovering?.let { old -> recovery.titleOf(s.title.ifBlank { old }) } ?: s.title
-        val draft = EntryDraft(target.id, s.date.toString(), title, s.body, s.mood, s.favorite)
+        val title = target.recovering?.let { old -> recovery.titleOf(s.title.ifBlank { old }) } ?: s.title
+        val day = s.date.toString()
+        // As the database will give it back: otherwise the next save would take it for someone else's change.
+        val draft = EntryDraft(target.id, day, title.wellFormed(), s.body.wellFormed(), s.mood, s.favorite)
         val result = try {
             withContext(io) { entries.save(draft, target.known) }
         } catch (e: CancellationException) {
             target = target.copy(known = target.known.copy(unsure = target.known.unsure + draft))
             throw e
         }
-        if (result == SaveResult.Saved) written(draft)
+        if (result == SaveResult.Saved) written(draft, s.title)
         return result
     }
 
-    private fun written(draft: EntryDraft) {
-        val created = !target.exists
+    private fun written(draft: EntryDraft, typedTitle: String) {
+        val before = target
         loaded(draft)
-        if (created) onCreated(draft.id)
-        if (recovering != null) {
-            recovering = null
-            mutableMoved.value = draft.title
+        if (!before.exists) onCreated(draft.id)
+        if (before.recovering != null) {
+            mutableMoved.value = Moved(typedTitle, draft.title)
             recovery.onRecovered()
         }
     }

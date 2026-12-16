@@ -289,6 +289,7 @@ object UiTags {
     const val NEW_KEY_DONE = "new_key_done"
     const val NEW_KEY_BACKUP = "new_key_backup"
     const val NEW_KEY_LATER = "new_key_later"
+    const val ACTION_FAILED = "action_failed"
     const val WIPING = "wiping"
     const val WIPING_ERROR = "wiping_error"
     const val WIPING_RETRY = "wiping_retry"

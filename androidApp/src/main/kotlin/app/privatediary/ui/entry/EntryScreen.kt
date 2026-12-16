@@ -38,6 +38,7 @@ import app.privatediary.data.db.EntryEntity
 import app.privatediary.data.db.TagEntity
 import app.privatediary.security.SecureAlertDialog
 import app.privatediary.ui.UiTags
+import app.privatediary.ui.components.ActionFailed
 import app.privatediary.ui.components.DateLabels
 import app.privatediary.ui.components.DiaryTopBar
 import app.privatediary.ui.components.IconAction
@@ -90,6 +91,7 @@ fun EntryScreen(vm: EntryViewModel, onEdit: () -> Unit, onBack: () -> Unit) {
             contentAlignment = Alignment.TopCenter,
         ) {
             if (e != null) EntryBody(e, vm.tags)
+            if (vm.failed) ActionFailed()
         }
     }
     if (confirmDelete) DeleteDialog(onConfirm = { vm.moveToTrash(onBack) }, onDismiss = { confirmDelete = false })

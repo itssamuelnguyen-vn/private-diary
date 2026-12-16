@@ -39,7 +39,7 @@ class ReminderTest {
             calls += "replace"
         }
 
-        override fun planAfterThis(at: Instant) {
+        override suspend fun planAfterThis(at: Instant) {
             this.at = at
             calls += "after"
         }
@@ -110,9 +110,8 @@ class ReminderTest {
     @Test
     fun `each run plans the next day without cancelling itself`() = runBlocking {
         reminders.turnOn(evening)
-        val due = plan.at!!
         now = at("2026-12-16T21:41")
-        assertTrue(reminders.onRun(due))
+        assertTrue(reminders.onRun())
         assertEquals(at("2026-12-17T21:30").toInstant(), plan.at)
         assertEquals(listOf("replace", "after"), plan.calls)
     }
@@ -120,15 +119,38 @@ class ReminderTest {
     @Test
     fun `a run that comes too late shows nothing but plans the next one`() = runBlocking {
         reminders.turnOn(evening)
-        val due = plan.at!!
         now = at("2026-12-17T07:00")
-        assertFalse(reminders.onRun(due))
+        assertFalse(reminders.onRun())
         assertEquals(at("2026-12-17T21:30").toInstant(), plan.at)
     }
 
     @Test
     fun `a run after the reminder was turned off does nothing`() = runBlocking {
-        assertFalse(reminders.onRun(now.toInstant()))
+        assertFalse(reminders.onRun())
         assertEquals(emptyList(), plan.calls)
+    }
+
+    @Test
+    fun `a work meant for another moment still reminds at today's time`() = runBlocking {
+        reminders.turnOn(evening)
+        // The run of a plan that went wrong, a day after it was due.
+        now = at("2026-12-18T21:32")
+        assertTrue(reminders.onRun())
+        assertEquals(at("2026-12-19T21:30").toInstant(), plan.at)
+        // Just after midnight, the last one is yesterday's.
+        times.value = LocalTime.of(23, 50)
+        now = at("2026-12-20T00:20")
+        assertTrue(reminders.onRun())
+    }
+
+    @Test
+    fun `a reminder that is on and has lost its plan gets one, a plan that is there stays`() = runBlocking {
+        reminders.repair()
+        assertEquals(emptyList(), plan.calls, "off: nothing to repair")
+        times.value = evening
+        reminders.repair()
+        assertEquals(at("2026-12-16T21:30").toInstant(), plan.at)
+        reminders.repair()
+        assertEquals(listOf("replace"), plan.calls)
     }
 }

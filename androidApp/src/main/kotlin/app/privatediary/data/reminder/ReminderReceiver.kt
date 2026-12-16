@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import app.privatediary.domain.Reminders
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -21,6 +22,8 @@ class ReminderReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.Default).launch {
             try {
                 KoinPlatform.getKoin().get<Reminders>().planAgain()
+            } catch (expected: IOException) {
+                // The time could not be read: the plan WorkManager kept still stands, and Settings repairs a lost one.
             } finally {
                 pending?.finish() // null when called directly, in a test
             }

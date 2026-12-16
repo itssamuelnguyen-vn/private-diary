@@ -471,4 +471,6 @@
     <string name="recovered_title_of">Bản khôi phục: %1$s</string>
     <string name="recovered_notice_title">Đã giữ lại chữ chưa lưu</string>
     <string name="recovered_notice">Khi app khoá, có phần chữ chưa lưu kịp. Bài đó đã thay đổi sau đó, nên app lưu phần chữ này thành một bài mới cùng ngày, tiêu đề bắt đầu bằng “Bản khôi phục”. Bài gốc giữ nguyên.</string>
+    <string name="action_failed">Chưa làm được (máy hết chỗ hoặc lỗi đọc ghi). Hãy thử lại.</string>
+    <string name="editor_tag_failed">Chưa lưu được tag (máy hết chỗ hoặc lỗi ghi). Chữ bạn viết vẫn còn.</string>
 </resources>

@@ -16,6 +16,12 @@ object ReminderTime {
         return if (today.isAfter(now)) today else now.toLocalDate().plusDays(1).atTime(at).atZone(now.zone)
     }
 
+    /** The last [at] that has come by [now]: today's, or yesterday's. */
+    fun last(now: ZonedDateTime, at: LocalTime): ZonedDateTime {
+        val today = now.toLocalDate().atTime(at).atZone(now.zone)
+        return if (today.isAfter(now)) now.toLocalDate().minusDays(1).atTime(at).atZone(now.zone) else today
+    }
+
     /** [planned] has come, at most [MAX_LATE] ago. */
     fun isDue(planned: Instant, now: Instant): Boolean =
         !planned.isAfter(now) && Duration.between(planned, now) <= MAX_LATE
@@ -37,8 +43,11 @@ interface ReminderPlan {
     /** Plans the reminder for [at] instead of the one planned before. */
     fun replace(at: Instant)
 
-    /** Plans the next one from within the one running now, which is not cancelled by it. */
-    fun planAfterThis(at: Instant)
+    /**
+     * Plans the next one from within the one running now, which is not cancelled by it. Nothing when one is waiting
+     * already: a run can happen twice, and a second one behind the first would always come a day late.
+     */
+    suspend fun planAfterThis(at: Instant)
 
     fun cancel()
 }
@@ -80,11 +89,19 @@ class Reminders(
         plan.replace(ReminderTime.next(now, at).toInstant())
     }
 
-    /** The work planned for [planned] runs: plans the next day and says whether to show the reminder now. */
-    suspend fun onRun(planned: Instant): Boolean {
+    /** Settings are open: a reminder that is on but has lost its plan is planned again (review phase-3d #5). */
+    suspend fun repair() {
+        if (times.time() != null && plan.planned() == null) planAgain()
+    }
+
+    /**
+     * The planned work runs: plans the next day and says whether to show the reminder now. That follows from the time
+     * of day alone, not from when the work was meant to run: a plan that went wrong rights itself at its next run.
+     */
+    suspend fun onRun(): Boolean {
         val at = times.time() ?: return false
         val now = now()
         plan.planAfterThis(ReminderTime.next(now, at).toInstant())
-        return ReminderTime.isDue(planned, now.toInstant())
+        return ReminderTime.isDue(ReminderTime.last(now, at).toInstant(), now.toInstant())
     }
 }

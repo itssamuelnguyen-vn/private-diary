@@ -17,6 +17,7 @@ import app.privatediary.data.db.TagEntity
 import app.privatediary.data.toDraft
 import app.privatediary.data.wordCount
 import app.privatediary.domain.AutosaveRegistry
+import app.privatediary.ui.components.clearSecret
 import app.privatediary.ui.components.launchUnlocked
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineDispatcher
@@ -45,7 +46,7 @@ class EditorViewModel(
     initialDate: LocalDate? = null,
     resumeUnsaved: Boolean = false,
     /** The title of the entry that keeps text whose own entry was changed meanwhile, from the title of that one. */
-    recoveredTitle: (String) -> String,
+    private val recoveredTitle: (String) -> String,
     /** Only used for a new entry. */
     templateStore: TemplateStore? = null,
 ) : ViewModel() {
@@ -88,6 +89,14 @@ class EditorViewModel(
     var saveFailed by mutableStateOf(false)
         private set
 
+    /** The entry could not be read, so there is nothing to edit. */
+    var loadFailed by mutableStateOf(false)
+        private set
+
+    /** The last change of a tag failed; the text is not touched by it. */
+    var tagFailed by mutableStateOf(false)
+        private set
+
     /** This text comes from before a lock that could not save it. */
     val fromBeforeLock: Boolean = kept?.unsaved != null
 
@@ -98,14 +107,16 @@ class EditorViewModel(
         registry.register(autosave)
         templates.load()
         viewModelScope.launch { autosave.failed.collect { saveFailed = it } }
-        launchUnlocked {
-            // The text is another entry now, called [newTitle]; its old one had changed.
-            autosave.moved.filterNotNull().collect { newTitle ->
-                title.setTextAndPlaceCursorAtEnd(newTitle)
+        launchUnlocked({ tagFailed = true }) {
+            // The text is another entry now, with a title of its own; its old one had changed. What was typed in the
+            // title while it was written is kept.
+            autosave.moved.filterNotNull().collect { moved ->
+                val shown = title.text.toString()
+                title.setTextAndPlaceCursorAtEnd(if (shown == moved.typed) moved.title else recoveredTitle(shown))
                 autosave.entryId?.let { id -> tags = withContext(io) { tagStore.tagsOf(id) } }
             }
         }
-        launchUnlocked {
+        launchUnlocked({ loadFailed = true }) {
             val unsaved = kept?.unsaved
             if (unsaved == null) load() else resume(unsaved)
             known = current
@@ -174,7 +185,8 @@ class EditorViewModel(
     /** Adds a tag by name (existing one, ignoring case, or a new one). The entry is created if needed. */
     fun addTag(name: String) {
         if (name.isBlank()) return
-        launchUnlocked {
+        tagFailed = false
+        launchUnlocked({ tagFailed = true }) {
             val id = autosave.ensureEntry(current, force = true) ?: return@launchUnlocked
             val tag = withContext(io) { tagStore.getOrCreate(name) }
             withContext(io) { tagStore.attach(id, tag.id) }
@@ -185,7 +197,8 @@ class EditorViewModel(
 
     fun removeTag(tag: TagEntity) {
         val id = autosave.entryId ?: return
-        launchUnlocked {
+        tagFailed = false
+        launchUnlocked({ tagFailed = true }) {
             withContext(io) { tagStore.detach(id, tag.id) }
             tags = withContext(io) { tagStore.tagsOf(id) }
         }
@@ -193,9 +206,14 @@ class EditorViewModel(
 
     /**
      * Back / swipe back / done: save now, then [onDone] (SPEC 1.5, 4.4). Stays if the save failed ([saveFailed]); with
-     * [dropUnsaved], which the user agreed to, leaves without what could not be saved.
+     * [dropUnsaved], which the user agreed to, leaves without what could not be saved. Before the entry is read there
+     * is nothing to save: the fields are still empty, the entry is not (review phase-3d #3).
      */
     fun saveAndLeave(dropUnsaved: Boolean = false, onDone: () -> Unit) {
+        if (!loaded) {
+            onDone()
+            return
+        }
         if (dropUnsaved) {
             known = current
             autosave.discard()
@@ -221,6 +239,9 @@ class EditorViewModel(
         if (loaded) noteEdit(current)
         registry.release(autosave)
         templates.clear()
+        // What is not saved yet is in [autosave] now, without the undo history.
+        title.clearSecret()
+        body.clearSecret()
     }
 
     companion object {

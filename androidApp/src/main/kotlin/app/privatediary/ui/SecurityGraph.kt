@@ -38,26 +38,26 @@ internal fun StartupCheck.startScreen(): Any = when (route()) {
 
 /** New recovery key, "delete after 20 wrong passwords", "delete all data" (SPEC 4.2, 4.15), opened from Settings. */
 internal fun NavGraphBuilder.securityGraph(nav: NavHostController, deps: Deps, state: SessionState) {
-    composable<CreateRecoveryKey> {
+    composable<CreateRecoveryKey> { entry ->
         Protected(state) {
             val vm = viewModel { NewRecoveryKeyViewModel(deps.newRecoveryKey) }
             NewRecoveryKeyScreen(
                 vm,
                 onBackup = { nav.navigate(Backup) { popUpTo<CreateRecoveryKey> { inclusive = true } } },
-                onDone = { nav.popBackStack() },
+                onDone = { nav.back(entry) },
             )
         }
     }
-    composable<WipeAfterFailures> {
+    composable<WipeAfterFailures> { entry ->
         Protected(state) {
             val vm = viewModel { ReauthViewModel(deps.unlock) }
-            WipeAfterFailuresScreen(vm, deps.lockSettings, onDone = { nav.popBackStack() })
+            WipeAfterFailuresScreen(vm, deps.lockSettings, onDone = { nav.back(entry) })
         }
     }
-    composable<DeleteAll> {
+    composable<DeleteAll> { entry ->
         Protected(state) {
             val vm = viewModel { ReauthViewModel(deps.unlock) }
-            DeleteAllScreen(vm, deps.wipe::deleteEverything, onBack = { nav.popBackStack() })
+            DeleteAllScreen(vm, deps.wipe::deleteEverything, onBack = { nav.back(entry) })
         }
     }
 }

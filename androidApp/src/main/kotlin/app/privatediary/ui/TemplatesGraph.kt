@@ -14,10 +14,10 @@ import app.privatediary.ui.templates.TemplatesViewModel
 
 /** The templates (SPEC 4.4, 4.15), opened from Settings. */
 internal fun NavGraphBuilder.templatesGraph(nav: NavHostController, deps: Deps, state: SessionState) {
-    composable<Templates> {
+    composable<Templates> { entry ->
         Protected(state) {
             val vm = viewModel { TemplatesViewModel(deps.templates) }
-            TemplatesScreen(vm, onBack = { nav.popBackStack() }, onEdit = { nav.navigate(TemplateEdit(it)) })
+            TemplatesScreen(vm, onBack = { nav.back(entry) }, onEdit = { nav.navigate(TemplateEdit(it)) })
         }
     }
     composable<TemplateEdit> { entry ->
@@ -32,7 +32,7 @@ internal fun NavGraphBuilder.templatesGraph(nav: NavHostController, deps: Deps, 
                     resumeUnsaved = route.unsaved,
                 )
             }
-            TemplateEditorScreen(vm, onDone = { nav.popBackStack() })
+            TemplateEditorScreen(vm, onDone = { nav.back(entry) })
         }
     }
 }

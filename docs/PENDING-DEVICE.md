@@ -602,6 +602,16 @@ Lỗi mất dữ liệu có từ Giai đoạn 2b: tắt màn hình khi đang gõ
 - [ ] Đọc một bài, bấm Back rồi bấm nút nguồn ngay: mở khoá về dòng thời gian, không nháy nội dung bài.
 - [ ] Chạm thẻ bài rồi chạm ngay một tab khi màn bài đang trượt vào: bài mở bình thường, Back về đúng tab.
 
+## Sửa review gộp 3d (`fix/review-3d`, 2026-12-16)
+
+- [ ] Chạm đúp thật nhanh nút ← ở: xem bài, trình soạn, tag, thùng rác, mẫu bài, các màn của Cài đặt: chỉ lùi một màn, không bao giờ trắng.
+- [ ] Máy gần đầy (chép tệp lớn vào máy), trình soạn báo chưa lưu được, rồi thêm và gỡ tag: có báo "Chưa lưu được tag", app không tắt, chữ
+  còn; giải phóng bộ nhớ, "Thử lại": lưu được.
+- [ ] Emoji: gõ rồi xoá emoji bằng bàn phím tiếng Việt đang dùng, vài lần trong một bài: không sinh bài "Bản khôi phục".
+- [ ] Để yên app 3 đến 5 ngày không mở, nhắc vẫn đến mỗi ngày (ghi độ trễ).
+- [ ] Tắt thông báo của app trong Android rồi quay lại Cài đặt: cảnh báo hiện ngay; bật lại rồi quay về: cảnh báo mất ngay.
+- [ ] Hộp chọn giờ ở cỡ chữ 150 % và cỡ chữ lớn nhất của Android: số và nút không bị cắt.
+
 ## Desktop — cần ngồi trước laptop
 
 Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,
