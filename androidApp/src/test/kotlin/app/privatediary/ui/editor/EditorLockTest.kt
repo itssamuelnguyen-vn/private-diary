@@ -298,6 +298,22 @@ class EditorLockTest {
     }
 
     @Test
+    fun `a copy that could not be written either keeps its name in the editor that shows it again`() {
+        val id = changedWhileWaiting("Đi chợ")
+        entries.beforeWrite = { if (entries.rows.size > 0 && entries.changedSeen) throw SQLiteFullException("test") }
+        unlockAndResume()
+        assertTrue(onEditor())
+        compose.awaitIdleUntil { vm.loaded && vm.saveFailed }
+        entries.beforeWrite = {}
+        compose.onNodeWithTag(UiTags.EDITOR_SAVE_RETRY).performClick()
+        compose.awaitIdleUntil { !vm.saveFailed }
+        val copy = entries.rows.values.single { it.id != id }
+        assertEquals("Bản khôi phục: Đi chợ", copy.title)
+        assertEquals("Bản khôi phục: Đi chợ", vm.title.text.toString())
+        assertTrue(registry.recovered.value, "the user is not told")
+    }
+
+    @Test
     fun `an open editor whose entry changes goes on with the recovered one`() {
         start()
         val id = changedInTheOpenEditor()

@@ -27,6 +27,7 @@ import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import app.privatediary.BuildConfig
 import app.privatediary.ui.theme.AppFontScale
+import app.privatediary.ui.theme.PickerFontScale
 import java.io.File
 
 /**
@@ -143,7 +144,7 @@ fun SecureTimePickerDialog(
         title = { AppFontScale(title) },
         dismissButton = { AppFontScale(dismissButton) },
         properties = secureDialogProperties(),
-        content = content,
+        content = { PickerFontScale { content() } },
     )
 }
 

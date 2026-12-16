@@ -402,6 +402,11 @@ Có dấu mà keyfile còn thì không xoá gì, gỡ dấu và vào màn hình 
   - **Một bài mới chỉ có một id.** Id được gán ngay khi mở trình soạn cho bài mới (chưa ghi gì vào CSDL), nên mọi lần lưu, kể cả lần
     lưu lúc khoá bị ngắt sau 2 giây, đều vào cùng một bài. Mẫu bài cũng vậy.
   - Khoá đúng lúc trình soạn (hay màn xem bài, tag, thùng rác) đang hỏi CSDL thì lần hỏi đó bị bỏ, app không crash.
+  - **CSDL lỗi (máy hết chỗ) không bao giờ làm app tắt hay mất chữ:** thêm/gỡ tag, yêu thích, thùng rác, quản lý tag không ghi được thì
+    màn hình báo, chữ trong trình soạn giữ nguyên.
+  - Rời trình soạn (bài hoặc mẫu) trước khi nội dung nạp xong thì không lưu gì; ô nhập chỉ hiện khi đã nạp.
+  - Nửa emoji (surrogate lẻ, do app khác cắt khi chép) được lưu thành U+FFFD, đúng như SQLite trả lại, để lần lưu sau không tưởng là
+    người khác sửa.
   - **Không lưu được** (máy hết chỗ, lỗi ghi): trình soạn báo rõ, giữ chữ và tự thử lại mỗi 10 giây, có nút "Thử lại"; rời đi thì
     phải xác nhận bỏ phần chữ đó.
   - Giới hạn đã biết: nếu app bị giết đột ngột (force-stop, hết pin, crash) khi chưa kịp vào nền, phần chữ gõ từ lần tự lưu gần nhất (tối đa 10 giây) có thể mất. App bị hệ thống giết khi đang ở nền thì không mất, vì đã lưu lúc `ON_STOP`. Khi khoá, việc lưu bị giới hạn 2 giây (mục 6.6); quá hạn thì chữ được giữ lại như trên.
@@ -493,7 +498,9 @@ tắt); chủ dự án đã chọn bật ON, làm ở nhánh riêng sau buổi c
 - Nội dung cố định, chung chung ("Đến giờ viết nhật ký"), `VISIBILITY_SECRET` trên màn hình khoá. Không chứa bất kỳ nội dung nhật ký nào, và không ngụ ý hôm nay đã viết hay chưa.
 - **Hiện thực 3d (2026-12-16).**
   - Không dùng báo thức chính xác nên thông báo có thể trễ. Mỗi lần chỉ đặt lịch cho **một** lần nhắc kế tiếp; trễ quá **2 giờ**
-    (ví dụ máy tắt) thì bỏ qua, chờ hôm sau.
+    (ví dụ máy tắt) thì bỏ qua, chờ hôm sau. Có nhắc hay không tính theo giờ đã chọn của hôm nay (hoặc hôm qua, nếu vừa qua nửa
+    đêm), không theo hạn ghi trong việc nền, nên lịch lỡ sai thì tự đúng lại ở lần chạy sau. Mở Cài đặt mà nhắc đang bật nhưng mất
+    lịch thì đặt lại.
   - Vẫn nhắc cả khi hôm nay đã viết: muốn biết thì phải lưu điều đó ngoài CSDL mã hoá.
   - Bấm thông báo chỉ mở app như bấm icon (đang khoá thì ra màn hình khoá), không mang dữ liệu gì.
   - Quyền thông báo chỉ xin khi người dùng bật nhắc trong Cài đặt, không xin lúc thiết lập. Từ chối thì nhắc vẫn tắt, có nút mở

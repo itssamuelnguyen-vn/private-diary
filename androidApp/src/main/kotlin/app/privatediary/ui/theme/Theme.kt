@@ -66,6 +66,17 @@ fun AppFontScale(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalDensity provides density, content = content)
 }
 
+/** Largest text size of the clock and calendar pickers, whose boxes do not grow with it (UI review 2026-12-15). */
+internal const val PICKER_MAX_FONT_SCALE = 1.3f
+
+/** Like [AppFontScale], for a picker that would lose its buttons with larger text. */
+@Composable
+fun PickerFontScale(content: @Composable () -> Unit) = AppFontScale {
+    val density = LocalDensity.current
+    val capped = Density(density.density, density.fontScale.coerceAtMost(PICKER_MAX_FONT_SCALE))
+    CompositionLocalProvider(LocalDensity provides capped, content = content)
+}
+
 /**
  * Status and navigation bar icons follow the app theme, not the system one: with "Light" chosen on a dark phone the
  * icons must turn dark (edge-to-edge, SPEC 1.5).

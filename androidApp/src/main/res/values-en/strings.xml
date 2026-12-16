@@ -472,4 +472,6 @@
     <string name="recovered_title_of">Recovered text: %1$s</string>
     <string name="recovered_notice_title">Unsaved text was kept</string>
     <string name="recovered_notice">Some text could not be saved when the app locked. Its entry has changed since, so the app saved that text as a new entry on the same day, with a title that begins with “Recovered text”. The original entry was left as it is.</string>
+    <string name="action_failed">That did not work (phone full, or a read or write error). Try again.</string>
+    <string name="editor_tag_failed">The tag could not be saved (phone full or write error). What you wrote is still here.</string>
 </resources>

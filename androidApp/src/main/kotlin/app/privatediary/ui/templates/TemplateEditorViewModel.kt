@@ -37,6 +37,10 @@ class TemplateEditorViewModel(
     var loaded by mutableStateOf(false)
         private set
 
+    /** The template could not be read, so there is nothing to edit. */
+    var loadFailed by mutableStateOf(false)
+        private set
+
     /** The last save failed; the text is only here (and tried again by itself). */
     var saveFailed by mutableStateOf(false)
         private set
@@ -59,7 +63,7 @@ class TemplateEditorViewModel(
     init {
         registry.register(autosave)
         viewModelScope.launch { autosave.failed.collect { saveFailed = it } }
-        launchUnlocked {
+        launchUnlocked({ loadFailed = true }) {
             val unsaved = kept?.unsaved
             if (unsaved == null) load() else resume(unsaved)
             known = current
@@ -101,8 +105,15 @@ class TemplateEditorViewModel(
         viewModelScope.launch { autosave.trySave() }
     }
 
-    /** Saves, then [onDone]; stays if the save failed, unless the user agreed to [dropUnsaved]. */
+    /**
+     * Saves, then [onDone]; stays if the save failed, unless the user agreed to [dropUnsaved]. Before the template is
+     * read there is nothing to save: the fields are still empty, the template is not (review phase-3d #2).
+     */
     fun saveAndLeave(dropUnsaved: Boolean = false, onDone: () -> Unit) {
+        if (!loaded) {
+            onDone()
+            return
+        }
         if (dropUnsaved) {
             known = current
             autosave.discard()

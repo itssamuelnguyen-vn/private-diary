@@ -104,3 +104,21 @@ Tổng: Cao 0, Trung bình 1 (#1), Thấp 5 (#2 đến #6), Thông tin 5 (#7 đ�
 - Độ trễ thật của nhắc nhở khi Doze và Tiết kiệm pin. **Nghi ngờ:** nhiều ngày không mở app thì Android có thể hoãn việc nền quá 2 giờ và lời nhắc bị bỏ. Nên thử để yên app 3 đến 5 ngày.
 - `VISIBILITY_SECRET` trên màn khoá của máy chính, và icon trên thanh trạng thái.
 - Cỡ chữ 200 % ở danh sách mẫu bài và hộp chọn giờ; TalkBack trên các nút lên/xuống/xoá mẫu.
+
+## Đã sửa (`fix/review-3d`, 2026-12-16; ghi bởi người sửa)
+
+Chủ dự án duyệt sửa tất cả và không yêu cầu review lại, vì mỗi mục có test đỏ trước khi sửa.
+
+| # | Cách sửa | Test |
+|---|---|---|
+| 1 | `launchUnlocked` bắt thêm `SQLException` và bắt buộc có cách báo; trình soạn báo "Chưa lưu được tag", giữ chữ | `EditorViewModelTest`, `EntryViewModelTest` |
+| 2, 3 | Chưa nạp xong thì rời màn không lưu; mẫu bài chỉ hiện ô nhập khi đã nạp | `TemplatesTest`, `EditorViewModelTest` |
+| 4 | Chuẩn hoá surrogate lẻ trước khi lưu và so (`WellFormed.kt`) | `BrokenEmojiTest` (SQLite thật) |
+| 5 | Đến hạn tính theo giờ của hôm nay; không nối thêm khi đã có việc chờ; `IOException` thì thử lại; Cài đặt đặt lại lịch đã mất | `ReminderTest`, `ReminderAndroidTest` (WorkManager thật) |
+| 6 | Đọc lại mỗi khi app quay về | `SettingsScreenTest` |
+| 7 | `recovering` nằm trong `EntryTarget`; tiêu đề đang gõ dở được giữ | `EditorLockTest` |
+| 8 | Trình soạn xoá ô nhập và lịch sử hoàn tác khi bị huỷ; sửa KDoc | `EditorViewModelTest` |
+| 9 | Thẻ hiện không có tag khi đọc tag bị từ chối | `TimelineViewModelTest` |
+| 10 | Hộp chọn giờ theo cỡ chữ của app, trần 130 % như hộp chọn ngày | `DisplaySettingsUiTest` |
+| 11 | Thêm các ca còn thiếu | `ReminderAndroidTest`, `DisplaySettingsUiTest` |
+| N1 | `NavHostController.back(from)`: mỗi màn chỉ lùi một lần, không gỡ màn cuối; test quét cấm gọi `popBackStack` trực tiếp | `BackTest` |

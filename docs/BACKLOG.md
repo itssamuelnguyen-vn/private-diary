@@ -68,6 +68,7 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   cỡ chữ, ngày đầu tuần, công tắc tâm trạng và "Ngày này năm xưa", nhưng `RoomBackupSource.settings()` vẫn trả về rỗng và khôi
   phục bỏ qua. **Chốt 2026-12-16 (chủ dự án): Gộp giữ cài đặt của máy, Thay thế lấy của backup; làm trong 3e-2.** Còn chốt lúc
   làm: có mang cả `theme`, `language` không. Xong khi: có test khứ hồi và SPEC 7.5 ghi cách xử lý.
+- [x] (2026-12-16, `fix/review-3d`) **Review gộp 3d và bản sửa 3e-1** (`docs/reviews/phase-3d-and-3e-1-fixes.md`): #1–#11 và N1 (chạm đúp ←).
 - [ ] **Desktop: chữ giữ lại có thể ghi đè bản nháp vừa sửa** (Claude, 2026-12-16, khi sửa #11 cho Android): nếu bước lưu lúc khoá kéo
   dài hơn thời hạn và chỉ báo lỗi sau khi người dùng đã mở khoá lại và viết tiếp chính bản nháp đó, `restoreUnsaved`
   (`MainScreenSlot.handOn` → `EditorViewModel.restoreUnsaved`) thay chữ mới bằng chữ cũ. Rất hiếm. Xong khi: desktop tạo "Bản khôi
