@@ -8,6 +8,7 @@ import app.privatediary.data.DatabaseHolder
 import app.privatediary.domain.LocalTag
 import app.privatediary.domain.RestoreStore
 import app.privatediary.domain.RestoreTransactions
+import app.privatediary.shared.backup.BackupSettingKeys
 import app.privatediary.shared.model.BackupAttachmentInfo
 import app.privatediary.shared.model.BackupEntry
 import app.privatediary.shared.model.BackupTag
@@ -131,6 +132,16 @@ internal class RoomRestoreStore(private val db: SupportSQLiteDatabase) : Restore
         return files
     }
 
+    override fun putDisplaySetting(key: String, value: String) {
+        // The last guard: a backup never writes a key, a security setting or a folder into this phone.
+        val allowed = key in BackupSettingKeys.IN_DATABASE && BackupSettingKeys.isAllowed(key, value)
+        require(allowed) { "not a display setting" }
+        db.delete("settings_secure", "`key` = ?", arrayOf(key))
+        db.insertOrFail("settings_secure", ContentValues().apply {
+            put("key", key)
+            put("value", value)
+        })
+    }
 
     override fun removeSetting(key: String) {
         db.delete("settings_secure", "`key` = ?", arrayOf(key))

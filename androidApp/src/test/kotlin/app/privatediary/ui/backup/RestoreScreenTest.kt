@@ -26,6 +26,7 @@ import app.privatediary.security.InMemoryAttemptStore
 import app.privatediary.security.SessionManager
 import app.privatediary.shared.crypto.Password
 import app.privatediary.shared.crypto.fromChars
+import app.privatediary.shared.model.BackupSettings
 import app.privatediary.ui.UiTags
 import kotlin.test.assertEquals
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +48,12 @@ class RestoreScreenTest {
     private val documents = FakeDocuments()
     private val io = Dispatchers.Unconfined
     private val restore = Restore(
-        FakeRestoreReader(FakeBackup(entries = listOf(entry("from-backup")))),
+        FakeRestoreReader(
+            FakeBackup(
+                settings = BackupSettings(mapOf("mood_enabled" to "false")),
+                entries = listOf(entry("from-backup")),
+            ),
+        ),
         documents,
         FakeRestoreTransactions(store, session),
         FakeAttachmentStore(),
@@ -91,6 +97,7 @@ class RestoreScreenTest {
         compose.onNodeWithTag(UiTags.RESTORE_MERGE).performClick()
         compose.waitForIdle()
         compose.onNodeWithTag(UiTags.RESTORE_DONE).assertExists()
+        compose.onNodeWithTag(UiTags.RESTORE_SETTINGS).assertDoesNotExist()
         assertEquals(setOf("on-phone", "from-backup"), store.entries.keys)
     }
 
@@ -101,5 +108,7 @@ class RestoreScreenTest {
         compose.onNodeWithTag(UiTags.RESTORE_INTO_EMPTY).performClick()
         compose.waitForIdle()
         assertEquals(setOf("from-backup"), store.entries.keys)
+        compose.onNodeWithTag(UiTags.RESTORE_SETTINGS).assertExists()
+        assertEquals("false", store.settings["mood_enabled"])
     }
 }

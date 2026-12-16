@@ -22,6 +22,15 @@ interface OpenedBackup : AutoCloseable {
     val summary: BackupSummary
 }
 
+/** The display settings kept outside the database (SPEC 3.5): theme and language, by their backup names. */
+interface DisplayOutside {
+    /** Only what was chosen or is in force; the language when the app has one of its own. */
+    suspend fun read(): Map<String, String>
+
+    /** Applies [values]; names it does not know are ignored. */
+    suspend fun apply(values: Map<String, String>)
+}
+
 /** The `shared` reader (SPEC 7.2: two passes over the same file). Blocking. */
 interface RestoreReader {
     /** Pass 1: decrypts and checks everything. Throws `BackupException` (WrongPassword, Corrupted, ...). */
@@ -41,7 +50,8 @@ data class LocalTag(val id: String, val name: String) {
 
 /**
  * The diary tables inside the restore transaction. Blocking, on the thread of that transaction; any error rolls the
- * whole restore back. Never touches settings_secure, sync_peers or received_items except [removeSetting].
+ * whole restore back. Never touches sync_peers or received_items, and settings_secure only through [putDisplaySetting]
+ * and [removeSetting].
  */
 interface RestoreStore {
     fun tags(): List<LocalTag>
@@ -69,6 +79,9 @@ interface RestoreStore {
 
     /** Replace: deletes every entry (with links and attachment rows), tag and template. Returns every file name. */
     fun clearDiary(): List<String>
+
+    /** Sets one of the display settings of the database (`BackupSettingKeys.IN_DATABASE`); any other key is refused. */
+    fun putDisplaySetting(key: String, value: String)
 
     /** Removes a settings_secure value inside the transaction (the restore marker). */
     fun removeSetting(key: String)

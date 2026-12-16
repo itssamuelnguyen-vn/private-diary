@@ -128,11 +128,36 @@ class RestoreSinkTest {
         assertTrue("tp2" in store.templates)
     }
 
+    private val displaySettings = mapOf("theme" to "dark", "language" to "vi", "mood_enabled" to "false")
+
     @Test
-    fun `display settings are not applied yet, only counted`() {
+    fun `merge keeps this phone's display settings and counts the backup's`() {
+        store.settings["mood_enabled"] = "true"
         val s = sink(RestoreMode.MERGE)
-        FakeBackup(settings = BackupSettings(mapOf("theme" to "dark", "language" to "vi"))).playInto(s)
-        assertEquals(2, s.report().settingsSkipped)
+        FakeBackup(settings = BackupSettings(displaySettings)).playInto(s)
+        assertEquals("true", store.settings["mood_enabled"])
+        assertEquals(emptyMap(), s.outsideSettings)
+        assertEquals(3 to 0, s.report().settingsSkipped to s.report().settingsApplied)
+    }
+
+    @Test
+    fun `replace takes the backup's display settings and keeps what it does not carry`() {
+        store.settings += mapOf("mood_enabled" to "true", "week_start" to "sunday")
+        val s = sink(RestoreMode.REPLACE)
+        FakeBackup(settings = BackupSettings(displaySettings)).playInto(s)
+        assertEquals(mapOf("mood_enabled" to "false", "week_start" to "sunday"), store.settings.toMap())
+        assertEquals(mapOf("theme" to "dark", "language" to "vi"), s.outsideSettings, "for after the commit")
+        assertEquals(0 to 3, s.report().settingsSkipped to s.report().settingsApplied)
+    }
+
+    @Test
+    fun `a backup cannot set anything else on this phone`() {
+        val s = sink(RestoreMode.REPLACE)
+        val foreign = mapOf("kek_pass_copy" to "x", "biometric_enabled" to "true", "week_start" to "friday")
+        FakeBackup(settings = BackupSettings(foreign)).playInto(s)
+        assertEquals(emptyMap(), store.settings.toMap())
+        assertEquals(emptyMap(), s.outsideSettings)
+        assertEquals(0, s.report().settingsApplied)
     }
 
     @Test

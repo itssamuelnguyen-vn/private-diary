@@ -1,6 +1,7 @@
 package app.privatediary.domain
 
 import app.privatediary.data.TrashPolicy
+import app.privatediary.shared.backup.BackupSettingKeys
 import app.privatediary.shared.backup.BackupSink
 import app.privatediary.shared.container.TagNames
 import app.privatediary.shared.crypto.wipe
@@ -22,6 +23,8 @@ data class RestoreReport(
     val settingsSkipped: Int,
     /** Entries that were in the trash past their 30 days (SPEC 4.11): never restored, nor their photos. */
     val expiredSkipped: Int = 0,
+    /** Display settings taken from the backup. */
+    val settingsApplied: Int = 0,
 )
 
 /**
@@ -34,7 +37,9 @@ data class RestoreReport(
  *   when its `updated_at` is newer, else the local one stays and the backup's images of it are skipped. A backup tag
  *   whose id exists locally, or whose name has the same [TagNames.key] as a local tag, is that local tag (the local
  *   name stays); local templates stay.
- * - Display settings are not applied yet (phase 3 has none): counted in [RestoreReport.settingsSkipped].
+ * - Display settings (owner, 2026-12-16): [RestoreMode.REPLACE] takes the backup's, and what the backup does not
+ *   carry stays as it is here; [RestoreMode.MERGE] keeps this phone's ([RestoreReport.settingsSkipped] counts them).
+ *   Those kept outside the database are only listed ([outsideSettings]): the caller applies them after the commit.
  *
  * Image files are written as they arrive ([newFiles]: the caller deletes them if the transaction does not commit);
  * the files of replaced images are only listed ([oldFiles]: the caller deletes them after the commit). An image's
@@ -60,6 +65,11 @@ class RestoreSink(
     private var keptLocal = 0
     private var images = 0
     private var settingsSkipped = 0
+    private var settingsApplied = 0
+
+    /** The theme and the language of the backup, for after the commit; empty for a merge. */
+    var outsideSettings: Map<String, String> = emptyMap()
+        private set
 
     /** Files written by this restore. */
     val newFiles: List<String> get() = newFileNames.toList()
@@ -67,7 +77,8 @@ class RestoreSink(
     /** Files of the images this restore replaced: delete them once it committed. */
     val oldFiles: List<String> get() = oldFileNames.toList()
 
-    fun report() = RestoreReport(added, replaced, keptLocal, images, settingsSkipped, expiredSkipped)
+    fun report() =
+        RestoreReport(added, replaced, keptLocal, images, settingsSkipped, expiredSkipped, settingsApplied)
 
     override fun begin(manifest: BackupManifest) {
         checkpoint()
@@ -100,7 +111,16 @@ class RestoreSink(
     }
 
     override fun settings(settings: BackupSettings) {
-        settingsSkipped = settings.values.size
+        checkpoint()
+        // The reader has dropped everything else already; asked again here, where it is written.
+        val allowed = settings.values.filter { (key, value) -> BackupSettingKeys.isAllowed(key, value) }
+        if (mode == RestoreMode.MERGE) {
+            settingsSkipped = allowed.size
+            return
+        }
+        allowed.filterKeys { it in BackupSettingKeys.IN_DATABASE }.forEach(store::putDisplaySetting)
+        outsideSettings = allowed.filterKeys { it in BackupSettingKeys.OUTSIDE_DATABASE }
+        settingsApplied = allowed.size
     }
 
     override fun entry(entry: BackupEntry) {

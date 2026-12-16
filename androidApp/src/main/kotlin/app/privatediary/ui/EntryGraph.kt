@@ -30,6 +30,7 @@ internal fun NavGraphBuilder.entryGraph(nav: NavHostController, deps: Deps, stat
                     onEdit = { nav.navigate(Editor(id)) },
                     onBack = { nav.back(entry) },
                     onPhoto = { nav.navigate(PhotoViewer(id, it)) },
+                    onExport = { nav.navigate(Export(id)) },
                 ),
             )
         }

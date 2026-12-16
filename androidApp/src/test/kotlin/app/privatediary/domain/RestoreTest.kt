@@ -9,6 +9,7 @@ import app.privatediary.shared.backup.BackupException
 import app.privatediary.shared.backup.BackupSecret
 import app.privatediary.shared.crypto.Password
 import app.privatediary.shared.crypto.fromChars
+import app.privatediary.shared.model.BackupSettings
 import java.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -45,6 +46,8 @@ class RestoreTest {
         images = mapOf(image("a1", "e1") to byteArrayOf(1, 2, 3)),
     )
     private val reader = FakeRestoreReader(backup)
+    private val shown = mutableListOf<Map<String, String>>()
+    private var onShow: () -> Unit = {}
     private val restore = Restore(
         reader,
         documents,
@@ -54,6 +57,11 @@ class RestoreTest {
         BackupPasswordTries(documents, keyfiles, gate(), dispatcher),
         session,
         dispatcher,
+        showSettings = {
+            assertEquals(1, transactions.commits, "applied before the commit")
+            shown += it
+            onShow()
+        },
     )
     private val uri = "content://test/old.pdbak"
 
@@ -115,6 +123,53 @@ class RestoreTest {
         assertEquals(setOf("e1", "e2"), store.entries.keys)
         assertFalse("local-file" in files.files)
         assertEquals(1, files.files.size)
+    }
+
+    private fun withSettings() {
+        val settings = BackupSettings(mapOf("theme" to "dark", "mood_enabled" to "false"))
+        reader.backup = FakeBackup(settings = settings, entries = listOf(entry("e1"), entry("e2")))
+    }
+
+    @Test
+    fun `replace applies the theme and the language after the commit`() = runTest(dispatcher) {
+        unlock()
+        withSettings()
+        opened()
+        val done = assertIs<Restore.Result.Done>(restore.run(RestoreMode.REPLACE))
+        assertEquals(2, done.report.settingsApplied)
+        assertEquals(listOf(mapOf("theme" to "dark")), shown)
+        assertEquals("false", store.settings["mood_enabled"])
+    }
+
+    @Test
+    fun `merge leaves the settings of this phone alone`() = runTest(dispatcher) {
+        unlock()
+        withSettings()
+        opened()
+        assertIs<Restore.Result.Done>(restore.run(RestoreMode.MERGE))
+        assertEquals(emptyList(), shown)
+        assertNull(store.settings["mood_enabled"])
+    }
+
+    @Test
+    fun `a theme that cannot be set does not undo or hide a finished restore`() = runTest(dispatcher) {
+        unlock()
+        withSettings()
+        opened()
+        onShow = { throw IOException("test") }
+        assertIs<Restore.Result.Done>(restore.run(RestoreMode.REPLACE))
+        assertEquals(setOf("e1", "e2"), store.entries.keys)
+    }
+
+    @Test
+    fun `a restore that did not commit changes no setting`() = runTest(dispatcher) {
+        unlock()
+        withSettings()
+        opened()
+        reader.duringRead = corruptAt(3) // steps: begin, settings, e1, e2
+        assertIs<Restore.Result.Failed>(restore.run(RestoreMode.REPLACE))
+        assertNull(store.settings["mood_enabled"])
+        assertEquals(emptyList(), shown)
     }
 
     @Test

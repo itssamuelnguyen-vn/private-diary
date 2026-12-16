@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.TestApp
 import app.privatediary.data.backup.AndroidBackupEngine
 import app.privatediary.data.backup.AttachmentFiles
+import app.privatediary.data.backup.BackupSettingsSource
 import app.privatediary.data.backup.RoomBackupSource
 import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.security.SessionLockedException
@@ -57,7 +58,10 @@ class BackupSourceInstrumentedTest {
     private val salt = sodium.randomBytes(16)
     private val recoveryKek = sodium.randomBytes(32)
 
-    private fun engine() = AndroidBackupEngine({ RoomBackupSource(holder, AttachmentFiles(attDir), "test", { now }) })
+    private fun engine() = AndroidBackupEngine({
+        val display = BackupSettingsSource(SecureSettings(holder), FakeDisplayOutside(mapOf("theme" to "dark")))
+        RoomBackupSource(holder, AttachmentFiles(attDir), "test", { now }, display)
+    })
 
     private fun keys() = BackupWrapKeys.FromKeks(passKek, salt, TestApp.FAST_KDF, recoveryKek)
 
@@ -92,6 +96,8 @@ class BackupSourceInstrumentedTest {
         val image = sodium.randomBytes(100_000)
         val attachmentId = Uuid7.generate()
         addImage(withImage.id, attachmentId, image)
+        SecureSettings(holder).put("mood_enabled", "false")
+        SecureSettings(holder).put("kek_pass_copy", "never in a backup")
 
         val file = ByteArrayOutputStream().also { engine().write(it, keys()) }.toByteArray()
         val summary = engine().verify(ByteArrayInputStream(file), check())
@@ -109,6 +115,7 @@ class BackupSourceInstrumentedTest {
         assertEquals(listOf(tag.id), written.tagIds)
         assertEquals(listOf(attachmentId), written.attachmentIds)
         assertContentEquals(image, sink.images.getValue(attachmentId))
+        assertEquals(mapOf("theme" to "dark", "mood_enabled" to "false"), sink.settings.values)
         assertTrue(sink.committed)
     }
 
@@ -146,6 +153,7 @@ class BackupSourceInstrumentedTest {
     private class CollectingSink : BackupSink {
         val entries = mutableListOf<BackupEntry>()
         val images = mutableMapOf<String, ByteArray>()
+        var settings = BackupSettings()
         var committed = false
 
         override fun begin(manifest: BackupManifest) = Unit
@@ -154,7 +162,9 @@ class BackupSourceInstrumentedTest {
 
         override fun template(template: BackupTemplate) = Unit
 
-        override fun settings(settings: BackupSettings) = Unit
+        override fun settings(settings: BackupSettings) {
+            this.settings = settings
+        }
 
         override fun entry(entry: BackupEntry) {
             entries += entry

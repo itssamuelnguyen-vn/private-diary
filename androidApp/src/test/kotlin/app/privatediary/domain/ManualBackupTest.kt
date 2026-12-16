@@ -464,8 +464,14 @@ internal class FakeDocuments : BackupDocuments {
         return ByteArrayInputStream(docs[uri]?.toByteArray() ?: throw IOException("gone"))
     }
 
+    /** The card or USB stick was taken out: Android says "not found", and the file is still on it. */
+    var unplugged = false
+
+    /** Runs while the provider deletes. */
+    var onDelete: () -> Unit = {}
+
     override fun delete(uri: String): DeleteResult = when {
-        uri !in docs -> DeleteResult.GONE
+        unplugged || uri !in docs.also { onDelete() } -> DeleteResult.GONE
         !canDelete -> DeleteResult.FAILED
         else -> DeleteResult.DELETED.also { docs.remove(uri) }
     }

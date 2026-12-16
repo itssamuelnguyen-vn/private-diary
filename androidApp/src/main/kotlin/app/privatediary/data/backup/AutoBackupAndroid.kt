@@ -22,6 +22,7 @@ import app.privatediary.domain.BackupFolder
 import app.privatediary.domain.BackupKeks
 import app.privatediary.domain.KekCopyKeeper
 import app.privatediary.domain.KeyfileGateway
+import app.privatediary.domain.DisplayOutside
 import app.privatediary.domain.SecureSettingsStore
 import app.privatediary.domain.SodiumKekSealing
 import app.privatediary.domain.Ticker
@@ -95,6 +96,7 @@ class AndroidAutoBackupEnvironments(
     private val keyfiles: KeyfileGateway,
     private val attachmentsDir: File,
     private val appVersion: String,
+    private val display: DisplayOutside,
     private val fileName: String = DatabaseHolder.FILE_NAME,
 ) : AutoBackupEnvironments {
     override fun open(dek: ByteArray): AutoBackupEnvironment {
@@ -113,7 +115,13 @@ class AndroidAutoBackupEnvironments(
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         override val settings: SecureSettingsStore = SecureSettings(holder)
         override val engine: BackupEngine = AndroidBackupEngine({
-            RoomBackupSource(holder, AttachmentFiles(attachmentsDir), appVersion, System::currentTimeMillis)
+            RoomBackupSource(
+                holder,
+                AttachmentFiles(attachmentsDir),
+                appVersion,
+                System::currentTimeMillis,
+                BackupSettingsSource(settings, display),
+            )
         })
         private val keeper = KekCopyKeeper(settings, SodiumKekSealing(), session, keyfiles, scope, Dispatchers.IO)
 

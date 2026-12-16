@@ -69,12 +69,17 @@ private const val MAX_WIDTH_DP = 640
 private const val GRID_COLUMNS = 3
 
 /** Where the entry view leads. [onPhoto] opens the full-screen viewer at a photo's index. */
-class EntryNav(val onEdit: () -> Unit, val onBack: () -> Unit, val onPhoto: (Int) -> Unit)
+class EntryNav(
+    val onEdit: () -> Unit,
+    val onBack: () -> Unit,
+    val onPhoto: (Int) -> Unit,
+    val onExport: () -> Unit = {},
+)
 
 /**
  * SPEC 4.5, docs/design/android-ui.md section 5.4: rendered Markdown in Lora, then the photo grid (tap: full screen,
  * phase 3a); top bar with back, favourite, edit and a ⋮ menu holding Delete (to the trash, after a confirmation that
- * survives rotation). No "share" (1.0); export in phase 3.
+ * survives rotation). No "share" (1.0); "export this entry" is in the ⋮ menu (phase 3e-2).
  */
 @Composable
 fun EntryScreen(vm: EntryViewModel, loader: PhotoLoader, nav: EntryNav) {
@@ -97,6 +102,11 @@ fun EntryScreen(vm: EntryViewModel, loader: PhotoLoader, nav: EntryNav) {
                 IconAction(DiaryIcons.Edit, stringResource(R.string.view_edit), onEdit, UiTags.VIEW_EDIT)
                 OverflowMenu(
                     listOf(
+                        MenuEntry(
+                            stringResource(R.string.export_one_title),
+                            UiTags.VIEW_EXPORT,
+                            onClick = nav.onExport,
+                        ),
                         MenuEntry(stringResource(R.string.view_delete), UiTags.VIEW_DELETE, danger = true) {
                             confirmDelete = true
                         },

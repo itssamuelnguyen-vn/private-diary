@@ -454,7 +454,8 @@ Có dấu mà keyfile còn thì không xoá gì, gỡ dấu và vào màn hình 
 ### 4.5 Xem bài
 
 - Hiển thị Markdown đã render, lưới ảnh (bấm để xem to, vuốt để chuyển).
-- Hành động: Sửa, Yêu thích, Xoá (vào thùng rác), Xuất bài này (Markdown/PDF, có cảnh báo "file xuất ra không được mã hoá").
+- Hành động: Sửa, Yêu thích, Xoá (vào thùng rác), Xuất bài này (Markdown, có cảnh báo "file xuất ra không được mã hoá"; cùng luồng
+  với xuất cả nhật ký, mục 4.15). Không có PDF (chủ dự án, 2026-12-16).
 - Không có nút "Chia sẻ" tới app khác ở bản 1.0.
 - **Hiện thực 3a (2026-12-15).** Lưới ảnh 3 cột, ô vuông, sau nội dung bài. Bấm một ảnh mở route
   `PhotoViewer(entryId, index)` (chỉ mang id, không dữ liệu ảnh): `HorizontalPager` toàn màn hình, chụm hai ngón để
@@ -570,7 +571,7 @@ Danh sách máy desktop (tên, ngày ghép, lần đồng bộ cuối), nút "Gh
 
 Hiện thực 3e-1 (2026-12-16), nhóm Bảo mật và "Xoá toàn bộ dữ liệu":
 - **Thời gian tự khoá:** đúng 4 mức, dài nhất 5 phút, không có "Không bao giờ". "Ngay lập tức" khoá cả khi app vừa mở hộp chọn
-  của Android (không gia hạn, mục 7.3), nên khi đó không thêm được ảnh, không sao lưu ra file, không chọn được file để khôi
+  của Android (không gia hạn, mục 7.3), nên khi đó không thêm được ảnh, không sao lưu hay xuất ra file, không chọn được file để khôi
   phục hay nhập; app cảnh báo điều này trước khi nhận lựa chọn.
 - **Xoá toàn bộ dữ liệu:** nhập lại mật khẩu (tính vào bộ đếm 4.2), rồi một câu hỏi cuối. Thứ tự:
   1. khoá app (lưu, đóng CSDL, xoá DEK), rồi ghi dấu `wipe_pending` (fsync; máy đầy thì dọn cache và thử lại một lần);
@@ -589,6 +590,39 @@ Hiện thực 3e-1 (2026-12-16), nhóm Bảo mật và "Xoá toàn bộ dữ li�
 - File backup ở thư mục người dùng chọn **không** bị xoá; app nói rõ trước khi xoá. Quyền hiện thông báo đã cấp thì app không tự
   trả lại được.
 
+Hiện thực 3e-2 (2026-12-16), xuất Markdown, nhóm Riêng tư và Giới thiệu:
+- **Xuất Markdown là nơi duy nhất bản rõ được ghi ra ngoài app** (ngoại lệ của quy tắc "không ghi bản rõ ra đĩa", chủ dự án duyệt
+  2026-12-16). Phạm vi ngoại lệ: chỉ ghi **luồng thẳng** vào tài liệu người dùng vừa chọn bằng `ACTION_CREATE_DOCUMENT`, từng bài
+  một, từng ảnh một (ảnh giải mã trong RAM, ghi xong thì xoá mảng). Không có tệp tạm, cache hay tệp nào trong thư mục app; có test
+  so danh sách tệp của app trước và sau khi xuất.
+- **Trước khi xuất:** cảnh báo, nhập lại mật khẩu (tính vào bộ đếm 4.2, dùng một lần), một câu hỏi cuối, rồi mới mở hộp chọn nơi lưu.
+- **Nội dung:** một file ZIP; mỗi bài một file `<ngày>-<tiêu đề không dấu>.md` (trùng tên thì thêm `-2`, `-3`), đầu file là khối
+  YAML `date`, `title`, `mood`, `favorite`, `tags` (trường chưa đặt thì bỏ), chuỗi luôn trong ngoặc kép và đã thoát ký tự để tiêu đề
+  hay tag không thêm được trường. Ảnh ở `photos/`. Ảnh mất hoặc hỏng được đếm, ghi rõ trong bài và báo cho người dùng, phần còn lại
+  vẫn xuất. Chữ do app thêm vào file (tên trường, `[photo 1: lost]`) là định dạng cố định bằng tiếng Anh, không theo ngôn ngữ của app.
+  Không gồm thùng rác, mẫu bài, `id` và thời điểm sửa. Không khôi phục lại vào app được.
+- **Xuất một bài** (4.5): một file `.md`; có ảnh thì là ZIP như trên. Tên file gợi ý chỉ có ngày xuất, không có tiêu đề.
+- **App khoá, rời màn hình hay lỗi giữa chừng:** dừng ở lần ghi kế tiếp và xoá tài liệu dở. Trước khi ghi, app ghi dấu
+  `export_pending` (URI, tên file, đã bắt đầu ghi hay chưa; trong `settings_secure`, không có nội dung); tiến trình bị giết thì lần mở
+  khoá sau xoá tài liệu dở và báo một lần. File có sẵn mà người dùng chọn ghi đè không bị xoá khi chưa bắt đầu ghi. Không xoá được thì
+  báo tên file để người dùng tự xoá, kể cả khi người dùng đã bấm Huỷ hay rời màn hình (review phase-3e-2 #1). Đã ghi mà lúc xoá không còn
+  thấy file thì **không** nói là đã xoá: file có thể còn trên thẻ nhớ hay USB vừa rút ra (#2). Dấu được gỡ là điểm hoàn tất: từ đó tài
+  liệu không bao giờ bị app xoá. Bấm Huỷ thì phải dọn xong mới bắt đầu lượt khác được.
+- **Giới hạn đã biết của việc xuất:** (a) file được nhận theo URI: app bị giết khi đang xuất, người dùng tự xoá file dở rồi đặt một file khác
+  cùng tên vào đúng chỗ đó trước lần mở khoá sau thì file mới bị xoá; (b) máy mất điện ngay sau "Đã xuất" có thể làm dấu cũ sống lại
+  (WAL, `synchronous = normal`), lần mở khoá sau xoá bản vừa xuất; (c) file đã xuất không bị "Xoá toàn bộ dữ liệu" đụng tới: màn xoá
+  nói rõ điều này; (d) lời báo về file dở nằm trong RAM: app bị giết trước khi người dùng đọc thì không báo lại.
+- **Cảnh báo trợ năng:** Cài đặt liệt kê từng dịch vụ trợ năng của **app khác** đang bật, gồm tên và tên gói (không tính dịch vụ có sẵn trên máy, kể cả
+  đã cập nhật), đọc lại mỗi lần app quay về. "Tôi tin app này" ẩn cảnh báo của đúng dịch vụ đó (`accessibility_trusted` trong
+  `settings_secure`, không vào backup). Hai màn hiện khoá khôi phục (thiết lập lần đầu, tạo khoá mới) luôn nêu tên **mọi** dịch vụ như
+  vậy, kể cả dịch vụ đã tin. Chỉ cảnh báo, không chặn. Giới hạn: Android 10–13 không trả về dịch vụ khai loại phản hồi bằng 0, nên
+  một app cố tình làm vậy không bị nêu tên ở các bản đó.
+- **Không gian riêng tư:** chỉ là hướng dẫn, hiện từ Android 15; nói rõ khi nó khoá thì nhắc viết và sao lưu tự động không chạy, và app
+  cài trong đó là một nhật ký mới.
+- **Giấy phép:** danh sách viết tay trong `ui/settings/OpenSource.kt`, văn bản trong `res/raw/`, không thêm thư viện. Test báo lỗi khi
+  một thư viện khai trong `build.gradle.kts` chưa có trong danh sách; thư viện kéo theo (Okio, Stately, ...) test không thấy được, phải
+  đối chiếu bằng `:androidApp:dependencies` khi đổi phiên bản.
+
 Hiện thực 3d (2026-12-16), các nhóm Hiển thị, Viết, Nhắc nhở:
 - **Cỡ chữ** 5 mức 85, 100, 115, 130, 150 %, **nhân** với cỡ chữ của máy, tối đa 200 %. Chỉ áp dụng sau khi mở khoá: cài đặt nằm
   trong CSDL mã hoá, nên màn hình khoá dùng cỡ chữ của máy.
@@ -596,7 +630,7 @@ Hiện thực 3d (2026-12-16), các nhóm Hiển thị, Viết, Nhắc nhở:
 - **Tắt tâm trạng** thì ẩn ở mọi nơi (trình soạn, thẻ, xem bài, bộ lọc, lịch, thống kê); tâm trạng đã ghi vẫn giữ nguyên, bật lại
   là thấy.
 - Các cài đặt này nằm trong `settings_secure` với đúng khoá và giá trị của mục 7.1, đọc sau khi mở khoá, về mặc định khi khoá.
-  Backup **chưa** mang theo chúng (mục 7.5).
+  Backup mang theo chúng từ 3e-2 (mục 7.1, 7.5).
 
 ### 4.16 Yêu cầu phi chức năng
 
@@ -984,6 +1018,11 @@ Không đưa vào backup: khoá thiết bị X25519, danh sách máy đã ghép 
 | `language` | `vi`, `en` |
 | `mood_enabled`, `on_this_day_enabled` | `true`, `false` |
 
+**Đúng sáu cài đặt hiển thị này được mang theo (chủ dự án, 2026-12-16; hiện thực 3e-2).** `BackupSettingsSource` đọc từng khoá theo tên,
+không duyệt `settings_secure`: `theme` và `language` lấy từ ngoài CSDL (3.5, `LocaleManager` từ API 33), bốn khoá còn lại từ
+`settings_secure`. Khoá chưa từng chọn thì bỏ qua. **Không** mang theo cài đặt bảo mật (thời gian tự khoá, xoá sau 20 lần sai) và cài
+đặt gắn với máy (vân tay, thư mục sao lưu tự động, giờ nhắc, dịch vụ trợ năng đã tin). Định dạng `.pdbak` không đổi.
+
 **Quy tắc khi đọc ZIP** (file backup có thể bị sửa hoặc do người khác tạo):
 
 - `manifest.json` bắt buộc là mục đầu tiên; mỗi tên chỉ xuất hiện một lần; phải có đủ 5 file JSON.
@@ -1095,7 +1134,7 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
     bật sau khi dấu cũ đã được xử lý (review 4b-2 #9). Báo ở trang Cài đặt và màn
     "Backup & khôi phục". Với backup thủ công, tài liệu do hộp chọn tạo là file chính thức (SAF không bảo đảm đổi tên
     được, quyết định H); việc kiểm sau khi ghi và dấu thay cho bước "ghi tạm rồi đổi tên".
-  - `settings.json` ghi rỗng cho tới khi có cài đặt hiển thị (Giai đoạn 3).
+  - `settings.json` mang sáu cài đặt hiển thị từ 3e-2 (mục 7.1); backup tạo trước đó có `settings.json` rỗng.
   - **Giới hạn đã biết:** nguồn backup đọc CSDL bằng nhiều truy vấn ngắn (để lệnh khoá không phải chờ cả lần backup),
     không có ảnh chụp nhất quán; vòng dọn thùng rác chạy đúng lúc có thể xoá bài hoặc ảnh giữa chừng. Khi đó writer hoặc
     bước kiểm phát hiện lệch (số bài so với manifest, ảnh thiếu), backup báo lỗi và tài liệu bị xoá; người dùng chỉ cần
@@ -1221,9 +1260,12 @@ Nút "Kiểm tra file backup": giải mã toàn bộ, xác minh `TAG_FINAL`, đ�
   hoặc trùng tên theo `TagNames.key` với tag trên máy thì dùng tag trên máy (giữ tên trên máy). Mẫu bài trùng `id` giữ
   bản trên máy. Màn hình ghi rõ: "Gộp có thể đưa lại bài đã xoá hẳn sau thời điểm backup".
 - **Thay thế:** xoá mọi bài (kèm liên kết tag, dòng ảnh, chỉ mục FTS), tag, mẫu bài rồi ghi nội dung backup. Không đụng
-  `settings_secure` (bản sao KEK, khoá X25519 sau này), `sync_peers`, `received_items`.
-- **Cài đặt hiển thị:** có trong app từ 3d, nhưng backup chưa ghi và khôi phục chưa đọc: `settings.json` vẫn rỗng khi tạo, bị
-  bỏ qua và đếm khi khôi phục (chờ quyết định cách Gộp/Thay thế, xem BACKLOG).
+  `settings_secure` (bản sao KEK, khoá X25519 sau này) trừ bốn khoá hiển thị ở gạch đầu dòng dưới, `sync_peers`, `received_items`.
+- **Cài đặt hiển thị (chủ dự án, 2026-12-16; hiện thực 3e-2):** **Gộp** giữ cài đặt của máy; **Thay thế** (và khôi phục vào nhật ký
+  trống) lấy của backup, mục nào backup không có thì giữ của máy. Bốn khoá trong `settings_secure` được ghi ngay trong transaction;
+  chỉ bốn khoá đó, với giá trị hợp lệ, được ghi (kiểm lại ở chính chỗ ghi). Giao diện và ngôn ngữ nằm ngoài CSDL nên được áp dụng
+  **sau khi commit**: lỗi ở bước này, hay tiến trình bị giết đúng lúc đó, không làm hỏng lần khôi phục, chỉ là hai mục này giữ như cũ.
+  Màn kết quả nói các cài đặt hiển thị có trong backup cũng được lấy theo.
 - **Một transaction:** lượt 2 chạy trên một luồng IO, trong một transaction SQLCipher, bằng SQL thường. Trước khi bắt
   đầu, dấu `restore_pending` được commit vào `settings_secure`; dấu được xoá ngay trong transaction khôi phục. Lỗi bất
   kỳ (file hỏng hay đổi giữa hai lượt, không đọc được, CSDL lỗi): rollback, báo, gỡ dấu. App khoá hoặc rời màn hình:
@@ -1357,8 +1399,8 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
   mật, bàn phím mật khẩu, phép che mật khẩu hay `password()` ở chỗ khác (một ô thường không dùng những thứ đó thì test
   không nhận ra được: review vẫn phải để ý). Giới hạn đã biết: người dùng trình đọc màn hình không nghe lại được nội
   dung đã gõ (kể cả khoá khôi phục); trợ năng vẫn biết độ dài (số đơn vị UTF-16, emoji tính là 2), như ô mật khẩu của
-  Android. Màn **hiển thị** khoá khôi phục vẫn đọc được bằng trình đọc màn hình (cảnh báo khi có dịch vụ trợ năng đang
-  bật: `docs/BACKLOG.md`, Giai đoạn 7)
+  Android. Màn **hiển thị** khoá khôi phục vẫn đọc được bằng trình đọc màn hình; có dịch vụ trợ năng của app khác đang
+  bật thì màn này cảnh báo (3e-2, mục 4.15)
 - [ ] Tắt autofill cho toàn bộ app, **kể cả ô mật khẩu**: `importantForAutofill = NO_EXCLUDE_DESCENDANTS` trên view gốc, để trình quản lý mật khẩu của bên thứ ba không lưu được mật khẩu nhật ký (T3)
 - [ ] Khi copy từ app: gắn `ClipDescription.EXTRA_IS_SENSITIVE` (API 33+) và xoá clipboard sau 60 giây nếu nội dung chưa đổi (T3)
 - [ ] Thông báo không chứa nội dung, `VISIBILITY_SECRET` (T2, T3)
@@ -1374,7 +1416,10 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
 - [ ] Bản release: `minifyEnabled true`, `debuggable false`, R8 xoá mọi lời gọi `Log.*` (`-assumenosideeffects`), không có Timber tree nào được cài (T3)
 - [ ] Không có SDK bên thứ ba gửi dữ liệu (analytics, crash, ads, Firebase); kiểm tra bằng `./gradlew :androidApp:dependencies` (T3)
 - [ ] Flavor `offline` không có quyền `INTERNET` trong manifest cuối (T5)
-- [ ] Phát hiện dịch vụ accessibility bên thứ ba đang bật → hiện cảnh báo một lần trong Cài đặt, không chặn app (T3)
+- [ ] Phát hiện dịch vụ accessibility bên thứ ba đang bật → hiện cảnh báo trong Cài đặt tới khi người dùng nói tin dịch vụ đó, và ở các
+  màn hiện khoá khôi phục; không chặn app (T3). Hiện thực 3e-2 (mục 4.15): `security/AccessibilityServices.kt` là nơi duy nhất phát
+  hiện. Manifest khai `<queries>` cho đúng intent `android.accessibilityservice.AccessibilityService` để đọc được tên các dịch vụ này;
+  đó không phải quyền và app không nhìn thấy app nào khác.
 - [ ] Phát hiện máy đã root (heuristic đơn giản) → chỉ cảnh báo, ghi rõ đây không phải ranh giới bảo mật (T8)
 
 ### 9.2 Windows (app desktop)
@@ -1544,7 +1589,8 @@ Dự án chia thành 8 giai đoạn (0–7). Mỗi giai đoạn có sản phẩm
   - `RECEIVE_BOOT_COMPLETED` được thêm lại (ở 3d) CHỈ để đặt lại lịch nhắc nhở; receiver của nó không bao giờ đụng tới
     CSDL, tệp khoá hay khoá nào, có test bắt buộc điều đó; cập nhật SPEC, danh sách quyền cho phép và test của nó.
   - Nhập lại mật khẩu, tính vào bộ đếm sai của màn khoá (4.2), cho: tạo khoá khôi phục mới, xoá toàn bộ dữ liệu, xuất
-    toàn bộ ra Markdown. "Xuất bài này" không cần mật khẩu, chỉ cảnh báo file xuất ra là bản rõ.
+    toàn bộ ra Markdown. "Xuất bài này" không cần mật khẩu, chỉ cảnh báo file xuất ra là bản rõ. **(3e-2 hiện đòi mật khẩu cho cả
+    hai, theo 8 điểm duyệt ngày 2026-12-16, mục 4.15; chờ chủ dự án chốt cho "Xuất bài này".)**
   - "Xoá dữ liệu sau 20 lần sai": mặc định TẮT, bật thì cảnh báo nên sao lưu trước; cố định 20 lần.
   - Khôi phục Thay thế áp dụng cài đặt trong bản sao lưu TRỪ những cài đặt gắn với máy (vân tay/khoá Keystore, thư mục
     sao lưu tự động và quyền URI của nó); Gộp giữ cài đặt trên máy.
@@ -1564,6 +1610,8 @@ Dự án chia thành 8 giai đoạn (0–7). Mỗi giai đoạn có sản phẩm
 - **Đã làm code 3b (2026-12-16), nhánh `phase-3b`:** tìm kiếm (4.7 "Hiện thực 3b", 3.3 "Từ đang gõ dở"). Còn kiểm trên
   điện thoại: `docs/PENDING-DEVICE.md`, mục "Giai đoạn 3b". Thẻ kết quả có ảnh thu nhỏ như
   dòng thời gian.
+- **Đã làm code 3e-2 (2026-12-16), nhánh `phase-3e-2`:** xuất Markdown (4.5, 4.15), cài đặt hiển thị trong backup (7.1, 7.5), nhóm
+  Riêng tư và Giới thiệu (4.15, 9.1). Trang Cài đặt đủ mục 4.15. Còn kiểm trên điện thoại: `docs/PENDING-DEVICE.md`, mục "Giai đoạn 3e-2".
 
 **Giai đoạn 4**
 

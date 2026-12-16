@@ -25,6 +25,16 @@
         android:name="android.permission.FOREGROUND_SERVICE"
         tools:node="remove" />
 
+    <!--
+      SPEC 9.1 (T3): the accessibility services of other apps, so that the warning can name them. No permission, and
+      nothing else about the apps on the phone.
+    -->
+    <queries>
+        <intent>
+            <action android:name="android.accessibilityservice.AccessibilityService" />
+        </intent>
+    </queries>
+
     <!-- SPEC 9.1 (T4): the OS must not back up or transfer app data. localeConfig lists the app languages for
          Android's per-app language setting, which exists from API 33 (older phones follow the system language). -->
     <application

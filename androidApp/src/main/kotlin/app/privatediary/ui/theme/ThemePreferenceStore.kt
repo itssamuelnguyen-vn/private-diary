@@ -15,6 +15,9 @@ class ThemePreferenceStore(private val store: DataStore<Preferences>) {
     /** The current choice; [ThemeMode.SYSTEM] when nothing (or something unknown) is stored. */
     val mode: Flow<ThemeMode> = store.data.map { ThemeMode.fromKey(it[KEY]) }
 
+    /** What the user chose, as stored; null when never chosen. */
+    val chosen: Flow<String?> = store.data.map { it[KEY] }
+
     suspend fun set(mode: ThemeMode) {
         store.edit { it[KEY] = mode.key }
     }

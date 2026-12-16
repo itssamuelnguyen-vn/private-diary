@@ -40,6 +40,8 @@ class Restore(
     private val session: SessionManager,
     private val io: CoroutineDispatcher,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** After a restore that replaced everything: applies the theme and the language, and reads the others again. */
+    private val showSettings: suspend (outside: Map<String, String>) -> Unit = {},
 ) {
     sealed interface OpenResult {
         /** Checked in full. [diaryEmpty]: there is nothing to merge with or replace (a new phone). */
@@ -161,11 +163,21 @@ class Restore(
                 }.also { committed = true }
             }
             withContext(NonCancellable + io) { sink?.oldFiles?.forEach(files::delete) }
+            if (mode == RestoreMode.REPLACE) show(sink?.outsideSettings.orEmpty())
             return Result.Done(report)
         } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) { // rethrown or reported below
             if (committed) throw t
             withContext(NonCancellable + io) { sink?.newFiles?.forEach(files::delete) }
             return failed(t)
+        }
+    }
+
+    /** The diary is restored whatever happens here: a theme or a language that cannot be set stays as it was. */
+    private suspend fun show(outside: Map<String, String>) = withContext(NonCancellable) {
+        try {
+            showSettings(outside)
+        } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
+            // Locked meanwhile, or a settings file that cannot be written: see above.
         }
     }
 
