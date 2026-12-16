@@ -105,7 +105,7 @@ class ManualBackup(
     suspend fun takeInterrupted(): Interrupted? {
         val uri = settings.get(PENDING_KEY) ?: return null
         val name = settings.get(PENDING_NAME_KEY)
-        val kept = untouched.afterRestart(uri)
+        val kept = untouched.afterRestart(uri) && withContext(io) { documents.size(uri) } != 0L
         val deleted = delete(uri, keep = kept)
         clearMarker(uri) // reported now, whatever the delete did
         return Interrupted(name, deleted, kept)
@@ -154,8 +154,11 @@ class ManualBackup(
             val pass = separate ?: keks.pass
             val summary = withContext(io) {
                 val keys = BackupWrapKeys.FromKeks(pass.kek, pass.salt, pass.params, keks.recoveryKek)
-                untouched.writingOver(uri)
-                GuardedOutput(documents.openOutput(uri), guard::check).use { engine.write(it, keys) }
+                // Opened first: until that has worked, an existing file is as it was and is never deleted.
+                GuardedOutput(documents.openOutput(uri), guard::check).use { out ->
+                    untouched.writingOver(uri)
+                    engine.write(out, keys)
+                }
                 val check = BackupSecret.WithKeks(pass.kek, pass.salt, pass.params, keks.recoveryKek)
                 GuardedInput(documents.openInput(uri), guard::check).use { engine.verify(it, check) }
             }
@@ -301,23 +304,32 @@ private class UntouchedMark(private val settings: SecureSettingsStore) {
     private var uri: String? = null
 
     suspend fun claimed(uri: String, existing: Boolean) {
+        writtenOver = null
         this.uri = if (existing) uri else null
         if (existing) settings.put(ManualBackup.PENDING_UNTOUCHED_KEY, uri) else clear()
     }
 
     fun holds(uri: String): Boolean = this.uri == uri
 
-    /** After a process death (RAM lost): from the persisted mark. */
-    suspend fun afterRestart(uri: String): Boolean = settings.get(ManualBackup.PENDING_UNTOUCHED_KEY) == uri
+    /** The document whose old content this process has cut off, whatever the persisted mark still says. */
+    private var writtenOver: String? = null
 
     /**
-     * From here on the document's earlier content is lost (opened for writing with truncation): a failure deletes it.
-     * The persisted mark goes first; if that fails (locked), the RAM mark stays and the file is kept, unchanged.
+     * From the persisted mark, after a process death (RAM lost) or after a lock that kept the mark. A process killed
+     * right after opening the document left the mark too, but an empty document: the caller looks at its size.
+     */
+    suspend fun afterRestart(uri: String): Boolean =
+        writtenOver != uri && settings.get(ManualBackup.PENDING_UNTOUCHED_KEY) == uri
+
+    /**
+     * The document was opened for writing, which cut off its earlier content: from here on a failure deletes it, also
+     * when the persisted mark cannot be removed (locked).
      */
     suspend fun writingOver(uri: String) {
         if (this.uri != uri) return
-        settings.remove(ManualBackup.PENDING_UNTOUCHED_KEY)
         this.uri = null
+        writtenOver = uri
+        settings.remove(ManualBackup.PENDING_UNTOUCHED_KEY)
     }
 
     suspend fun clear() {

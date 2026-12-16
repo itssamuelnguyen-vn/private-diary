@@ -152,6 +152,9 @@ internal class FakeSecureSettings(private val session: SessionManager? = null) :
     /** Called with the key before every put: a test locks the session here to cut an operation at that write. */
     var beforePut: (String) -> Unit = {}
 
+    /** The same before every remove. */
+    var beforeRemove: (String) -> Unit = {}
+
     private fun requireUnlocked() {
         if (session != null && session.state.value != SessionState.Unlocked) throw SessionLockedException()
     }
@@ -169,6 +172,7 @@ internal class FakeSecureSettings(private val session: SessionManager? = null) :
     }
 
     override suspend fun remove(key: String) {
+        beforeRemove(key)
         requireUnlocked()
         values.remove(key)
     }

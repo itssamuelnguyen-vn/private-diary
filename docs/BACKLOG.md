@@ -16,7 +16,7 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   nhau, đều chờ bước xuất gói chạy Argon2id); chạy riêng thì qua. Hướng sửa: cho test dùng tham số Argon2 nhẹ (như
   `TEST_KDF` ở `shared`), **không** nới thời gian chờ. Xong khi: `check` đầy đủ chạy 3 lần liền không hết giờ.
 
-- [ ] **Sửa trước Giai đoạn 7: file sao lưu có sẵn có thể bị xoá trước khi bản mới bắt đầu ghi** (kiểm lại review
+- [x] (2026-12-16, `fix/backup-keep-existing-file`) **Sửa trước Giai đoạn 7: file sao lưu có sẵn có thể bị xoá trước khi bản mới bắt đầu ghi** (kiểm lại review
   fix-trash-purge-and-picker #1, 2026-12-15). `ManualBackup` gỡ dấu "file có sẵn chưa bị ghi" (`UntouchedMark.writingOver`)
   ngay *trước* `openOutput("wt")`. Nếu `openOutput` ném lỗi, hoặc tiến trình bị giết đúng giữa hai bước, nhánh Failed
   hay `takeInterrupted` xoá một file cũ chưa bị ghi đè. Khe rất hẹp. Hướng sửa: mở luồng ghi trước, gỡ dấu ngay sau
@@ -67,7 +67,7 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 - [x] (2026-12-16, `phase-3e-2`) **Backup mang theo sáu cài đặt hiển thị**, gồm cả giao diện và ngôn ngữ: Gộp giữ của máy, Thay thế lấy
   của backup (SPEC 7.1, 7.5).
 - [x] (2026-12-16, `fix/review-3d`) **Review gộp 3d và bản sửa 3e-1** (`docs/reviews/phase-3d-and-3e-1-fixes.md`): #1–#11 và N1 (chạm đúp ←).
-- [ ] **Hộp chọn nơi lưu không mở được thì chưa báo** (review phase-3e-2 #9, 2026-12-16): khi ứng dụng Files của Android bị tắt, màn Sao lưu và
+- [x] (2026-12-16, `fix/backup-keep-existing-file`; gồm cả các hộp chọn để mở file) **Hộp chọn nơi lưu không mở được thì chưa báo** (review phase-3e-2 #9, 2026-12-16): khi ứng dụng Files của Android bị tắt, màn Sao lưu và
   màn Xuất chỉ quay về bước trước (không còn crash). Xong khi: có câu báo, có test.
 - [ ] **Desktop: khoá đúng lúc đang chuyển bài** (kiểm lại review phase-3f-1, 2026-12-16): `save()` thấy phiên đã khoá nên không ghi gì, rồi
   `editor.clear()` có thể chạy trước bước lưu lúc khoá; mất vài giây chữ cuối. Rất hẹp. Xong khi: có test khoá giữa `select()`.

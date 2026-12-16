@@ -1126,7 +1126,9 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
     đè (hộp chọn hỏi "Ghi đè?" rồi trả về đúng file đó), được **giữ nguyên** (review fix-trash-purge-and-picker #1).
     Cùng quy tắc ở sao lưu thủ công: file có sẵn được chọn chỉ có thể bị xoá sau khi app đã bắt đầu ghi đè lên nó (khi
     đó nội dung cũ đã mất); huỷ, thiếu khoá, khoá app hay tiến trình bị giết trước lúc đó đều giữ nguyên file và báo
-    "vẫn giữ nguyên". Mỗi lúc chỉ mở một hộp "Chọn nơi lưu" (bấm hai lần không mở hộp thứ hai). Hộp chọn không tạo gì
+    "vẫn giữ nguyên". "Đã bắt đầu ghi" tính từ lúc **mở được** file để ghi (2026-12-16): không mở được thì file cũ còn nguyên; tiến
+    trình bị giết ngay sau khi mở thì file còn lại rỗng, lần mở khoá sau xoá nó và báo bản sao lưu chưa xong. Android không có hộp
+    chọn file (ứng dụng Tệp bị tắt) thì app báo, coi như người dùng bấm huỷ. Mỗi lúc chỉ mở một hộp "Chọn nơi lưu" (bấm hai lần không mở hộp thứ hai). Hộp chọn không tạo gì
     (kiểm tra file, khôi phục, chọn thư mục sao lưu tự động) bị bỏ dở thì không có gì để xoá. Mọi trường hợp để lại một
     thông báo **chỉ trong RAM** (có tên file, không có nội dung nhật ký), hiện một lần ở màn đầu tiên hỏi tới sau khi
     mở khoá (Cài đặt, Sao lưu, Khôi phục). **Giới hạn còn lại:** tiến trình bị giết trong vài mili giây giữa lúc hộp
