@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import app.privatediary.domain.IncomingPackage
 import org.koin.core.context.GlobalContext
 
@@ -20,14 +21,20 @@ import org.koin.core.context.GlobalContext
 class ReceivePackageActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        received(intent)?.let { uri ->
+        val uri = received(intent)
+        if (uri != null) {
             GlobalContext.get().get<IncomingPackage>().offer(uri.toString())
             openApp(uri)
+        } else {
+            Toast.makeText(applicationContext, R.string.receive_package_refused, Toast.LENGTH_LONG).show()
         }
         finish()
     }
 
-    /** A file that is shared is in the clip data, where Android puts it: no extra of another app is unpacked here. */
+    /**
+     * A file that is shared is in the clip data, where Android puts it and where the right to read it goes along: no
+     * extra of another app is unpacked here.
+     */
     private fun received(intent: Intent): Uri? = when (intent.action) {
         Intent.ACTION_VIEW -> intent.data
         Intent.ACTION_SEND -> intent.clipData?.takeIf { it.itemCount == 1 }?.getItemAt(0)?.uri
@@ -52,7 +59,9 @@ class ReceivePackageActivity : Activity() {
             startActivity(withFile)
         } catch (expected: SecurityException) {
             // The other app gave no right to read its file: the import screen says it cannot be read.
-            startActivity(app)
         }
+        // Once more without the file: Android starts the app from Recents with the last of these. The one with the file
+        // would fail there, since the right to read it is gone by then (review phase-3f-2 #1).
+        startActivity(app)
     }
 }

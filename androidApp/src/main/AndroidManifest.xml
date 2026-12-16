@@ -62,8 +62,8 @@
 
         <!--
           "Open with" and "share" for a .pdpkg (SPEC 5.4, phase 3f-2). Draws nothing and reads nothing: it hands the
-          address over and finishes. In a task of its own for that moment, so that the task of the app always starts
-          with MainActivity. Android does not know the type of .pdpkg, so this is the type such files arrive with.
+          address over and finishes. Never in the task of the app (the other app's, or one of its own), so that the task
+          of the app always starts with MainActivity. Android does not know the type of .pdpkg, so this is the type such files arrive with.
         -->
         <activity
             android:name=".ReceivePackageActivity"

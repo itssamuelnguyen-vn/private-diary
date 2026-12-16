@@ -647,6 +647,9 @@ Cần một gói `.pdpkg` thật xuất từ laptop. **Mục đầu tiên quyế
 - [ ] App đang khoá, mở gói, tắt màn hình, bật lại, mở khoá: vào nhật ký, không có màn nhập.
 - [ ] Đang viết bài dở, mở gói từ Telegram: màn nhập nằm trên, Back về đúng bài, đủ chữ.
 - [ ] Sau khi mở gói, bấm icon app từ màn hình chính và mở từ Gần đây: chỉ có một app, không quay lại màn nhập, Back không ra bản thứ hai.
+- [ ] App đã vuốt tắt, mở gói từ Telegram, nhập xong, bấm Back tới khi thoát, chạm thẻ app trong Gần đây: app mở bình thường (review 3f-2 #1).
+- [ ] Chia đôi màn hình với Telegram, mở gói: màn nhập hiện ở nửa của app, cả khi đang khoá lẫn đang mở.
+- [ ] Chia sẻ hai file cùng lúc: báo không nhận được file.
 - [ ] Đang ở hộp chọn nơi lưu bản sao lưu, bấm icon app: hộp chọn vẫn còn. Mở gói từ Telegram lúc đó: hộp chọn đóng, không có file rỗng sót lại.
 - [ ] Mở một file lạ khác (`.bin`) bằng Nhật Ký: báo không phải gói chuyển.
 

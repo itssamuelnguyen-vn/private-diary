@@ -21,6 +21,7 @@ import org.koin.core.context.stopKoin
 import org.koin.dsl.module
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowToast
 
 /**
  * SPEC 5.4, 9.1 (phase 3f-2): what another app may hand over, and that MainActivity gets the right to read it but is
@@ -40,12 +41,14 @@ class ReceivePackageActivityTest {
     @After
     fun tearDown() = stopKoin()
 
-    /** Sends [intent]; the Intent the app was opened with, or null. */
-    private fun send(intent: Intent): Intent? {
+    /** Sends [intent]; the Intents the app was opened with, in their order (Robolectric hands out the newest first). */
+    private fun sendAll(intent: Intent): List<Intent> {
         val activity = Robolectric.buildActivity(ReceivePackageActivity::class.java, intent).create().get()
         assertTrue(activity.isFinishing, "an Activity that draws nothing must be gone at once")
-        return shadowOf(activity).nextStartedActivity
+        return generateSequence { shadowOf(activity).nextStartedActivity }.toList().reversed()
     }
+
+    private fun send(intent: Intent): Intent? = sendAll(intent).firstOrNull()
 
     private fun view(uri: Uri?) = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/octet-stream")
 
@@ -79,7 +82,16 @@ class ReceivePackageActivityTest {
     }
 
     @Test
-    fun anythingElseIsDropped() {
+    fun whatRecentsStartsAgainHoldsNoFile() {
+        // Review phase-3f-2 #1: Android keeps the last Intent for the task, and the right to read the file ends.
+        val last = sendAll(view(file)).last()
+        assertNull(last.clipData)
+        assertEquals(0, last.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        assertEquals(MainActivity::class.java.name, last.component?.className)
+    }
+
+    @Test
+    fun anythingElseIsDroppedAndSaid() {
         val refused = listOf(
             view(Uri.parse("file:///data/data/app.privatediary/no_backup/keyfile.json")),
             view(Uri.parse("https://example.com/a.pdpkg")),
@@ -94,14 +106,20 @@ class ReceivePackageActivityTest {
         for (intent in refused) {
             assertNull(send(intent), "opened for $intent")
             assertNull(incoming.take(), "kept $intent")
+            assertEquals(app.getString(R.string.receive_package_refused), ShadowToast.getTextOfLatestToast())
+            ShadowToast.reset()
         }
     }
 
     @Test
-    fun onlyTwoActivitiesOfTheAppCanBeStartedByOthers() {
+    fun onlyTwoActivitiesCanBeStartedByOthers() {
         val info = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_ACTIVITIES)
-        val ours = info.activities.orEmpty().filter { it.exported && it.name.startsWith("app.privatediary.") }
+        val exported = info.activities.orEmpty().filter { it.exported }.map { it.name }
+        // Added by the test libraries to the debug build only (ui-test-manifest, androidx.test).
+        val testOnly = exported.filter {
+            it == "androidx.activity.ComponentActivity" || it.startsWith("androidx.test.")
+        }
         val expected = setOf(MainActivity::class.java.name, ReceivePackageActivity::class.java.name)
-        assertEquals(expected, ours.map { it.name }.toSet())
+        assertEquals(expected, exported.toSet() - testOnly.toSet())
     }
 }

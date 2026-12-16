@@ -704,14 +704,17 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
   `.pdpkg` thì app đi thẳng tới bước mật khẩu của "Nhập gói chuyển". Cả hai flavor.
   - **Activity trung chuyển** `ReceivePackageActivity` (9.1) giữ địa chỉ file trong RAM (`IncomingPackage`), chuyển quyền đọc cho
     `MainActivity` (`ClipData` và `FLAG_GRANT_READ_URI_PERMISSION`, sống cùng Activity đó) rồi kết thúc. Chọn cách này thay cho `singleTask`:
-    `MainActivity` giữ nguyên cách khởi chạy, nên bấm icon app khi đang ở hộp chọn file không làm mất hộp chọn; địa chỉ không nằm trong
-    Intent mà Android đưa lại sau khi app bị giết hay khi mở từ Gần đây. Intent gửi đi giống hệt của launcher, để chỉ có một `MainActivity`.
-    Nếu việc chuyển quyền đọc vướng trên máy thật thì chuyển sang `singleTask`.
+    `MainActivity` giữ nguyên cách khởi chạy, nên bấm icon app khi đang ở hộp chọn file không làm mất hộp chọn; `MainActivity`
+    không bao giờ đọc địa chỉ từ Intent (Android có thể giữ địa chỉ trong RAM của hệ thống, không ghi ra đĩa). Intent gửi đi giống hệt của
+    launcher, để chỉ có một `MainActivity`; ngay sau đó gửi lại một Intent sạch, vì Gần đây mở lại app bằng Intent cuối cùng, mà Intent có file
+    thì lúc đó đã mất quyền đọc (review phase-3f-2 #1). Nếu việc chuyển quyền đọc vướng trên máy thật thì chuyển sang `singleTask`.
   - **App đang khoá:** chỉ giữ địa chỉ, không đọc gì của file tới khi mở khoá, rồi mở màn nhập. Khoá lại (kể cả tắt màn hình) hay tiến trình
     chết thì bỏ; địa chỉ không bao giờ vào saved state hay đĩa. Riêng lần khoá xảy ra đúng lúc app quay lại vì file này (đã quá thời gian tự
-    khoá) thì không bỏ. Đang thiết lập lần đầu thì chờ tới khi có nhật ký; xoá toàn bộ dữ liệu thì bỏ.
+    khoá) thì không bỏ. Giới hạn đã biết: mọi lần khoá trước khi app hiện ra hẳn đều được tính như vậy, kể cả tắt màn hình đúng lúc app đang
+    khởi động; chỉ địa chỉ được giữ và vẫn phải mở khoá. Chữ mà lần khoá trước chưa lưu được luôn hiện lại trước màn nhập. Đang thiết lập lần đầu thì chờ tới khi có nhật ký; xoá toàn bộ dữ liệu thì bỏ.
   - **Loại file:** chỉ `application/octet-stream`, loại mà Android gán cho đuôi lạ, nên app cũng hiện trong "Mở bằng" của file khác; file không
-    có magic `PDPK` bị từ chối ngay ở bước đọc header.
+    có magic `PDPK` bị từ chối ngay ở bước đọc header. Thứ không phải đúng một địa chỉ `content://` (nhiều file, chỉ có chữ) thì báo "Không nhận
+    được file này".
   - **Đang nhập dở một gói** thì gói mới bị bỏ qua, có báo. Nhập xong **không** hỏi "Xoá file gói?": file nằm ở app khác, app chỉ nhắc tự xoá.
 
 **Định dạng `.pdpkg` (giai đoạn 5a).** Cùng lớp vỏ với `.pdbak`: `magic "PDPK"` | `version` u16 = 1 | `hdr_len` u32 | header JSON (tối đa 64 KiB, kiểm trước khi đọc) | secretstream header | các chunk 64 KiB, chunk cuối `TAG_FINAL`, không byte thừa sau đó. Toàn bộ phần đầu (magic, version, hdr_len, header JSON, gồm cả `wrap`) là AD của chunk đầu tiên. Mỗi gói có một khoá ngẫu nhiên PK 32 B, bọc theo đúng một trong hai cách:

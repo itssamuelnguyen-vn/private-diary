@@ -33,7 +33,8 @@ import app.privatediary.ui.theme.ThemePreferenceStore
 import org.koin.compose.koinInject
 
 /**
- * The only Activity. A [FragmentActivity] because BiometricPrompt needs one.
+ * The only Activity with screens ([ReceivePackageActivity] has none). A [FragmentActivity] because BiometricPrompt
+ * needs one.
  *
  * [secureWindow] runs BEFORE `super.onCreate` and `setContent` (SPEC 9.1, requirement 5): FLAG_SECURE and the blank
  * recents thumbnail are in place before anything is drawn; autofill is off before any content exists. In the debug

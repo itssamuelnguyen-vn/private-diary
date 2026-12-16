@@ -16,6 +16,7 @@ import kotlin.reflect.KClass
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +30,7 @@ class FollowIncomingPackageTest {
     private val session = SessionManager()
     private val incoming = IncomingPackage(session)
     private val uri = "content://other.app/1"
+    private val settled = MutableStateFlow(true)
     private lateinit var nav: NavHostController
 
     // TEST FIXTURE ONLY — not a real secret
@@ -37,7 +39,7 @@ class FollowIncomingPackageTest {
     private fun start(at: Any) {
         compose.setContent {
             nav = rememberNavController()
-            FollowIncomingPackage(nav, incoming, session)
+            FollowIncomingPackage(nav, incoming, session, settled)
             NavHost(nav, startDestination = at) {
                 composable<Lock> { Text("lock") }
                 composable<Home> { Text("home") }
@@ -81,6 +83,21 @@ class FollowIncomingPackageTest {
         compose.runOnIdle { nav.goTo(Home) }
         assertAt(ImportTransferPackage::class)
         assertEquals(uri, incoming.take())
+    }
+
+    @Test
+    fun textTheLockCouldNotSaveComesBackFirst() {
+        unlock()
+        settled.value = false
+        start(Home)
+        compose.runOnIdle { incoming.offer(uri) }
+        assertAt(Home::class)
+        compose.runOnIdle {
+            nav.navigate(EntryView("unsaved")) // the editor of that text, in the app
+            settled.value = true
+        }
+        assertAt(ImportTransferPackage::class)
+        compose.runOnIdle { assertEquals(1, importScreens()) }
     }
 
     @Test

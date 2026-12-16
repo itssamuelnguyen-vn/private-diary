@@ -180,7 +180,7 @@ class ImportPackageScreenTest {
     }
 
     @Test
-    fun aFileThatIsNoPackageOrCannotBeReadIsRefused() {
+    fun aFileThatCannotBeReadIsRefused() {
         val incoming = IncomingPackage(session)
         opened(incoming)
         compose.runOnIdle { incoming.offer("content://test/gone") }
