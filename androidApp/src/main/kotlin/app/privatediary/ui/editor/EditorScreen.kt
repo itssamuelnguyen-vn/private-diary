@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -63,6 +64,7 @@ import app.privatediary.ui.components.OverflowMenu
 import app.privatediary.ui.components.rememberDateLabels
 import app.privatediary.ui.theme.Diary
 import app.privatediary.ui.theme.DiaryIcons
+import app.privatediary.ui.theme.LocalDisplaySettings
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -84,6 +86,7 @@ fun EditorScreen(vm: EditorViewModel, onDone: () -> Unit) {
     var preview by rememberSaveable { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf(false) }
     var asking by rememberSaveable { mutableStateOf(false) }
+    var inserting by rememberSaveable { mutableStateOf(false) }
     // Text that cannot be saved is never left behind without asking (SPEC 4.4).
     val leave = { if (vm.saveFailed) asking = true else vm.saveAndLeave(onDone = onDone) }
     BackHandler(onBack = leave)
@@ -104,6 +107,7 @@ fun EditorScreen(vm: EditorViewModel, onDone: () -> Unit) {
                 onDate = { picking = true },
                 onPreview = { preview = !preview },
                 onFocus = { focus = true },
+                onTemplate = { inserting = true },
             )
         },
         bottomBar = {
@@ -118,7 +122,7 @@ fun EditorScreen(vm: EditorViewModel, onDone: () -> Unit) {
                     color = Diary.colors.muted,
                     modifier = Modifier.padding(horizontal = 16.dp).testTag(UiTags.EDITOR_WORDS),
                 )
-                if (vm.saveFailed) SaveFailed(vm.fromBeforeLock, vm::retrySave)
+                if (vm.saveFailed) EntryNotSaved(vm)
                 when {
                     !vm.loaded -> CircularProgressIndicator(Modifier.padding(24.dp))
                     preview -> MarkdownView(
@@ -131,7 +135,16 @@ fun EditorScreen(vm: EditorViewModel, onDone: () -> Unit) {
         }
     }
     if (picking) DatePick(vm.date, onPicked = { vm.changeDate(it) }, onClose = { picking = false })
+    if (inserting) {
+        TemplatePicker(vm.templates.list, { vm.templates.insert(it, vm.body) }, onClose = { inserting = false })
+    }
 }
+
+@Composable
+private fun EntryNotSaved(vm: EditorViewModel) = SaveFailed(
+    if (vm.fromBeforeLock) R.string.editor_unsaved_after_lock else R.string.editor_save_failed,
+    vm::retrySave,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -142,6 +155,7 @@ private fun EditorTopBar(
     onDate: () -> Unit,
     onPreview: () -> Unit,
     onFocus: () -> Unit,
+    onTemplate: () -> Unit,
 ) {
     val dates = rememberDateLabels()
     TopAppBar(
@@ -180,8 +194,11 @@ private fun EditorTopBar(
                 onPreview,
                 UiTags.EDITOR_PREVIEW,
             )
+            val template = stringResource(R.string.editor_insert_template)
             OverflowMenu(
-                listOf(
+                listOfNotNull(
+                    MenuEntry(template, UiTags.EDITOR_INSERT_TEMPLATE, onClick = onTemplate)
+                        .takeIf { vm.templates.list.isNotEmpty() && !preview },
                     MenuEntry(stringResource(R.string.editor_focus_on), UiTags.EDITOR_FOCUS, onClick = onFocus),
                     MenuEntry(
                         stringResource(if (vm.favorite) R.string.view_unfavorite else R.string.editor_favorite_on),
@@ -199,7 +216,11 @@ private fun EditorTopBar(
 private fun EditorFields(vm: EditorViewModel, modifier: Modifier) {
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            MoodPicker(vm.mood, vm::changeMood, Modifier.weight(1f))
+            if (LocalDisplaySettings.current.moodEnabled) {
+                MoodPicker(vm.mood, vm::changeMood, Modifier.weight(1f))
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
             if (vm.favorite) {
                 Icon(
                     DiaryIcons.StarFilled,

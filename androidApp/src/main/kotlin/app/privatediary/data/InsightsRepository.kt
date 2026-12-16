@@ -2,6 +2,7 @@ package app.privatediary.data
 
 import app.privatediary.data.db.DiaryDatabase
 import app.privatediary.data.db.EntrySummary
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.roundToInt
@@ -17,8 +18,8 @@ class InsightsRepository(private val holder: DatabaseHolder) : InsightsStore {
 
     override suspend fun stats(today: LocalDate): DiaryStats = holder.withDb { it.stats(today) }
 
-    override suspend fun moods(today: LocalDate, period: MoodPeriod): List<MoodPoint> =
-        holder.withDb { it.moods(today, period) }
+    override suspend fun moods(today: LocalDate, period: MoodPeriod, weekStart: DayOfWeek): List<MoodPoint> =
+        holder.withDb { it.moods(today, period, weekStart) }
 }
 
 private const val TOP_TAGS = 8
@@ -37,9 +38,13 @@ internal suspend fun DiaryDatabase.stats(today: LocalDate): DiaryStats {
     return DiaryStats(totals.entries, totals.words, streaks(days, today), insightsDao().topTags(TOP_TAGS))
 }
 
-internal suspend fun DiaryDatabase.moods(today: LocalDate, period: MoodPeriod): List<MoodPoint> {
-    val from = period.starts(today).first()
-    return moodSeries(insightsDao().moods(from.toString(), today.toString()), today, period)
+internal suspend fun DiaryDatabase.moods(
+    today: LocalDate,
+    period: MoodPeriod,
+    weekStart: DayOfWeek = DayOfWeek.MONDAY,
+): List<MoodPoint> {
+    val from = period.starts(today, weekStart).first()
+    return moodSeries(insightsDao().moods(from.toString(), today.toString()), today, period, weekStart)
 }
 
 /** [entries] with their tags, read with two queries however many there are. */

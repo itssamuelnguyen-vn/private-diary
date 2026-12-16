@@ -11,6 +11,7 @@ import app.privatediary.data.InsightsStore
 import app.privatediary.data.MoodPeriod
 import app.privatediary.data.MoodPoint
 import app.privatediary.security.SessionLockedException
+import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +36,7 @@ class StatsViewModel(
     var failed by mutableStateOf(false)
         private set
 
+    private var weekStart = DayOfWeek.MONDAY
     private var running: Job? = null
 
     fun choose(value: MoodPeriod) {
@@ -42,13 +44,19 @@ class StatsViewModel(
         refresh()
     }
 
-    fun refresh() {
+    /** The screen is shown, with weeks from [weekStart]. */
+    fun show(weekStart: DayOfWeek) {
+        this.weekStart = weekStart
+        refresh()
+    }
+
+    private fun refresh() {
         running?.cancel()
         running = viewModelScope.launch {
             failed = false
             try {
                 val day = today()
-                moods = withContext(io) { store.moods(day, period) }
+                moods = withContext(io) { store.moods(day, period, weekStart) }
                 stats = withContext(io) { store.stats(day) }
             } catch (expected: SessionLockedException) {
                 // Locked meanwhile: this screen is being removed.

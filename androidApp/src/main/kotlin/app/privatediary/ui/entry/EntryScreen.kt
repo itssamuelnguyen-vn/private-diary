@@ -49,6 +49,7 @@ import app.privatediary.ui.components.moodName
 import app.privatediary.ui.components.rememberDateLabels
 import app.privatediary.ui.theme.Diary
 import app.privatediary.ui.theme.DiaryIcons
+import app.privatediary.ui.theme.LocalDisplaySettings
 
 private const val MAX_WIDTH_DP = 640
 
@@ -111,7 +112,7 @@ private fun EntryBody(e: EntryEntity, tags: List<TagEntity>) {
                 color = c.muted,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            e.mood?.let {
+            e.mood?.takeIf { LocalDisplaySettings.current.moodEnabled }?.let {
                 MoodMoon(it)
                 Text(moodName(it), style = MaterialTheme.typography.labelLarge, color = c.muted)
             }

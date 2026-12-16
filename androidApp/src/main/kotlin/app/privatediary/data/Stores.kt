@@ -4,6 +4,8 @@ import androidx.paging.PagingSource
 import app.privatediary.data.db.EntryEntity
 import app.privatediary.data.db.EntrySummary
 import app.privatediary.data.db.TagEntity
+import app.privatediary.data.db.TemplateEntity
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -58,7 +60,23 @@ interface InsightsStore {
     suspend fun stats(today: LocalDate): DiaryStats
 
     /** The last [MOOD_COLUMNS] periods, oldest first. */
-    suspend fun moods(today: LocalDate, period: MoodPeriod): List<MoodPoint>
+    suspend fun moods(today: LocalDate, period: MoodPeriod, weekStart: DayOfWeek): List<MoodPoint>
+}
+
+/** Templates for new entries (SPEC 4.4). Implemented by [TemplateRepository]. */
+interface TemplateStore {
+    /** In the order the user gave them. */
+    suspend fun all(): List<TemplateEntity>
+
+    suspend fun get(id: String): TemplateEntity?
+
+    suspend fun create(name: String, body: String): TemplateEntity
+
+    suspend fun save(id: String, name: String, body: String)
+
+    suspend fun delete(id: String)
+
+    suspend fun move(id: String, up: Boolean)
 }
 
 /** Tags (SPEC 4.10). Implemented by [TagRepository]. */

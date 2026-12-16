@@ -5,23 +5,21 @@
     <!-- SPEC 2.4: permissions shared by both flavors. The full flavor adds its own in src/full/AndroidManifest.xml. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Only to plan the daily reminder again after a restart (SPEC 2.4, 4.12; owner, 2026-12-15): ReminderReceiver. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Added by androidx.biometric for Android 9 and older; minSdk is 29, so it is never needed (SPEC 2.4). -->
     <uses-permission
         android:name="android.permission.USE_FINGERPRINT"
         tools:node="remove" />
     <!--
-      Added by androidx.work (automatic backup, SPEC 7.3); the owner chose to remove all four (2026-12-07): the app
-      enqueues one immediate job (JobScheduler, minSdk 29), with no network constraint, no rescheduling after a reboot
-      (no DEK after a reboot anyway) and no foreground worker, so none of them is needed (SPEC 2.4, T3).
+      Added by androidx.work (automatic backup, SPEC 7.3); the owner chose to remove these three (2026-12-07): the work
+      of the app has no network constraint and no foreground worker, so none of them is needed (SPEC 2.4, T3).
     -->
     <uses-permission
         android:name="android.permission.WAKE_LOCK"
         tools:node="remove" />
     <uses-permission
         android:name="android.permission.ACCESS_NETWORK_STATE"
-        tools:node="remove" />
-    <uses-permission
-        android:name="android.permission.RECEIVE_BOOT_COMPLETED"
         tools:node="remove" />
     <uses-permission
         android:name="android.permission.FOREGROUND_SERVICE"
@@ -60,5 +58,24 @@
         <receiver
             android:name="androidx.work.impl.diagnostics.DiagnosticsReceiver"
             tools:node="remove" />
+
+        <!--
+          Added by androidx.work to run all its pending work again after a restart. Removed: the permission to hear of a
+          restart is for the reminder alone, and an automatic backup finds no key then anyway (SPEC 2.4, 7.3).
+        -->
+        <receiver
+            android:name="androidx.work.impl.background.systemalarm.RescheduleReceiver"
+            tools:node="remove" />
+
+        <!-- Plans the daily reminder again; touches neither the diary nor a key (SPEC 4.12). Only the system calls it. -->
+        <receiver
+            android:name=".data.reminder.ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

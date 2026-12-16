@@ -34,6 +34,8 @@ abstract class DiaryDatabase : RoomDatabase() {
 
     abstract fun insightsDao(): InsightsDao
 
+    abstract fun templateDao(): TemplateDao
+
     abstract fun secureSettingDao(): SecureSettingDao
 
     abstract fun backupDao(): BackupDao

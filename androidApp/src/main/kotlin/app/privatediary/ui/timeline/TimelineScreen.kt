@@ -54,6 +54,7 @@ import app.privatediary.ui.components.OverflowMenu
 import app.privatediary.ui.components.rememberDateLabels
 import app.privatediary.ui.theme.Diary
 import app.privatediary.ui.theme.DiaryIcons
+import app.privatediary.ui.theme.LocalDisplaySettings
 import java.time.LocalDate
 
 private const val PREVIEW_LINES = 2
@@ -85,7 +86,7 @@ fun TimelineScreen(vm: TimelineViewModel, nav: TimelineNav) {
         onFavorites = vm::toggleFavorites,
         onTag = vm::toggleTag,
         nav = nav,
-        onThisDay = vm.onThisDay,
+        onThisDay = if (LocalDisplaySettings.current.onThisDayEnabled) vm.onThisDay else emptyList(),
     )
 }
 
@@ -259,7 +260,8 @@ internal fun EntryCard(
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                CardTitle(if (title.isBlank()) excerpt else title, e.mood, e.isFavorite)
+                val mood = e.mood.takeIf { LocalDisplaySettings.current.moodEnabled }
+                CardTitle(if (title.isBlank()) excerpt else title, mood, e.isFavorite)
                 if (title.isNotBlank() && excerpt.isNotEmpty()) {
                     Text(
                         excerpt,

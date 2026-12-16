@@ -14,6 +14,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
+import androidx.compose.material3.TimePickerDialog
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -25,6 +26,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import app.privatediary.BuildConfig
+import app.privatediary.ui.theme.AppFontScale
 import java.io.File
 
 /**
@@ -91,13 +93,13 @@ fun SecureAlertDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = {
             NoAutofillWindow()
-            confirmButton()
+            AppFontScale(confirmButton)
         },
         modifier = modifier,
-        dismissButton = dismissButton,
+        dismissButton = dismissButton?.let { { AppFontScale(it) } },
         icon = icon,
-        title = title,
-        text = text,
+        title = title?.let { { AppFontScale(it) } },
+        text = text?.let { { AppFontScale(it) } },
         properties = secureDialogProperties(),
     )
 }
@@ -114,9 +116,32 @@ fun SecureDatePickerDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = {
             NoAutofillWindow()
-            confirmButton()
+            AppFontScale(confirmButton)
         },
-        dismissButton = dismissButton,
+        dismissButton = dismissButton?.let { { AppFontScale(it) } },
+        properties = secureDialogProperties(),
+        content = { AppFontScale { content() } },
+    )
+}
+
+/** The dialog that asks for the time of the reminder (SPEC 4.12): a window like the others. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SecureTimePickerDialog(
+    title: @Composable () -> Unit,
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: @Composable () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    TimePickerDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = {
+            NoAutofillWindow()
+            AppFontScale(confirmButton)
+        },
+        title = { AppFontScale(title) },
+        dismissButton = { AppFontScale(dismissButton) },
         properties = secureDialogProperties(),
         content = content,
     )
@@ -141,7 +166,7 @@ fun SecureDropdownMenu(
             focusable = true,
             securePolicy = dialogSecurePolicy(LocalScreenCaptureAllowed.current),
         ),
-        content = content,
+        content = { AppFontScale { content() } },
     )
 }
 
@@ -165,7 +190,7 @@ fun SecureBottomSheet(
         ),
     ) {
         NoAutofillWindow()
-        content()
+        AppFontScale { content() }
     }
 }
 

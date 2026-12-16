@@ -45,25 +45,26 @@ fun streaks(days: List<LocalDate>, today: LocalDate): Streaks {
 /** What one column of the mood chart covers. */
 enum class MoodPeriod {
     WEEK {
-        override fun startOf(day: LocalDate): LocalDate = day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        override fun startOf(day: LocalDate, weekStart: DayOfWeek): LocalDate =
+            day.with(TemporalAdjusters.previousOrSame(weekStart))
 
         override fun back(start: LocalDate, periods: Long): LocalDate = start.minusWeeks(periods)
     },
     MONTH {
-        override fun startOf(day: LocalDate): LocalDate = day.withDayOfMonth(1)
+        override fun startOf(day: LocalDate, weekStart: DayOfWeek): LocalDate = day.withDayOfMonth(1)
 
         override fun back(start: LocalDate, periods: Long): LocalDate = start.minusMonths(periods)
     }, ;
 
-    /** The first day of the period that holds [day]. */
-    abstract fun startOf(day: LocalDate): LocalDate
+    /** The first day of the period that holds [day]; a week begins on [weekStart] (SPEC 4.15). */
+    abstract fun startOf(day: LocalDate, weekStart: DayOfWeek): LocalDate
 
     /** The start of the period [periods] before the one that begins on [start]. */
     protected abstract fun back(start: LocalDate, periods: Long): LocalDate
 
     /** The first days of the last [MOOD_COLUMNS] periods up to [today], oldest first. */
-    fun starts(today: LocalDate): List<LocalDate> =
-        (MOOD_COLUMNS - 1 downTo 0).map { back(startOf(today), it.toLong()) }
+    fun starts(today: LocalDate, weekStart: DayOfWeek): List<LocalDate> =
+        (MOOD_COLUMNS - 1 downTo 0).map { back(startOf(today, weekStart), it.toLong()) }
 }
 
 /** The chart shows the last 12 weeks or months (SPEC 4.9). */
@@ -72,9 +73,14 @@ const val MOOD_COLUMNS = 12
 /** A column of the mood chart: the average of every entry with a mood in the period, or null when there is none. */
 data class MoodPoint(val start: LocalDate, val average: Double?)
 
-fun moodSeries(rows: List<MoodRow>, today: LocalDate, period: MoodPeriod): List<MoodPoint> {
-    val byStart = rows.groupBy { row -> parseDay(row.date)?.let(period::startOf) }
-    return period.starts(today).map { start ->
+fun moodSeries(
+    rows: List<MoodRow>,
+    today: LocalDate,
+    period: MoodPeriod,
+    weekStart: DayOfWeek = DayOfWeek.MONDAY,
+): List<MoodPoint> {
+    val byStart = rows.groupBy { row -> parseDay(row.date)?.let { period.startOf(it, weekStart) } }
+    return period.starts(today, weekStart).map { start ->
         val inPeriod = byStart[start].orEmpty()
         val count = inPeriod.sumOf { it.count }
         MoodPoint(start, if (count == 0) null else inPeriod.sumOf { it.total }.toDouble() / count)

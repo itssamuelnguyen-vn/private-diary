@@ -8,6 +8,7 @@ import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.security.SessionLockedException
 import app.privatediary.security.SessionManager
 import app.privatediary.shared.crypto.Sodium
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.test.assertEquals
@@ -61,7 +62,7 @@ class InsightsInstrumentedTest {
         assertEquals(3, stats.entries)
         assertEquals(5L, stats.words)
         assertEquals(Streaks(2, 2), stats.streaks)
-        assertEquals(3.0, insights.moods(today, MoodPeriod.WEEK).last().average)
+        assertEquals(3.0, insights.moods(today, MoodPeriod.WEEK, DayOfWeek.MONDAY).last().average)
     }
 
     @Test
@@ -100,7 +101,7 @@ class InsightsInstrumentedTest {
             "calendar month" to { insights.month(YearMonth.from(today)) },
             "on this day" to { insights.onThisDay(today) },
             "statistics" to { insights.stats(today) },
-            "moods by month" to { insights.moods(today, MoodPeriod.MONTH) },
+            "moods by month" to { insights.moods(today, MoodPeriod.MONTH, DayOfWeek.MONDAY) },
         )
         for ((name, run) in work) {
             val times = List(5) {

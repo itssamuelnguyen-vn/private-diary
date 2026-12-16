@@ -1,5 +1,6 @@
 package app.privatediary.ui.editor
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -18,10 +19,9 @@ import app.privatediary.ui.components.NoticeBox
 import app.privatediary.ui.components.NoticeKind
 import app.privatediary.ui.theme.Diary
 
-/** "Not saved, the text is still here" (SPEC 4.4), until a save succeeds. */
+/** [text]: "not saved, what you wrote is still here" (SPEC 4.4), shown until a save succeeds. */
 @Composable
-internal fun SaveFailed(fromBeforeLock: Boolean, onRetry: () -> Unit) {
-    val text = if (fromBeforeLock) R.string.editor_unsaved_after_lock else R.string.editor_save_failed
+internal fun SaveFailed(@StringRes text: Int, onRetry: () -> Unit) {
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         NoticeBox(stringResource(text), NoticeKind.WARNING, tag = UiTags.EDITOR_SAVE_FAILED)
         TextButton(onRetry, Modifier.align(Alignment.End).testTag(UiTags.EDITOR_SAVE_RETRY)) {

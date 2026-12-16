@@ -43,6 +43,7 @@ import app.privatediary.ui.components.NoticeKind
 import app.privatediary.ui.components.SectionCard
 import app.privatediary.ui.theme.Diary
 import app.privatediary.ui.theme.DiaryIcons
+import app.privatediary.ui.theme.LocalDisplaySettings
 import java.text.NumberFormat
 
 private const val MAX_WIDTH_DP = 640
@@ -53,7 +54,8 @@ private const val MAX_WIDTH_DP = 640
  */
 @Composable
 fun StatsScreen(vm: StatsViewModel) {
-    LaunchedEffect(vm) { vm.refresh() }
+    val settings = LocalDisplaySettings.current
+    LaunchedEffect(vm, settings.weekStart) { vm.show(settings.weekStart) }
     val stats = vm.stats
     Scaffold(
         modifier = Modifier.testTag(UiTags.STATS_SCREEN),
@@ -77,9 +79,11 @@ fun StatsScreen(vm: StatsViewModel) {
                     stats.entries == 0 -> EmptyState(DiaryIcons.Stats, stringResource(R.string.stats_empty))
                     else -> {
                         Numbers(stats)
-                        SectionCard(stringResource(R.string.stats_mood_title)) {
-                            Periods(vm.period, vm::choose)
-                            MoodChart(vm.moods, vm.period)
+                        if (settings.moodEnabled) {
+                            SectionCard(stringResource(R.string.stats_mood_title)) {
+                                Periods(vm.period, vm::choose)
+                                MoodChart(vm.moods, vm.period)
+                            }
                         }
                         if (stats.topTags.isNotEmpty()) {
                             SectionCard(stringResource(R.string.stats_tags_title)) { TopTags(stats.topTags) }

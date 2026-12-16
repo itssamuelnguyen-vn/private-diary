@@ -29,6 +29,7 @@ import app.privatediary.ui.components.NoticeBox
 import app.privatediary.ui.components.NoticeKind
 import app.privatediary.ui.components.rememberDateLabels
 import app.privatediary.ui.theme.DiaryIcons
+import app.privatediary.ui.theme.LocalDisplaySettings
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -39,8 +40,7 @@ class CalendarNav(val onOpen: (String) -> Unit, val onWrite: (LocalDate) -> Unit
 
 /**
  * SPEC 4.6, docs/design/android-ui.md section 5.7: one month, a dot on the days with entries; a day opens the sheet
- * with
- * its entries and "write for this day". Scrolls when the month does not fit (landscape, large fonts).
+ * with its entries and "write for this day". Scrolls when the month does not fit (landscape, large fonts).
  */
 @Composable
 fun CalendarScreen(vm: CalendarViewModel, nav: CalendarNav) {
@@ -67,7 +67,10 @@ fun CalendarScreen(vm: CalendarViewModel, nav: CalendarNav) {
                 if (vm.failed) {
                     NoticeBox(stringResource(R.string.insights_failed), NoticeKind.WARNING, tag = UiTags.INSIGHTS_ERROR)
                 }
-                MonthGrid(MonthView(vm.month, vm.marks, today), dates, vm::open)
+                val settings = LocalDisplaySettings.current
+                val marks =
+                    if (settings.moodEnabled) vm.marks else vm.marks.mapValues { (_, mark) -> mark.copy(mood = null) }
+                MonthGrid(MonthView(vm.month, marks, today, settings.weekStart), dates, vm::open)
             }
         }
     }

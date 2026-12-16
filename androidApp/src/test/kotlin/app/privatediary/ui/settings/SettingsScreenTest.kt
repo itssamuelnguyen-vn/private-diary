@@ -1,15 +1,23 @@
 package app.privatediary.ui.settings
 
+import android.Manifest
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.privatediary.data.DisplaySettings
+import app.privatediary.data.DisplaySettingsStore
 import app.privatediary.domain.BiometricInteractor
 import app.privatediary.domain.FakeCrypto
 import app.privatediary.domain.FakeKeyfiles
+import app.privatediary.domain.FakeSecureSettings
+import app.privatediary.domain.ReminderPlan
+import app.privatediary.domain.ReminderTimes
+import app.privatediary.domain.Reminders
 import app.privatediary.security.FailedAttempts
 import app.privatediary.security.FakeBiometricKeys
 import app.privatediary.security.FakeClock
@@ -21,6 +29,9 @@ import app.privatediary.ui.awaitIdleUntil
 import app.privatediary.ui.theme.ThemeMode
 import app.privatediary.ui.theme.ThemePreferenceStore
 import java.nio.file.Files
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalTime
 import kotlin.test.assertEquals
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +41,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 
 /** SPEC 4.15, docs/design/android-ui.md section 5.9: the grouped list, the theme choice and the language row. */
 @RunWith(AndroidJUnit4::class)
@@ -52,12 +64,30 @@ class SettingsScreenTest {
         FailedAttempts(attemptStore, FakeClock()),
     )
     private val opened = mutableListOf<String>()
+    private val display = DisplaySettingsStore(FakeSecureSettings())
+    private var reminderTime: LocalTime? = null
+    private val reminders = Reminders(
+        object : ReminderTimes {
+            override suspend fun time() = reminderTime
+            override suspend fun set(time: LocalTime?) {
+                reminderTime = time
+            }
+        },
+        object : ReminderPlan {
+            override suspend fun planned(): Instant? = null
+            override fun replace(at: Instant) = Unit
+            override fun planAfterThis(at: Instant) = Unit
+            override fun cancel() = Unit
+        },
+    )
 
     private fun show(restoration: StateRestorationTester? = null) {
         val content = @androidx.compose.runtime.Composable {
             Themed {
                 SettingsScreen(
-                    SettingsSources(bio, themes, { false }, { false }, { null }),
+                    SettingsSources(
+                        bio, themes, { false }, { false }, { null }, display = display, reminders = reminders,
+                    ),
                     SettingsNav(
                         onBackup = { opened += "backup" },
                         onLock = { opened += "lock" },
@@ -65,6 +95,7 @@ class SettingsScreenTest {
                         onEnableBio = { opened += "bio" },
                         onTags = { opened += "tags" },
                         onTrash = { opened += "trash" },
+                        onTemplates = { opened += "templates" },
                     ),
                 )
             }
@@ -92,6 +123,46 @@ class SettingsScreenTest {
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithTag(UiTags.THEME_PREFIX + "dark").performClick()
         compose.awaitIdleUntil { runBlocking { themes.mode.first() } == ThemeMode.DARK }
+    }
+
+    @Test
+    fun theDisplayAndWritingSettingsAreStoredAtOnce() {
+        show()
+        compose.onNodeWithTag(UiTags.SETTINGS_FONT_SIZE).performScrollTo().performClick()
+        compose.onNodeWithTag(UiTags.SETTINGS_FONT_SIZE + "_4").performClick()
+        compose.onNodeWithTag(UiTags.SETTINGS_WEEK_START).performScrollTo().performClick()
+        compose.onNodeWithTag(UiTags.SETTINGS_WEEK_START + "_2").performClick()
+        compose.onNodeWithTag(UiTags.SETTINGS_MOOD).performScrollTo().performClick()
+        compose.onNodeWithTag(UiTags.SETTINGS_ON_THIS_DAY).performScrollTo().performClick()
+        compose.awaitIdleUntil { display.current.value == DisplaySettings(1.5f, DayOfWeek.SUNDAY, false, false) }
+        compose.onNodeWithTag(UiTags.SETTINGS_TEMPLATES).performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf("templates"), opened) }
+    }
+
+    @Test
+    fun theReminderAsksForThePermissionOnlyWhenTurnedOn() {
+        val app = shadowOf(compose.activity.application)
+        app.denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        show()
+        assertEquals(null, shadowOf(compose.activity).lastRequestedPermission)
+        compose.onNodeWithTag(UiTags.SETTINGS_REMINDER).performScrollTo().performClick()
+        compose.runOnIdle {
+            val asked = shadowOf(compose.activity).lastRequestedPermission
+            assertEquals(listOf(Manifest.permission.POST_NOTIFICATIONS), asked.requestedPermissions.toList())
+            assertEquals(null, reminderTime, "on before the user allowed it")
+        }
+    }
+
+    @Test
+    fun theReminderGoesOnAndOffOnceNotificationsAreAllowed() {
+        shadowOf(compose.activity.application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        show()
+        compose.onNodeWithTag(UiTags.SETTINGS_REMINDER).performScrollTo().performClick()
+        compose.awaitIdleUntil { reminderTime == LocalTime.of(21, 30) }
+        compose.onNodeWithTag(UiTags.SETTINGS_REMINDER_TIME).performScrollTo().performClick()
+        compose.onNodeWithTag(UiTags.TIME_PICKER_CONFIRM).performClick()
+        compose.onNodeWithTag(UiTags.SETTINGS_REMINDER).performScrollTo().performClick()
+        compose.awaitIdleUntil { reminderTime == null }
     }
 
     @Test

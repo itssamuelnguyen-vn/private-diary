@@ -64,6 +64,10 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 
 ## Giai đoạn 3
 
+- [ ] **Backup chưa mang theo cài đặt hiển thị** (Claude, 2026-12-16, khi làm 3d): định dạng `settings.json` (SPEC 7.1) có sẵn chỗ cho
+  cỡ chữ, ngày đầu tuần, công tắc tâm trạng và "Ngày này năm xưa", nhưng `RoomBackupSource.settings()` vẫn trả về rỗng và khôi
+  phục bỏ qua. Cần chủ dự án chốt: Gộp giữ cài đặt trên máy hay lấy của backup; có mang cả `theme`, `language` không. Xong khi:
+  có test khứ hồi và SPEC 7.5 ghi cách xử lý.
 - [ ] **Mở `.pdpkg` trực tiếp từ app khác** (chủ dự án, 2026-12-15): nhận intent `VIEW`/`SEND` cho file gói (từ
   Telegram, Drive, trình quản lý file) và đi thẳng vào màn "Nhập gói chuyển". Khi app đang khoá: chỉ giữ URI trong RAM
   tới khi mở khoá (không ghi ra đĩa, không đọc gói trước khi mở khoá), rồi mở màn nhập; khoá lại hay tiến trình chết
