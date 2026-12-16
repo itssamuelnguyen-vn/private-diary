@@ -396,7 +396,8 @@ Có dấu mà keyfile còn thì không xoá gì, gỡ dấu và vào màn hình 
     kể từ khi chữ vào ô chờ, chữ chờ được lưu thành **một bài mới cùng ngày**, tiêu đề "Bản khôi phục: <tiêu đề gốc>" (bài gốc
     không tiêu đề thì "Bản khôi phục"); bài gốc giữ nguyên, app báo **một lần** sau khi mở khoá, không hỏi. Nếu tiêu đề cũng vừa
     được gõ lại mà chưa lưu thì dùng tiêu đề đang gõ, để không mất nó. Bài mới giữ tâm trạng và dấu yêu thích của chữ chờ; tag ở
-    lại bài gốc. Cách nhận biết: trình soạn nhớ `version` của bài mà nó đã đọc hay ghi; việc so và ghi nằm trong một transaction.
+    lại bài gốc. Cách nhận biết: trình soạn nhớ nội dung bài mà nó đã đọc hay ghi (tiêu đề, chữ, ngày, tâm trạng, yêu thích) và so
+    với CSDL, trong cùng transaction với lần ghi; không so `version`, vì thêm ảnh cũng làm nó tăng.
     Quy tắc này áp dụng cho mọi lần lưu của trình soạn, không chỉ lúc khoá.
   - **Một bài mới chỉ có một id.** Id được gán ngay khi mở trình soạn cho bài mới (chưa ghi gì vào CSDL), nên mọi lần lưu, kể cả lần
     lưu lúc khoá bị ngắt sau 2 giây, đều vào cùng một bài. Mẫu bài cũng vậy.

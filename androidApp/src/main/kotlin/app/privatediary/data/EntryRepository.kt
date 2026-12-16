@@ -74,9 +74,9 @@ internal suspend fun DiaryDatabase.saveDraft(
 ): SaveResult = withTransaction {
     val row = entryDao().get(draft.id)
     when {
-        row == null && known != null && known.version == null -> {
+        row == null && known != null && known.content == null -> {
             entryDao().insert(newRow(draft))
-            SaveResult.Saved(1)
+            SaveResult.Saved
         }
         row == null -> {
             checkNotNull(known) { "no such entry" }
@@ -96,7 +96,7 @@ internal suspend fun DiaryDatabase.saveDraft(
                     version = row.version + 1,
                 ),
             )
-            SaveResult.Saved(row.version + 1)
+            SaveResult.Saved
         }
     }
 }

@@ -14,6 +14,7 @@ import app.privatediary.data.EntryStore
 import app.privatediary.data.TagStore
 import app.privatediary.data.TemplateStore
 import app.privatediary.data.db.TagEntity
+import app.privatediary.data.toDraft
 import app.privatediary.data.wordCount
 import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.ui.components.launchUnlocked
@@ -146,7 +147,7 @@ class EditorViewModel(
         allTags = withContext(io) { tagStore.all() }
         if (id == null) return
         val entry = withContext(io) { entries.get(id) } ?: return
-        autosave.loaded(entry.version)
+        autosave.loaded(entry.toDraft())
         title.setTextAndPlaceCursorAtEnd(entry.title)
         body.setTextAndPlaceCursorAtEnd(entry.body)
         // Loading is not an edit the user can undo.

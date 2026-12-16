@@ -13,24 +13,24 @@ import java.time.YearMonth
 data class TimelineFilter(val favoritesOnly: Boolean = false, val tagId: String? = null)
 
 /**
- * What an editor knows of the row it writes (SPEC 4.4): the [version] it loaded or left there, null when it has not
+ * What an editor knows of the row it writes (SPEC 4.4): what it loaded or left there ([content]), null when it has not
  * seen the row yet, and the saves that were cut short ([unsure]): they may have been written all the same.
+ *
+ * The content is compared, not `version`: a save replaces exactly these fields, so nothing is lost while they are as
+ * the editor knows them. Adding a photo changes the version too, and is no reason to keep the text apart.
  */
-data class KnownEntry(val version: Int?, val unsure: List<EntryDraft> = emptyList()) {
-    /** [row] is as this editor left it: nothing else has written it since. */
+data class KnownEntry(val content: EntryDraft?, val unsure: List<EntryDraft> = emptyList()) {
+    /** [row] is as this editor left it: writing it overwrites nothing of anybody else. */
     fun isMine(row: EntryEntity): Boolean {
-        val writes = row.version - (version ?: 0)
-        val mine = writes == 0 || writes in 1..unsure.size && unsure.any { it.hasTextOf(row) }
-        return mine && !row.isDeleted
+        val now = row.toDraft()
+        return !row.isDeleted && (now == content || now in unsure)
     }
 
-    private fun EntryDraft.hasTextOf(row: EntryEntity) = this == row.toDraft()
-
-    override fun toString() = "KnownEntry(version=$version)"
+    override fun toString() = "KnownEntry(***)"
 }
 
 sealed interface SaveResult {
-    data class Saved(val version: Int) : SaveResult
+    data object Saved : SaveResult
 
     /** Something else changed or deleted the entry, whose title is [title] now; nothing was written. */
     class Changed(val title: String) : SaveResult

@@ -102,13 +102,13 @@ class FakeEntryStore(var now: Long = 1_800_000_000_000L, val tags: FakeTagStore?
             isFavorite = draft.isFavorite, version = e.version + 1, updatedAt = now,
         )
         afterWrite()
-        return SaveResult.Saved(e.version + 1)
+        return SaveResult.Saved
     }
 
     private suspend fun create(draft: EntryDraft, known: KnownEntry): SaveResult {
-        if (known.version != null) return SaveResult.Changed("")
+        if (known.content != null) return SaveResult.Changed("")
         insert(draft.id, draft.title, draft.body, LocalDate.parse(draft.entryDate), draft.mood, draft.isFavorite)
-        return SaveResult.Saved(1)
+        return SaveResult.Saved
     }
 
     override suspend fun setFavorite(id: String, favorite: Boolean) {

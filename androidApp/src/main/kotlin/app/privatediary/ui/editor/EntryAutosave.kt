@@ -85,9 +85,9 @@ internal class EntryAutosave(
     val unsaved: EditorSnapshot? get() = saver.unsaved
     override val hasUnsaved: Boolean get() = saver.hasUnsaved
 
-    /** The editor shows the row of [version]: what is written from now on is a change of it. */
-    fun loaded(version: Int) {
-        target = target.copy(exists = true, known = KnownEntry(version))
+    /** The row holds [content], as the editor shows it: what is written from now on is a change of it. */
+    fun loaded(content: EntryDraft) {
+        target = target.copy(exists = true, known = KnownEntry(content))
     }
 
     fun edit(snapshot: EditorSnapshot) = saver.edit(snapshot)
@@ -133,13 +133,13 @@ internal class EntryAutosave(
             target = target.copy(known = target.known.copy(unsure = target.known.unsure + draft))
             throw e
         }
-        if (result is SaveResult.Saved) written(draft, result.version)
+        if (result == SaveResult.Saved) written(draft)
         return result
     }
 
-    private fun written(draft: EntryDraft, version: Int) {
+    private fun written(draft: EntryDraft) {
         val created = !target.exists
-        loaded(version)
+        loaded(draft)
         if (created) onCreated(draft.id)
         if (recovering != null) {
             recovering = null

@@ -35,11 +35,12 @@ class SaveDraftTest {
 
     @Test
     fun `a new entry is created once, whatever the first save heard`() {
-        assertEquals(SaveResult.Saved(1), save(draft("một"), KnownEntry(null)))
+        assertEquals(SaveResult.Saved, save(draft("một"), KnownEntry(null)))
         // That save was cut short: the next one only knows what it tried.
         val unsure = KnownEntry(null, listOf(draft("một")))
-        assertEquals(SaveResult.Saved(2), save(draft("một hai"), unsure))
+        assertEquals(SaveResult.Saved, save(draft("một hai"), unsure))
         assertEquals("một hai", row()?.body)
+        assertEquals(2, row()?.version)
         assertEquals(2, row()?.wordCount?.minus(1), "the title counts too")
     }
 
@@ -47,19 +48,28 @@ class SaveDraftTest {
     fun `a change by anything else is reported and left alone`() {
         save(draft("cũ"), KnownEntry(null))
         runBlocking { db.entryDao().setFavorite("a", true, 6) }
-        assertEquals("t", assertIs<SaveResult.Changed>(save(draft("mới"), KnownEntry(1))).title)
+        assertEquals("t", assertIs<SaveResult.Changed>(save(draft("mới"), KnownEntry(draft("cũ")))).title)
         assertEquals("cũ", row()?.body)
-        assertIs<SaveResult.Changed>(save(draft("mới"), KnownEntry(1, listOf(draft("khác")))))
-        assertEquals(SaveResult.Saved(3), save(draft("mới"), KnownEntry(2)))
+        assertIs<SaveResult.Changed>(save(draft("mới"), KnownEntry(draft("cũ"), listOf(draft("khác")))))
+        assertEquals(SaveResult.Saved, save(draft("mới"), KnownEntry(draft("cũ").copy(isFavorite = true))))
+    }
+
+    @Test
+    fun `a new version with the same text is nobody's change to lose`() {
+        save(draft("cũ"), KnownEntry(null))
+        // As adding a photo does.
+        db.openHelper.writableDatabase.execSQL("UPDATE entries SET version = version + 1 WHERE id = 'a'")
+        assertEquals(SaveResult.Saved, save(draft("mới"), KnownEntry(draft("cũ"))))
+        assertEquals("mới", row()?.body)
     }
 
     @Test
     fun `an entry in the trash or gone counts as changed`() {
         save(draft("cũ"), KnownEntry(null))
         runBlocking { db.trashDao().moveToTrash("a", 7) }
-        assertIs<SaveResult.Changed>(save(draft("mới"), KnownEntry(1)))
+        assertIs<SaveResult.Changed>(save(draft("mới"), KnownEntry(draft("cũ"))))
         assertEquals("cũ", row()?.body)
-        assertIs<SaveResult.Changed>(save(draft("mới", id = "gone"), KnownEntry(1)))
+        assertIs<SaveResult.Changed>(save(draft("mới", id = "gone"), KnownEntry(draft("cũ", id = "gone"))))
         assertNull(row("gone"))
     }
 
@@ -67,6 +77,6 @@ class SaveDraftTest {
     fun `without knowing anything the entry must exist`() {
         assertFailsWith<IllegalStateException> { save(draft("x"), null) }
         save(draft("cũ"), KnownEntry(null))
-        assertEquals(SaveResult.Saved(2), save(draft("mới"), null))
+        assertEquals(SaveResult.Saved, save(draft("mới"), null))
     }
 }
