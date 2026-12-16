@@ -10,6 +10,16 @@ fun hasTagPrefix(prefix: String) = SemanticsMatcher("test tag starts with $prefi
     it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
 }
 
+/** Everything inside what Compose saves (maps, lists, states, Bundles) as text, to look for what must not be there. */
+fun describeSaved(value: Any?): String = when (value) {
+    is Map<*, *> -> value.entries.joinToString(prefix = "{", postfix = "}") { (k, v) -> "$k=${describeSaved(v)}" }
+    is Iterable<*> -> value.joinToString(prefix = "[", postfix = "]") { describeSaved(it) }
+    is Array<*> -> describeSaved(value.asList())
+    is androidx.compose.runtime.State<*> -> describeSaved(value.value)
+    is android.os.Bundle -> @Suppress("DEPRECATION") describeSaved(value.keySet().associateWith { value.get(it) })
+    else -> value.toString()
+}
+
 fun ComposeTestRule.textOf(tag: String): String =
     onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().single()
         .config.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text } ?: ""

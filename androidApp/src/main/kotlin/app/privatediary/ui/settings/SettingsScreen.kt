@@ -52,7 +52,6 @@ import kotlinx.coroutines.withContext
  */
 /** What Settings leads to (SPEC 4.15); every action is a callback, the screen reads no repository itself. */
 class SettingsNav(
-    val onBack: () -> Unit,
     val onBackup: () -> Unit,
     val onLock: () -> Unit,
     val onChangePassword: () -> Unit,
@@ -80,7 +79,7 @@ class SettingsSources(
  */
 @Composable
 fun SettingsScreen(sources: SettingsSources, nav: SettingsNav) {
-    Screen(stringResource(R.string.settings_title), tag = UiTags.HOME, onBack = nav.onBack) {
+    Screen(stringResource(R.string.settings_title), tag = UiTags.HOME, topBar = true) {
         SettingsGroup(stringResource(R.string.settings_group_security)) {
             SettingsItem(DiaryIcons.Lock, stringResource(R.string.home_lock), UiTags.HOME_LOCK, nav.onLock)
             BiometricRow(sources.bio, nav.onEnableBio)

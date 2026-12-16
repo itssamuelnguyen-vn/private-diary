@@ -356,4 +356,35 @@
     <string name="search_date_from">Từ %1$s</string>
     <string name="search_date_range">%1$s – %2$s</string>
     <string name="search_date_clear">Bỏ lọc ngày</string>
+    <!-- Tabs, calendar, statistics, "on this day" (phase 3c, SPEC 4.3, 4.6, 4.8, 4.9) -->
+    <string name="tab_search">Tìm</string>
+    <string name="calendar_title">Lịch</string>
+    <string name="calendar_today">Hôm nay</string>
+    <string name="calendar_previous">Tháng trước</string>
+    <string name="calendar_next">Tháng sau</string>
+    <string name="calendar_day_empty">Chưa có bài nào cho ngày này.</string>
+    <string name="calendar_write">Viết cho ngày này</string>
+    <string name="insights_failed">Không đọc được nhật ký. Hãy thử lại.</string>
+    <string name="stats_title">Thống kê</string>
+    <string name="stats_empty">Chưa có gì để thống kê. Hãy viết bài đầu tiên.</string>
+    <string name="stats_entries">Tổng số bài</string>
+    <string name="stats_words">Tổng số từ</string>
+    <string name="stats_streak_current">Chuỗi hiện tại</string>
+    <string name="stats_streak_longest">Chuỗi dài nhất</string>
+    <plurals name="stats_days">
+        <item quantity="other">%1$d ngày</item>
+    </plurals>
+    <string name="stats_mood_title">Tâm trạng trung bình</string>
+    <string name="stats_by_week">Theo tuần</string>
+    <string name="stats_by_month">Theo tháng</string>
+    <string name="stats_week">Tuần %1$s – %2$s</string>
+    <string name="stats_month_long">\'Tháng\' M, yyyy</string>
+    <string name="stats_month_short">\'T\'M</string>
+    <string name="stats_mood_value">%1$s: %2$s · %3$s</string>
+    <string name="stats_mood_none">%1$s: không có tâm trạng</string>
+    <string name="stats_tags_title">Tag dùng nhiều nhất</string>
+    <string name="on_this_day">Ngày này năm xưa</string>
+    <plurals name="on_this_day_more">
+        <item quantity="other">Xem thêm %1$d bài</item>
+    </plurals>
 </resources>

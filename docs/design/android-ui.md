@@ -156,8 +156,8 @@ chính và nút phụ ở thanh đáy cố định (§4).
 
 ### 5.3 Dòng thời gian (tab "Nhật ký")
 
-- **Top app bar:** lớn dần khi cuộn (`LargeTopAppBar` thu thành `TopAppBar`). Tiêu đề "Nhật ký"; phải: icon Tìm kiếm
-  (Giai đoạn 3b, cho tới khi có thanh điều hướng dưới), icon Cài đặt, menu ⋮ (Quản lý tag, Thùng rác).
+- **Top app bar:** lớn dần khi cuộn (`LargeTopAppBar` thu thành `TopAppBar`). Tiêu đề "Nhật ký"; phải: menu ⋮ (Quản lý
+  tag, Thùng rác). Tìm kiếm và Cài đặt là tab (Giai đoạn 3c).
 - **Hàng bộ lọc** cuộn ngang, ngay dưới app bar: `FilterChip` "Yêu thích", "Có ảnh", rồi các tag.
 - **Danh sách:** nhãn nhóm tháng (`labelMedium` viết hoa, `muted`, dính đầu khi cuộn). Mỗi thẻ (nền `surface`, viền
   `border`, bo 16, đệm 16/14, cách nhau 8):
@@ -169,10 +169,11 @@ chính và nút phụ ở thanh đáy cố định (§4).
     - Hàng 3: tag dạng viên nhỏ (`accentSoft`/`accentInk`, tối đa 2, rồi "+N"), "từ laptop" (icon laptop + chữ
       `labelSmall`).
     - Ảnh thu nhỏ đầu tiên (56 dp, bo 12) ở góc phải khi có (Giai đoạn 3).
-- **Thẻ "Ngày này năm xưa"** (Giai đoạn 3) ở đầu danh sách, nền `goldSoft`.
+- **Thẻ "Ngày này năm xưa"** (Giai đoạn 3c) ở đầu danh sách khi không có bộ lọc, nền `goldSoft`, chữ `goldInk`: mỗi bài một
+  dòng (ngày + tiêu đề hoặc trích đoạn), 3 dòng rồi nút chữ "Xem thêm N bài".
 - **FAB mở rộng** "Viết bài" có icon bút, góc phải dưới; thu thành FAB tròn khi cuộn xuống. Danh sách có đệm dưới 88 dp.
 - **Rỗng:** §4.
-- **Thanh điều hướng dưới** (chỉ khi đã có Lịch/Tìm kiếm/Thống kê, Giai đoạn 3; trước đó không có, §0.5)
+- **Thanh điều hướng dưới** (Giai đoạn 3c; chỉ ở 5 màn chính, ẩn khi bàn phím mở)
   (`NavigationBar`, nền `side`): 5 mục icon + nhãn 1 dòng, ngắn: "Nhật ký · Lịch · Tìm ·
   Thống kê · Cài đặt" / "Diary · Calendar · Search · Stats · Settings". Ở cỡ chữ lớn, nhãn không xuống dòng (cắt "…",
   nhãn đầy đủ trong mô tả TalkBack). Rộng ≥ 600 dp: `NavigationRail` bên trái.
@@ -221,16 +222,19 @@ chính và nút phụ ở thanh đáy cố định (§4).
 - **Chưa tìm:** "Gõ để tìm, hoặc chọn một bộ lọc." **Rỗng:** "Không tìm thấy bài nào." **Lỗi:** khung cảnh báo "Không tìm
   được. Hãy thử lại."
 
-### 5.7 Lịch (Giai đoạn 3, chỉ mô tả)
+### 5.7 Lịch (Giai đoạn 3c)
 
-App bar "Lịch" + tháng/năm, hai nút ‹ ›. Lưới 7 cột, tuần bắt đầu theo cài đặt (mặc định Thứ Hai), ô vuông ≥ 48 dp. Ngày
-có bài: chấm dưới số, màu theo tâm trạng (`gold` đậm/nhạt theo mức). Bấm ngày: tấm dưới (bottom sheet bọc an toàn) liệt
+App bar "Lịch", nút chữ "Hôm nay" khi đang ở tháng khác; dưới là hàng ‹ THÁNG 12, 2026 ›. Lưới 7 cột, tuần bắt đầu theo cài đặt
+(mặc định Thứ Hai), ô cao ≥ 52 dp; hôm nay có viền `accent`. Ngày có bài: chấm 8 dp dưới số, ruột `gold` đậm/nhạt theo tâm
+trạng trung bình, viền `gold` luôn rõ; không có tâm trạng thì `muted`. TalkBack đọc ngày, số bài và tâm trạng. Bấm ngày: tấm dưới (bottom sheet bọc an toàn) liệt
 kê bài của ngày + nút "Viết cho ngày này".
 
-### 5.8 Thống kê (Giai đoạn 3, chỉ mô tả)
+### 5.8 Thống kê (Giai đoạn 3c)
 
 Lưới thẻ 2 cột: tổng bài, tổng từ, chuỗi hiện tại, chuỗi dài nhất (số Lora 28). Dưới: biểu đồ tâm trạng theo tuần/tháng
 (cột, màu `gold`, có chế độ chuyển tuần/tháng), danh sách tag dùng nhiều nhất (thanh ngang `accentSoft`).
+Biểu đồ: 12 cột, mỗi cột rộng ≥ 48 dp (nhân với cỡ chữ), cuộn ngang, mở ở kỳ mới nhất; cột cao theo thang 0–5, bo 4 ở đầu; kỳ
+không có tâm trạng không có cột. Dòng chữ phía trên nói kỳ đang chọn và giá trị ("Tuần …: 3,8 · Vui"); bấm cột để chọn.
 
 ### 5.9 Cài đặt
 

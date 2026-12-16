@@ -3,6 +3,9 @@ package app.privatediary.ui.search
 import android.database.sqlite.SQLiteException
 import android.os.Looper
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
@@ -16,16 +19,20 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.ui.FakeEntryStore
 import app.privatediary.ui.FakeTagStore
 import app.privatediary.ui.Themed
 import app.privatediary.ui.UiTags
+import app.privatediary.ui.describeSaved
 import app.privatediary.ui.hasTagPrefix
 import app.privatediary.ui.isOnScreen
 import java.time.Duration
 import java.time.LocalDate
+import java.time.ZoneOffset
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -51,7 +58,7 @@ class SearchScreenTest {
     }
 
     private fun show(fontScale: Float = 1f) = compose.setContent {
-        Themed(fontScale) { SearchScreen(vm, onBack = { calls += "back" }, onOpen = { calls += "open:$it" }) }
+        Themed(fontScale) { SearchScreen(vm, onOpen = { calls += "open:$it" }) }
     }
 
     private fun type(text: String) {
@@ -164,11 +171,34 @@ class SearchScreenTest {
     fun atTheLargestFontTheFieldAndItsButtonsStayOnScreen() {
         show(fontScale = 2f)
         type("a")
-        assertTrue(compose.isOnScreen(UiTags.TOP_BAR_BACK), "back off screen")
         assertTrue(compose.isOnScreen(UiTags.SEARCH_FIELD), "field off screen")
         assertTrue(compose.isOnScreen(UiTags.SEARCH_CLEAR), "clear button off screen")
-        compose.onNodeWithTag(UiTags.TOP_BAR_BACK).performClick()
-        compose.runOnIdle { assertEquals(listOf("back"), calls) }
+    }
+
+    @Test
+    fun nothingThatIsSearchedGoesIntoSavedState() {
+        val registry = SaveableStateRegistry(restoredValues = null) { true }
+        repeat(30) { add("bí mật $it", day = it % 28 + 1) }
+        compose.setContent {
+            CompositionLocalProvider(LocalSaveableStateRegistry provides registry) {
+                Themed { SearchScreen(vm, onOpen = {}) }
+            }
+        }
+        type("bí mật")
+        val from = LocalDate.of(2026, 12, 1)
+        compose.runOnIdle { vm.setDates(from, LocalDate.of(2026, 12, 28)) }
+        compose.onNodeWithTag(UiTags.SEARCH_DATE).performClick() // the picker open, with the days searched
+        compose.onNodeWithTag(UiTags.DATE_PICKER).assertIsDisplayed()
+        val saved = describeSaved(compose.runOnUiThread { registry.performSave() })
+        assertTrue(saved.length > 10, "nothing is saved at all, not even the scroll position: $saved")
+        val millis = from.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli().toString()
+        for (secret in listOf("bí mật", "2026-12-01", millis)) assertFalse(secret in saved, "'$secret' is in $saved")
+    }
+
+    @Test
+    fun theSearchViewModelHasNoSavedStateHandle() {
+        val parameters = SearchViewModel::class.java.declaredConstructors.flatMap { it.parameterTypes.toList() }
+        assertFalse(SavedStateHandle::class.java in parameters)
     }
 
     private companion object {

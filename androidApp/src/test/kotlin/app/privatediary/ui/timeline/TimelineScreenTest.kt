@@ -15,9 +15,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.privatediary.data.TaggedEntry
 import app.privatediary.data.TimelineFilter
 import app.privatediary.data.db.EntrySummary
 import app.privatediary.data.db.TagEntity
+import app.privatediary.ui.FakeInsightsStore
 import app.privatediary.ui.Themed
 import app.privatediary.ui.UiTags
 import app.privatediary.ui.hasTagPrefix
@@ -54,12 +56,11 @@ class TimelineScreenTest {
     )
 
     private val opened = mutableListOf<String>()
+    private var earlier: List<TaggedEntry> = emptyList()
 
     private fun nav() = TimelineNav(
         onOpen = { opened += "open:$it" },
         onNew = { opened += "new" },
-        onSearch = { opened += "search" },
-        onSettings = { opened += "settings" },
         onTags = { opened += "tags" },
         onTrash = { opened += "trash" },
     )
@@ -79,6 +80,7 @@ class TimelineScreenTest {
                     onFavorites = { filter = filter.copy(favoritesOnly = !filter.favoritesOnly) },
                     onTag = { filter = filter.copy(tagId = it) },
                     nav = nav(),
+                    onThisDay = earlier,
                 )
             }
         }
@@ -93,15 +95,27 @@ class TimelineScreenTest {
         compose.onNodeWithTag(UiTags.FILTER_FAVORITES).performClick()
         compose.onNodeWithTag(UiTags.ENTRY_CARD_PREFIX + "c").performClick()
         compose.onNodeWithTag(UiTags.TIMELINE_FAB).performClick()
-        compose.onNodeWithTag(UiTags.TIMELINE_SETTINGS).performClick()
-        compose.runOnIdle { assertEquals(listOf("open:c", "new", "settings"), opened) }
+        compose.runOnIdle { assertEquals(listOf("open:c", "new"), opened) }
     }
 
     @Test
-    fun theSearchIconLeadsToTheSearch() {
+    @Config(qualifiers = "+vi")
+    fun onThisDayComesFirstAndOpensItsEntries() {
+        earlier = (2022..2025).reversed().map { FakeInsightsStore.entry("y$it", "$it-12-13", "Năm $it") }
         show(items)
-        compose.onNodeWithTag(UiTags.TIMELINE_SEARCH).performClick()
-        compose.runOnIdle { assertEquals(listOf("search"), opened) }
+        compose.onNodeWithText("Ngày này năm xưa").assertIsDisplayed()
+        compose.onNodeWithText("13/12/2025").assertIsDisplayed()
+        assertEquals(3, count(UiTags.ON_THIS_DAY_PREFIX))
+        compose.onNodeWithText("Xem thêm 1 bài").performClick()
+        compose.onNodeWithTag(UiTags.ON_THIS_DAY_PREFIX + "y2022").performClick()
+        compose.runOnIdle { assertEquals(listOf("open:y2022"), opened) }
+    }
+
+    @Test
+    fun aFilterHidesOnThisDay() {
+        earlier = listOf(FakeInsightsStore.entry("y", "2025-12-13", "Năm ngoái"))
+        show(items, initial = TimelineFilter(favoritesOnly = true))
+        assertEquals(0, count(UiTags.ON_THIS_DAY))
     }
 
     @Test
@@ -149,8 +163,6 @@ class TimelineScreenTest {
     @Test
     fun atTheLargestFontTheTopBarActionsStayOnScreen() {
         show(items, fontScale = 2f)
-        assertTrue(compose.isOnScreen(UiTags.TIMELINE_SEARCH), "search icon off screen")
-        assertTrue(compose.isOnScreen(UiTags.TIMELINE_SETTINGS), "settings icon off screen")
         assertTrue(compose.isOnScreen(UiTags.TOP_BAR_MORE), "menu off screen")
         assertTrue(compose.isOnScreen(UiTags.TIMELINE_FAB), "FAB off screen")
     }

@@ -52,6 +52,17 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun aNewEntryFromTheCalendarIsAboutThatDay() = runTest(dispatcher) {
+        val day = LocalDate.of(2026, 12, 1)
+        val vm = EditorViewModel(null, entries, tags, registry, SavedStateHandle(), dispatcher, initialDate = day)
+        advanceUntilIdle()
+        type(vm.title, "viết bù")
+        vm.saveAndLeave { }
+        advanceUntilIdle()
+        assertEquals("2026-12-01", entries.rows.values.single().entryDate)
+    }
+
+    @Test
     fun loadsTheEntryFromTheStoreAndSavesTwoSecondsAfterTyping() = runTest(dispatcher) {
         val e = entries.create(title = "Ngày", body = "Một")
         val vm = vm(e.id)

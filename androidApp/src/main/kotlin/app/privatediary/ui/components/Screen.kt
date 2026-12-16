@@ -42,7 +42,8 @@ val LOCK_WIDTH: Dp = 380.dp
  * Common screen frame (docs/design/android-ui.md section 4), edge-to-edge (SPEC 1.5), scrollable for large font
  * sizes, centred with a maximum width for large screens (no orientation lock).
  *
- * - With [onBack]: a top bar with the back arrow and [title] (settings, backup and the other inner screens).
+ * - With [onBack]: a top bar with the back arrow and [title] (backup and the other inner screens); with only [topBar],
+ *   the same without the arrow (Settings, a tab).
  * - Without: the title in Lora above the content (lock, onboarding, startup checks). [hero] adds the app icon and
  *   centres the column vertically when there is room; [step] is a small "Bước 2/5" line above the title.
  */
@@ -51,13 +52,14 @@ fun Screen(
     title: String,
     tag: String? = null,
     onBack: (() -> Unit)? = null,
+    topBar: Boolean = onBack != null,
     hero: Boolean = false,
     step: String? = null,
     maxWidth: Dp = FORM_WIDTH,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tagged = if (tag != null) Modifier.testTag(tag) else Modifier
-    if (onBack != null) {
+    if (topBar) {
         Scaffold(modifier = tagged, topBar = { DiaryTopBar(title, onBack) }) { padding ->
             Column(
                 Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState())
