@@ -10,7 +10,12 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.ComposeNavigator
+import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.security.SessionManager
+import app.privatediary.ui.editor.EntryAutosave
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Destinations usable without an open session. Every other destination is protected (review finding 6: fail
@@ -60,6 +65,21 @@ internal fun leaveProtectedScreens(nav: NavHostController) {
     val after = nav.screenEntries().map { it.id }.toSet()
     val composeNavigator = nav.navigatorProvider.getNavigator(ComposeNavigator::class.java)
     before.filter { it.id !in after }.forEach(composeNavigator::onTransitionComplete)
+}
+
+/**
+ * Right after an unlock: saves what the last lock could not (SPEC 4.4). What still cannot be saved is shown in the
+ * editor, which says so; nothing happens when nothing was left.
+ */
+internal suspend fun resumeUnsavedText(
+    nav: NavHostController,
+    autosave: AutosaveRegistry,
+    io: CoroutineDispatcher = Dispatchers.IO,
+) {
+    if (autosave.waiting.isEmpty()) return
+    withContext(io) { autosave.flushAll() }
+    val left = autosave.waiting.filterIsInstance<EntryAutosave>().firstOrNull() ?: return
+    nav.navigate(Editor(id = left.entryId, unsaved = true))
 }
 
 /** The back stack of screens (every destination of this app is a composable), through public API. */

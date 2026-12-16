@@ -83,10 +83,15 @@ fun EditorScreen(vm: EditorViewModel, onDone: () -> Unit) {
     var focus by rememberSaveable { mutableStateOf(false) }
     var preview by rememberSaveable { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf(false) }
-    val leave = { vm.saveAndLeave(onDone) }
+    var asking by rememberSaveable { mutableStateOf(false) }
+    // Text that cannot be saved is never left behind without asking (SPEC 4.4).
+    val leave = { if (vm.saveFailed) asking = true else vm.saveAndLeave(onDone = onDone) }
     BackHandler(onBack = leave)
+    if (asking) {
+        LeaveUnsaved(onLeave = { vm.saveAndLeave(dropUnsaved = true, onDone = onDone) }, onStay = { asking = false })
+    }
 
-    if (focus) {
+    if (focus && !vm.saveFailed) {
         FocusMode(vm, onExit = { focus = false })
         return
     }
@@ -113,6 +118,7 @@ fun EditorScreen(vm: EditorViewModel, onDone: () -> Unit) {
                     color = Diary.colors.muted,
                     modifier = Modifier.padding(horizontal = 16.dp).testTag(UiTags.EDITOR_WORDS),
                 )
+                if (vm.saveFailed) SaveFailed(vm.fromBeforeLock, vm::retrySave)
                 when {
                     !vm.loaded -> CircularProgressIndicator(Modifier.padding(24.dp))
                     preview -> MarkdownView(

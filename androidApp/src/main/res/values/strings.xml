@@ -387,4 +387,11 @@
     <plurals name="on_this_day_more">
         <item quantity="other">Xem thêm %1$d bài</item>
     </plurals>
+    <!-- Text that could not be saved (SPEC 4.4) -->
+    <string name="editor_save_failed">Chưa lưu được bài (máy hết chỗ hoặc lỗi ghi). Chữ vẫn còn trong trình soạn và app tự thử lại: đừng đóng app.</string>
+    <string name="editor_unsaved_after_lock">Bài đang viết chưa lưu được khi app khoá, và vẫn chưa lưu được. Chữ vẫn còn trong trình soạn: đừng đóng app, hãy thử lại.</string>
+    <string name="editor_save_retry">Thử lại</string>
+    <string name="editor_leave_unsaved_ask">Phần chữ vừa viết chưa lưu được. Rời đi bây giờ là mất phần chữ đó.</string>
+    <string name="editor_stay">Ở lại</string>
+    <string name="editor_leave_unsaved">Bỏ chữ và rời đi</string>
 </resources>
