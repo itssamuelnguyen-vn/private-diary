@@ -49,12 +49,12 @@ internal fun monthCells(month: YearMonth, firstDay: DayOfWeek): List<LocalDate?>
     return List(before) { null } + days + List(after) { null }
 }
 
-/** What the grid shows. The week starts on [firstDay] (SPEC 4.6: Monday until it can be chosen in Settings). */
+/** What the grid shows. The week starts on [firstDay] (SPEC 4.6, 4.15). */
 internal class MonthView(
     val month: YearMonth,
     val marks: Map<LocalDate, DayMark>,
     val today: LocalDate,
-    val firstDay: DayOfWeek = DayOfWeek.MONDAY,
+    val firstDay: DayOfWeek,
 )
 
 /**

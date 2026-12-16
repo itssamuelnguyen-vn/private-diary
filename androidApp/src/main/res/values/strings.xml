@@ -425,4 +425,35 @@
     <string name="editor_leave_unsaved_ask">Phần chữ vừa viết chưa lưu được. Rời đi bây giờ là mất phần chữ đó.</string>
     <string name="editor_stay">Ở lại</string>
     <string name="editor_leave_unsaved">Bỏ chữ và rời đi</string>
+    <!-- Templates, display and writing settings, reminder (phase 3d, SPEC 4.4, 4.12, 4.15) -->
+    <string name="editor_insert_template">Chèn mẫu bài</string>
+    <string name="templates_title">Mẫu bài</string>
+    <string name="templates_new">Thêm mẫu</string>
+    <string name="templates_empty">Chưa có mẫu nào. Mẫu giúp bắt đầu bài mới với những dòng hay viết.</string>
+    <string name="templates_unnamed">Mẫu không tên</string>
+    <string name="templates_up">Đưa lên</string>
+    <string name="templates_down">Đưa xuống</string>
+    <string name="templates_delete">Xoá mẫu</string>
+    <string name="templates_delete_ask">Xoá mẫu này? Các bài đã viết từ mẫu không đổi.</string>
+    <string name="templates_edit_title">Sửa mẫu</string>
+    <string name="templates_name_hint">Tên mẫu</string>
+    <string name="templates_body_hint">Nội dung được chèn vào bài mới</string>
+    <string name="template_save_failed">Chưa lưu được mẫu (máy hết chỗ hoặc lỗi ghi). Chữ vẫn còn ở đây và app tự thử lại: đừng đóng app.</string>
+    <string name="template_unsaved_after_lock">Mẫu đang viết chưa lưu được khi app khoá, và vẫn chưa lưu được. Chữ vẫn còn ở đây: đừng đóng app, hãy thử lại.</string>
+    <string name="settings_templates_supporting">Chèn vào bài mới từ menu của trình soạn</string>
+    <string name="settings_group_writing">Viết</string>
+    <string name="settings_group_reminder">Nhắc nhở</string>
+    <string name="settings_font_size">Cỡ chữ trong app</string>
+    <string name="settings_font_percent">%1$d%%</string>
+    <string name="settings_week_start">Ngày đầu tuần</string>
+    <string name="weekday_monday">Thứ Hai</string>
+    <string name="weekday_saturday">Thứ Bảy</string>
+    <string name="weekday_sunday">Chủ Nhật</string>
+    <string name="settings_mood">Hiện tâm trạng</string>
+    <string name="settings_reminder">Nhắc viết mỗi ngày</string>
+    <string name="settings_reminder_time">Giờ nhắc</string>
+    <string name="settings_reminder_blocked">Android đang chặn thông báo của app nên lời nhắc không hiện được.</string>
+    <string name="settings_reminder_allow">Mở cài đặt thông báo</string>
+    <string name="reminder_channel">Nhắc viết</string>
+    <string name="reminder_text">Đến giờ viết nhật ký</string>
 </resources>

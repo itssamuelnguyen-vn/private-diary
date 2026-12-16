@@ -17,18 +17,21 @@ import app.privatediary.data.SearchQuery
 import app.privatediary.data.SearchResults
 import app.privatediary.data.Streaks
 import app.privatediary.data.TagStore
+import app.privatediary.data.TemplateStore
 import app.privatediary.data.TaggedEntry
 import app.privatediary.data.TimelineFilter
 import app.privatediary.data.db.EntryEntity
 import app.privatediary.data.photo.PhotoImage
 import app.privatediary.data.db.EntrySummary
 import app.privatediary.data.db.TagEntity
+import app.privatediary.data.db.TemplateEntity
 import app.privatediary.data.moodSeries
 import app.privatediary.data.wordCount
 import app.privatediary.domain.AddPhotos
 import app.privatediary.domain.PhotoActions
 import app.privatediary.domain.PhotoInfo
 import app.privatediary.ui.photos.PhotoLoader
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -149,6 +152,7 @@ class FakeInsightsStore : InsightsStore {
     var earlier: List<TaggedEntry> = emptyList()
     var stats = DiaryStats(0, 0, Streaks(0, 0), emptyList())
     var series: (LocalDate, MoodPeriod) -> List<MoodPoint> = { today, period -> moodSeries(emptyList(), today, period) }
+    val weekStarts = mutableListOf<DayOfWeek>()
     var error: Exception? = null
     val months = mutableListOf<YearMonth>()
 
@@ -166,11 +170,45 @@ class FakeInsightsStore : InsightsStore {
 
     override suspend fun stats(today: LocalDate) = read(stats)
 
-    override suspend fun moods(today: LocalDate, period: MoodPeriod): List<MoodPoint> = read(series(today, period))
+    override suspend fun moods(today: LocalDate, period: MoodPeriod, weekStart: DayOfWeek): List<MoodPoint> {
+        weekStarts += weekStart
+        return read(series(today, period))
+    }
 
     companion object {
         fun entry(id: String, date: String, title: String, mood: Int? = null) =
             TaggedEntry(EntrySummary(id, date, 0, title, "", mood, false, 1), emptyList())
+    }
+}
+
+class FakeTemplateStore : TemplateStore {
+    var list = listOf<TemplateEntity>()
+
+    /** Runs before every create and save: throws as a full disk would. */
+    var beforeWrite: suspend () -> Unit = {}
+    private var nextId = 0
+
+    override suspend fun all() = list
+
+    override suspend fun get(id: String) = list.firstOrNull { it.id == id }
+
+    override suspend fun create(name: String, body: String): TemplateEntity {
+        beforeWrite()
+        return TemplateEntity("m" + nextId++, name, body, list.size).also { list = list + it }
+    }
+
+    override suspend fun save(id: String, name: String, body: String) {
+        beforeWrite()
+        list = list.map { if (it.id == id) it.copy(name = name, body = body) else it }
+    }
+
+    override suspend fun delete(id: String) {
+        list = list.filterNot { it.id == id }
+    }
+
+    override suspend fun move(id: String, up: Boolean) {
+        val from = list.indexOfFirst { it.id == id }
+        list = list.toMutableList().apply { add(if (up) from - 1 else from + 1, removeAt(from)) }
     }
 }
 

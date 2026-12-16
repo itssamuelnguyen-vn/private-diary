@@ -1,6 +1,7 @@
 package app.privatediary.data
 
 import app.privatediary.data.db.MoodRow
+import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -47,13 +48,22 @@ class DiaryStatsTest {
 
     @Test
     fun `the last twelve weeks start on Mondays and the last twelve months on the first`() {
-        val weeks = MoodPeriod.WEEK.starts(today)
+        val weeks = MoodPeriod.WEEK.starts(today, DayOfWeek.MONDAY)
         assertEquals(12, weeks.size)
         assertEquals(LocalDate.of(2026, 12, 14), weeks.last())
         assertEquals(LocalDate.of(2026, 9, 28), weeks.first())
-        val months = MoodPeriod.MONTH.starts(today)
+        val months = MoodPeriod.MONTH.starts(today, DayOfWeek.MONDAY)
         assertEquals(LocalDate.of(2026, 1, 1), months.first())
         assertEquals(LocalDate.of(2026, 12, 1), months.last())
+    }
+
+    @Test
+    fun `weeks start on the chosen day, and an entry counts in the week that holds it`() {
+        assertEquals(LocalDate.of(2026, 12, 13), MoodPeriod.WEEK.starts(today, DayOfWeek.SUNDAY).last())
+        assertEquals(LocalDate.of(2026, 12, 12), MoodPeriod.WEEK.starts(today, DayOfWeek.SATURDAY).last())
+        val sunday = listOf(MoodRow("2026-12-13", 5, 1))
+        assertEquals(5.0, moodSeries(sunday, today, MoodPeriod.WEEK, DayOfWeek.SUNDAY).last().average)
+        assertNull(moodSeries(sunday, today, MoodPeriod.WEEK, DayOfWeek.MONDAY).last().average)
     }
 
     @Test

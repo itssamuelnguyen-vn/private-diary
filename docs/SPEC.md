@@ -178,10 +178,13 @@ Nếu Lazysodium không còn được duy trì hoặc không build được vớ
 
 | Flavor | Có đồng bộ LAN | Quyền | Dùng khi |
 | --- | --- | --- | --- |
-| `full` | Có | INTERNET, ACCESS\_LOCAL\_NETWORK, CAMERA, POST\_NOTIFICATIONS, USE\_BIOMETRIC | Bạn muốn viết trên laptop |
-| `offline` | Không (module sync không được biên dịch vào) | POST\_NOTIFICATIONS, USE\_BIOMETRIC | Bạn muốn bảo đảm tuyệt đối app không thể kết nối mạng |
+| `full` | Có | INTERNET, ACCESS\_LOCAL\_NETWORK, CAMERA, POST\_NOTIFICATIONS, USE\_BIOMETRIC, RECEIVE\_BOOT\_COMPLETED | Bạn muốn viết trên laptop |
+| `offline` | Không (module sync không được biên dịch vào) | POST\_NOTIFICATIONS, USE\_BIOMETRIC, RECEIVE\_BOOT\_COMPLETED | Bạn muốn bảo đảm tuyệt đối app không thể kết nối mạng |
 
 Bản `offline` vẫn nhận được bài từ laptop bằng file `.pdpkg` (mục 5.4).
+
+`RECEIVE_BOOT_COMPLETED` (chủ dự án duyệt 2026-12-15, Giai đoạn 3d) chỉ để đặt lại lịch nhắc sau khi máy khởi động lại (mục
+4.12). Chỉ `ReminderReceiver` của app nghe sự kiện này; receiver cùng loại do WorkManager thêm bị gỡ khỏi manifest.
 
 ## 3. Mô hình dữ liệu
 
@@ -313,7 +316,12 @@ Chỉ được chứa thứ không nhạy cảm, lưu bằng DataStore thường
 | `lock_timeout_sec` | `30` | Cần biết khi app đang khoá |
 | `biometric_enabled` | `true` | Quyết định có hiện nút vân tay |
 | `failed_attempts`, `lockout_until` | `3`, epoch | Chống đoán mật khẩu |
-| `reminder_time` | `21:30` | WorkManager đặt lịch khi app đang khoá |
+| `reminder_time` | `21:30` | WorkManager đặt lịch khi app đang khoá. DataStore riêng `reminder` chỉ chứa khoá này; tắt nhắc thì khoá bị xoá |
+
+**Giới hạn đã biết (3d, 2026-12-16):** người đọc được file của app (T1) biết được **giờ nhắc** (từ `reminder_time`, và từ lịch
+trong CSDL của WorkManager), tức biết bạn có bật nhắc và thường định viết lúc mấy giờ. Không có gì khác: không biết đã viết hay
+chưa, vì điều đó không được lưu ở đâu ngoài CSDL mã hoá. Cỡ chữ, ngày đầu tuần, công tắc tâm trạng và "Ngày này năm xưa" nằm
+trong `settings_secure`.
 
 CSDL `androidx.work.workdb` của WorkManager (SQLite thường, trong `no_backup`) ghi thời điểm xếp mỗi việc backup tự
 động, tức các lần khoá đến hạn backup: lộ mốc thời gian dùng app cho người đọc được file của app (T1), không có nội
@@ -332,7 +340,7 @@ App có 15 màn hình dưới đây, cộng 2 màn hình kiểm tra lúc khởi 
 3. Sinh **recovery key**: 32 byte ngẫu nhiên, hiển thị 14 nhóm × 4 ký tự (định dạng ở mục 6.2), kèm lời nhắc: "Chép tay ra giấy và cất ở nơi an toàn. Không chụp ảnh, không lưu trên điện thoại này." Không có nút sao chép, in hay lưu PDF: một bản recovery key dạng rõ nằm trên chính điện thoại cho phép bất kỳ ai cầm máy vượt qua mật khẩu (T1, T2). Màn hình giữ sáng (`FLAG_KEEP_SCREEN_ON`) khi key đang hiện. Tắt màn hình hoặc app vào nền thì key bị ẩn ngay; muốn hiện lại phải nhập mật khẩu vừa tạo (tính vào bộ đếm ở 4.2). Không sinh key mới.
 4. Xác nhận đã ghi lại: bắt nhập lại 2 nhóm chọn ngẫu nhiên.
 5. Bật mở khoá bằng vân tay (tuỳ chọn), chỉ khi máy có sinh trắc học loại `BIOMETRIC_STRONG`. Bước này không bắt nhập lại mật khẩu (vừa đặt vài giây trước, trong cùng luồng): xác nhận recovery key xong thì được cấp một lần bật vân tay, dùng một lần duy nhất.
-6. Xin quyền thông báo nếu người dùng bật nhắc nhở.
+6. Xin quyền thông báo nếu người dùng bật nhắc nhở (từ 3d: chỉ xin trong Cài đặt, lúc bật; không hỏi ở bước thiết lập).
 7. Ngay sau khi ghi `keyfile.json` ở bước 4, app mở phiên và tạo CSDL trống bằng DEK mới, để "có keyfile mà không có CSDL" luôn có nghĩa là dữ liệu đã mất (xem bảng dưới). Nếu app bị khoá đúng giữa hai việc này (vài mili giây), CSDL chưa được tạo và lần mở khoá sau sẽ báo nhầm "Không tìm thấy dữ liệu nhật ký"; chấp nhận rủi ro này vì không mất gì.
 
 **Kiểm tra lúc khởi động.** Trước khi hiện màn hình đầu tiên, app xét keyfile (có `keyfile.json` **hoặc** `keyfile.json.prev`, mục 6.2) và file CSDL (`diary.db`):
@@ -386,6 +394,11 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
   - Nội dung bài không bao giờ nằm trong `rememberSaveable`/SavedState: trình soạn thảo chỉ giữ id bài, Activity tạo lại thì nạp lại từ CSDL (bản tự lưu là nguồn sự thật).
 - Hoàn tác / làm lại trong phiên sửa; đếm số từ (tiêu đề + nội dung, như cột `word_count`); chế độ tập trung (ẩn mọi thứ trừ văn bản).
 - Chèn mẫu (template) khi tạo bài mới.
+  - **Hiện thực 3d (2026-12-16).** Menu ⋮ của **bài mới** có "Chèn mẫu bài" khi đã có mẫu; nội dung mẫu vào chỗ con trỏ (thay
+    phần đang chọn), hoàn tác được một lần. Bài đã có thì không có mục này.
+  - App không kèm mẫu sẵn. Mẫu là tên và nội dung Markdown, soạn trong Cài đặt → Viết → Mẫu bài, xếp bằng nút lên/xuống.
+  - Mẫu được bảo vệ như bài: chỉ nằm trong CSDL mã hoá (và trong backup), saved state chỉ giữ id, tự lưu và xử lý khoá khi đang
+    soạn đúng như trên (cùng `Autosaver`), khoá app là mất khỏi RAM.
 - Thêm ảnh bằng **Photo Picker** của hệ thống (không xin quyền đọc thư viện ảnh). Quy trình: đọc vào RAM → xoay theo EXIF → thu nhỏ cạnh dài tối đa 2560 px → nén lại JPEG/WebP (việc này tự loại bỏ toàn bộ EXIF, kể cả GPS) → mã hoá → ghi file. Tối đa 20 ảnh mỗi bài.
   - **Hiện thực 3a (2026-12-15).** Nút ảnh ở cuối thanh định dạng mở Photo Picker (`PickMultipleVisualMedia` với số chỗ
     còn lại, `PickVisualMedia` khi còn 1 chỗ; đủ 20 ảnh thì nút mờ) qua `PickerGate` loại OPEN: tự khoá không bao giờ
@@ -432,7 +445,7 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
 - **Hiện thực 3c (2026-12-16).** Dấu dưới ngày: màu theo tâm trạng **trung bình làm tròn** của các bài có tâm trạng trong
   ngày; ngày chỉ có bài không tâm trạng thì dấu xám. Bấm ngày mở tấm dưới (`SecureBottomSheet`, cửa sổ riêng có FLAG_SECURE,
   mục 9.1) liệt kê bài và nút "Viết cho ngày này" (trình soạn mở bài mới mang ngày đó). Bài trong thùng rác không tính.
-  Tuần bắt đầu Thứ Hai cho tới khi chọn được trong Cài đặt (3d).
+  Ngày đầu tuần chọn trong Cài đặt từ 3d (Thứ Hai, Thứ Bảy, Chủ Nhật); hộp chọn ngày của hệ thống vẫn theo ngôn ngữ máy.
 - Lưới tháng, ngày có bài được đánh dấu (màu theo tâm trạng nếu có). Bấm ngày → danh sách bài của ngày đó, hoặc viết bài mới cho ngày đó.
 - Ngày đầu tuần theo cài đặt (mặc định Thứ Hai).
 
@@ -460,7 +473,7 @@ App **không bao giờ** tự xoá dữ liệu ở bước kiểm tra này, và 
 Thẻ trên trang chính hiện các bài cùng ngày-tháng ở các năm trước; ẩn được trong Cài đặt.
 
 Hiện thực 3c (2026-12-16): ở đầu dòng thời gian khi không có bộ lọc nào bật; mới nhất trước, 3 bài rồi "Xem thêm N bài". Bài
-ngày 29/2 hiện vào 28/2 ở năm không nhuận. Không lấy bài trong thùng rác. Công tắc ẩn thẻ: 3d.
+ngày 29/2 hiện vào 28/2 ở năm không nhuận. Không lấy bài trong thùng rác. Công tắc ẩn thẻ: Cài đặt → Viết (3d).
 
 ### 4.9 Thống kê
 
@@ -470,7 +483,7 @@ Hiện thực 3c (quyết định 2026-12-16):
 - **Chuỗi ngày** tính theo ngày của bài (`entry_date`), không phải lúc gõ; "hôm nay" theo múi giờ của điện thoại. Hôm nay chưa
   viết thì chuỗi đến hôm qua vẫn còn. Bài đề ngày sau hôm nay và bài trong thùng rác không tính.
 - **Biểu đồ tâm trạng:** mỗi cột là trung bình của mọi bài **có tâm trạng** trong kỳ (mỗi bài nặng như nhau), cho 12 tuần (từ
-  Thứ Hai) hoặc 12 tháng gần nhất; bài không có tâm trạng không tính; kỳ không có dữ liệu để trống, không phải số 0.
+  ngày đầu tuần đã chọn trong Cài đặt) hoặc 12 tháng gần nhất; bài không có tâm trạng không tính; kỳ không có dữ liệu để trống, không phải số 0.
 - Tối đa 8 tag dùng nhiều nhất. Mọi con số bỏ qua bài trong thùng rác.
 
 ### 4.10 Quản lý tag
@@ -495,7 +508,16 @@ tắt); chủ dự án đã chọn bật ON, làm ở nhánh riêng sau buổi c
 ### 4.12 Nhắc nhở
 
 - Thông báo hằng ngày vào giờ chọn, dùng WorkManager (không cần quyền báo thức chính xác).
-- Nội dung cố định, chung chung ("Đến giờ viết rồi"), `VISIBILITY_SECRET` trên màn hình khoá. Không chứa bất kỳ nội dung nhật ký nào.
+- Nội dung cố định, chung chung ("Đến giờ viết nhật ký"), `VISIBILITY_SECRET` trên màn hình khoá. Không chứa bất kỳ nội dung nhật ký nào, và không ngụ ý hôm nay đã viết hay chưa.
+- **Hiện thực 3d (2026-12-16).**
+  - Không dùng báo thức chính xác nên thông báo có thể trễ. Mỗi lần chỉ đặt lịch cho **một** lần nhắc kế tiếp; trễ quá **2 giờ**
+    (ví dụ máy tắt) thì bỏ qua, chờ hôm sau.
+  - Vẫn nhắc cả khi hôm nay đã viết: muốn biết thì phải lưu điều đó ngoài CSDL mã hoá.
+  - Bấm thông báo chỉ mở app như bấm icon (đang khoá thì ra màn hình khoá), không mang dữ liệu gì.
+  - Quyền thông báo chỉ xin khi người dùng bật nhắc trong Cài đặt, không xin lúc thiết lập. Từ chối thì nhắc vẫn tắt, có nút mở
+    cài đặt thông báo của Android.
+  - `ReminderReceiver` (`BOOT_COMPLETED`, `TIME_SET`, `TIMEZONE_CHANGED`; không export) chỉ đặt lại lịch theo giờ đã chọn. Nó và
+    `ReminderWorker` không chạm CSDL, keyfile, khoá hay phiên; có test quét mã nguồn và test chạy với chỉ phần nhắc nhở.
 
 ### 4.13 Backup & khôi phục
 
@@ -510,12 +532,21 @@ Danh sách máy desktop (tên, ngày ghép, lần đồng bộ cuối), nút "Gh
 | Nhóm | Mục |
 | --- | --- |
 | Bảo mật | Thời gian tự khoá (ngay lập tức / 30 giây / 1 phút / 5 phút, mặc định 30 giây); bật/tắt vân tay (bật phải nhập lại mật khẩu hiện tại, mục 6.3; tắt không cần); đổi mật khẩu; tạo recovery key mới; xoá dữ liệu sau N lần sai |
-| Hiển thị | Giao diện sáng/tối/theo hệ thống (đã có từ đợt giao diện Android 2026-12: DataStore `ui_settings`, mục 3.5), cỡ chữ, ngày đầu tuần, ngôn ngữ (đã có: `LocaleManager`, API 33+; API 29–32 theo hệ thống, mục 1.4) |
+| Hiển thị | Giao diện sáng/tối/theo hệ thống (đã có từ đợt giao diện Android 2026-12: DataStore `ui_settings`, mục 3.5), cỡ chữ, ngày đầu tuần, ngôn ngữ (đã có: `LocaleManager`, API 33+; API 29–32 theo hệ thống, mục 1.4). Cỡ chữ và ngày đầu tuần: xem dưới bảng |
 | Viết | Mẫu bài, tâm trạng bật/tắt, "Ngày này năm xưa" bật/tắt |
 | Nhắc nhở | Bật/tắt, giờ nhắc |
 | Dữ liệu | Backup & khôi phục, xuất Markdown (zip, không mã hoá, cảnh báo 2 bước), xoá toàn bộ dữ liệu (nhập mật khẩu để xác nhận) |
 | Riêng tư | Cảnh báo khi phát hiện dịch vụ trợ năng (accessibility) bên thứ ba đang bật; mẹo dùng Private Space của Android để ẩn app |
 | Giới thiệu | Phiên bản, giấy phép mã nguồn mở, mô tả ngắn cách app bảo vệ dữ liệu |
+
+Hiện thực 3d (2026-12-16), các nhóm Hiển thị, Viết, Nhắc nhở:
+- **Cỡ chữ** 5 mức 85, 100, 115, 130, 150 %, **nhân** với cỡ chữ của máy, tối đa 200 %. Chỉ áp dụng sau khi mở khoá: cài đặt nằm
+  trong CSDL mã hoá, nên màn hình khoá dùng cỡ chữ của máy.
+- **Ngày đầu tuần** Thứ Hai (mặc định), Thứ Bảy hoặc Chủ Nhật, cho lịch và biểu đồ tuần.
+- **Tắt tâm trạng** thì ẩn ở mọi nơi (trình soạn, thẻ, xem bài, bộ lọc, lịch, thống kê); tâm trạng đã ghi vẫn giữ nguyên, bật lại
+  là thấy.
+- Các cài đặt này nằm trong `settings_secure` với đúng khoá và giá trị của mục 7.1, đọc sau khi mở khoá, về mặc định khi khoá.
+  Backup **chưa** mang theo chúng (mục 7.5).
 
 ### 4.16 Yêu cầu phi chức năng
 
@@ -1093,8 +1124,9 @@ chunks     mỗi chunk ≤ 64 KiB bản rõ + 17 B; chunk cuối TAG_FINAL
     dùng tự xoá một bản tự động rồi đặt vào thư mục một file khác **cùng tên**, xoay vòng có thể xoá file đó. Cả ba
     hiếm, không lộ dữ liệu; chưa sửa.
   - WorkManager tự thêm `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE`: cả bốn bị
-    gỡ khỏi manifest (chủ dự án quyết định 2026-12-07; mục 2.4 không đổi), vì app chỉ xếp một việc chạy ngay qua
-    JobScheduler, không ràng buộc mạng, không chạy lại sau khi khởi động máy, không dịch vụ nền.
+    gỡ khỏi manifest (chủ dự án quyết định 2026-12-07), vì app chỉ xếp một việc chạy ngay qua JobScheduler, không ràng buộc
+    mạng, không chạy lại sau khi khởi động máy, không dịch vụ nền. Từ 3d app tự khai báo lại `RECEIVE_BOOT_COMPLETED` **chỉ cho
+    nhắc nhở** (mục 2.4, 4.12); `RescheduleReceiver` của WorkManager bị gỡ, nên backup tự động vẫn không tự chạy khi khởi động.
 
 ### 7.4 Kiểm tra backup
 
@@ -1135,7 +1167,8 @@ Nút "Kiểm tra file backup": giải mã toàn bộ, xác minh `TAG_FINAL`, đ�
   bản trên máy. Màn hình ghi rõ: "Gộp có thể đưa lại bài đã xoá hẳn sau thời điểm backup".
 - **Thay thế:** xoá mọi bài (kèm liên kết tag, dòng ảnh, chỉ mục FTS), tag, mẫu bài rồi ghi nội dung backup. Không đụng
   `settings_secure` (bản sao KEK, khoá X25519 sau này), `sync_peers`, `received_items`.
-- **Cài đặt hiển thị:** chưa có (Giai đoạn 3), nên `settings.json` bị bỏ qua và đếm.
+- **Cài đặt hiển thị:** có trong app từ 3d, nhưng backup chưa ghi và khôi phục chưa đọc: `settings.json` vẫn rỗng khi tạo, bị
+  bỏ qua và đếm khi khôi phục (chờ quyết định cách Gộp/Thay thế, xem BACKLOG).
 - **Một transaction:** lượt 2 chạy trên một luồng IO, trong một transaction SQLCipher, bằng SQL thường. Trước khi bắt
   đầu, dấu `restore_pending` được commit vào `settings_secure`; dấu được xoá ngay trong transaction khôi phục. Lỗi bất
   kỳ (file hỏng hay đổi giữa hai lượt, không đọc được, CSDL lỗi): rollback, báo, gỡ dấu. App khoá hoặc rời màn hình:

@@ -18,6 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,7 @@ import app.privatediary.ui.components.moodName
 import app.privatediary.ui.components.rememberDateLabels
 import app.privatediary.ui.theme.Diary
 import app.privatediary.ui.theme.DiaryIcons
+import app.privatediary.ui.theme.LocalDisplaySettings
 import app.privatediary.ui.theme.MOOD_RANGE
 import java.time.Instant
 import java.time.LocalDate
@@ -49,6 +51,9 @@ import java.time.ZoneOffset
 @Composable
 internal fun SearchFilters(vm: SearchViewModel) {
     val query = vm.query
+    val moodEnabled = LocalDisplaySettings.current.moodEnabled
+    // Turned off in Settings while a mood was searched: a filter nobody sees must not narrow the results.
+    LaunchedEffect(moodEnabled) { if (!moodEnabled && query.mood != null) vm.setMood(null) }
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -68,7 +73,7 @@ internal fun SearchFilters(vm: SearchViewModel) {
             UiTags.SEARCH_PHOTOS,
             vm::toggleWithPhotos,
         )
-        MoodChip(query.mood, vm::setMood)
+        if (moodEnabled) MoodChip(query.mood, vm::setMood)
         vm.tags.forEach { tag ->
             FilterChip(
                 selected = query.tagId == tag.id,

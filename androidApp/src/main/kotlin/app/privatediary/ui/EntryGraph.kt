@@ -53,6 +53,7 @@ internal fun NavGraphBuilder.entryGraph(nav: NavHostController, deps: Deps, stat
                     deps.photos,
                     initialDate = route.date?.let(DateLabels::parse),
                     resumeUnsaved = route.unsaved,
+                    templateStore = deps.templates,
                 )
             }
             EditorScreen(vm, deps.photoLoader, onDone = { nav.popBackStack() })

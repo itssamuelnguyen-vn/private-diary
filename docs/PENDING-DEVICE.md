@@ -607,6 +607,30 @@ Lỗi mất dữ liệu có từ Giai đoạn 2b: tắt màn hình khi đang gõ
 - [ ] Nếu làm được: máy gần hết bộ nhớ, gõ tới khi báo "Chưa lưu được bài…", khoá, mở khoá: trình soạn hiện lại đủ chữ và báo;
   giải phóng bộ nhớ rồi "Thử lại": lưu được.
 
+## Giai đoạn 3d: nhắc nhở, mẫu bài, cài đặt hiển thị (`phase-3d`, 2026-12-16)
+
+- [ ] `data/reminder/ReminderInstrumentedTest` (3 test): lịch nằm trong WorkManager thật của app; chỉ receiver của app nghe sự kiện
+  khởi động máy; thông báo đúng chữ, `VISIBILITY_SECRET`.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.reminder.ReminderInstrumentedTest"`
+- [ ] `data/TemplatesInstrumentedTest` (2 test, SQLCipher thật): tạo, sửa, xếp, xoá mẫu; cài đặt hiển thị đọc lại sau khi khoá và mở.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.TemplatesInstrumentedTest"`
+- [ ] Chạy lại `security/SecureWindowInstrumentedTest` (thêm hộp chọn giờ).
+- [ ] Nhắc nhở: bật → Android hỏi quyền; đặt giờ sau 5 phút, khoá app, tắt màn hình: thông báo đến (ghi trễ bao nhiêu phút). Lặp lại với
+  máy để yên qua đêm (Doze) và khi bật Tiết kiệm pin.
+- [ ] Từ chối quyền: công tắc vẫn tắt, có khung cảnh báo; nút mở đúng trang thông báo của app. Tắt thông báo trong cài đặt Android khi nhắc
+  đang bật: mở lại Cài đặt của app thấy cảnh báo.
+- [ ] Màn hình khoá của máy **không** hiện thông báo này (kể cả khi Android đặt "hiện mọi nội dung"). Icon trên thanh trạng thái rõ nét.
+- [ ] Bấm thông báo: app đang khoá → màn hình khoá; đang mở khoá ở nền chưa quá thời gian tự khoá → đúng màn đang dở, không mở thêm màn.
+- [ ] Khởi động lại máy, **không mở app**: tới giờ vẫn nhắc. Tắt máy qua giờ nhắc hơn 2 giờ rồi bật: không nhắc, hôm sau nhắc lại.
+- [ ] Đổi múi giờ (Cài đặt Android → Ngày và giờ) khi nhắc đang bật: nhắc theo giờ mới. Đổi về giờ mạng.
+- [ ] `adb logcat` quanh lúc nhắc và lúc khởi động máy: không có lỗi từ `RescheduleReceiver` đã gỡ, không có nội dung nhật ký.
+- [ ] Cỡ chữ 150 % cộng cỡ chữ lớn nhất của Android: trình soạn, lịch, thống kê, hộp thoại và hộp chọn giờ không bị cắt chữ; màn hình khoá
+  không đổi cỡ.
+- [ ] Tắt tâm trạng: không còn thấy ở trình soạn, thẻ, xem bài, bộ lọc tìm kiếm, lịch, thống kê; bật lại thì tâm trạng cũ còn nguyên.
+- [ ] Ngày đầu tuần Chủ Nhật và Thứ Bảy: tiêu đề cột và ngày trong lịch khớp nhau; biểu đồ tuần đổi theo.
+- [ ] Mẫu bài: gõ Telex trong mẫu rồi bấm nút nguồn ngay: mở khoá, mẫu đủ chữ; chèn vào bài mới ở giữa câu; hoàn tác một lần là mất.
+- [ ] TalkBack: công tắc đọc trạng thái; nút lên/xuống/xoá của mẫu; hộp chọn giờ.
+
 ## Desktop — cần ngồi trước laptop
 
 Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,

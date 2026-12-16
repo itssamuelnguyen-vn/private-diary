@@ -262,11 +262,23 @@ Top app bar lớn "Cài đặt". Danh sách nhóm theo SPEC 4.15, mỗi nhóm c�
   Tạo khoá khôi phục mới.
 - **HIỂN THỊ:** Giao diện (Theo hệ thống / Sáng / Tối, hộp chọn) · Ngôn ngữ (API 33+: mở trang "Ngôn ngữ của ứng dụng"
   của Android hoặc chọn qua `LocaleManager`; API 29–32: không hiện, app theo ngôn ngữ hệ thống).
+  Cỡ chữ trong app (85/100/115/130/150 %, hộp chọn) · Ngày đầu tuần (hộp chọn).
+- **VIẾT (3d):** Mẫu bài · Hiện tâm trạng (công tắc) · Ngày này năm xưa (công tắc).
+- **NHẮC NHỞ (3d):** Nhắc viết mỗi ngày (công tắc) · Giờ nhắc (chỉ hiện khi bật; `SecureTimePickerDialog`). Android chặn thông
+  báo: khung cảnh báo và nút "Mở cài đặt thông báo".
 - **DỮ LIỆU:** Sao lưu và khôi phục (dòng phụ "Lần gần nhất: 14/12, 21:30" hoặc khung nhắc `goldSoft` khi quá 14 ngày /
   chưa có) · Quản lý tag · Thùng rác.
 - **GIỚI THIỆU:** Phiên bản · Giấy phép mã nguồn mở.
 
 Không còn nút "Khoá ngay" tô nền nổi bật (khảo sát #15). Mục Giai đoạn 3 chưa có thì chưa hiện.
+
+### 5.9a Mẫu bài (Giai đoạn 3d)
+
+- **Danh sách:** nút "Thêm mẫu" trên cùng; mỗi mẫu một thẻ: tên (trống thì lấy đầu nội dung), 2 dòng nội dung, nút lên, xuống,
+  xoá (hỏi lại). Trống: "Chưa có mẫu nào. …".
+- **Sửa mẫu:** ô tên và ô nội dung không viền như trình soạn bài; tự lưu, Back là lưu rồi thoát; không lưu được thì cùng khung
+  cảnh báo và câu hỏi như 5.5.
+- **Trong trình soạn bài mới:** ⋮ → "Chèn mẫu bài" → hộp chọn mẫu.
 
 ### 5.10 Quản lý tag
 

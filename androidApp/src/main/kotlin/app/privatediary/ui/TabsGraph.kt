@@ -82,6 +82,8 @@ private fun SettingsTab(nav: NavHostController, deps: Deps) = SettingsScreen(
         restoreInterrupted = deps.restore::takeInterrupted,
         importInterrupted = deps.importPackage::takeInterrupted,
         lastBackup = deps.autoBackup::lastBackup,
+        display = deps.display,
+        reminders = deps.reminders,
     ),
     SettingsNav(
         onBackup = { nav.navigate(Backup) },
@@ -91,5 +93,6 @@ private fun SettingsTab(nav: NavHostController, deps: Deps) = SettingsScreen(
         onTags = { nav.navigate(Tags) },
         onTrash = { nav.navigate(Trash) },
         onImport = { nav.navigate(ImportTransferPackage) },
+        onTemplates = { nav.navigate(Templates) },
     ),
 )

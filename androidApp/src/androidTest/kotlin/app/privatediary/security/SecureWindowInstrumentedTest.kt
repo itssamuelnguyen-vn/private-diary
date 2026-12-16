@@ -96,6 +96,23 @@ class SecureWindowInstrumentedTest {
     }
 
     @Test
+    fun theTimePickerIsSecureAndExcludedFromAutofill() {
+        var pickerView: View? = null
+        compose.setContent {
+            SecureTimePickerDialog({ Text("t") }, {}, confirmButton = { Text("OK") }, dismissButton = {}) {
+                val view = LocalView.current
+                SideEffect { pickerView = view }
+                Text("x")
+            }
+        }
+        compose.waitForIdle()
+        val root = assertNotNull(pickerView).rootView
+        val params = root.layoutParams as WindowManager.LayoutParams
+        assertTrue(isSecure(params.flags), "time picker window without FLAG_SECURE")
+        assertEquals(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS, root.importantForAutofill)
+    }
+
+    @Test
     fun dropdownMenusAreSecure() {
         var menuView: View? = null
         compose.setContent {

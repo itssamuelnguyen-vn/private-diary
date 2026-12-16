@@ -1,6 +1,12 @@
 package app.privatediary.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import app.privatediary.data.DisplaySettingsStore
+import app.privatediary.data.TemplateStore
+import app.privatediary.domain.Reminders
+import app.privatediary.ui.theme.AppFontScale
+import app.privatediary.ui.theme.LocalDisplaySettings
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -110,6 +116,10 @@ internal data class Editor(val id: String? = null, val date: String? = null, val
 @Serializable internal data object Search
 @Serializable internal data object Trash
 
+/** Templates (SPEC 4.4, 4.15): the list, and one of them ([id] null: a new one; [unsaved] as for [Editor]). */
+@Serializable internal data object Templates
+@Serializable internal data class TemplateEdit(val id: String? = null, val unsaved: Boolean = false)
+
 /** The services the screens need, resolved once from Koin. */
 internal class Deps(
     val session: SessionManager,
@@ -121,6 +131,9 @@ internal class Deps(
     val entries: EntryStore,
     val tags: TagStore,
     val insights: InsightsStore,
+    val templates: TemplateStore,
+    val display: DisplaySettingsStore,
+    val reminders: Reminders,
     val autosave: AutosaveRegistry,
     val startup: StartupCheck,
     val database: DiaryDatabaseFile,
@@ -142,7 +155,7 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
-        koinInject(), koinInject(), koinInject(),
+        koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
     )
     // Not lifecycle-aware on purpose (finding 6): the state must be current even while the app is in the background.
     val state by deps.session.state.collectAsState()
@@ -159,10 +172,16 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
     }
     LeaveProtectedScreensOnLock(nav, deps.session)
     FollowSession(nav, state, deps)
-    NavHost(nav, startDestination = start) {
-        onboardingGraph(nav, deps, state)
-        lockGraph(nav, deps)
-        unlockedGraph(nav, deps, state)
+    val display by deps.display.current.collectAsState()
+    LaunchedEffect(state) { if (state == SessionState.Unlocked && deps.database.exists()) deps.display.load() }
+    CompositionLocalProvider(LocalDisplaySettings provides display) {
+        AppFontScale {
+            NavHost(nav, startDestination = start) {
+                onboardingGraph(nav, deps, state)
+                lockGraph(nav, deps)
+                unlockedGraph(nav, deps, state)
+            }
+        }
     }
 }
 
@@ -291,6 +310,7 @@ private fun NavGraphBuilder.unlockedGraph(nav: NavHostController, deps: Deps, st
             TrashScreen(vm, onBack = { nav.popBackStack() })
         }
     }
+    templatesGraph(nav, deps, state)
     unlockedSettingsGraph(nav, deps, state)
 }
 

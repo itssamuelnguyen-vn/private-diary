@@ -62,6 +62,7 @@ import app.privatediary.ui.photos.PhotoLoader
 import app.privatediary.ui.photos.PhotoSizes
 import app.privatediary.ui.theme.Diary
 import app.privatediary.ui.theme.DiaryIcons
+import app.privatediary.ui.theme.LocalDisplaySettings
 
 private const val MAX_WIDTH_DP = 640
 private const val GRID_COLUMNS = 3
@@ -130,7 +131,7 @@ private fun EntryBody(e: EntryEntity, tags: List<TagEntity>, photos: @Composable
                 color = c.muted,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            e.mood?.let {
+            e.mood?.takeIf { LocalDisplaySettings.current.moodEnabled }?.let {
                 MoodMoon(it)
                 Text(moodName(it), style = MaterialTheme.typography.labelLarge, color = c.muted)
             }

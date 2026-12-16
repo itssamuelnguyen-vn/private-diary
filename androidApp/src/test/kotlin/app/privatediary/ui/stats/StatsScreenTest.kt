@@ -83,7 +83,7 @@ class StatsScreenTest {
         show()
         compose.onNodeWithTag(UiTags.EMPTY_STATE).assertIsDisplayed()
         store.error = SQLiteException("test")
-        compose.runOnIdle { vm.refresh() }
+        compose.runOnIdle { vm.show(java.time.DayOfWeek.MONDAY) }
         compose.onNodeWithTag(UiTags.INSIGHTS_ERROR).assertIsDisplayed()
     }
 

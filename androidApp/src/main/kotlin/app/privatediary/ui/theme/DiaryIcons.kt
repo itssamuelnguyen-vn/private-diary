@@ -16,6 +16,8 @@ import androidx.compose.ui.unit.dp
 object DiaryIcons {
     val Back: ImageVector by lazy { icon("back", "M15 5.5 8.5 12l6.5 6.5") }
     val ChevronRight: ImageVector by lazy { icon("chevron_right", "M9.5 5.5 16 12l-6.5 6.5") }
+    val Up: ImageVector by lazy { icon("up", "M5.5 15 12 8.5l6.5 6.5") }
+    val Down: ImageVector by lazy { icon("down", "M5.5 9 12 15.5 18.5 9") }
     val Close: ImageVector by lazy { icon("close", "M6.5 6.5l11 11M17.5 6.5l-11 11") }
     val Check: ImageVector by lazy { icon("check", "M5 12.5l4.5 4.5L19 7.5") }
     val Plus: ImageVector by lazy { icon("plus", "M12 5v14M5 12h14") }

@@ -8,11 +8,16 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import app.privatediary.data.DisplaySettings
 import app.privatediary.ui.components.NoPersonalizedLearning
 
 /**
@@ -37,6 +42,28 @@ fun DiaryTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Un
             }
         }
     }
+}
+
+/** The user's display settings (SPEC 4.15): the defaults while the app is locked. */
+val LocalDisplaySettings: ProvidableCompositionLocal<DisplaySettings> = staticCompositionLocalOf { DisplaySettings() }
+
+/** Never larger than the largest size of Android itself, which every screen is laid out for (SPEC 1.5). */
+private const val MAX_FONT_SCALE = 2f
+
+/**
+ * Texts of [content] in the size chosen in the app times the one of the phone, at most [MAX_FONT_SCALE]. Every window
+ * starts again from the phone's size, so the dialogs apply it too (security/SecureUi.kt).
+ */
+@Composable
+fun AppFontScale(content: @Composable () -> Unit) {
+    val own = LocalDisplaySettings.current.fontScale
+    val phone = LocalDensity.current
+    val density = if (own == 1f) {
+        phone
+    } else {
+        Density(phone.density, (phone.fontScale * own).coerceAtMost(maxOf(MAX_FONT_SCALE, phone.fontScale)))
+    }
+    CompositionLocalProvider(LocalDensity provides density, content = content)
 }
 
 /**
