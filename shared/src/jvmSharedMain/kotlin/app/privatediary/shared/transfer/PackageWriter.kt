@@ -5,6 +5,7 @@ import app.privatediary.shared.container.ContainerFormat
 import app.privatediary.shared.container.EncryptingOutputStream
 import app.privatediary.shared.container.ensureThat
 import app.privatediary.shared.container.hex
+import app.privatediary.shared.container.putStoredFile
 import app.privatediary.shared.container.readBounded
 import app.privatediary.shared.crypto.Sha256
 import app.privatediary.shared.crypto.Sodium
@@ -84,9 +85,7 @@ class PackageWriter(
                 ensureThat(data.size.toLong() == info.size && hex(Sha256(sodium).hash(data)) == info.sha256) {
                     PackageException.AttachmentMismatch(info.id)
                 }
-                zip.putNextEntry(ZipEntry(PackageArchiveNames.attachment(info.id)))
-                zip.write(data)
-                zip.closeEntry()
+                zip.putStoredFile(PackageArchiveNames.attachment(info.id), data)
             } finally {
                 data.wipe()
             }

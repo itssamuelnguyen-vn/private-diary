@@ -1025,6 +1025,8 @@ settings.json      # chỉ các cài đặt hiển thị/viết; KHÔNG có kho�
 attachments/<id>   # ảnh ở dạng rõ, nằm bên trong luồng đã mã hoá
 ```
 
+Ảnh được ghi không nén (ZIP `STORED`, 2026-12-17), vì JPEG và WebP đã nén: nén lại chỉ giảm khoảng 1 % mà tốn hơn nửa thời gian sao lưu (`docs/design/backup-speed.md`). Các file JSON vẫn nén. Định dạng không đổi: reader nhận cả hai cách, nên bản sao lưu cũ và bản app cũ vẫn đọc được. `.pdpkg` (mục 5.4) và file ZIP xuất Markdown (mục 4.15) làm như vậy.
+
 Không đưa vào backup: khoá thiết bị X25519, danh sách máy đã ghép đôi, `received_items`, keyfile. Sau khi khôi phục sang máy mới phải ghép đôi lại laptop.
 
 `settings.json` chỉ được chứa các khoá dưới đây (danh sách cho phép `BackupSettingKeys` trong `shared`). Writer gặp khoá hoặc giá trị khác thì ném lỗi, nên khoá trong `settings_secure` (`KEK_pass`, `KEK_rec`, khoá X25519) hay cài đặt bảo mật không thể lọt vào backup. Reader bỏ qua (và đếm, `ignoredSettings` trong bản tóm tắt) khoá lạ hoặc giá trị sai thay vì từ chối cả file: backup của người khác không ghi được cài đặt tuỳ ý vào máy (ví dụ `biometric_enabled`, `failed_attempts`), còn backup tạo từ bản app mới hơn có thêm cài đặt vẫn khôi phục được. Thêm khoá mới là thay đổi SPEC.
