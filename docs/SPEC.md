@@ -409,6 +409,8 @@ Có dấu mà keyfile còn thì không xoá gì, gỡ dấu và vào màn hình 
     lại bài gốc. Cách nhận biết: trình soạn nhớ nội dung bài mà nó đã đọc hay ghi (tiêu đề, chữ, ngày, tâm trạng, yêu thích) và so
     với CSDL, trong cùng transaction với lần ghi; không so `version`, vì thêm ảnh cũng làm nó tăng.
     Quy tắc này áp dụng cho mọi lần lưu của trình soạn, không chỉ lúc khoá.
+    **Mẫu bài theo cùng quy tắc** (7b, 2026-12-17): mẫu đã đổi hay bị xoá kể từ lần trình soạn mẫu đọc hay ghi nó thì chữ thành **một mẫu mới**
+    tên "Bản khôi phục: <tên gốc>"; mẫu gốc giữ nguyên, ô tên trong trình soạn chuyển sang tên mới. So tên và nội dung với CSDL trước mỗi lần ghi.
   - **Một bài mới chỉ có một id.** Id được gán ngay khi mở trình soạn cho bài mới (chưa ghi gì vào CSDL), nên mọi lần lưu, kể cả lần
     lưu lúc khoá bị ngắt sau 2 giây, đều vào cùng một bài. Mẫu bài cũng vậy.
   - Khoá đúng lúc trình soạn (hay màn xem bài, tag, thùng rác) đang hỏi CSDL thì lần hỏi đó bị bỏ, app không crash.

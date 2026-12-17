@@ -30,6 +30,8 @@ class TemplateEditorViewModel(
     savedState: SavedStateHandle,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     resumeUnsaved: Boolean = false,
+    /** "Bản khôi phục: ..." for text kept as a template of its own ([TemplateAutosave]). */
+    recoveredName: (String) -> String,
 ) : ViewModel() {
     val name = TextFieldState()
     val body = TextFieldState()
@@ -56,6 +58,8 @@ class TemplateEditorViewModel(
         store,
         viewModelScope,
         io,
+        recoveredName,
+        known = kept?.known,
         onCreated = { savedState[KEY_TEMPLATE_ID] = it },
     )
     private var known: TemplateText? = null
@@ -63,6 +67,10 @@ class TemplateEditorViewModel(
     init {
         registry.register(autosave)
         viewModelScope.launch { autosave.failed.collect { saveFailed = it } }
+        // The text went to a new template: the name field shows its name.
+        viewModelScope.launch {
+            autosave.recovered.collect { moved -> if (moved != null) name.setTextAndPlaceCursorAtEnd(moved) }
+        }
         launchUnlocked({ loadFailed = true }) {
             val unsaved = kept?.unsaved
             if (unsaved == null) load() else resume(unsaved)
@@ -74,7 +82,9 @@ class TemplateEditorViewModel(
 
     private suspend fun load() {
         val template = autosave.templateId?.let { id -> withContext(io) { store.get(id) } } ?: return
-        show(TemplateText(template.name, template.body))
+        val text = TemplateText(template.name, template.body)
+        autosave.loaded(text)
+        show(text)
     }
 
     private fun resume(unsaved: TemplateText) {
