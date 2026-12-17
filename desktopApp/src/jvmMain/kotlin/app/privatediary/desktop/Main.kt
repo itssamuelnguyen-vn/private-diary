@@ -31,6 +31,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.awt.Dimension
+import kotlin.system.exitProcess
 
 /** Smallest window (docs/design/desktop-ui.md section 5); AWT sizes are in scaled units, like dp. */
 private const val MIN_WIDTH_DP = 960
@@ -42,6 +43,12 @@ fun main() {
     // No unexpected error may show Java's error dialog and quit (SPEC 5): every thread and every window report here.
     val errors = UnexpectedErrors()
     errors.installAsDefault()
+    // SPEC 5.6: a missing or blocked native library is named before anything else, and the app ends.
+    val missing = NativeLibraries.missing()
+    if (missing.isNotEmpty()) {
+        NativeLibraries.tell(missing)
+        exitProcess(1)
+    }
     val services = AppServices.start()
     val scope = MainScope()
     val env = services.environment()
