@@ -159,6 +159,13 @@ dùng tạm trong buổi kiểm 7d rồi bật lại ngay:
 
 ## Giai đoạn 7: gia cố và phát hành
 
+- [ ] **Android: so ô nhập lại mật khẩu hằng thời gian** (review gộp 7a #2, mức Thấp, 2026-12-17). `ui/components/NewPasswordForm.kt`
+  so hai ô bằng `==` (SPEC 6.7 cấm); desktop đã dùng `sodium_memcmp` (`sameSecret`). Unit test Android không nạp được libsodium,
+  nên cần một chỗ tiêm phép so (fake trong test). Xong khi mục 9.3 "không còn mục cấm 6.7" tick được.
+- [ ] **Android 16: mục `cross-platform-transfer` trong `data_extraction_rules.xml`** (review gộp 7a #13, Thông tin, Nghi ngờ).
+  Đối chiếu tài liệu Android 16: thiếu mục này thì chuyển sang iOS lấy gì của app. Nếu cần, thêm mục loại trừ và cập nhật
+  `DataExtractionRulesTest`. Dữ liệu vẫn mã hoá bằng khoá Keystore không rời máy.
+
 - [x] (2026-12-16, `phase-3e-2`, SPEC 4.15) **Cảnh báo khi hiện khoá khôi phục mà có dịch vụ trợ năng đang bật (Android).** Màn hiển thị 14 nhóm là chữ
   thường: trình đọc màn hình đọc được (người khiếm thị cần thế để chép), nhưng một dịch vụ trợ năng độc hại cũng đọc
   được (T3). Khi hiện khoá, nếu `AccessibilityManager` cho thấy có dịch vụ trợ năng đang bật thì hiện một cảnh báo ngắn

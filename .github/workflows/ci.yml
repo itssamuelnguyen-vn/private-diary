@@ -70,7 +70,8 @@ jobs:
       - name: No secret files in the repository
         shell: pwsh
         run: |
-          $bad = git ls-files | Where-Object { $_ -match '(\.(jks|keystore|p12|pfx)|(^|/)keystore\.properties|(^|/)local\.properties|(^|/)\.env(\..+)?)$' }
+          # quotePath=false: a name with non-ASCII letters is printed as is, not quoted (it would slip past the $ anchor).
+          $bad = git -c core.quotePath=false ls-files | Where-Object { $_ -match '(\.(jks|keystore|p12|pfx|pem|key|pk8|bks)|(^|/)keystore\.properties|(^|/)local\.properties|(^|/)\.env(\..+)?)$' }
           if ($bad) { $bad; throw 'Secret files are committed (SPEC 9.3)' }
 
       # The heaps below must fit in this runner's RAM: printed so a smaller runner is noticed.
