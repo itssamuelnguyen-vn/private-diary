@@ -12,7 +12,7 @@
   IgnorableNamespaces="uap rescap">
   <Identity Name="@NAME@" Publisher="@PUBLISHER@" Version="@VERSION@" ProcessorArchitecture="x64" />
   <Properties>
-    <DisplayName>Nhật Ký</DisplayName>
+    <DisplayName>@DISPLAY_NAME@</DisplayName>
     <PublisherDisplayName>@PUBLISHER_DISPLAY_NAME@</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
@@ -27,7 +27,7 @@
   <Applications>
     <Application Id="NhatKy" Executable="NhatKy.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="Nhật Ký"
+        DisplayName="@DISPLAY_NAME@"
         Description="Nhật Ký: viết trên laptop, gửi sang điện thoại"
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"

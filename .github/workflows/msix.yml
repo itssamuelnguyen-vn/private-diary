@@ -6,6 +6,13 @@
 name: MSIX
 
 on:
+  # Also on pull requests that change the package, so makeappx is proved before a merge (review of PR #128, M2).
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/msix.yml
+      - desktopApp/msix/**
+      - desktopApp/build.gradle.kts
   workflow_dispatch:
     inputs:
       store:

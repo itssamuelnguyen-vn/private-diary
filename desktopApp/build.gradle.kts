@@ -89,6 +89,24 @@ val packagedJvmArgs = listOf(
     "-XX:-UsePerfData", // no hsperfdata file in %TEMP% (also hides the process from jps/jcmd)
 )
 
+/**
+ * The key an option overrides: `-Dname` for `-Dname=value`, `-XX:Name` for `-XX:+Name`, `-XX:-Name` and `-XX:Name=value`.
+ * The JVM keeps the last value of a key, so a launcher check compares that last value (review of PR #128, M1).
+ */
+fun optionKey(option: String): String = when {
+    option.startsWith("-XX:+") || option.startsWith("-XX:-") -> "-XX:" + option.drop(5)
+    option.startsWith("-XX:") -> option.substringBefore('=')
+    option.startsWith("-D") -> option.substringBefore('=')
+    else -> option
+}
+
+/** The options of [expected] whose last value in [options] is not exactly theirs (missing ones included). */
+fun notInEffect(options: List<String>, expected: List<String>): List<String> {
+    val last = HashMap<String, String>()
+    for (option in options) last[optionKey(option)] = option
+    return expected.filter { last[optionKey(it)] != it }
+}
+
 /** Version of the desktop app: the portable folder name, the install folder name, and the MSI version. */
 val appVersion = "0.5.4"
 
@@ -152,8 +170,8 @@ val verifyMsiJvmOptions = tasks.register("verifyMsiJvmOptions") {
         for (cfg in cfgs) {
             val options = cfg.readLines(Charsets.UTF_8).filter { it.startsWith("java-options=") }
                 .map { it.removePrefix("java-options=") }
-            val missing = packagedJvmArgs.filterNot { it in options }
-            if (missing.isNotEmpty()) throw GradleException("${cfg.name} lacks JVM options: $missing")
+            val missing = notInEffect(options, packagedJvmArgs)
+            if (missing.isNotEmpty()) throw GradleException("${cfg.name} lacks JVM options (or overrides them): $missing")
             val dev = options.filter { devPropertyPrefix in it }
             if (dev.isNotEmpty()) throw GradleException("${cfg.name} carries development flags: $dev")
         }
@@ -396,7 +414,11 @@ val msixTestIdentity = mapOf(
     "name" to "NhatKy.Test",
     "publisher" to "CN=NhatKyTest, OID.2.25.311729368913984317654407730594956997722=1",
     "publisherDisplayName" to "NhatKy (test)",
+    "displayName" to "Nhật Ký",
 )
+
+/** Optional in identity.properties: the name Partner Center reserved, when it is not "Nhật Ký" (docs/store/listing.md). */
+val msixOptionalKeys = setOf("displayName")
 
 /** Options the MSIX launcher adds to the jpackage .cfg, after [packagedJvmArgs]. */
 val msixExtraJvmArgs = listOf("-Dcompose.application.configure.swing.globals=true") + packagedLibraryArgs
@@ -422,6 +444,7 @@ val msixManifest = tasks.register("msixManifest") {
             msixIdentityFile.asFile.reader(Charsets.UTF_8).use { properties.load(it) }
             msixTestIdentity.keys.associateWith { key ->
                 properties.getProperty(key)?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: msixTestIdentity.getValue(key).takeIf { key in msixOptionalKeys }
                     ?: throw GradleException(
                         "desktopApp/msix/identity.properties has no " + key + ": copy it from Partner Center " +
                             "(docs/store/partner-center.md, step 2)",
@@ -437,8 +460,11 @@ val msixManifest = tasks.register("msixManifest") {
             .replace("@NAME@", xml(identity.getValue("name")))
             .replace("@PUBLISHER@", xml(identity.getValue("publisher")))
             .replace("@PUBLISHER_DISPLAY_NAME@", xml(identity.getValue("publisherDisplayName")))
+            .replace("@DISPLAY_NAME@", xml(identity.getValue("displayName")))
             .replace("@VERSION@", msixVersion)
-        if ('@' in text.substringAfter("-->")) throw GradleException("AppxManifest.xml: a value was not filled in")
+        val left = listOf("@NAME@", "@PUBLISHER@", "@PUBLISHER_DISPLAY_NAME@", "@DISPLAY_NAME@", "@VERSION@")
+            .filter { it in text }
+        if (left.isNotEmpty()) throw GradleException("AppxManifest.xml: not filled in: " + left)
         val out = msixManifestDir.get().asFile
         out.mkdirs()
         out.resolve("AppxManifest.xml").writeText(text, Charsets.UTF_8)
@@ -454,19 +480,8 @@ val assembleMsix = tasks.register<Sync>("assembleMsix") {
     description = "Assembles the folder of the MSIX package."
     dependsOn("createDistributable", msixManifest)
     into(msixDir)
-    from(layout.buildDirectory.dir("compose/binaries/main/app/NhatKy")) {
-        exclude("app/.jpackage.xml")
-        // The library flags go right under [JavaOptions], next to the flags jpackage wrote.
-        filesMatching("app/NhatKy.cfg") {
-            filter { line ->
-                if (line.trim() == "[JavaOptions]") {
-                    (listOf(line) + msixExtraJvmArgs.map { "java-options=" + it }).joinToString("\n")
-                } else {
-                    line
-                }
-            }
-        }
-    }
+    from(layout.buildDirectory.dir("compose/binaries/main/app/NhatKy")) { exclude("app/.jpackage.xml") }
+    inputs.property("msixJvmArgs", msixExtraJvmArgs)
     for ((file, origin) in packagedLibraries) {
         val (jar, path) = origin
         from({ zipTree(jarOf(jar)) }) {
@@ -478,11 +493,15 @@ val assembleMsix = tasks.register<Sync>("assembleMsix") {
     from(msixManifestDir)
     from(layout.projectDirectory.dir("msix/Assets")) { into("Assets") }
     doLast {
-        // Compose writes some of these flags too: keep each java-options line once, in its first place.
+        // The library flags go after every flag jpackage and Compose wrote (the JVM keeps the last value of an option);
+        // an identical earlier line is dropped. Line breaks stay CRLF, as jpackage writes the file.
         val cfg = msixDir.get().asFile.resolve("app/NhatKy.cfg")
-        val seen = HashSet<String>()
-        val lines = cfg.readLines(Charsets.UTF_8).filter { !it.startsWith("java-options=") || seen.add(it) }
-        cfg.writeText(lines.joinToString("\n", postfix = "\n"), Charsets.UTF_8)
+        val lines = cfg.readLines(Charsets.UTF_8)
+            .filterNot { it.startsWith("java-options=") && it.removePrefix("java-options=") in msixExtraJvmArgs }
+        val last = lines.indexOfLast { it.startsWith("java-options=") }
+        if (last < 0) throw GradleException("NhatKy.cfg has no [JavaOptions]")
+        val out = lines.take(last + 1) + msixExtraJvmArgs.map { "java-options=" + it } + lines.drop(last + 1)
+        cfg.writeText(out.joinToString("\r\n", postfix = "\r\n"), Charsets.UTF_8)
     }
 }
 
@@ -502,14 +521,22 @@ val verifyMsix = tasks.register("verifyMsix") {
         if (!cfg.isFile) throw GradleException("No app/NhatKy.cfg")
         val options = cfg.readLines(Charsets.UTF_8).filter { it.startsWith("java-options=") }
             .map { it.removePrefix("java-options=") }
-        val missing = (packagedJvmArgs + msixExtraJvmArgs).filterNot { it in options }
-        if (missing.isNotEmpty()) throw GradleException("NhatKy.cfg lacks JVM options: " + missing)
+        val missing = notInEffect(options, packagedJvmArgs + msixExtraJvmArgs)
+        if (missing.isNotEmpty()) throw GradleException("NhatKy.cfg lacks JVM options (or overrides them): " + missing)
         val dev = options.filter { devPropertyPrefix in it }
         if (dev.isNotEmpty()) throw GradleException("NhatKy.cfg carries development flags: " + dev)
         val appDir = dir.resolve("app")
-        val libraries = appDir.listFiles().orEmpty().filter { it.extension.equals("dll", true) }.map { it.name }.toSet()
-        if (libraries != packagedLibraries.keys + "skiko-windows-x64.dll") {
-            throw GradleException("Native libraries: " + libraries)
+        // Every DLL outside the JRE, anywhere in the package (the package root is first in the launcher's DLL search).
+        val libraries = dir.walkTopDown()
+            .filter { it.isFile && it.extension.equals("dll", true) && !it.startsWith(dir.resolve("runtime")) }
+            .map { it.relativeTo(dir).invariantSeparatorsPath }.toSet()
+        val expectedLibraries = (packagedLibraries.keys + "skiko-windows-x64.dll").map { "app/" + it }.toSet()
+        if (libraries != expectedLibraries) throw GradleException("Native libraries: " + libraries)
+        val skiko = ZipFile(jarOf("skiko-awt-runtime-all-")).use { zip ->
+            zip.getInputStream(zip.getEntry("skiko-windows-x64.dll")).readBytes()
+        }
+        if (!appDir.resolve("skiko-windows-x64.dll").readBytes().contentEquals(skiko)) {
+            throw GradleException("skiko-windows-x64.dll differs from its jar")
         }
         for ((file, origin) in packagedLibraries) {
             val (jar, path) = origin
@@ -523,7 +550,7 @@ val verifyMsix = tasks.register("verifyMsix") {
                 ?: throw GradleException("Manifest has no " + tag + " " + name)
         val version = attribute("Identity", "Version")
         if (version != msixVersion) throw GradleException("Manifest version: " + version)
-        val names = Regex("<[a-z]*:?Capability\\b[^>]*Name=\"([^\"]*)\"").findAll(manifest)
+        val names = Regex("<(?:[A-Za-z0-9]+:)?(?:Device)?Capability\\b[^>]*Name=\"([^\"]*)\"").findAll(manifest)
             .map { it.groupValues[1] }.toList()
         if (names != listOf("runFullTrust")) throw GradleException("Manifest capabilities: " + names)
         val executable = attribute("Application", "Executable")
