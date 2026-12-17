@@ -45,7 +45,7 @@ khi xong.
 
 ## 4. App Windows: viết trên laptop, gửi sang điện thoại
 
-Cài từ Microsoft Store. Laptop chỉ là **hộp thư đi**: giữ bản nháp đã mã hoá cho tới khi gửi, rồi huỷ.
+App Windows 1.0 phát hành sau bản Android, khi đã có trên Microsoft Store. Cài từ Microsoft Store. Laptop chỉ là **hộp thư đi**: giữ bản nháp đã mã hoá cho tới khi gửi, rồi huỷ.
 
 1. Lần đầu: tạo mật khẩu desktop (riêng với điện thoại). **Desktop không có khoá khôi phục**: quên mật khẩu desktop chỉ mất
    các bản nháp chưa gửi, nhật ký trên điện thoại không sao. Tuỳ chọn "Nhớ mật khẩu trên tài khoản Windows này" mặc định

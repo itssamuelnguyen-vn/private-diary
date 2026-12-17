@@ -94,6 +94,8 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 
 ## Desktop dùng thật
 
+Gắn với **desktop 1.0**, phát hành sau Android 1.0 (chủ dự án, 2026-12-17; SPEC 11.1): xong khi 7d-D và 7e-D đạt.
+
 Smart App Control của Windows chặn DLL chưa ký số của app (`docs/design/desktop-smart-app-control.md`). Bước nền đã xong
 (0.5.4: DLL nằm trong thư mục app). Hai đường miễn phí. **Chủ dự án chọn (a), 2026-12-17**: MSIX và hồ sơ Store làm ở 7c (SPEC 11.1, Giai đoạn 7).
 Cùng ngày, sau khi tìm hiểu (`docs/design/desktop-store.md`): **không tắt SAC**, kể cả trong buổi kiểm 7d; kiểm bằng bản Store

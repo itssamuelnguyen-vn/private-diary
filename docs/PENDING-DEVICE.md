@@ -29,9 +29,10 @@ Reports: `androidApp\build\reports\androidTests\connected\`. The performance lin
 The tests use their own test database (`test-<uuid>.db`) and delete it; `TestApp.reset()` deletes the app's
 keyfile, so do not run them on a phone that holds a real diary.
 
-## Kịch bản buổi kiểm 7d (Giai đoạn 7, soạn 2026-12-17)
+## Kịch bản buổi kiểm 7d-A: điện thoại (Giai đoạn 7, soạn 2026-12-17)
 
-Mục tiêu: làm hết phần cần điện thoại và laptop trong một buổi (SPEC 11.1, Giai đoạn 7, bước 7d). Không dùng máy đang
+Hai bản phát hành (chủ dự án, 2026-12-17; SPEC 11.1): Android 1.0 trước, desktop 1.0 sau. Kịch bản này là phần điện thoại
+(7d-A); phần laptop là kịch bản 7d-D ngay sau. Mục tiêu: làm hết phần cần điện thoại trong một buổi (SPEC 11.1, bước 7d-A). Không dùng máy đang
 giữ nhật ký thật (`TestApp.reset()` xoá keyfile). Mục tắt màn hình dồn cuối và **báo trước** cho chủ dự án.
 Bảng trạng thái từng mục SPEC 9: `docs/design/phase-7-audit.md`.
 
@@ -66,12 +67,20 @@ Bảng trạng thái từng mục SPEC 9: `docs/design/phase-7-audit.md`.
    gỡ cài; PCAPdroid một ngày (chủ dự án cài app PCAPdroid).
 7. **Cuối cùng, báo trước khi bắt đầu: các mục tắt màn hình.** `ScreenOffInstrumentedTest`, `EditorScreenOffInstrumentedTest`
    (khoảng 10 lần), khoá giữa chừng ở 5d, 3a, 3b, 3c, nhắc nhở khi máy khoá (3d), khoá khi đang hiện 14 nhóm (3e-2).
-8. **Laptop, Smart App Control giữ nguyên bật** (chủ dự án, 2026-12-17; SPEC 11.1). Cài bản 1.0.0 do Store ký từ liên kết
+## Kịch bản buổi kiểm 7d-D: laptop, bản Store (Giai đoạn 7)
+
+Sau khi có tài khoản Store và bài nộp Private audience đã qua chứng nhận (`docs/store/partner-center.md`). Không cần điện
+thoại, trừ bước nhập gói `.pdpkg` vào app Android để kiểm hai đầu.
+
+1. **Laptop, Smart App Control giữ nguyên bật** (chủ dự án, 2026-12-17; SPEC 11.1). Cài bản 1.0.0 do Store ký từ liên kết
    Private audience (`docs/store/partner-center.md`). Kiểm trước: app mở được, Event Viewer → CodeIntegrity → Operational
    không có sự kiện 3077/3033 nào cho `jnidispatch.dll`, `libsodium.dll`, DLL của Skiko hay launcher. Bị chặn thì dừng phần
    desktop, ghi lại tên tệp và sự kiện, chủ dự án quyết theo `docs/design/desktop-store.md` mục 9. Không bị chặn thì chạy
    phần "Desktop — cần ngồi trước laptop" (K20 đến K25, Narrator, tỉ lệ 200 %, `jaccessinspector`) trên bản Store, cộng
    phần kiểm MSIX: thư mục dữ liệu, cảnh báo OneDrive, DPAPI, chặn chụp màn hình.
+2. Mục laptop của SPEC 10.3: sau khi gửi xong, thư mục `outbox` không còn file của bài đã gửi; chụp màn hình bằng Snipping
+   Tool ra vùng đen.
+3. Ghi kết quả vào đây (ngày, máy, bản Store, có bị SAC chặn không), rồi chạy 7e-D.
 
 ## Buổi kiểm 7d, phần điện thoại (2026-12-17)
 

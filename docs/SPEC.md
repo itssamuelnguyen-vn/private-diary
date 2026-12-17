@@ -1527,7 +1527,7 @@ Ghi chú hiện thực (5c): các mục trên đã có code và test trên JVM/W
 - [x] detekt + Android Lint (nhóm Security) chạy trong `./gradlew check`, không có cảnh báo bị bỏ qua không lý do
 - [x] Tìm bằng grep toàn repo: không còn `Log.`, `println`, `printStackTrace` ở code nội dung; không còn các mục trong danh sách cấm 6.7. Kiểm tự động (7a): detekt cấm `android.util.Log`; `NoConsoleOutputTest` (chạy cùng unit test của androidApp) quét mã chính của cả ba module tìm `println`, `print`, `printStackTrace`, `System.out`, `System.err`. **Ngoại lệ duy nhất** (chủ dự án duyệt 2026-12-17): `DevCapture.printLine` của desktop in ra stderr **chỉ ở bản phát triển** (`gradlew run`) tên lớp lỗi, stack frame và mã HRESULT, không bao giờ in message, đường dẫn hay chữ của nhật ký. Ô nhập lại mật khẩu (desktop và Android) so bằng `sodium_memcmp` qua `sameSecret` của `shared`, không dùng `==` hay `contentEquals`; các `contentEquals` còn lại chỉ so dữ liệu công khai (review 7a)
 - [ ] Quét APK bản release bằng MobSF, xử lý mọi mục High. Không cài MobSF trên laptop (chủ dự án, 2026-12-17): workflow `.github/workflows/mobsf.yml` chạy tay, image Docker khoá theo digest, khoá API ngẫu nhiên cho mỗi lần chạy, không dùng secret, `permissions: contents: read`; log không in phát hiện nào (repo công khai), báo cáo là artifact giữ 1 ngày; chỉ đưa tóm tắt vào `docs/` sau khi đã sửa. Kết hợp kiểm bằng công cụ SDK (`tool/verify_release_apk.ps1`)
-- [ ] Khoá ký APK lưu ngoài repo, không commit `keystore.jks`, `local.properties`, `.env`. `.gitignore` chặn thêm `*.p12`, `*.pfx`, `keystore.properties`, `.env.*`; CI có bước báo lỗi nếu `git ls-files` có tệp như vậy (7a). Khoá ký bản release (chủ dự án chọn 2026-12-17): **khoá release riêng**, PKCS12 (RSA 4096 hoặc EC P-256, hạn ≥ 25 năm), chủ dự án tự tạo bằng keytool và giữ mật khẩu; `keystore.properties` (đã gitignore) chỉ ghi đường dẫn và alias; mật khẩu chỉ đi qua biến môi trường `PD_RELEASE_KEY_PASSWORD` do `tool/build_apk.ps1` hỏi bằng `Read-Host -AsSecureString` cho một lần chạy Gradle; thiếu khoá hay mật khẩu thì build release thất bại (`checkReleaseKey`), không bao giờ lùi về debug key; CI build release **không ký**, có chủ ý (`-PunsignedRelease=true`, chỉ có hiệu lực khi `CI=true`), không phát hành; `tool/verify_release_apk.ps1 -Signed` từ chối chứng chỉ debug và mọi chứng chỉ khác SHA-256 ghi trong `keystore.properties` (`certSha256`, công khai). Sao lưu khoá ở 2 nơi ngoài laptop (README, "Release key"). APK phát hành là bản `offline`, tên `privatediary-<phiên bản>-<thời điểm>.apk`, kèm file `.sha256` (dạng `sha256sum`) để người dùng kiểm trước khi cài (7c). Bản `benchmark` (chỉ đo trên máy, không phát hành) vẫn ký debug key
+- [x] Khoá ký APK lưu ngoài repo, không commit `keystore.jks`, `local.properties`, `.env`. `.gitignore` chặn thêm `*.p12`, `*.pfx`, `keystore.properties`, `.env.*`; CI có bước báo lỗi nếu `git ls-files` có tệp như vậy (7a). Khoá ký bản release (chủ dự án chọn 2026-12-17): **khoá release riêng**, PKCS12 (RSA 4096 hoặc EC P-256, hạn ≥ 25 năm), chủ dự án tự tạo bằng keytool và giữ mật khẩu; `keystore.properties` (đã gitignore) chỉ ghi đường dẫn và alias; mật khẩu chỉ đi qua biến môi trường `PD_RELEASE_KEY_PASSWORD` do `tool/build_apk.ps1` hỏi bằng `Read-Host -AsSecureString` cho một lần chạy Gradle; thiếu khoá hay mật khẩu thì build release thất bại (`checkReleaseKey`), không bao giờ lùi về debug key; CI build release **không ký**, có chủ ý (`-PunsignedRelease=true`, chỉ có hiệu lực khi `CI=true`), không phát hành; `tool/verify_release_apk.ps1 -Signed` từ chối chứng chỉ debug và mọi chứng chỉ khác SHA-256 ghi trong `keystore.properties` (`certSha256`, công khai). Sao lưu khoá ở 2 nơi ngoài laptop (README, "Release key"); chủ dự án xác nhận 2026-12-17: đã sao lưu, mật khẩu lưu trong trình quản lý mật khẩu. APK phát hành là bản `offline`, tên `privatediary-<phiên bản>-<thời điểm>.apk`, kèm file `.sha256` (dạng `sha256sum`) để người dùng kiểm trước khi cài (7c). Bản `benchmark` (chỉ đo trên máy, không phát hành) vẫn ký debug key
 - [ ] Một phiên AI riêng (chưa thấy quá trình viết code) review `shared/crypto`, `shared/backup`, `shared/sync` theo mục 6–8 (prompt ở mục 11). Bản 1.0: review C ở bước 7e; phần `shared/sync` không áp dụng cho 1.0 — chuyển sang 1.1 (chưa có code đồng bộ)
 
 ## 10. Kiểm thử và tiêu chí chấp nhận
@@ -1606,7 +1606,7 @@ Dự án chia thành 8 giai đoạn (0–7). Mỗi giai đoạn có sản phẩm
 | 4 | Backup & khôi phục | 7 | Dữ liệu an toàn khi mất máy |
 | 5 | App desktop + gửi bằng file `.pdpkg` | 5, 6.5 | Viết trên laptop, chuyển bằng file |
 | 6 | Ghép đôi QR + đồng bộ LAN | 8 | Chuyển bài một chạm qua WiFi |
-| 7 | Gia cố bảo mật và phát hành | 9, 10 | Bản 1.0 đã qua checklist |
+| 7 | Gia cố bảo mật và phát hành | 9, 10 | Android 1.0 phát hành trước; desktop 1.0 theo sau (11.1) |
 
 **Thứ tự (chủ dự án, 2026-12-17): Giai đoạn 7 làm trước Giai đoạn 6.** Bản 1.0 không có đồng bộ: điện thoại và laptop
 chuyển bài bằng file `.pdpkg` (mục 5). Ghép đôi QR và đồng bộ LAN (Giai đoạn 6, mục 8) vào bản 1.1.
@@ -1715,29 +1715,50 @@ chuyển bài bằng file `.pdpkg` (mục 5). Ghép đôi QR và đồng bộ LA
 
 **Giai đoạn 7** (bản 1.0; kế hoạch và các quyết định của chủ dự án, 2026-12-17)
 
-- Mọi mục của mục 9 và 10.3 đã tick. Mục về đồng bộ không để trống: ghi "không áp dụng cho 1.0 — chuyển sang 1.1" kèm
-  lý do (bản 1.0 không có đồng bộ, xem thứ tự ở trên).
-- Phiên review độc lập (prompt C bên dưới) chạy cho bản 1.0 ngay sau buổi kiểm trên máy (7d) và không còn vấn đề mức Cao.
-- README cho người dùng: cách backup, cảnh báo quên mật khẩu, kiểm tra SHA-256 file cài đặt. Cách ghép đôi: bản 1.1.
+**Hai bản phát hành (chủ dự án, 2026-12-17): Android 1.0 phát hành trước, desktop 1.0 theo sau.** Desktop chờ hai việc ngoài
+dự án: tài khoản Microsoft Store và kết quả Smart App Control trên bản Store. Định dạng `.pdbak` và `.pdpkg` chốt cùng
+Android 1.0; nếu review desktop buộc đổi định dạng thì Android ra bản cập nhật (hai định dạng đều có số phiên bản). Bảng
+mục 9 theo bản: `docs/design/phase-7-audit.md`, cột "Bản".
+
+**Android 1.0 hoàn thành khi:**
+
+- Mọi mục của 9.1 và 9.3 (phần thuộc Android hoặc cả hai) đã tick; các mục điện thoại của 10.3 và 10.4 đã tick. Mục về đồng
+  bộ không để trống: ghi "không áp dụng cho 1.0 — chuyển sang 1.1" kèm lý do (bản 1.0 không có đồng bộ, xem thứ tự ở trên).
 - Android 17 (API 37) và trang 16 KB: **không chạy emulator trên laptop.** Một job CI chạy tay (`workflow_dispatch`) chạy
   instrumented test trên emulator Android 17 và emulator Android trang 16 KB của runner GitHub: luồng chính (mở khoá,
   viết, backup) không crash. Vẫn giữ `tool/verify_16kb.ps1` và kiểm trên máy Android 16 thật. Không có system image phù
   hợp thì ghi "chưa đạt — kiểm khi máy lên 17". Thay cho câu "người dùng tự mở emulator trong Android Studio".
+- MobSF: không cài trên laptop. Một job CI chạy tay chạy MobSF bản Docker quét APK release (`offline`); artifact báo cáo giữ 1
+  ngày (repo công khai); chỉ đưa tóm tắt vào `docs/` sau khi đã sửa; không còn mục High chưa xử lý. Kết hợp kiểm APK bằng
+  công cụ của Android SDK (mục 9.3).
+- Tìm nội dung bài trong thư mục dữ liệu (mục 10.3): bản debug, `run-as`, dữ liệu thử; không cần máy đã root.
+- Phiên review độc lập **7e-A** (prompt C, mục 11.2) chạy trên đúng commit đã kiểm ở 7d-A và không còn vấn đề mức Cao.
+- README phần Android: cách backup, cảnh báo quên mật khẩu, kiểm tra SHA-256 file cài đặt. Cách ghép đôi: bản 1.1.
+- APK phát hành là bản `offline`, ký khoá release riêng, kèm file `.sha256` (mục 2.4, 9.3).
+
+**Desktop 1.0 hoàn thành khi:**
+
+- Mọi mục của 9.2 và các mục laptop của 10.3 (outbox không còn file của bài đã gửi, Snipping Tool ra vùng đen) đã tick.
 - Desktop dùng hằng ngày qua **Microsoft Store**: tài khoản nhà phát triển cá nhân miễn phí, Store ký gói MSIX. Đóng gói
   MSIX và chuẩn bị nộp Store ở 7c, kèm tìm hiểu đăng ẩn (chỉ chủ dự án thấy) và có cần trang chính sách quyền riêng tư
-  không. Kiểm desktop ở 7d **không tắt Smart App Control** (chủ dự án, 2026-12-17, thay quyết định cũ): dùng bản 1.0.0 do
+  không. Kiểm desktop ở **7d-D** **không tắt Smart App Control** (chủ dự án, 2026-12-17, thay quyết định cũ): dùng bản 1.0.0 do
   Store ký, cài từ liên kết Private audience, nhóm chỉ có tài khoản của chủ dự án; đạt thì nộp bài mới chuyển công khai.
   Nếu bản Store vẫn bị SAC chặn thì quyết khi đó (lựa chọn và nguồn: `docs/design/desktop-store.md` mục 9). Gói MSIX giữ
   ảo hoá AppData mặc định: gỡ app bản Store là xoá dữ liệu desktop; README và hướng dẫn cảnh báo xuất hết bản nháp trước.
-- MobSF: không cài trên laptop. Một job CI chạy tay chạy MobSF bản Docker quét APK release; artifact báo cáo giữ 1 ngày
-  (repo công khai); chỉ đưa tóm tắt vào `docs/` sau khi đã sửa. Kết hợp kiểm APK bằng công cụ của Android SDK (mục 9.3).
-- Tìm nội dung bài trong thư mục dữ liệu (mục 10.3): bản debug, `run-as`, dữ liệu thử; không cần máy đã root.
-- Các bước, mỗi bước liệt kê file và chờ duyệt trước khi code: **7a** rà mục 9 có bằng chứng (code, test), làm mục còn
-  thiếu; **7b** các mục gia cố trong `docs/BACKLOG.md`; **7c** phát hành (hướng dẫn người dùng, README, phiên bản 1.0.0,
-  SHA-256 file cài, MSIX và hồ sơ Store; **đã làm 2026-12-17**: chỉ phát hành bản `offline` với file `.sha256`, 1.0.0,
-  `docs/PRIVACY.md`, `docs/store/`, `docs/HUONG-DAN-SU-DUNG.md`, MSIX trên CI, mục 5.6; nộp Store là việc của chủ dự án
-  theo `docs/store/partner-center.md`); **7d** buổi kiểm trên điện thoại và laptop (mục 10.3, 10.4, các mục BẮT BUỘC
-  của `docs/PENDING-DEVICE.md`); **7e** review C.
+- Phiên review độc lập **7e-D** (prompt C, phần desktop) chạy sau 7d-D và không còn vấn đề mức Cao.
+
+**Các bước**, mỗi bước liệt kê file và chờ duyệt trước khi code:
+
+- **7a** rà mục 9 có bằng chứng (code, test), làm mục còn thiếu (xong 2026-12-17).
+- **7b** các mục gia cố trong `docs/BACKLOG.md` (xong 2026-12-17).
+- **7c** phát hành (hướng dẫn người dùng, README, phiên bản 1.0.0, SHA-256 file cài, MSIX và hồ sơ Store; **đã làm
+  2026-12-17**: chỉ phát hành bản `offline` với file `.sha256`, 1.0.0, `docs/PRIVACY.md`, `docs/store/`,
+  `docs/HUONG-DAN-SU-DUNG.md`, MSIX trên CI, mục 5.6; nộp Store là việc của chủ dự án theo `docs/store/partner-center.md`).
+- **7d-A** buổi kiểm trên điện thoại (mục 10.3, 10.4 phần điện thoại, các mục BẮT BUỘC của `docs/PENDING-DEVICE.md`);
+  phần đầu đã làm 2026-12-17.
+- **7e-A** review C cho Android 1.0, trên commit đã kiểm ở 7d-A (`docs/reviews/7e-android-brief.md`). Rồi phát hành Android 1.0.
+- **7d-D** buổi kiểm desktop trên bản Store (kịch bản 7d-D của `docs/PENDING-DEVICE.md`).
+- **7e-D** review C cho desktop 1.0. Rồi chuyển bài nộp Store sang công khai.
 
 ### 11.2 Prompt mẫu
 
