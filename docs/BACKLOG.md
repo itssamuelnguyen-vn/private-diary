@@ -100,7 +100,8 @@ Cùng ngày, sau khi tìm hiểu (`docs/design/desktop-store.md`): **không tắ
 do Microsoft ký, cài riêng (Private audience):
 
 - [ ] **(a) Đưa lên Microsoft Store (MSIX, Microsoft ký lại gói).** Tìm hiểu xong 2026-12-17 (`docs/design/desktop-store.md`,
-  PR #121); đóng gói và hồ sơ đang làm ở 7c. Tìm hiểu, kèm nguồn chính thức: tài khoản cá nhân có miễn phí không;
+  PR #121); đóng gói MSIX trên CI và hồ sơ Store xong ở 7c (2026-12-17, SPEC 5.6). Còn: chủ dự án làm theo
+  `docs/store/partner-center.md`, rồi kiểm bản Private audience ở 7d. Xong khi phần desktop của 7d đạt trên bản Store. Tìm hiểu, kèm nguồn chính thức: tài khoản cá nhân có miễn phí không;
   có đăng ẩn được không (chỉ chủ dự án thấy và cài); cần những gì (tên, chính sách riêng tư, ảnh, duyệt, xác minh danh tính);
   MSIX đổi gì ở nơi lưu dữ liệu, cập nhật, gỡ. Xong khi có bảng trả lời và chủ dự án quyết.
 - [ ] **(b) Tắt Smart App Control.** **Không chọn** (chủ dự án, 2026-12-17); chỉ xét lại nếu bản Store vẫn bị chặn

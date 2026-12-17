@@ -815,6 +815,21 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
 - Phân phối mặc định là **bản portable** (file zip): JRE thu gọn (chỉ các module cần) cùng app, cài bằng script, không có bộ cài `.msi` (quyết định của chủ dự án ngày 2026-12-04, xem bên dưới). Dung lượng khoảng 68 MB dạng zip, 131 MB sau khi giải nén.
 - Không tự cập nhật qua mạng.
 - Không ký số ở bản 1.0: không có file thực thi nào do dự án tự build; ghi trong README cách kiểm tra SHA-256 của file zip.
+- **Bản 1.0 dùng hằng ngày qua Microsoft Store (MSIX, 7c, 2026-12-17)**; bản portable giữ làm dự phòng (máy không bật Smart
+  App Control). Tìm hiểu và nguồn: `docs/design/desktop-store.md`; các bước trên Partner Center: `docs/store/partner-center.md`.
+  - Build trên CI (`.github/workflows/msix.yml`, chạy tay; laptop không có Windows SDK): tải JDK đóng gói ghim ở mục này,
+    kiểm SHA-256, chạy `:desktopApp:verifyMsix`, đóng gói bằng `makeappx`; gói **chưa ký**, Store ký khi nộp. Artifact giữ 1 ngày.
+  - Gói gồm bản app image của jpackage (launcher `NhatKy.exe`, JRE, jar), `libsodium.dll` và `jnidispatch.dll` trong `app\`
+    như bản portable, `AppxManifest.xml` (`desktopApp/msix/`: chỉ quyền `runFullTrust`, Windows 10 1903 trở lên, phiên bản
+    `<appVersion>.0`) và logo. Launcher đọc các cờ JVM của mục 9.2 và các cờ đường dẫn thư viện từ `app\NhatKy.cfg`.
+    `verifyMsix` làm build thất bại nếu thiếu cờ, có cờ phát triển, DLL khác bản trong jar, manifest khác (phiên bản, quyền,
+    file chạy, logo) hay có file `.exe` nào khác ngoài launcher.
+  - Danh tính gói: của Partner Center (`desktopApp/msix/identity.properties`, `-PmsixStore=true`), hoặc danh tính thử chưa
+    ký (Windows 11, `Add-AppxPackage -AllowUnsigned`).
+  - **Dữ liệu:** giữ ảo hoá AppData mặc định của MSIX (chủ dự án, 2026-12-17). App vẫn thấy `%LOCALAPPDATA%\PrivateDiary\`,
+    nhưng Windows lưu riêng cho gói; **gỡ app bản Store là xoá dữ liệu desktop**. README và hướng dẫn sử dụng cảnh báo xuất hết
+    bản nháp trước khi gỡ.
+  - Kiểm ở 7d trên bản do Store ký, cài từ liên kết Private audience, Smart App Control giữ bật (mục 11.1).
 
 **Vì sao không dùng MSI.** Bản `.msi` của jpackage (đã build được ở 5c) không cài được trên laptop chính khi Smart App Control đang bật: lỗi 1723, vì `msiexec` bị chặn nạp DLL custom action chưa ký số của jpackage (`JpFindRelatedProducts`, file tạm `MSI*.tmp`; CodeIntegrity event 3077/3033/3118, policy `{0283ac0f-fff1-49ae-ada1-8a933130cad6}`). Launcher `NhatKy.exe` của jpackage cũng chưa ký và bị chặn khi chạy. Tắt Smart App Control thì giảm bảo vệ cho cả máy, nên không chọn (từ các bản Windows gần đây có thể bật lại mà không cần cài lại; nguồn và các phương án: `docs/design/desktop-smart-app-control.md`). **MSI chỉ quay lại khi có chữ ký số** (ký `.exe`, DLL custom action và `.msi` bằng chứng chỉ được Windows tin, ví dụ Azure Trusted Signing). Cấu hình `packageMsi` vẫn giữ trong `desktopApp/build.gradle.kts` cho lúc đó (kiểm WiX bằng SHA-256, task `verifyMsiJvmOptions` đọc `.cfg`), nhưng không nằm trong quy trình build mặc định.
 
@@ -1469,7 +1484,7 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
 
 ### 9.2 Windows (app desktop)
 
-- [ ] Dữ liệu ở `%LOCALAPPDATA%\PrivateDiary\`, cảnh báo nếu nằm trong OneDrive (T7)
+- [ ] Dữ liệu ở `%LOCALAPPDATA%\PrivateDiary\`, cảnh báo nếu nằm trong OneDrive (T7). Bản Store: AppData ảo hoá theo gói, gỡ app là xoá dữ liệu (mục 5.6)
 - [ ] Không ghi nội dung rõ ra đĩa, kể cả file tạm, file log, file crash (T7)
 - [ ] `SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)` qua JNA cho mọi cửa sổ (chặn chụp và quay màn hình) (T7)
 - [ ] Ô mật khẩu không đưa chữ cho trợ năng (T3, T7): mọi ô mật khẩu desktop (khoá, thiết lập, đổi mật khẩu, bật DPAPI,
@@ -1479,7 +1494,7 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
 - [ ] Khi copy: thêm clipboard format `ExcludeClipboardContentFromMonitorProcessing` (và `CanIncludeInClipboardHistory` = 0, `CanUploadToCloudClipboard` = 0) qua JNA để không vào lịch sử clipboard và clipboard đám mây; xoá clipboard sau 60 giây (T7)
 - [ ] Tự khoá khi rảnh 5 phút, khi khoá phiên Windows (`WTSRegisterSessionNotification`), khi máy ngủ (T7)
 - [x] **Không áp dụng cho 1.0 — chuyển sang 1.1** (bản 1.0 không có đồng bộ LAN, Giai đoạn 6 làm sau Giai đoạn 7, mục 11): Cổng đồng bộ chỉ mở trong cửa sổ 120 giây, bind IP LAN cụ thể (T5)
-- [ ] README khuyên bật BitLocker / Device Encryption và, nếu máy có Windows Recall, thêm app vào danh sách loại trừ của Recall (T7)
+- [ ] README khuyên bật BitLocker / Device Encryption và, nếu máy có Windows Recall, thêm app vào danh sách loại trừ của Recall (T7). Đã viết ở 7c (README "For users", `docs/HUONG-DAN-SU-DUNG.md` mục 6); tick cùng phần desktop của 7d
 - [ ] Bản phân phối (shortcut "Nhật Ký" của bản portable, mục 5.6) chạy JVM với `-XX:+DisableAttachMechanism` (không công cụ nào gắn vào đọc RAM), `-XX:-HeapDumpOnOutOfMemoryError`, `-XX:+SuppressFatalErrorMessage` và `-XX:ErrorFile=NUL` (không file `hs_err`), `-XX:-CreateCoredumpOnCrash` (không core dump/minidump), `-XX:-UsePerfData` (không file `hsperfdata` trong `%TEMP%`); `verifyPortableLauncher` kiểm tham số của shortcut (qua `install.ps1 -PrintArguments`), `install.ps1` đọc lại shortcut sau khi tạo. Đổi lại, crash không để lại chẩn đoán nào (T7, T8)
 
 Ghi chú hiện thực (5c): các mục trên đã có code và test trên JVM/Windows (mục 5.5); chỉ tick sau khi chạy hết phần desktop của `docs/PENDING-DEVICE.md` trên laptop thật.
@@ -1488,7 +1503,7 @@ Ghi chú hiện thực (5c): các mục trên đã có code và test trên JVM/W
 
 - [x] Version catalog + Gradle dependency verification (`verification-metadata.xml` có checksum) (T3)
 - [x] Công cụ tải ngoài `verification-metadata.xml`: các task đóng gói của plugin Compose (`createDistributable`, `packageMsi`) tải WiX 3.11.2 (`wix311-binaries.zip`, release `wix3112rtm` của `github.com/wixtoolset/wix3`). Task `verifyWixDownload` kiểm SHA-256 `2c1888d5d1dba377fc7fa14444cf556963747ff9a0a289a3599cf09da03b9e2e` trước khi giải nén; sai thì xoá file và build thất bại. Nguồn gốc của giá trị này: tải qua HTTPS từ release chính thức ngày 2026-12-04; GitHub không công bố checksum cho file này và các file thực thi bên trong không được ký Authenticode, nên giá trị được ghim lúc tải lần đầu (trust on first use) (T3)
-- [x] JDK đóng gói (mục 5.6): Eclipse Temurin **25.0.5.1+2** (release `jdk-25.0.5.1+2`, 2026-11-17, build `25.0.5.1+2-LTS`), Windows x64 zip `OpenJDK25U-jdk_x64_windows_hotspot_25.0.5.1_2.zip`, SHA-256 `849d380ab0a64d9098e7d3a2de28beb73841c3b255c8284f019ccd8748c5eb5b`, khớp ở ba nguồn (API Adoptium, file `.sha256.txt` của release, digest GitHub của asset); `tool/build_portable.ps1` từ chối JDK có file `release` không ghi đúng `IMPLEMENTOR="Eclipse Adoptium"` và `JAVA_RUNTIME_VERSION="25.0.5.1+2-LTS"` (7a; đổi cùng lúc với mục này khi cập nhật JDK); `java.exe` và `jpackage.exe` có chữ ký Authenticode hợp lệ của Eclipse Foundation. Không nằm trong `verification-metadata.xml` (không phải dependency Gradle) (T3)
+- [x] JDK đóng gói (mục 5.6): Eclipse Temurin **25.0.5.1+2** (release `jdk-25.0.5.1+2`, 2026-11-17, build `25.0.5.1+2-LTS`), Windows x64 zip `OpenJDK25U-jdk_x64_windows_hotspot_25.0.5.1_2.zip`, SHA-256 `849d380ab0a64d9098e7d3a2de28beb73841c3b255c8284f019ccd8748c5eb5b`, khớp ở ba nguồn (API Adoptium, file `.sha256.txt` của release, digest GitHub của asset); `tool/build_portable.ps1` từ chối JDK có file `release` không ghi đúng `IMPLEMENTOR="Eclipse Adoptium"` và `JAVA_RUNTIME_VERSION="25.0.5.1+2-LTS"` (7a; đổi cùng lúc với mục này khi cập nhật JDK); `java.exe` và `jpackage.exe` có chữ ký Authenticode hợp lệ của Eclipse Foundation. Không nằm trong `verification-metadata.xml` (không phải dependency Gradle). Workflow `msix.yml` (7c) tải đúng file này từ release chính thức trên GitHub, kiểm cùng SHA-256 và file `release` trước khi đóng gói (T3)
 - [x] **Cập nhật JRE theo quý:** JRE nằm trong bản phân phối (thư mục `runtime\\` của bản portable, mục 5.6), nên app đã cài giữ nguyên JRE cũ cho tới khi cài bản mới. Mỗi khi Oracle/Adoptium phát hành bản vá bảo mật theo quý (Critical Patch Update, tháng 1, 4, 7, 10), phải: tải bản Temurin 25 mới nhất, kiểm SHA-256 ở cả ba nguồn và chữ ký Authenticode như trên, thay `D:\dev\jdk-temurin-25`, ghi phiên bản chính xác và SHA-256 mới vào mục 5.6 và mục này, tăng `appVersion` trong `desktopApp/build.gradle.kts`, build lại bản portable (`tool/build_portable.ps1`) và cài bằng `install.ps1` (bản mới nằm trong thư mục riêng, shortcut trỏ sang) (T8: lỗ hổng của JVM)
 - [x] (Giai đoạn 7) Robolectric chạy offline với file `android-all` khai báo qua Gradle để được kiểm tra checksum (T3). Đã làm (7a, 2026-12-17): mỗi SDK test dùng (32, 33, 34, 36) là một mục `robolectricSdk*` trong `libs.versions.toml`, Gradle tải và kiểm checksum (`verification-metadata.xml`; bốn checksum khớp bản Robolectric tự tải trước đó), task `robolectricJars` chép vào `androidApp/build/robolectric`, test chạy với `robolectric.offline=true`. Test dùng SDK khác thì thất bại rõ ràng: thêm mục vào catalog
 - [x] App Android đóng gói đúng các file font dưới đây (cùng SHA-256), đổi tên sang chữ thường vì `res/font` bắt buộc
@@ -1719,7 +1734,9 @@ chuyển bài bằng file `.pdpkg` (mục 5). Ghép đôi QR và đồng bộ LA
 - Tìm nội dung bài trong thư mục dữ liệu (mục 10.3): bản debug, `run-as`, dữ liệu thử; không cần máy đã root.
 - Các bước, mỗi bước liệt kê file và chờ duyệt trước khi code: **7a** rà mục 9 có bằng chứng (code, test), làm mục còn
   thiếu; **7b** các mục gia cố trong `docs/BACKLOG.md`; **7c** phát hành (hướng dẫn người dùng, README, phiên bản 1.0.0,
-  SHA-256 file cài, MSIX và hồ sơ Store); **7d** buổi kiểm trên điện thoại và laptop (mục 10.3, 10.4, các mục BẮT BUỘC
+  SHA-256 file cài, MSIX và hồ sơ Store; **đã làm 2026-12-17**: chỉ phát hành bản `offline` với file `.sha256`, 1.0.0,
+  `docs/PRIVACY.md`, `docs/store/`, `docs/HUONG-DAN-SU-DUNG.md`, MSIX trên CI, mục 5.6; nộp Store là việc của chủ dự án
+  theo `docs/store/partner-center.md`); **7d** buổi kiểm trên điện thoại và laptop (mục 10.3, 10.4, các mục BẮT BUỘC
   của `docs/PENDING-DEVICE.md`); **7e** review C.
 
 ### 11.2 Prompt mẫu
