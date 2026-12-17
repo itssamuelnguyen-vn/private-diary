@@ -214,6 +214,25 @@ class TemplatesTest {
         compose.awaitIdleUntil { vm.name.text.toString() == testRecoveredTitle("Sáng") }
     }
 
+    /** Review 7b #5: half an emoji comes back from SQLite as U+FFFD; that is no change made by someone else. */
+    @Test
+    fun `half an emoji in a template never makes recovery copies`() {
+        store.list = listOf(TemplateEntity("a", "Sáng", "cũ", 0))
+        write("a")
+        val half = "${Char(0xD83D)}"
+        val replacement = "${Char(0xFFFD)}"
+        compose.runOnIdle { vm.body.setTextAndPlaceCursorAtEnd("dán $half") }
+        compose.waitForIdle()
+        runBlocking { registry.flushAll() }
+        compose.awaitIdleUntil { store.list.first().body == "dán $replacement" }
+        compose.runOnIdle { vm.body.setTextAndPlaceCursorAtEnd("dán $half thêm") }
+        compose.waitForIdle()
+        runBlocking { registry.flushAll() }
+        compose.awaitIdleUntil { store.list.any { it.body.endsWith("thêm") } }
+        assertEquals(listOf("a"), store.list.map { it.id })
+        assertEquals("dán $replacement thêm", store.list.single().body)
+    }
+
     private fun editor(id: String?, entries: FakeEntryStore = FakeEntryStore()): EditorViewModel {
         store.list = listOf(TemplateEntity("a", "Sáng", "MẪU", 0))
         val editor = EditorViewModel(

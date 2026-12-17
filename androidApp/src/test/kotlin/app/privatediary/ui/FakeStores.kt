@@ -3,6 +3,7 @@ package app.privatediary.ui
 import app.privatediary.shared.container.TagNames
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
+import app.privatediary.data.wellFormed
 import app.privatediary.data.DayMark
 import app.privatediary.data.DiaryStats
 import app.privatediary.data.EntryDraft
@@ -246,7 +247,8 @@ class FakeTemplateStore : TemplateStore {
 
     override suspend fun create(name: String, body: String, id: String): TemplateEntity {
         beforeWrite()
-        val created = TemplateEntity(id, name, body, list.size)
+        // As SQLite keeps it: half an emoji becomes U+FFFD (BrokenEmojiTest).
+        val created = TemplateEntity(id, name.wellFormed(), body.wellFormed(), list.size)
         list = list.filterNot { it.id == id } + created
         afterWrite()
         return created
@@ -254,7 +256,7 @@ class FakeTemplateStore : TemplateStore {
 
     override suspend fun save(id: String, name: String, body: String) {
         beforeWrite()
-        list = list.map { if (it.id == id) it.copy(name = name, body = body) else it }
+        list = list.map { if (it.id == id) it.copy(name = name.wellFormed(), body = body.wellFormed()) else it }
     }
 
     override suspend fun delete(id: String) {

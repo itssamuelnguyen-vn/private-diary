@@ -3,6 +3,7 @@ package app.privatediary.ui.templates
 import app.privatediary.data.TemplateStore
 import app.privatediary.domain.Autosaver
 import app.privatediary.domain.UnsavedWork
+import app.privatediary.data.wellFormed
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -45,6 +46,9 @@ internal class TemplateAutosave(
     var known: TemplateText? = known
         private set
 
+    @Volatile
+    private var recoveryId: String? = null
+
     private val mutableRecovered = MutableStateFlow<String?>(null)
 
     /** The name of the new template the text went to, after the old one was changed or deleted by something else. */
@@ -73,11 +77,13 @@ internal class TemplateAutosave(
 
     override fun discard() = saver.discard()
 
-    private suspend fun save(text: TemplateText) = mutex.withLock {
+    private suspend fun save(typed: TemplateText) = mutex.withLock {
+        // As SQLite gives it back (half an emoji becomes U+FFFD): otherwise every save would look like a change.
+        val text = TemplateText(typed.name.wellFormed(), typed.body.wellFormed())
         val id = templateId
         when {
-            id != null && changedElsewhere(id) -> create(TemplateText(recoveredName(text.name), text.body), true)
-            id != null -> {
+            id != null && changedElsewhere(id, text) -> create(TemplateText(recoveredName(text.name), text.body), true)
+            id != null -> finishing {
                 withContext(io) { store.save(id, text.name, text.body) }
                 known = text
             }
@@ -86,24 +92,29 @@ internal class TemplateAutosave(
         }
     }
 
-    /** True when the stored template is no longer what this editor last saw (not when it was never read). */
-    private suspend fun changedElsewhere(id: String): Boolean {
+    /**
+     * True when the stored template is no longer what this editor last saw (not when it was never read). The text
+     * about to be written is no change either: a write whose end this editor did not hear of (cut by a lock).
+     */
+    private suspend fun changedElsewhere(id: String, text: TemplateText): Boolean {
         val seen = known ?: return false
         val stored = withContext(io) { store.get(id) }?.let { TemplateText(it.name, it.body) }
-        return stored != seen
+        return stored != seen && stored != text
     }
 
-    private suspend fun create(text: TemplateText, recovery: Boolean) {
-        // As for an entry: what has begun is finished while the editor is open; the lock stays bounded.
-        val finish = if (scope.isActive) NonCancellable else EmptyCoroutineContext
-        withContext(finish) {
-            val id = if (recovery) store.newId() else newId
-            val created = withContext(io) { store.create(text.name, text.body, id) }
-            templateId = created.id
-            known = text
-            onCreated(created.id)
-            if (recovery) mutableRecovered.value = text.name
-        }
+    /** As for an entry: what has begun is finished while the editor is open; the lock stays bounded. */
+    private suspend fun finishing(block: suspend () -> Unit) =
+        withContext(if (scope.isActive) NonCancellable else EmptyCoroutineContext) { block() }
+
+    private suspend fun create(text: TemplateText, recovery: Boolean) = finishing {
+        // One id per recovery until it is written: a creation cut short is finished, not made twice.
+        val id = if (recovery) recoveryId ?: store.newId().also { recoveryId = it } else newId
+        val created = withContext(io) { store.create(text.name, text.body, id) }
+        templateId = created.id
+        known = text
+        if (recovery) recoveryId = null
+        onCreated(created.id)
+        if (recovery) mutableRecovered.value = text.name
     }
 
     override fun toString() = "TemplateAutosave(***)"
