@@ -1,5 +1,6 @@
 package app.privatediary.ui.backup
 
+import androidx.core.text.BidiFormatter
 import androidx.compose.ui.platform.LocalContext
 import app.privatediary.domain.BackupProblem
 import app.privatediary.ui.components.openPicker
@@ -147,19 +148,28 @@ private fun ProblemText(problem: BackupProblem) {
     val text = when (problem) {
         BackupProblem.Unknown -> return
         BackupProblem.TooLarge -> stringResource(R.string.backup_problem_too_large)
-        is BackupProblem.LongTag ->
-            stringResource(R.string.backup_problem_long_tag, problem.name.take(SHOWN_TAG_CHARS) + "…")
+        is BackupProblem.LongTag -> stringResource(R.string.backup_problem_long_tag, shown(problem.name))
         is BackupProblem.DamagedPhoto -> stringResource(
             R.string.backup_problem_photo,
             problem.day,
-            problem.title.ifBlank { stringResource(R.string.backup_problem_untitled) },
+            if (problem.title.isBlank()) stringResource(R.string.backup_problem_untitled) else shown(problem.title),
         )
     }
     ErrorText(text, UiTags.BACKUP_PROBLEM)
 }
 
-/** A tag name that long is shown by its start only. */
-private const val SHOWN_TAG_CHARS = 40
+/**
+ * A name of the diary inside a sentence: its start only (whole characters, never half an emoji), isolated so that a
+ * right-to-left mark in it cannot turn the rest of the sentence around.
+ */
+private fun shown(text: String): String {
+    val count = text.codePointCount(0, text.length)
+    val start = if (count <= SHOWN_CHARS) text else text.substring(0, text.offsetByCodePoints(0, SHOWN_CHARS)) + "…"
+    return BidiFormatter.getInstance().unicodeWrap(start)
+}
+
+/** How much of a tag name or a title is shown. */
+private const val SHOWN_CHARS = 40
 
 @Composable
 private fun CreateResult(step: CreateStep) {

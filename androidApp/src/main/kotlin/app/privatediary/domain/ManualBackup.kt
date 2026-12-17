@@ -204,6 +204,10 @@ class ManualBackup(
     private suspend fun recorded(uri: String) {
         try {
             settings.put(BackupKeys.LAST_BACKUP, now().toString())
+            // The diary was backed up whole: what the automatic backup waited a day for is fixed (review #113 #2).
+            if (AutoBackupError.parse(settings.get(BackupKeys.AUTO_ERROR))?.second == AutoBackupError.CONTENT) {
+                settings.remove(BackupKeys.AUTO_ERROR)
+            }
             withContext(io) { documents.release(uri) }
         } catch (e: CancellationException) {
             throw e

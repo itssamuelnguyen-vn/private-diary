@@ -89,10 +89,13 @@ class RoomBackupSource(
         return WipingInputStream(image)
     }
 
-    /** The photo, or null when its file is gone or damaged. */
+    /**
+     * The photo, or null when its file is gone or damaged. Another read error (the storage this time) goes up as it is:
+     * trying again may work, it is not the user's to fix.
+     */
     private fun readImage(row: AttachmentEntity): ByteArray? = try {
         files.read(row.fileName, row.id, row.fileKey)
-    } catch (expected: java.io.IOException) {
+    } catch (expected: AttachmentLostException) {
         null
     } catch (expected: CryptoException) {
         null

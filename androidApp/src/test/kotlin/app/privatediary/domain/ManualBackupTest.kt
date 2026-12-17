@@ -121,6 +121,20 @@ class ManualBackupTest {
         return old
     }
 
+    @Test
+    fun `a manual backup that works clears the automatic backup's wait for content to fix`() = runTest(dispatcher) {
+        unlock()
+        keepBoth()
+        settings.values[BackupKeys.AUTO_ERROR] = "1|CONTENT"
+        pick()
+        assertIs<ManualBackup.Result.Done>(backup.run(uri, Reauthenticated()))
+        assertNull(settings.values[BackupKeys.AUTO_ERROR])
+        settings.values[BackupKeys.AUTO_ERROR] = "1|FOLDER"
+        pick()
+        assertIs<ManualBackup.Result.Done>(backup.run(uri, Reauthenticated()))
+        assertEquals("1|FOLDER", settings.values[BackupKeys.AUTO_ERROR], "a folder problem is not fixed by this")
+    }
+
     /** Review 2026-12-17: what refuses the diary is found before the chosen file is opened, and named. */
     @Test
     fun `a diary over the limits leaves a file chosen to overwrite as it was, and says why`() = runTest(dispatcher) {

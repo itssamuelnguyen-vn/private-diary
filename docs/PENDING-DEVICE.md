@@ -802,6 +802,8 @@ Lần sau: cài APK và chạy bằng `adb shell am instrument` (6 phút cả b�
 
 - [ ] Dữ liệu thử: xoá file của một ảnh bằng `run-as` (thư mục `no_backup/att/`), rồi sao lưu tay: màn Sao lưu nêu đúng ngày và tiêu đề
   bài có ảnh đó. Ghi đè một file ảnh khác bằng rác: cũng nêu đúng bài. Bỏ ảnh khỏi bài: sao lưu được.
+- Giới hạn đã biết (review #113 #3): ảnh mất hay hỏng chỉ lộ ra lúc ghi, sau khi file đích đã mở; nếu đang ghi đè lên bản sao lưu cũ thì bản
+  cũ bị xoá như mọi lần sao lưu thất bại giữa chừng. Nên sao lưu vào file mới khi màn hình đã báo ảnh hỏng.
 - [ ] Sao lưu tự động khi có ảnh hỏng: màn Sao lưu báo lỗi "nhật ký có chỗ cần sửa", và không thử lại ở mỗi lần khoá trong 24 giờ.
 
 ## BẮT BUỘC trước khi dùng nhật ký thật: đổi sang khoá ký release (2026-12-17)
