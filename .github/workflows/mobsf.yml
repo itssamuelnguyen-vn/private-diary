@@ -44,15 +44,16 @@ jobs:
           }
           $LASTEXITCODE = 0
 
-      - name: Build release (full)
+      # Unsigned on purpose: CI has no release key (SPEC 9.3, -PunsignedRelease).
+      - name: Build release unsigned (full)
         shell: pwsh
-        run: ./gradlew.bat :androidApp:assembleFullRelease --stacktrace "-Pkotlin.daemon.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m"
+        run: ./gradlew.bat :androidApp:assembleFullRelease -PunsignedRelease --stacktrace "-Pkotlin.daemon.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-apk
           retention-days: 1
-          path: androidApp/build/outputs/apk/full/release/androidApp-full-release.apk
+          path: androidApp/build/outputs/apk/full/release/androidApp-full-release-unsigned.apk
 
   scan:
     name: scan
@@ -76,7 +77,7 @@ jobs:
             curl -sf -o /dev/null -H "Authorization: $key" http://127.0.0.1:8000/api/v1/scans && break
             sleep 5
           done
-          hash=$(curl -sf -H "Authorization: $key" -F "file=@apk/androidApp-full-release.apk" http://127.0.0.1:8000/api/v1/upload | jq -r .hash)
+          hash=$(curl -sf -H "Authorization: $key" -F "file=@apk/androidApp-full-release-unsigned.apk" http://127.0.0.1:8000/api/v1/upload | jq -r .hash)
           curl -sf -o /dev/null -H "Authorization: $key" --data "hash=$hash" http://127.0.0.1:8000/api/v1/scan
           curl -sf -o mobsf-report.json -H "Authorization: $key" --data "hash=$hash" http://127.0.0.1:8000/api/v1/report_json
           echo "Report written ($(stat -c %s mobsf-report.json) bytes); findings are in the artifact only."
