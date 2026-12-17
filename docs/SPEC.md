@@ -1783,7 +1783,10 @@ Trước tiên viết một test tái hiện lỗi và cho thấy nó fail. Sau 
 Không được nới lỏng bất kỳ kiểm tra bảo mật nào để làm lỗi biến mất; nếu nghi SPEC sai, dừng lại và hỏi tôi.
 ```
 
-**Prompt C: review bảo mật độc lập** (mở phiên Claude Code MỚI, sau giai đoạn 1, 4, 6 và 7):
+**Prompt C: review bảo mật độc lập** (mở phiên Claude Code MỚI, sau giai đoạn 1, 4, 6 và 7). Giai đoạn 7 chạy theo từng bản
+phát hành (mục 11.1): **7e-A** cho Android 1.0, dùng prompt và phạm vi trong `docs/reviews/7e-android-brief.md` (thêm phía
+ghi gói `.pdpkg` trong `shared`, bỏ `desktopApp` và `sync`), trên đúng commit đã kiểm ở 7d-A; **7e-D** cho desktop 1.0,
+sau 7d-D. Báo cáo ghi ngoài repo cho tới khi các lỗi đã sửa xong.
 
 ```text
 Bạn là chuyên gia review bảo mật ứng dụng di động và mật mã học ứng dụng. Đọc docs/SPEC.md mục 1.3, 6, 7, 8, 9.
