@@ -1,6 +1,7 @@
 package app.privatediary.ui.tags
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -23,6 +24,22 @@ class TagsScreenTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val tags = FakeTagStore()
+
+    @Test
+    fun aNameOfMoreThan64CharactersCannotBeSaved() {
+        val tag = runBlocking { tags.getOrCreate("Nhà") }
+        val vm = TagsViewModel(tags, io = Dispatchers.Unconfined)
+        compose.setContent { TagsScreen(vm, onBack = {}) }
+        compose.waitForIdle()
+        compose.onNodeWithTag(UiTags.TAG_RENAME_PREFIX + tag.id).performClick()
+        compose.onNodeWithTag(UiTags.DIALOG_INPUT).performTextReplacement("a".repeat(65))
+        compose.onNodeWithTag(UiTags.DIALOG_ERROR).assertExists()
+        compose.onNodeWithTag(UiTags.DIALOG_CONFIRM).assertIsNotEnabled()
+        compose.onNodeWithTag(UiTags.DIALOG_INPUT).performTextReplacement("a".repeat(64))
+        compose.onNodeWithTag(UiTags.DIALOG_ERROR).assertDoesNotExist()
+        compose.onNodeWithTag(UiTags.DIALOG_CONFIRM).performClick()
+        compose.awaitIdleUntil { tags.tags[tag.id]?.name == "a".repeat(64) }
+    }
 
     @Test
     fun renameMergeColourDelete() {

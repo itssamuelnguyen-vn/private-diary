@@ -83,6 +83,7 @@ object UiTags {
     const val EDITOR_MOOD_PREFIX = "editor_mood_"
     const val EDITOR_FAVORITE = "editor_favorite"
     const val EDITOR_TAG_INPUT = "editor_tag_input"
+    const val EDITOR_TAG_ERROR = "tag_name_too_long"
     const val EDITOR_TAG_PREFIX = "editor_tag_"
     const val EDITOR_UNDO = "editor_undo"
     const val EDITOR_REDO = "editor_redo"

@@ -60,9 +60,11 @@ import androidx.compose.ui.unit.dp
 import app.privatediary.R
 import app.privatediary.domain.PickerGate
 import app.privatediary.security.SecureDatePickerDialog
+import app.privatediary.shared.container.TagNames
 import app.privatediary.ui.UiTags
 import app.privatediary.ui.components.ActionFailed
 import app.privatediary.ui.components.ContentTextField
+import app.privatediary.ui.components.ErrorText
 import app.privatediary.ui.components.IconAction
 import app.privatediary.ui.components.LocalAppPickers
 import app.privatediary.ui.components.MarkdownView
@@ -360,6 +362,7 @@ private fun FocusMode(vm: EditorViewModel, onExit: () -> Unit) {
 private fun TagEditor(vm: EditorViewModel) {
     val input = remember { TextFieldState() }
     val typed = input.text.toString().trim()
+    val tooLong = vm.allTags.refuse(typed)
     val add = { name: String ->
         vm.addTag(name)
         input.clearText()
@@ -393,9 +396,12 @@ private fun TagEditor(vm: EditorViewModel) {
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyMedium.copy(color = Diary.colors.text),
         imeAction = ImeAction.Done,
-        onKeyboardAction = { add(typed) },
+        onKeyboardAction = { if (!tooLong) add(typed) },
         plain = true,
     )
+    if (tooLong) {
+        ErrorText(stringResource(R.string.tags_name_too_long, TagNames.MAX_CHARS), UiTags.EDITOR_TAG_ERROR)
+    }
     if (typed.isNotEmpty()) {
         val attached = vm.tags.map { it.id }.toSet()
         val matches = vm.allTags.filter { it.id !in attached && it.name.contains(typed, ignoreCase = true) }
@@ -404,7 +410,7 @@ private fun TagEditor(vm: EditorViewModel) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             matches.forEach { tag -> SuggestionChip(onClick = { add(tag.name) }, label = { Text(tag.name) }) }
-            if (matches.none { it.name.equals(typed, ignoreCase = true) }) {
+            if (!tooLong && matches.none { it.name.equals(typed, ignoreCase = true) }) {
                 SuggestionChip(
                     onClick = { add(typed) },
                     label = { Text(stringResource(R.string.editor_tag_new, typed)) },

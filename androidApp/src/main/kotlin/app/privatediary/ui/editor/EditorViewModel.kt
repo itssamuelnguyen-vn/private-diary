@@ -19,6 +19,7 @@ import app.privatediary.data.wordCount
 import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.domain.PhotoActions
 import app.privatediary.ui.components.clearSecret
+import app.privatediary.shared.container.TagNames
 import app.privatediary.ui.components.launchUnlocked
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineDispatcher
@@ -26,6 +27,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** Whether [name] is too long for a new tag (SPEC 4.10). One of these, from before the limit, can still be used. */
+internal fun List<TagEntity>.refuse(name: String): Boolean =
+    TagNames.tooLong(name) && none { it.name.equals(name.trim(), ignoreCase = true) }
 
 /**
  * The editor (SPEC 4.4). The database is the source of truth: only the entry id goes into [SavedStateHandle]
@@ -197,7 +202,7 @@ class EditorViewModel(
 
     /** Adds a tag by name (existing one, ignoring case, or a new one). The entry is created if needed. */
     fun addTag(name: String) {
-        if (name.isBlank()) return
+        if (name.isBlank() || allTags.refuse(name)) return
         tagFailed = false
         launchUnlocked({ tagFailed = true }) {
             val id = autosave.ensureEntry(current, force = true) ?: return@launchUnlocked

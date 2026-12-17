@@ -119,6 +119,7 @@
     <string name="tags_delete">Xoá</string>
     <string name="tags_delete_confirm">Xoá tag \"%1$s\"? Các bài viết vẫn giữ nguyên.</string>
     <string name="tags_name_taken">Đã có tag trùng tên này.</string>
+    <string name="tags_name_too_long">Tên tag tối đa %1$d ký tự.</string>
     <string name="markdown_remote_image">[ảnh ngoài: không tải]</string>
 
     <!-- Startup checks (SPEC 4.1, 6.2): keyfile missing next to an old database, database missing next to a keyfile -->

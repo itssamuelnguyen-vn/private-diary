@@ -49,6 +49,7 @@ import app.privatediary.R
 import app.privatediary.data.TagStore
 import app.privatediary.data.db.TagEntity
 import app.privatediary.security.SecureAlertDialog
+import app.privatediary.shared.container.TagNames
 import app.privatediary.ui.UiTags
 import app.privatediary.ui.components.ActionFailed
 import app.privatediary.ui.components.ContentTextField
@@ -231,6 +232,7 @@ private val INK = Color(0xFF221E2B)
 private fun RenameDialog(tag: TagEntity, vm: TagsViewModel, onClose: () -> Unit) {
     val input = remember { TextFieldState().apply { setTextAndPlaceCursorAtEnd(tag.name) } }
     var taken by remember { mutableStateOf(false) }
+    val tooLong = TagNames.tooLong(input.text.toString())
     SecureAlertDialog(
         onDismissRequest = onClose,
         confirmButton = {
@@ -239,6 +241,7 @@ private fun RenameDialog(tag: TagEntity, vm: TagsViewModel, onClose: () -> Unit)
                     val name = input.text.toString().trim()
                     if (name.isNotEmpty()) vm.rename(tag.id, name) { ok -> if (ok) onClose() else taken = true }
                 },
+                enabled = !tooLong,
                 modifier = Modifier.testTag(UiTags.DIALOG_CONFIRM),
             ) { Text(stringResource(R.string.tags_rename)) }
         },
@@ -247,7 +250,11 @@ private fun RenameDialog(tag: TagEntity, vm: TagsViewModel, onClose: () -> Unit)
         text = {
             Column {
                 ContentTextField(input, UiTags.DIALOG_INPUT, Modifier.fillMaxWidth(), singleLine = true)
-                if (taken) ErrorText(stringResource(R.string.tags_name_taken), UiTags.DIALOG_ERROR)
+                if (tooLong) {
+                    ErrorText(stringResource(R.string.tags_name_too_long, TagNames.MAX_CHARS), UiTags.DIALOG_ERROR)
+                } else if (taken) {
+                    ErrorText(stringResource(R.string.tags_name_taken), UiTags.DIALOG_ERROR)
+                }
             }
         },
     )
