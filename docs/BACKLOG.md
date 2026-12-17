@@ -8,7 +8,7 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 
 - [x] (2026-12-17, `fix/await-cleanup`) **`SessionManager.awaitCleanup` có thể trả lời cho lượt dọn cũ.** `lock()` đặt trạng thái Locked trước khi xếp lượt dọn mới; ai hỏi
   đúng lúc đó nhận kết quả của lượt trước. Test trên máy gặp thật; cần xem đường mở khoá có thể gặp không, và sửa cho chắc.
-- [ ] **Bật `PRAGMA secure_delete = ON` (Android).** (2026-12-17: trên máy thật đã là 1 theo mặc định của SQLCipher đóng gói; còn lại
+- [x] (2026-12-17, `fix/secure-delete`: code xong; đo và kiểm trên máy ở PENDING-DEVICE) **Bật `PRAGMA secure_delete = ON` (Android).** (2026-12-17: trên máy thật đã là 1 theo mặc định của SQLCipher đóng gói; còn lại
   phần đặt tường minh, `optimize` và cắt WAL.) Chủ dự án chọn ON (2026-12-15). Làm ở nhánh riêng, SAU khi
   `DatabaseInstrumentedTest.secureDeleteIsOffAsDocumented` đã xác nhận trạng thái hiện tại trên máy. Việc cần làm:
   `PRAGMA secure_delete = ON` mỗi lần mở CSDL (cùng chỗ `cipher_memory_security`), có test; sau mỗi lượt dọn thùng
@@ -108,7 +108,7 @@ dùng tạm trong buổi kiểm 7d rồi bật lại ngay:
   dài hơn thời hạn và chỉ báo lỗi sau khi người dùng đã mở khoá lại và viết tiếp chính bản nháp đó, `restoreUnsaved`
   (`MainScreenSlot.handOn` → `EditorViewModel.restoreUnsaved`) thay chữ mới bằng chữ cũ. Rất hiếm. Xong khi: desktop tạo "Bản khôi
   phục: ..." như SPEC 4.4/5.2, có test.
-- [ ] **Mẫu bài: chữ chờ có thể ghi đè mẫu vừa sửa** (cùng nguồn): quy tắc "Bản khôi phục" chưa áp dụng cho mẫu (chủ dự án quyết cho
+- [x] (2026-12-17, `fix/template-recovery`) **Mẫu bài: chữ chờ có thể ghi đè mẫu vừa sửa** (cùng nguồn): quy tắc "Bản khôi phục" chưa áp dụng cho mẫu (chủ dự án quyết cho
   bài viết). Cần lưu lúc khoá thất bại và sửa đúng mẫu đó trước khi thử lại. Xong khi: so nội dung trước khi ghi, có test.
 - [x] (2026-12-16, `fix/review-3e-1-low`) **Mục Thấp của review 3e-1 ở mã đã có trên `main`** (`docs/reviews/phase-3e-1.md`, 2026-12-16):
   - #6 (3c): bấm Back rồi khoá trước khi hiệu ứng chuyển màn xong thì ViewModel của màn vừa rời (nội dung bài, chữ đang tìm) ở lại
