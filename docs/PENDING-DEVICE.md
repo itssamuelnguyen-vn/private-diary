@@ -1168,6 +1168,12 @@ mới đạt trên bản phát triển; phần bản portable ở bảng kiểm 
 - [x] Ô mật khẩu: không copy/cut được; sau khi bấm Mở khoá, ô trống và `Ctrl+Z` không đưa mật khẩu về.
   **Đạt 2026-12-05** (Claude (bản phát triển)): ô mật khẩu chặn `Ctrl+C`/`Ctrl+X`; `Ctrl+Z` không khôi phục sau khi app xoá ô. Lỗi thấy khi kiểm: người dùng tự xoá ô thì `Ctrl+Z` vẫn khôi phục được; sửa ở nhánh `fix/desktop-lock-ux` (tắt hẳn hoàn tác/làm lại trong mọi ô mật khẩu).
 
+### DLL trong thư mục app (`fix/desktop-native-libraries`, 0.5.4, 2026-12-17)
+
+- [ ] Khi Windows không chặn DLL: cài 0.5.4, mở app từ shortcut, mở khoá, viết và xuất gói. Trong lúc app chạy, `%TEMP%` không có thư mục
+  `resource-loader*` hay `jna*.dll` mới. Chạy `smokeTestInstalledApp`.
+- [ ] Khi Windows đang chặn: app báo gì khi mở? Ghi lại (dự đoán: không mở được; xem có câu nào cho người dùng không).
+
 ### Cài, cập nhật, gỡ bản portable (SPEC 5.6) — anh tự làm
 
 MSI đã bỏ: Smart App Control chặn DLL custom action chưa ký của jpackage (lỗi 1723). Đã kiểm chứng tự động khi Smart
