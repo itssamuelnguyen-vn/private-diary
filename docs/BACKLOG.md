@@ -6,7 +6,16 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 
 ## Sau buổi cắm máy kế tiếp
 
-- [ ] **Bật `PRAGMA secure_delete = ON` (Android).** Chủ dự án chọn ON (2026-12-15). Làm ở nhánh riêng, SAU khi
+- [ ] **Sao lưu nhật ký lớn vượt 60 giây (SPEC 10.4).** Đo 2026-12-17, bản `benchmark`: 1.000 bài, 500 ảnh, 877 MB mất khoảng 110
+  giây, gồm ghi rồi đọc kiểm lại toàn bộ. Sao lưu tự động bị dừng sau 60 giây, nên nhật ký cỡ này có thể không bao giờ tự
+  sao lưu xong. Việc cần làm: đo riêng bước ghi và bước kiểm, rồi chủ dự án chọn cách sửa hoặc đổi mục tiêu.
+- [ ] **Xem yêu cầu autofill từ ô nhập của app (SPEC 9.1).** 2026-12-17: `dumpsys autofill` không có phiên hay giá trị nào còn lại,
+  nhưng lịch sử có yêu cầu điền được tạo khi chạm ô mật khẩu và ô soạn thảo. Cần xác minh dịch vụ autofill có nhận được cấu
+  trúc hay nội dung nào không.
+- [ ] **`SessionManager.awaitCleanup` có thể trả lời cho lượt dọn cũ.** `lock()` đặt trạng thái Locked trước khi xếp lượt dọn mới; ai hỏi
+  đúng lúc đó nhận kết quả của lượt trước. Test trên máy gặp thật; cần xem đường mở khoá có thể gặp không, và sửa cho chắc.
+- [ ] **Bật `PRAGMA secure_delete = ON` (Android).** (2026-12-17: trên máy thật đã là 1 theo mặc định của SQLCipher đóng gói; còn lại
+  phần đặt tường minh, `optimize` và cắt WAL.) Chủ dự án chọn ON (2026-12-15). Làm ở nhánh riêng, SAU khi
   `DatabaseInstrumentedTest.secureDeleteIsOffAsDocumented` đã xác nhận trạng thái hiện tại trên máy. Việc cần làm:
   `PRAGMA secure_delete = ON` mỗi lần mở CSDL (cùng chỗ `cipher_memory_security`), có test; sau mỗi lượt dọn thùng
   rác có xoá bài: `INSERT INTO entries_fts(entries_fts) VALUES('optimize')` rồi `PRAGMA wal_checkpoint(TRUNCATE)`, để
