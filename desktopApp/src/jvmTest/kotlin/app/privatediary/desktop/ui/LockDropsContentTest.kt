@@ -8,9 +8,13 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import app.privatediary.desktop.randomPasswordText
 import app.privatediary.desktop.security.LockReason
+import app.privatediary.desktop.security.SessionState
 import app.privatediary.desktop.ui.main.MainViewModel
 import app.privatediary.desktop.ui.main.SaveStatus
 import app.privatediary.desktop.ui.main.Shortcut
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.SwingUtilities
 import kotlin.concurrent.thread
@@ -78,19 +82,36 @@ class LockDropsContentTest {
 
     private fun storedTitles(): List<String> = app.desktop.session.withOutbox { it.list() }.map { it.title }
 
-    /** BACKLOG: a lock that falls between the check of the session and the opening of the main screen. */
+    /**
+     * BACKLOG: a lock that falls between the check of the session and the opening of the main screen. The hook holds
+     * the unlock right there until the lock on the other thread is under way: without the guard it runs whole and the
+     * main screen opens on a locked session; with it, its listener waits and drops the screen just opened.
+     */
     @Test
     fun `a lock while the main screen opens ends on the lock screen, holding nothing`() {
         setUp()
         lockAndWait()
+        val hookRan = CountDownLatch(1)
+        val locker = AtomicReference<Thread>()
         app.controller.beforeMainOpens = {
-            thread { app.desktop.session.lock(LockReason.IDLE) }
-            Thread.sleep(LOCK_RUNS_MS) // without the guard the whole lock would run now, before the screen opens
+            val t = thread { app.desktop.session.lock(LockReason.IDLE) }
+            locker.set(t)
+            val end = System.currentTimeMillis() + CLEANUP_WAIT_MS
+            while (System.currentTimeMillis() < end &&
+                !(app.desktop.session.state.value == SessionState.LOCKED && t.state in STOPPED)
+            ) {
+                Thread.sleep(POLL_MS)
+            }
+            hookRan.countDown()
         }
+        val before = app.controller.screen.value
         typeAndUnlock(wait = false)
-        app.waitFor(UiTags.LOCK_SCREEN)
-        app.waitUntil { app.controller.mainScreenModel == null }
-        assertNull(app.controller.mainScreenModel)
+        assertTrue(hookRan.await(CLEANUP_WAIT_MS, TimeUnit.MILLISECONDS), "the unlock reached the main screen")
+        locker.get().join(CLEANUP_WAIT_MS)
+        app.waitUntil {
+            val now = app.controller.screen.value
+            now !== before && now is Screen.Lock && app.controller.mainScreenModel == null
+        }
         assertTrue(app.desktop.session.awaitCleanup(CLEANUP_WAIT_MS))
         app.controller.beforeMainOpens = {}
     }
@@ -312,8 +333,8 @@ class LockDropsContentTest {
     private companion object {
         const val CLEANUP_WAIT_MS = 10_000L
 
-        /** Long enough for a whole lock on another thread, when nothing holds it back. */
-        const val LOCK_RUNS_MS = 300L
+        /** The lock thread is waiting on the guard, or has ended. */
+        val STOPPED = setOf(Thread.State.BLOCKED, Thread.State.WAITING, Thread.State.TERMINATED)
         const val POLL_MS = 10L
     }
 }

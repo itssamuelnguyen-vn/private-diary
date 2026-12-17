@@ -101,8 +101,12 @@ class DesktopSession(
             mutableState.value = SessionState.LOCKED
             cleanup
         }
-        lockListeners.forEach { runStep { it(reason) } }
-        task?.let(cleanupExecutor::execute)
+        try {
+            lockListeners.forEach { runStep { it(reason) } }
+        } finally {
+            // Even after an Error in a listener: the cleanup awaitCleanup now waits for must run.
+            task?.let(cleanupExecutor::execute)
+        }
     }
 
     /**
