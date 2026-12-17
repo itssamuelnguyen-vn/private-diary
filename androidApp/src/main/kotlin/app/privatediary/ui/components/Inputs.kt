@@ -27,8 +27,12 @@ import app.privatediary.ui.theme.DiaryIcons
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentDataType
+import androidx.compose.ui.autofill.FillableData
+import androidx.compose.ui.autofill.createFromText
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.contentDataType
 import androidx.compose.ui.semantics.editableText
+import androidx.compose.ui.semantics.fillableData
 import androidx.compose.ui.semantics.isSensitiveData
 import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.semantics
@@ -172,7 +176,7 @@ fun ContentTextField(
             // The editor's title and body (docs/design/android-ui.md section 5.5): no border, the page is the field.
             TextField(
                 state = state,
-                modifier = modifier.testTag(tag),
+                modifier = modifier.testTag(tag).semantics { noValueForAutofill() },
                 placeholder = placeholder?.let { { Text(it, style = textStyle) } },
                 textStyle = textStyle,
                 lineLimits = lineLimits,
@@ -190,7 +194,7 @@ fun ContentTextField(
         } else {
             OutlinedTextField(
                 state = state,
-                modifier = modifier.testTag(tag),
+                modifier = modifier.testTag(tag).semantics { noValueForAutofill() },
                 label = label?.let { { Text(it) } },
                 placeholder = placeholder?.let { { Text(it) } },
                 textStyle = textStyle,
@@ -224,6 +228,12 @@ private fun Modifier.secretForAccessibility(state: TextFieldState): Modifier = s
     // Compose's own autofill reads the unmasked input: this field is never offered to an autofill service, whatever
     // the window flags do for Compose's virtual nodes (review #4; the window also excludes autofill, SPEC 9.1).
     contentDataType = ContentDataType.None
+    noValueForAutofill()
+}
+
+/** SPEC 9.1 (T3): no field of the app has a value for an autofill service, in any window and for any request. */
+private fun SemanticsPropertyReceiver.noValueForAutofill() {
+    FillableData.createFromText("")?.let { fillableData = it }
 }
 
 /**

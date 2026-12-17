@@ -49,12 +49,8 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 - [ ] **Không có tệp ảnh bản rõ trong thư mục app, với ảnh chụp thật.** Test trên máy (`NoPlaintextImageOnDiskInstrumentedTest`) đạt
   2026-12-17 sau khi sửa một lỗi của test. Còn thiếu kiểm sau khi dùng app thật. Xong khi mục cùng tên ở
   `docs/PENDING-DEVICE.md` đạt.
-- [ ] **Dịch vụ autofill đọc được mật khẩu, khoá khôi phục và nội dung bài (SPEC 9.1, T3).** Thấy 2026-12-17 bằng
-  `AutofillStructureTest` (code thật của Android, API 36). Chạm vào ô thì không lộ gì. Nhưng Android bỏ qua
-  `NO_EXCLUDE_DESCENDANTS` khi (a) người dùng chọn "Tự động điền" trong menu của ô, hoặc (b) nền tảng bật công tắc gửi mọi
-  view; khi đó dịch vụ nhận nguyên văn mọi ô. Nguyên nhân: Compose lấy giá trị từ `fillableData`, còn app chỉ che `editableText`.
-  Đề xuất: đặt `fillableData` rỗng trong `secretForAccessibility` và `ContentTextField`; đã thử, hai test đang `@Ignore` thành
-  xanh. **Chờ chủ dự án duyệt.** Xong khi bỏ `@Ignore`, và `AutofillExposureInstrumentedTest` đạt trên máy.
+- [ ] **Gia cố ô nhập trước autofill (SPEC 9.1, T3).** Đã sửa 2026-12-17 (`chore/autofill-audit`), có test JVM (`AutofillStructureTest`).
+  Xong khi `AutofillExposureInstrumentedTest` đạt trên máy.
 - [ ] **Sao lưu nhật ký lớn vượt 60 giây (SPEC 10.4).** 110 giây trên máy; 60 % là nén lại ảnh đã nén. Số đo và hai phương án:
   `docs/design/backup-speed.md`. **Chờ chủ dự án duyệt.** Xong khi đo lại trên máy dưới 60 giây.
 

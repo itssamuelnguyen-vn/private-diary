@@ -18,7 +18,6 @@ import app.privatediary.ui.components.RecoveryKeyField
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -77,13 +76,11 @@ class AutofillStructureTest {
         assertNothingTyped(FLAG_PASSWORD_INPUT_TYPE)
     }
 
-    /** "Autofill" in the menu of a text field: Android then leaves out no view, whatever the window asks for. */
-    @Ignore("Fails: the typed text of every field is sent. Waits for the owner's choice of the fix (BACKLOG)")
+    /** "Autofill" in the menu of a text field. */
     @Test
     fun askingForAutofillByHandSendsNothing() = assertNothingTyped(FillRequest.FLAG_MANUAL_REQUEST)
 
-    /** A switch of the platform (remote configuration) that makes every request like the one above. */
-    @Ignore("Fails: the typed text of every field is sent. Waits for the owner's choice of the fix (BACKLOG)")
+    /** The same when the platform is set up to include every view. */
     @Test
     fun aPlatformThatIncludesEveryViewGetsNothing() {
         val manager = compose.activity.getSystemService(AutofillManager::class.java)

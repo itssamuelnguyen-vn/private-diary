@@ -34,6 +34,24 @@ class SecureFieldsOnlyThroughWrappersTest {
         assertEquals(emptyList(), outside, "use PasswordField or RecoveryKeyField")
     }
 
+    /** The two others take a fixed word (XOÁ, THAY THẾ), never a secret or diary text. */
+    @Test
+    fun `text inputs appear only inside the wrappers`() {
+        val plain = Regex("""\b(?:Basic|Outlined)?TextField\(""")
+        val outside = productionSources().filterNot { it.invariantSeparatorsPath.endsWith(wrappers) }
+            .filter { file -> file.readLines().any { plain.containsMatchIn(it) } }.map { it.name }.sorted()
+        assertEquals(listOf("KeyMissingScreen.kt", "RestoreScreen.kt"), outside, "use ContentTextField")
+    }
+
+    @Test
+    fun `inside the wrappers file no field has a value for autofill`() {
+        val text = File(src, "main/kotlin/app/privatediary/$wrappers").readText()
+        val fields = Regex("""\b(?:Basic|Outlined)?(?:Secure)?TextField\(\n""").findAll(text).count()
+        val guarded = Regex("""secretForAccessibility\(state\)|semantics \{ noValueForAutofill\(\) \}""")
+        assertEquals(4, fields)
+        assertEquals(fields, guarded.findAll(text).count(), "every field needs noValueForAutofill")
+    }
+
     @Test
     fun `inside the wrappers file each secure field is hidden from accessibility`() {
         val text = File(src, "main/kotlin/app/privatediary/$wrappers").readText()

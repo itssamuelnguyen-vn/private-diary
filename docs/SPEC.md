@@ -1422,7 +1422,7 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
   dung đã gõ (kể cả khoá khôi phục); trợ năng vẫn biết độ dài (số đơn vị UTF-16, emoji tính là 2), như ô mật khẩu của
   Android. Màn **hiển thị** khoá khôi phục vẫn đọc được bằng trình đọc màn hình; có dịch vụ trợ năng của app khác đang
   bật thì màn này cảnh báo (3e-2, mục 4.15)
-- [ ] Tắt autofill cho toàn bộ app, **kể cả ô mật khẩu**: `importantForAutofill = NO_EXCLUDE_DESCENDANTS` trên view gốc, để trình quản lý mật khẩu của bên thứ ba không lưu được mật khẩu nhật ký (T3)
+- [ ] Tắt autofill cho toàn bộ app, **kể cả ô mật khẩu**: `importantForAutofill = NO_EXCLUDE_DESCENDANTS` trên view gốc, để trình quản lý mật khẩu của bên thứ ba không lưu được mật khẩu nhật ký. Thêm một lớp ở từng ô (2026-12-17): mọi ô mật khẩu, ô khoá khôi phục và ô viết bài, kể cả trong hộp thoại, không có giá trị nào cho autofill (`noValueForAutofill` trong `ui/components/Inputs.kt`; test `AutofillStructureTest`) (T3)
 - [ ] Khi copy từ app: gắn `ClipDescription.EXTRA_IS_SENSITIVE` (API 33+) và xoá clipboard sau 60 giây nếu nội dung chưa đổi (T3)
 - [ ] Thông báo không chứa nội dung, `VISIBILITY_SECRET` (T2, T3)
 - [ ] Chỉ Activity launcher được `exported="true"`; không có ContentProvider, Service, Receiver nào được export (T3).
