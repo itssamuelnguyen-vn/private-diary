@@ -29,8 +29,7 @@ import app.privatediary.ui.UiTags
 
 /**
  * New password + repeat, with the zxcvbn strength bar (SPEC 4.1 step 2). Returns whether the pair is acceptable:
- * at least 10 characters, score ≥ 3, both fields equal. Comparing the two fields is not a secret comparison
- * (both are what the user just typed), so plain equality is fine.
+ * at least 10 characters, score ≥ 3, both fields equal ([PasswordPolicy.matches]: constant time, SPEC 6.7).
  */
 @Composable
 fun newPasswordForm(
@@ -42,7 +41,7 @@ fun newPasswordForm(
 ): Boolean {
     val text = password.text
     val evaluation = remember(text) { policy.evaluate(text) }
-    val matches = text.isNotEmpty() && text.toString() == repeat.text.toString()
+    val matches = policy.matches(text, repeat.text)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PasswordField(
             password,
