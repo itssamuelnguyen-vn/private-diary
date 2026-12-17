@@ -786,6 +786,11 @@ Thiết bị: Xiaomi 23078PND5G, Android 16 (API 36). Code: `phase-3a` `4a118fd`
 Lần sau: cài APK và chạy bằng `adb shell am instrument` (6 phút cả bộ, chỉ hỏi cho phép mỗi lần cài), không dùng
 `connectedFullDebugAndroidTest`. Test tắt màn hình để cuối, báo trước cho chủ dự án.
 
+## Xoá hẳn: secure_delete, optimize, cắt WAL (`fix/secure-delete`, 2026-12-17)
+
+- [ ] `DatabaseInstrumentedTest.secureDeleteIsOn` và `deletingForGoodMergesTheIndexAndEmptiesTheWal` đạt; ghi số ms của dòng PERF
+  (`adb logcat -d -s System.out | findstr PERF`), và đo thêm với dữ liệu thử 1.000 bài.
+
 ## Sao lưu của Android trên máy Android 16 QPR2 (`fix/cross-platform-transfer`, 2026-12-17)
 
 - [ ] Bản release: `adb logcat -s BackupManagerService FullBackup BackupScheme` trong lúc `adb shell bmgr backupnow app.privatediary`:

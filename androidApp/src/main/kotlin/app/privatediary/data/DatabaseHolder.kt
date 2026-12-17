@@ -182,14 +182,16 @@ class DatabaseHolder(
     }
 
     /**
-     * On every connection right after the key: `cipher_memory_security` (SPEC 6.2), and a busy timeout so a
-     * connection waits for another one's write lock instead of failing at once (SPEC 6.6).
+     * On every connection right after the key: `cipher_memory_security` (SPEC 6.2), `secure_delete` so deleted
+     * content is overwritten in the file (SPEC 4.11, owner's choice), and a busy timeout so a connection waits for
+     * another one's write lock instead of failing at once (SPEC 6.6).
      */
     private object ConnectionHook : SQLiteDatabaseHook {
         override fun preKey(connection: SQLiteConnection) = Unit
 
         override fun postKey(connection: SQLiteConnection) {
             connection.executeRaw("PRAGMA cipher_memory_security = ON", null, null)
+            connection.executeForLong("PRAGMA secure_delete = ON", null, null)
             connection.executeForLong("PRAGMA busy_timeout = $BUSY_TIMEOUT_MS", null, null)
         }
     }

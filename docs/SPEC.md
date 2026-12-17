@@ -532,8 +532,10 @@ xoá đúng các file ảnh đó, không đụng file nào khác (lượt hằng
 cho bước dọn file mồ côi lúc mở CSDL (mục 7.5), bước này bị bỏ qua khi lượt xoá hẳn lúc mở báo bận, lần mở sau quét tiếp (Giai đoạn 3a). Bài có cờ đã xoá
 mà không có ngày xoá (chỉ có thể đến từ bản sao lưu bị sửa tay) được coi là đã quá hạn. Khôi phục (Gộp hay Thay thế) bỏ
 qua bài đã nằm thùng rác quá 30 ngày tính tới lúc khôi phục, cùng ảnh của chúng, và báo số bài bị bỏ qua; nút "Khôi phục"
-trong thùng rác cũng không đưa về bài đã quá hạn. `PRAGMA secure_delete` hiện không được app đặt (mặc định của SQLite:
-tắt); chủ dự án đã chọn bật ON, làm ở nhánh riêng sau buổi cắm máy (xem BACKLOG).
+trong thùng rác cũng không đưa về bài đã quá hạn. `PRAGMA secure_delete = ON` trên mọi kết nối (chủ dự án chọn, 7b, 2026-12-17; SQLCipher đóng gói cũng bật sẵn): trang bị
+xoá được ghi đè bằng số 0. Sau mỗi lần xoá hẳn (nút "Xoá vĩnh viễn" hay lượt dọn có xoá bài): `INSERT INTO entries_fts(entries_fts)
+VALUES('optimize')` để chữ của bài đã xoá không còn trong các đoạn cũ của chỉ mục FTS5, rồi `PRAGMA wal_checkpoint(TRUNCATE)` để file WAL
+rỗng; bận thì lần xoá sau thử lại.
 
 ### 4.12 Nhắc nhở
 

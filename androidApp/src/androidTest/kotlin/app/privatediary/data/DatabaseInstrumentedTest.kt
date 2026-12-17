@@ -229,6 +229,24 @@ class DatabaseInstrumentedTest {
         }
     }
 
+    /**
+     * SPEC 4.11 (BACKLOG secure_delete): after a delete for good, the FTS index is merged and the WAL emptied, so the
+     * deleted text lingers neither in old index segments nor in WAL pages. The time it takes is printed (PERF).
+     */
+    @Test
+    fun deletingForGoodMergesTheIndexAndEmptiesTheWal() = runBlocking<Unit> {
+        val e = entries.create(title = "Bí mật", body = "một câu riêng tư")
+        repeat(20) { entries.create(title = "Bài $it", body = "nội dung $it") }
+        entries.moveToTrash(e.id)
+        val wal = TestApp.context.getDatabasePath(fileName).resolveSibling("$fileName-wal")
+        val start = System.nanoTime()
+        entries.deleteForever(e.id)
+        val ms = (System.nanoTime() - start) / 1_000_000
+        println("PERF deleteForever with optimize and WAL truncate: $ms ms")
+        assertEquals(0L, wal.length(), "the WAL is emptied")
+        assertTrue(entries.search("rieng tu").isEmpty())
+    }
+
     // --- Full-text search (SPEC 3.3) ---
 
     @Test

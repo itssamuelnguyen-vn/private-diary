@@ -57,6 +57,8 @@ internal class OpenDatabase(val database: DiaryDatabase, private val passphrase:
         /** Expired: trashed before the cutoff, or trashed with no date at all (review #6: never listed otherwise). */
         private const val EXPIRED = "is_deleted = 1 AND (deleted_at IS NULL OR deleted_at < ?)"
         private const val PURGE_SQL = "DELETE FROM entries WHERE $EXPIRED"
+        private const val FTS_OPTIMIZE_SQL = "INSERT INTO entries_fts(entries_fts) VALUES('optimize')"
+        private const val WAL_TRUNCATE_SQL = "PRAGMA wal_checkpoint(TRUNCATE)"
 
         /** Files of the photos of expired entries that no other row refers to (rows share no file today). */
         private const val PURGED_FILES_SQL = "SELECT DISTINCT a.file_name FROM attachments a " +
@@ -81,17 +83,37 @@ internal class OpenDatabase(val database: DiaryDatabase, private val passphrase:
                     sql.query(PURGED_FILES_SQL, arrayOf<Any?>(cutoff, cutoff)).use { c ->
                         while (c.moveToNext()) names += c.getString(0)
                     }
-                    sql.execSQL(PURGE_SQL, arrayOf<Any?>(cutoff))
+                    val deleted = sql.compileStatement(PURGE_SQL).use { purge ->
+                        purge.bindLong(1, cutoff)
+                        purge.executeUpdateDelete()
+                    }
                     sql.setTransactionSuccessful()
-                    names
+                    names to deleted
                 } finally {
                     sql.endTransaction()
                 }
             } catch (expectedBusy: SQLiteException) {
                 return false
             }
-            if (attachmentsDir != null) files.forEach { AttachmentSweep.deleteOne(attachmentsDir, it) }
+            if (attachmentsDir != null) files.first.forEach { AttachmentSweep.deleteOne(attachmentsDir, it) }
+            if (files.second > 0) scrubAfterDelete(database)
             return true
+        }
+
+        /**
+         * After entries were deleted for good (SPEC 4.11): FTS5 keeps the text of deleted rows in its segments until
+         * they merge, and the WAL keeps the old pages until a checkpoint. `optimize` merges the index, a TRUNCATE
+         * checkpoint writes the WAL back and empties it; `secure_delete` has zeroed the freed pages. Best effort: when
+         * another connection holds the database, the next delete or purge tries again.
+         */
+        fun scrubAfterDelete(database: DiaryDatabase) {
+            try {
+                val sql = database.openHelper.writableDatabase
+                sql.execSQL(FTS_OPTIMIZE_SQL)
+                sql.query(WAL_TRUNCATE_SQL).use { it.moveToFirst() }
+            } catch (expectedBusy: SQLiteException) {
+                // Busy or locked: tried again after the next delete or purge.
+            }
         }
 
         /**

@@ -164,7 +164,9 @@ class EntryRepository(
 
     /** Deletes an entry for good; only from the trash (its tags and attachments rows cascade). */
     override suspend fun deleteForever(id: String) {
-        val deleted = holder.withDb { it.trashDao().deleteTrashed(id) }
+        val deleted = holder.withDb { db ->
+            db.trashDao().deleteTrashed(id).also { if (it == 1) OpenDatabase.scrubAfterDelete(db) }
+        }
         check(deleted == 1) { "only an entry in the trash can be deleted for good" }
     }
 
