@@ -16,7 +16,8 @@ class NativeLibrariesMissingTest {
     fun `a library Windows blocks, or that is missing, is named`() {
         val blocked = { throw UnsatisfiedLinkError("An Application Control policy has blocked this file") }
         assertEquals(listOf("libsodium.dll"), NativeLibraries.missing(ok, blocked))
-        assertEquals(listOf("jnidispatch.dll", "libsodium.dll"), NativeLibraries.missing(blocked, blocked))
+        // libsodium goes through JNA: with JNA broken only its library is named.
+        assertEquals(listOf("jnidispatch.dll"), NativeLibraries.missing(blocked, blocked))
     }
 
     @Test
@@ -24,5 +25,18 @@ class NativeLibrariesMissingTest {
         val gone = { throw IllegalStateException("libsodium is missing from the app folder") }
         assertEquals(listOf("libsodium.dll"), NativeLibraries.missing(ok, gone))
         assertEquals(listOf("jnidispatch.dll"), NativeLibraries.missing({ throw NoClassDefFoundError("Native") }, ok))
+    }
+
+    @Test
+    fun `a jnidispatch of another version, a plain Error, is named`() {
+        // What com.sun.jna.Native throws for a native library of another version.
+        @Suppress("TooGenericExceptionThrown")
+        val otherVersion = { throw Error("Incompatible JNA native library") }
+        assertEquals(listOf("jnidispatch.dll"), NativeLibraries.missing(otherVersion, ok))
+    }
+
+    @Test
+    fun `running out of memory is no library problem and goes up`() {
+        kotlin.test.assertFailsWith<OutOfMemoryError> { NativeLibraries.missing({ throw OutOfMemoryError() }, ok) }
     }
 }

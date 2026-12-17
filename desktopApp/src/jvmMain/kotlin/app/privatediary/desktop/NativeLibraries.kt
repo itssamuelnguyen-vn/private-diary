@@ -4,6 +4,7 @@ import app.privatediary.desktop.ui.S
 import app.privatediary.shared.crypto.Sodium
 import com.sun.jna.Native
 import javax.swing.JOptionPane
+import javax.swing.SwingUtilities
 
 /**
  * SPEC 5.6: the native libraries of the app (JNA's jnidispatch.dll, libsodium.dll) are loaded before anything else. One
@@ -16,16 +17,20 @@ internal object NativeLibraries {
     fun missing(
         loadJna: () -> Unit = { check(Native.POINTER_SIZE > 0) },
         loadSodium: () -> Unit = { check(Sodium.primitives.randomBytes(1).size == 1) },
-    ): List<String> = listOfNotNull(
-        "jnidispatch.dll".takeUnless { loads(loadJna) },
-        "libsodium.dll".takeUnless { loads(loadSodium) },
-    )
+    ): List<String> = when {
+        // libsodium is reached through JNA: with JNA broken only jnidispatch.dll is named.
+        !loads(loadJna) -> listOf("jnidispatch.dll")
+        !loads(loadSodium) -> listOf("libsodium.dll")
+        else -> emptyList()
+    }
 
     private fun loads(load: () -> Unit): Boolean = try {
         load()
         true
-    } catch (expected: LinkageError) {
-        false // missing, damaged or blocked; NoClassDefFoundError on a second try
+    } catch (e: VirtualMachineError) {
+        throw e // out of memory and the like: not a library problem
+    } catch (@Suppress("TooGenericExceptionCaught") expected: Error) {
+        false // missing, damaged or blocked (LinkageError); a jnidispatch of another version is a plain Error
     } catch (@Suppress("TooGenericExceptionCaught") expected: RuntimeException) {
         false // the library file named by the shortcut is not there (installedSodium), or lazysodium gave up
     }
@@ -33,6 +38,8 @@ internal object NativeLibraries {
     /** Names [missing] in a plain dialog and returns when it is closed. */
     fun tell(missing: List<String>) {
         val text = S.NATIVE_MISSING.format(missing.joinToString(", "))
-        JOptionPane.showMessageDialog(null, text, S.APP_TITLE.text, JOptionPane.ERROR_MESSAGE)
+        SwingUtilities.invokeAndWait {
+            JOptionPane.showMessageDialog(null, text, S.APP_TITLE.text, JOptionPane.ERROR_MESSAGE)
+        }
     }
 }
