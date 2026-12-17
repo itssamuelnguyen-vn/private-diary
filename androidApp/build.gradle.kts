@@ -28,7 +28,9 @@ room {
 val releaseKey: Properties? = rootProject.file("keystore.properties").takeIf { it.isFile }
     ?.let { file -> Properties().apply { file.inputStream().use(::load) } }
 val releaseKeyPassword: String? = providers.environmentVariable("PD_RELEASE_KEY_PASSWORD").orNull
-val unsignedRelease = providers.gradleProperty("unsignedRelease").isPresent
+// Only "true", and only on CI (GitHub sets CI=true): a stray flag on the owner's machine never yields an unsigned build.
+val unsignedRelease = providers.gradleProperty("unsignedRelease").orNull == "true" &&
+    providers.environmentVariable("CI").orNull == "true"
 
 android {
     namespace = "app.privatediary"
@@ -418,7 +420,7 @@ val checkReleaseKey = tasks.register("checkReleaseKey") {
         releaseKey == null -> "keystore.properties is missing at the repository root (README, \"Release key\")"
         keyFile == null || !keyFile.isFile -> "the key file named by keystore.properties (storeFile) does not exist"
         releaseKey.getProperty("keyAlias").isNullOrBlank() -> "keystore.properties has no keyAlias"
-        releaseKeyPassword == null -> "PD_RELEASE_KEY_PASSWORD is not set: build with tool/build_apk.ps1, which asks for it"
+        releaseKeyPassword.isNullOrEmpty() -> "no password for the release key: build with tool/build_apk.ps1, which asks for it"
         else -> null
     }
     doLast {

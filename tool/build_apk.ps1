@@ -12,11 +12,18 @@ $stamp = Get-Date -Format 'yyyyMMdd-HHmm'
 # only, handed to this one Gradle run through PD_RELEASE_KEY_PASSWORD, then removed; the Gradle daemon that saw it
 # is stopped.
 if (-not (Test-Path 'keystore.properties')) { throw 'keystore.properties is missing (README, "Release key")' }
+# The certificate the APKs must carry (README, "Release key"): another key would not install over the app.
+$certSha256 = (Select-String -Path keystore.properties -Pattern '^\s*certSha256\s*=\s*([0-9A-Fa-f:]+)\s*$').Matches |
+  ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1
+if (-not $certSha256) { throw 'keystore.properties has no certSha256 (README, "Release key")' }
+# APKs of an earlier build must never pass for this one.
+Remove-Item 'androidApp\build\outputs\apk\*\release\*.apk' -ErrorAction SilentlyContinue
 $secure = Read-Host -AsSecureString 'Release key password'
 $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
 try {
   $env:PD_RELEASE_KEY_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
-  .\gradlew.bat :androidApp:assembleFullRelease :androidApp:assembleOfflineRelease
+  # The Kotlin compiler runs inside Gradle, so no Kotlin daemon outlives this build with the password in its environment.
+  .\gradlew.bat :androidApp:assembleFullRelease :androidApp:assembleOfflineRelease -Pkotlin.compiler.execution.strategy=in-process
   $code = $LASTEXITCODE
 } finally {
   [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
@@ -33,7 +40,7 @@ foreach ($flavor in 'full', 'offline') {
   Copy-Item "androidApp\build\outputs\apk\$flavor\release\androidApp-$flavor-release.apk" $apk -Force
   & "$PSScriptRoot\verify_16kb.ps1" -Apk $apk
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-  & "$PSScriptRoot\verify_release_apk.ps1" -Apk $apk -Signed
+  & "$PSScriptRoot\verify_release_apk.ps1" -Apk $apk -Signed -CertSha256 $certSha256
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   $built += (Resolve-Path $apk)
 }

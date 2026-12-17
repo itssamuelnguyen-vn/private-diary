@@ -53,22 +53,27 @@ fails. CI builds release APKs unsigned on purpose (`-PunsignedRelease`) and neve
 1. **Create the key once** (the owner runs it; keytool asks for the password, which never goes on the command line):
 
    ```powershell
-   & 'D:\dev\android-sdk\jbr\bin\keytool.exe' -genkeypair -v -storetype PKCS12 -keystore D:\keys\nhatky-release.jks -alias nhatky -keyalg RSA -keysize 4096 -validity 10000
+   & 'D:\dev\android-sdk\jbr\bin\keytool.exe' -genkeypair -v -storetype PKCS12 -keystore D:\keys\nhatky-release.p12 -alias nhatky -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Nhat Ky"
    ```
 
    10 000 days is about 27 years. For EC P-256 instead, replace `-keyalg RSA -keysize 4096` by
-   `-keyalg EC -groupname secp256r1`. Keep the key **outside** the repository.
+   `-keyalg EC -groupname secp256r1`. The name (`-dname`) is visible in every APK: keep it non-identifying. Keep the
+   key **outside** the repository.
 2. **Name it in `keystore.properties`** at the repository root (git-ignored; path and alias only, never a password):
 
    ```properties
-   storeFile=D:/keys/nhatky-release.jks
+   storeFile=D:/keys/nhatky-release.p12
    keyAlias=nhatky
+   certSha256=<the "SHA256:" line of keytool -list -v -keystore D:\keys\nhatky-release.p12>
    ```
 
+   `certSha256` is public (it is in every APK); `tool/verify_release_apk.ps1` refuses an APK signed by any other key.
+
 3. **Build** with Ctrl+Shift+B: `tool/build_apk.ps1` asks for the password (`Read-Host -AsSecureString`), gives it to
-   that one Gradle run only (`PD_RELEASE_KEY_PASSWORD`), removes it and stops the Gradle daemon afterwards.
-4. **Back the key up in two places outside the laptop** (for example an encrypted USB drive and the attachment of
-   an entry in a password manager), with the password in the password manager. Once a year, check that a copy opens
+   that one Gradle run only (`PD_RELEASE_KEY_PASSWORD`, Kotlin compiled inside Gradle), removes it and stops the Gradle
+   daemon afterwards. Never build releases with `--debug` or `--scan`.
+4. **Back the key up in two places outside the laptop** (for example an encrypted USB drive and an encrypted cloud
+   folder), and keep the password apart from the key file (in a password manager that holds no copy of the key). Once a year, check that a copy opens
    (`keytool -list -keystore <copy>`). Without the key no update can be installed over the app: it would have to be
    uninstalled (which deletes the phone's diary) and the diary restored from a `.pdbak`.
 5. **Moving from the debug key**: Android refuses an update signed by another key. Before keeping a real diary,

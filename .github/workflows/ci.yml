@@ -122,11 +122,11 @@ jobs:
           }
           $LASTEXITCODE = 0
 
-      # SPEC 9.3: CI has no release key and builds the release APKs unsigned, on purpose (-PunsignedRelease). They only
+      # SPEC 9.3: CI has no release key and builds the release APKs unsigned, on purpose (-PunsignedRelease=true, honoured only with CI=true). They only
       # prove both flavors build and pass the checks below; they are never uploaded nor installed.
       - name: Build release unsigned (full, offline)
         shell: pwsh
-        run: ./gradlew.bat :androidApp:assembleFullRelease :androidApp:assembleOfflineRelease -PunsignedRelease --stacktrace "-Pkotlin.daemon.jvmargs=$env:CI_KOTLIN_DAEMON_JVMARGS"
+        run: ./gradlew.bat :androidApp:assembleFullRelease :androidApp:assembleOfflineRelease -PunsignedRelease=true --stacktrace "-Pkotlin.daemon.jvmargs=$env:CI_KOTLIN_DAEMON_JVMARGS"
 
       - name: Check 16 KB page alignment (zipalign -P 16 + ELF p_align)
         shell: pwsh

@@ -44,10 +44,10 @@ jobs:
           }
           $LASTEXITCODE = 0
 
-      # Unsigned on purpose: CI has no release key (SPEC 9.3, -PunsignedRelease).
+      # Unsigned on purpose: CI has no release key (SPEC 9.3, -PunsignedRelease=true).
       - name: Build release unsigned (full)
         shell: pwsh
-        run: ./gradlew.bat :androidApp:assembleFullRelease -PunsignedRelease --stacktrace "-Pkotlin.daemon.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m"
+        run: ./gradlew.bat :androidApp:assembleFullRelease -PunsignedRelease=true --stacktrace "-Pkotlin.daemon.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
