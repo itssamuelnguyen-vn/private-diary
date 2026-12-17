@@ -180,6 +180,26 @@ class DesktopSessionTest {
         assertFalse(thread.get() === Thread.currentThread())
     }
 
+    /** Seen from a lock listener, only the cleanup of an earlier lock is done: it must not count. */
+    @Test
+    fun `whoever sees LOCKED waits for the cleanup of this lock, not an earlier one`() {
+        val session = DesktopSession()
+        openSession(session)
+        session.lock(LockReason.USER)
+        assertTrue(session.awaitCleanup(10_000))
+
+        val saving = CountDownLatch(1)
+        session.addSaveStep { saving.await(10, TimeUnit.SECONDS) }
+        var seenFromListener: Boolean? = null
+        session.addLockListener { seenFromListener = session.awaitCleanup(50) }
+        openSession(session)
+        session.lock(LockReason.USER)
+        assertEquals(false, seenFromListener, "the cleanup of this lock has not even started")
+        assertFalse(session.awaitCleanup(50), "it is still saving")
+        saving.countDown()
+        assertTrue(session.awaitCleanup(10_000))
+    }
+
     @Test
     fun `toString never prints the DEK`() {
         assertEquals("DesktopSession(LOCKED)", DesktopSession(cleanupExecutor = direct).toString())
