@@ -173,9 +173,11 @@ class DatabaseInstrumentedTest {
         entries.restore(a.id)
         assertEquals(setOf(a.id, b.id), entries.page(limit = 50).map { it.id }.toSet())
         assertNull(entries.get(a.id)?.deletedAt)
-        assertFailsWith<IllegalStateException>("only trashed entries can be deleted for good") {
-            entries.deleteForever(a.id)
-        }
+        // Only an entry in the trash is deleted for good; another one is left alone, without an error (#110: a second
+        // tap on "Xoá vĩnh viễn" must not crash).
+        entries.deleteForever(a.id)
+        assertNotNull(entries.get(a.id), "an entry outside the trash is not deleted")
+        assertNull(entries.get(a.id)?.deletedAt)
         entries.moveToTrash(a.id)
         entries.deleteForever(a.id)
         assertNull(entries.get(a.id))
