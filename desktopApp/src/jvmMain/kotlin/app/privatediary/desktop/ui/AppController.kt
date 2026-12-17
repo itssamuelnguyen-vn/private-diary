@@ -185,11 +185,23 @@ class AppController(
         }
     }
 
+    /**
+     * Between choosing the screen after an unlock or a setup ([showMain]) and a lock dropping it ([onLocked]): each
+     * runs whole, so a lock never falls between the check of the session and the opening of the main screen.
+     */
+    private val screenGuard = Any()
+
+    /** For tests: runs inside [showMain], after the session was checked and before the main screen opens. */
+    internal var beforeMainOpens: () -> Unit = {}
+
     /** After setup: the main screen, or the lock screen if a lock came while the KDF ran (SPEC 6.6). */
     private fun showMain() {
-        val v = vault ?: return
-        val unlocked = env.session.state.value == SessionState.UNLOCKED
-        mutableScreen.value = if (unlocked) mainScreen() else lockScreen(v, null)
+        synchronized(screenGuard) {
+            val v = vault ?: return
+            val unlocked = env.session.state.value == SessionState.UNLOCKED
+            if (unlocked) beforeMainOpens()
+            mutableScreen.value = if (unlocked) mainScreen() else lockScreen(v, null)
+        }
     }
 
     private fun mainScreen(): Screen = Screen.Main(
@@ -211,11 +223,13 @@ class AppController(
     private fun onLocked(reason: LockReason) {
         env.clipboard.clearIfOurs()
         val v = vault ?: return
-        val current = mutableScreen.value
-        // The main screen is dropped now; its editor text only until the save step has written it.
-        mainSlot.drop()
-        if (current is Screen.Main || current is Screen.Lock || current is Screen.OutboxProblem) {
-            mutableScreen.value = lockScreen(v, reason)
+        synchronized(screenGuard) {
+            val current = mutableScreen.value
+            // The main screen is dropped now; its editor text only until the save step has written it.
+            mainSlot.drop()
+            if (current is Screen.Main || current is Screen.Lock || current is Screen.OutboxProblem) {
+                mutableScreen.value = lockScreen(v, reason)
+            }
         }
     }
 

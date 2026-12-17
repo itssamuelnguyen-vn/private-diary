@@ -84,19 +84,25 @@ class DesktopSession(
 
     /** Locked at once; save → close the outbox → wipe the DEK follow on the cleanup executor (class comment). */
     fun lock(reason: LockReason) {
-        val (oldDek, oldOutbox) = synchronized(guard) {
+        // The cleanup of this lock is known to awaitCleanup from the moment the state is LOCKED, before the listeners
+        // run: whoever sees LOCKED never waits on the cleanup of an earlier lock instead.
+        val task = synchronized(guard) {
             generation++
-            val pair = dek to outbox
+            val oldDek = dek
+            val oldOutbox = outbox
             dek = null
             outbox = null
+            val cleanup = if (oldDek == null && oldOutbox == null) {
+                null
+            } else {
+                FutureTask<Unit> { cleanUp(oldDek, oldOutbox) }
+            }
+            if (cleanup != null) lastCleanup = cleanup
             mutableState.value = SessionState.LOCKED
-            pair
+            cleanup
         }
         lockListeners.forEach { runStep { it(reason) } }
-        if (oldDek == null && oldOutbox == null) return
-        val task = FutureTask<Unit> { cleanUp(oldDek, oldOutbox) }
-        lastCleanup = task
-        cleanupExecutor.execute(task)
+        task?.let(cleanupExecutor::execute)
     }
 
     /**

@@ -13,6 +13,7 @@ import app.privatediary.desktop.ui.main.SaveStatus
 import app.privatediary.desktop.ui.main.Shortcut
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.swing.SwingUtilities
+import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -67,13 +68,32 @@ class LockDropsContentTest {
         assertTrue(app.desktop.session.awaitCleanup(CLEANUP_WAIT_MS), "the lock's cleanup finished")
     }
 
-    private fun unlock() {
+    private fun unlock() = typeAndUnlock(wait = true)
+
+    private fun typeAndUnlock(wait: Boolean) {
         rule.onNodeWithTag(UiTags.PASSWORD).performTextInput(pw)
         rule.onNodeWithTag(UiTags.UNLOCK).performClick()
-        app.waitFor(UiTags.MAIN_SCREEN)
+        if (wait) app.waitFor(UiTags.MAIN_SCREEN)
     }
 
     private fun storedTitles(): List<String> = app.desktop.session.withOutbox { it.list() }.map { it.title }
+
+    /** BACKLOG: a lock that falls between the check of the session and the opening of the main screen. */
+    @Test
+    fun `a lock while the main screen opens ends on the lock screen, holding nothing`() {
+        setUp()
+        lockAndWait()
+        app.controller.beforeMainOpens = {
+            thread { app.desktop.session.lock(LockReason.IDLE) }
+            Thread.sleep(LOCK_RUNS_MS) // without the guard the whole lock would run now, before the screen opens
+        }
+        typeAndUnlock(wait = false)
+        app.waitFor(UiTags.LOCK_SCREEN)
+        app.waitUntil { app.controller.mainScreenModel == null }
+        assertNull(app.controller.mainScreenModel)
+        assertTrue(app.desktop.session.awaitCleanup(CLEANUP_WAIT_MS))
+        app.controller.beforeMainOpens = {}
+    }
 
     @Test
     fun `after a lock the controller holds nothing of the drafts`() {
@@ -291,6 +311,9 @@ class LockDropsContentTest {
 
     private companion object {
         const val CLEANUP_WAIT_MS = 10_000L
+
+        /** Long enough for a whole lock on another thread, when nothing holds it back. */
+        const val LOCK_RUNS_MS = 300L
         const val POLL_MS = 10L
     }
 }
