@@ -46,4 +46,16 @@ class PasswordPolicyTest {
     fun emptyIsNotAcceptable() {
         assertFalse(PasswordPolicy().evaluate("").acceptable)
     }
+
+    @Test
+    fun `the confirmation goes through the constant-time comparison, never plain equality`() {
+        val calls = mutableListOf<Pair<ByteArray, ByteArray>>()
+        val policy = PasswordPolicy(equal = { a, b -> calls += a to b; a.contentEquals(b) })
+        // TEST FIXTURE ONLY — not a real secret
+        assertTrue(policy.matches("kiwi-thuyen-gio-den-92", "kiwi-thuyen-gio-den-92"))
+        assertFalse(policy.matches("kiwi-thuyen-gio-den-92", "kiwi-thuyen-gio-den-93"))
+        assertFalse(policy.matches("", ""))
+        assertFalse(policy.matches("kiwi", "kiwi-thuyen"))
+        assertEquals(2, calls.size)
+    }
 }
