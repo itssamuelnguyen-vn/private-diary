@@ -95,6 +95,7 @@ class TemplatesTest {
                         saved = createSavedStateHandle()
                         TemplateEditorViewModel(
                             route.id, store, registry, saved, Dispatchers.Unconfined, resumeUnsaved = route.unsaved,
+                            recoveredName = ::testRecoveredTitle,
                         )
                     }
                     Themed { TemplateEditorScreen(vm, onDone = { nav.popBackStack() }) }
@@ -155,7 +156,9 @@ class TemplatesTest {
         store.list = listOf(TemplateEntity("a", "Sáng", "một", 0))
         val gate = CompletableDeferred<Unit>()
         store.beforeRead = { gate.await() }
-        val vm = TemplateEditorViewModel("a", store, registry, SavedStateHandle(), Dispatchers.Unconfined)
+        val vm = TemplateEditorViewModel(
+            "a", store, registry, SavedStateHandle(), Dispatchers.Unconfined, recoveredName = ::testRecoveredTitle,
+        )
         var left = false
         vm.saveAndLeave { left = true }
         shadowOf(Looper.getMainLooper()).idle()
@@ -184,6 +187,50 @@ class TemplatesTest {
         compose.onNodeWithTag(UiTags.EDITOR_SAVE_RETRY).performClick()
         compose.awaitIdleUntil { !vm.saveFailed }
         assertEquals("mới", store.list.single().body)
+    }
+
+    /** BACKLOG: text the lock could not save never overwrites what was written to the template since. */
+    @Test
+    fun `text kept from a lock becomes a template of its own when the template changed meanwhile`() {
+        store.list = listOf(TemplateEntity("a", "Sáng", "cũ", 0))
+        write("a")
+        store.beforeWrite = { throw SQLiteFullException("test") }
+        compose.runOnIdle { vm.body.setTextAndPlaceCursorAtEnd("mới") }
+        lock()
+        assertEquals(1, registry.waiting.size)
+        store.list = listOf(TemplateEntity("a", "Sáng", "sửa ở chỗ khác", 0)) // changed while the text waited
+        unlock()
+        compose.runOnUiThread { nav.goTo(Home) }
+        compose.waitForIdle()
+        compose.runOnUiThread { runBlocking { resumeUnsavedText(nav, registry, Dispatchers.Unconfined) } }
+        compose.waitForIdle()
+        compose.awaitIdleUntil { vm.loaded && vm.saveFailed }
+        store.beforeWrite = {}
+        compose.onNodeWithTag(UiTags.EDITOR_SAVE_RETRY).performClick()
+        compose.awaitIdleUntil { !vm.saveFailed }
+        assertEquals("sửa ở chỗ khác", store.list.first { it.id == "a" }.body, "the other change is kept")
+        val recovered = store.list.single { it.id != "a" }
+        assertEquals(testRecoveredTitle("Sáng") to "mới", recovered.name to recovered.body)
+        compose.awaitIdleUntil { vm.name.text.toString() == testRecoveredTitle("Sáng") }
+    }
+
+    /** Review 7b #5: half an emoji comes back from SQLite as U+FFFD; that is no change made by someone else. */
+    @Test
+    fun `half an emoji in a template never makes recovery copies`() {
+        store.list = listOf(TemplateEntity("a", "Sáng", "cũ", 0))
+        write("a")
+        val half = "${Char(0xD83D)}"
+        val replacement = "${Char(0xFFFD)}"
+        compose.runOnIdle { vm.body.setTextAndPlaceCursorAtEnd("dán $half") }
+        compose.waitForIdle()
+        runBlocking { registry.flushAll() }
+        compose.awaitIdleUntil { store.list.first().body == "dán $replacement" }
+        compose.runOnIdle { vm.body.setTextAndPlaceCursorAtEnd("dán $half thêm") }
+        compose.waitForIdle()
+        runBlocking { registry.flushAll() }
+        compose.awaitIdleUntil { store.list.any { it.body.endsWith("thêm") } }
+        assertEquals(listOf("a"), store.list.map { it.id })
+        assertEquals("dán $replacement thêm", store.list.single().body)
     }
 
     private fun editor(id: String?, entries: FakeEntryStore = FakeEntryStore()): EditorViewModel {

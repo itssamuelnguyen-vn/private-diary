@@ -7,6 +7,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import app.privatediary.security.SessionState
+import app.privatediary.ui.editor.recoveredTitle
 import app.privatediary.ui.templates.TemplateEditorScreen
 import app.privatediary.ui.templates.TemplateEditorViewModel
 import app.privatediary.ui.templates.TemplatesScreen
@@ -30,6 +31,7 @@ internal fun NavGraphBuilder.templatesGraph(nav: NavHostController, deps: Deps, 
                     deps.autosave,
                     createSavedStateHandle(),
                     resumeUnsaved = route.unsaved,
+                    recoveredName = recoveredTitle(nav.context),
                 )
             }
             TemplateEditorScreen(vm, onDone = { nav.back(entry) })

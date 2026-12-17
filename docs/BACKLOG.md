@@ -108,7 +108,7 @@ dùng tạm trong buổi kiểm 7d rồi bật lại ngay:
   dài hơn thời hạn và chỉ báo lỗi sau khi người dùng đã mở khoá lại và viết tiếp chính bản nháp đó, `restoreUnsaved`
   (`MainScreenSlot.handOn` → `EditorViewModel.restoreUnsaved`) thay chữ mới bằng chữ cũ. Rất hiếm. Xong khi: desktop tạo "Bản khôi
   phục: ..." như SPEC 4.4/5.2, có test.
-- [ ] **Mẫu bài: chữ chờ có thể ghi đè mẫu vừa sửa** (cùng nguồn): quy tắc "Bản khôi phục" chưa áp dụng cho mẫu (chủ dự án quyết cho
+- [x] (2026-12-17, `fix/template-recovery`) **Mẫu bài: chữ chờ có thể ghi đè mẫu vừa sửa** (cùng nguồn): quy tắc "Bản khôi phục" chưa áp dụng cho mẫu (chủ dự án quyết cho
   bài viết). Cần lưu lúc khoá thất bại và sửa đúng mẫu đó trước khi thử lại. Xong khi: so nội dung trước khi ghi, có test.
 - [x] (2026-12-16, `fix/review-3e-1-low`) **Mục Thấp của review 3e-1 ở mã đã có trên `main`** (`docs/reviews/phase-3e-1.md`, 2026-12-16):
   - #6 (3c): bấm Back rồi khoá trước khi hiệu ứng chuyển màn xong thì ViewModel của màn vừa rời (nội dung bài, chữ đang tìm) ở lại
