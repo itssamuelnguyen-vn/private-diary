@@ -95,13 +95,22 @@ jobs:
           target: ${{ matrix.target }}
           arch: x86_64
           disable-animations: true
+          # Argon2id and SQLCipher need room: the default AVD has 2 GB of RAM and a small disk.
+          ram-size: 4096M
+          disk-size: 6G
           emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -camera-back none
+          # The app never logs diary text (SPEC 9.1) and the tests use test data only; logcat goes to the artifact (one
+          # day), not to the public log. The last line decides the job.
           script: |
             adb shell getconf PAGE_SIZE
             adb shell getprop ro.build.version.sdk
             adb install -r apks/full/debug/androidApp-full-debug.apk
             adb install -r apks/androidTest/full/debug/androidApp-full-debug-androidTest.apk
-            adb shell am instrument -w -r app.privatediary.test/androidx.test.runner.AndroidJUnitRunner | tee instrument.txt
+            adb logcat -c
+            adb shell am instrument -w -r app.privatediary.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt || true
+            adb logcat -d -b crash > crash.txt || true
+            adb logcat -d > logcat.txt || true
+            grep -E "^INSTRUMENTATION_(RESULT|CODE)|^Tests run|^OK \(" instrument.txt || true
             grep -q "^INSTRUMENTATION_CODE: -1" instrument.txt && ! grep -q "FAILURES!!!\|INSTRUMENTATION_FAILED\|Process crashed" instrument.txt
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -109,4 +118,7 @@ jobs:
         with:
           name: instrument-${{ matrix.image }}-${{ matrix.target }}
           retention-days: 1
-          path: instrument.txt
+          path: |
+            instrument.txt
+            crash.txt
+            logcat.txt
