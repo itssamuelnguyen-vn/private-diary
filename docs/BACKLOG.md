@@ -6,6 +6,15 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 
 ## Sau buổi cắm máy kế tiếp
 
+- [ ] **Tìm 10.000 bài dưới 300 ms (SPEC 10.4).** Chủ dự án quyết 2026-12-17: giữ `secure-delete` của FTS5; không làm A
+  (bỏ secure-delete), D (chỉ mục lọc mới), E (đổi cách xếp hạng hay tìm tiền tố). Trước khi code, đo trên máy (mục cùng tên
+  trong PENDING-DEVICE). Sau đó:
+  - **B:** truy vấn chính chỉ lấy kết quả theo thứ hạng; `highlight`/`snippet` chỉ tạo cho các kết quả đang hiện, phần còn
+    lại tạo khi cuộn tới. Truy vấn đoạn trích cũng đi qua kiểm phiên (`withDb`): đã khoá thì không chạy.
+  - **C:** `PRAGMA cache_size` mức vừa (8–16 MB) khi mở CSDL; ghi vào SPEC 6.6 rằng các trang đã giải mã trong bộ nhớ đệm
+    được giải phóng khi khoá (CSDL đóng).
+  Xong khi: `tenThousandEntriesAreSearchedQuickly` đạt trên bản `benchmark` khi máy mát, có ghi các dòng `PERF search`;
+  có test rằng đoạn trích không tạo khi đã khoá.
 - [x] (2026-12-17, `fix/await-cleanup`) **`SessionManager.awaitCleanup` có thể trả lời cho lượt dọn cũ.** `lock()` đặt trạng thái Locked trước khi xếp lượt dọn mới; ai hỏi
   đúng lúc đó nhận kết quả của lượt trước. Test trên máy gặp thật; cần xem đường mở khoá có thể gặp không, và sửa cho chắc.
 - [x] (2026-12-17, `fix/secure-delete`: code xong; đo và kiểm trên máy ở PENDING-DEVICE) **Bật `PRAGMA secure_delete = ON` (Android).** (2026-12-17: trên máy thật đã là 1 theo mặc định của SQLCipher đóng gói; còn lại

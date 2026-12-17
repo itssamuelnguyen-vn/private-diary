@@ -118,6 +118,11 @@ Chưa chạy trên máy: mới biên dịch và qua `quickCheck`.
   500 ảnh 1.750 KB; phải xong trong hạn 60 giây của bản sao DEK tạm. Cần khoảng 2 GB trống. Cài APK benchmark và APK test
   benchmark, rồi `adb shell am instrument -w -e bigBackup 1 -e class app.privatediary.data.LargeAutoBackupInstrumentedTest
   app.privatediary.test/androidx.test.runner.AndroidJUnitRunner`; ghi dòng `PERF autobackup` (khoảng 15 phút).
+- [ ] **Tìm kiếm chậm: đo trước khi sửa** (khoảng 10 phút, bản `benchmark`, máy mát; BACKLOG "Tìm 10.000 bài dưới 300 ms").
+  Phân tích trên laptop (SQLite 3.45, cùng bảng FTS5 và dữ liệu thử): bật hay tắt `secure-delete` chênh dưới 7 %; lần đạt
+  trước (trước #110) câu #4 đã là 297 ms, sát ngưỡng; buổi 7d mọi câu chậm đi 20–35 %, kể cả câu chỉ lọc tâm trạng không
+  đụng FTS. Đo ba thứ, ghi dòng `PERF search` của từng lần: (1) test như hiện tại rồi với `secure-delete` tắt (sửa tạm
+  trong test, không commit); (2) bỏ `highlight`/`snippet` khỏi truy vấn; (3) `PRAGMA cache_size = -16384`.
 - [ ] **Tắt màn hình khi đang gõ, 20/20 lần sạch**: `TestApp.shell` nay chờ lệnh chạy xong, `TestApp.wakeUp()` chờ màn hình
   sáng và hết màn khoá trước khi mở app, `waitForTag` chờ khi chưa có giao diện Compose. Chạy
   `EditorScreenOffInstrumentedTest` 20 lần liền (không đánh thức máy từ ngoài), rồi `ScreenOffInstrumentedTest`.
