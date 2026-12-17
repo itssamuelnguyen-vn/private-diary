@@ -80,6 +80,20 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   đã gửi", sau khi bỏ ảnh) theo `docs/PENDING-DEVICE.md`; ghi kết quả, ngày và máy ở đó. Xong khi cả bốn mục đạt trên
   laptop. Nguồn: PR #36, #40, #42, chủ dự án ngày 2026-12-06.
 
+## Desktop dùng thật
+
+Smart App Control của Windows chặn DLL chưa ký số của app (`docs/design/desktop-smart-app-control.md`). Bước nền đã xong
+(0.5.4: DLL nằm trong thư mục app). Hai đường miễn phí, **chưa làm, chủ dự án quyết sau Giai đoạn 7**:
+
+- [ ] **(a) Đưa lên Microsoft Store (MSIX, Microsoft ký lại gói).** Tìm hiểu, kèm nguồn chính thức: tài khoản cá nhân có miễn phí không;
+  có đăng ẩn được không (chỉ chủ dự án thấy và cài); cần những gì (tên, chính sách riêng tư, ảnh, duyệt, xác minh danh tính);
+  MSIX đổi gì ở nơi lưu dữ liệu, cập nhật, gỡ. Xong khi có bảng trả lời và chủ dự án quyết.
+- [ ] **(b) Tắt Smart App Control.** Microsoft ghi là bật lại được mà không cần cài lại Windows (nguồn trong báo cáo trên, đọc 2026-12-17; một
+  trang khác của Microsoft vẫn ghi ngược lại). Giảm bảo vệ cho cả máy. Trước khi quyết: xem máy có nút bật lại không.
+- [ ] **Báo rõ khi thiếu hay bị chặn DLL** (review gộp `fix/desktop-native-libraries` #1, 2026-12-17). Nay thiếu `jnidispatch.dll`
+  thì app không mở mà không báo gì; thiếu libsodium thì chỉ báo lỗi lúc mở khoá. Sửa: đầu `main()` nạp JNA và libsodium trước
+  mọi việc khác; lỗi thì hiện một hộp thoại (thiếu hay Windows chặn thư viện, cài lại) rồi thoát.
+
 ## Giai đoạn 3
 
 - [x] (2026-12-16, `phase-3e-2`) **Backup mang theo sáu cài đặt hiển thị**, gồm cả giao diện và ngôn ngữ: Gộp giữ của máy, Thay thế lấy

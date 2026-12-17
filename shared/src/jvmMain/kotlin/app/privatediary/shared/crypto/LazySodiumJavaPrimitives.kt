@@ -3,9 +3,33 @@ package app.privatediary.shared.crypto
 import com.goterl.lazysodium.SodiumJava
 import com.goterl.lazysodium.interfaces.PwHash
 import com.goterl.lazysodium.interfaces.SecretStream.State
+import com.goterl.lazysodium.utils.LibraryLoader
 import com.sun.jna.NativeLong
+import java.io.File
 
 internal actual fun platformSodium(): SodiumPrimitives = LazySodiumJavaPrimitives()
+
+/**
+ * The system property with the path of libsodium in the installed desktop app (SPEC 5.6). Set by its shortcut only:
+ * the library is then loaded from the app's own folder, not from a copy made in %TEMP% at every start.
+ */
+internal const val SODIUM_LIBRARY = "privatediary.sodium.library"
+
+/**
+ * The library file [property] names; null without the property (development, tests). A path that is not absolute or
+ * has no file there is an error: the app must never go on with a libsodium from somewhere else.
+ */
+internal fun installedSodium(property: String?): String? {
+    if (property == null) return null
+    val file = File(property)
+    check(file.isAbsolute && file.isFile) { "libsodium is missing from the app folder" }
+    return file.path
+}
+
+/** Never one of the system (lazysodium's default looks there first): the app's own file, or the one in its jar. */
+private fun openSodium(): SodiumJava =
+    installedSodium(System.getProperty(SODIUM_LIBRARY))?.let(::SodiumJava)
+        ?: SodiumJava(LibraryLoader.Mode.BUNDLED_ONLY)
 
 /**
  * libsodium binding through lazysodium-java. It only forwards arguments to the matching native function (SPEC 6.1);
@@ -14,7 +38,7 @@ internal actual fun platformSodium(): SodiumPrimitives = LazySodiumJavaPrimitive
 // TooManyFunctions: one function per libsodium function by design (SPEC 6.1); grows with the SPEC 6.1 list.
 @Suppress("TooManyFunctions")
 internal class LazySodiumJavaPrimitives : SodiumPrimitives {
-    private val sodium = SodiumJava()
+    private val sodium = openSodium()
 
     init {
         check(sodium.sodium_init() >= 0) { "sodium_init failed" }
