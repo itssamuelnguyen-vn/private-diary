@@ -60,7 +60,7 @@ Trạng thái: **Tick** (đã tick trong SPEC), **Chờ 7d** (code và test JVM 
 | 8 | Chỉ thư viện trong bảng 2.2 | Tick | Bảng 2.2 bổ sung thư viện phụ trợ; catalog bỏ mục không dùng | |
 | 9 | detekt, Lint, suppress có lý do | Tick | `check`; mọi `@Suppress` có lý do; `lint.xml` | |
 | 10 | Không console, không mục cấm 6.7 | Tick (7b) | `NoConsoleOutputTest`, detekt; `sameSecret` của `shared` cho cả desktop và Android | |
-| 11 | MobSF | Chờ xử lý | `.github/workflows/mobsf.yml` đã chạy 2026-12-17 | Xử lý các mục High (tóm tắt đưa vào `docs/` sau khi sửa) |
+| 11 | MobSF | Chờ bản ký khoá release | `.github/workflows/mobsf.yml`; tóm tắt `docs/reviews/mobsf-2026-12-17.md` (2 mục High: một ngoại lệ có lý do, một đóng khi có bản ký khoá release) | Chủ dự án build bản đầu tiên bằng khoá release |
 | 12 | Khoá ký ngoài repo | Chờ chủ dự án tạo khoá | `.gitignore`, bước CI chặn file bí mật; khoá release riêng (README "Release key"), `checkReleaseKey`, `verify_release_apk.ps1 -Signed -CertSha256` | Chủ dự án chạy keytool, sao lưu khoá |
 | 13 | Review AI độc lập | Chờ 7e | Các review của từng giai đoạn trong `docs/reviews/` | Review C cho 1.0; phần sync: 1.1 |
 
