@@ -134,10 +134,12 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   cho người review: còn đường nào để trạng thái, ViewModel hay saved state của một tab sống qua lần khoá (app ở nền, tiến trình
   bị giết rồi dựng lại, khoá đúng lúc đang chuyển tab)? Xong khi báo cáo 3e-1 có mục này.
 
-- [ ] **Gói và bản sao lưu: đếm phần tử thô trước khi giải mã cả dòng** (review phase-3f-1 #3, 2026-12-16): một dòng 16 MiB có thể chứa hàng
-  triệu `tags` hay `attachment_ids`. Hướng sửa: serializer riêng dừng ở một ngưỡng thô (ví dụ 1 000). Ngưỡng này là luật định dạng mới:
-  chủ dự án quyết trước. Cùng lúc: tên tag trong `.pdbak` cũng đi qua NFC mà không giới hạn độ dài (`BackupRules`, `RestoreSink`).
-  Xong khi: có test với dòng nhồi tag và với một tag rất dài, cho cả hai định dạng.
+- [ ] **Gia cố thêm việc đọc gói `.pdpkg` và `.pdbak` lạ** (review 2026-12-17, mức Thấp). Hướng sửa là luật đọc mới: chủ dự án quyết
+  trước. Xong khi có test và cập nhật SPEC 5.4, 7.1.
+- [ ] **Bản sao lưu: đếm phần tử thô trước khi giải mã cả dòng** (review phase-3f-1 #3, 2026-12-16). Phần gói `.pdpkg` đã xong 2026-12-17
+  (1 000 tag thô và 1 000 ảnh mỗi bài, SPEC 5.4). Còn `.pdbak`: một dòng 16 MiB có thể chứa hàng triệu `tag_ids` hay
+  `attachment_ids`. Ngưỡng là luật định dạng mới: chủ dự án quyết trước. Cùng lúc: tên tag trong `.pdbak` cũng đi qua NFC mà không giới hạn độ dài (`BackupRules`, `RestoreSink`).
+  Xong khi: có test với dòng nhồi tag và với một tag rất dài cho `.pdbak`.
 
 ## Giai đoạn 7: gia cố và phát hành
 

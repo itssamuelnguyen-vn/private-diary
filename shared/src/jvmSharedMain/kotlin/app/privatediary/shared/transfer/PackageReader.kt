@@ -18,6 +18,7 @@ import app.privatediary.shared.crypto.SodiumPrimitives
 import app.privatediary.shared.crypto.wipe
 import app.privatediary.shared.model.OutboxItem
 import app.privatediary.shared.model.PackageManifest
+import app.privatediary.shared.model.TooManyStringsException
 import java.io.InputStream
 import java.util.zip.ZipInputStream
 import kotlinx.serialization.KSerializer
@@ -270,6 +271,8 @@ class PackageReader(
         /** Decodes [bytes] (plaintext of the archive) and wipes them, whatever happens. */
         private fun <T> decodeAndWipe(bytes: ByteArray, serializer: KSerializer<T>, what: String): T = try {
             json.decodeFromString(serializer, bytes.decodeToString(throwOnInvalidSequence = true))
+        } catch (expected: TooManyStringsException) {
+            throw PackageRules.tooMany(expected.what)
         } catch (e: SerializationException) {
             throw PackageException.BadArchive("Malformed $what", e)
         } catch (e: IllegalArgumentException) {
