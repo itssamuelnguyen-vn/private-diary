@@ -1,5 +1,6 @@
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.HostTestBuilder
+import java.util.Properties
 import javax.xml.parsers.DocumentBuilderFactory
 import org.gradle.api.artifacts.result.ResolvedComponentResult
 import org.gradle.api.artifacts.result.ResolvedDependencyResult
@@ -18,6 +19,18 @@ plugins {
 room {
     schemaDirectory("$projectDir/schemas")
 }
+
+// SPEC 9.3: the release build is signed with the owner's own release key (PKCS12), kept outside the repository.
+// keystore.properties (repository root, git-ignored) names only the file (storeFile) and the alias (keyAlias); the
+// password comes only from the environment (PD_RELEASE_KEY_PASSWORD), which tool/build_apk.ps1 sets for one Gradle run.
+// -PunsignedRelease builds release APKs without any signature: CI only, never installed (SPEC 9.3). Without the key and
+// without that flag a release build fails ([checkReleaseKey]); it never falls back to the debug key.
+val releaseKey: Properties? = rootProject.file("keystore.properties").takeIf { it.isFile }
+    ?.let { file -> Properties().apply { file.inputStream().use(::load) } }
+val releaseKeyPassword: String? = providers.environmentVariable("PD_RELEASE_KEY_PASSWORD").orNull
+// Only "true", and only on CI (GitHub sets CI=true): a stray flag on the owner's machine never yields an unsigned build.
+val unsignedRelease = providers.gradleProperty("unsignedRelease").orNull == "true" &&
+    providers.environmentVariable("CI").orNull == "true"
 
 android {
     namespace = "app.privatediary"
@@ -45,10 +58,24 @@ android {
         create("offline") { dimension = "net" }
     }
 
+    signingConfigs {
+        if (releaseKey != null && releaseKeyPassword != null && !unsignedRelease) {
+            create("release") {
+                storeFile = file(checkNotNull(releaseKey.getProperty("storeFile")) { "keystore.properties: storeFile" })
+                storeType = "pkcs12"
+                keyAlias = checkNotNull(releaseKey.getProperty("keyAlias")) { "keystore.properties: keyAlias" }
+                // PKCS12 keeps one password for the store and its key.
+                storePassword = releaseKeyPassword
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Signed with the local debug key (~/.android/debug.keystore, outside the repo) so new APKs install over old ones.
-            signingConfig = signingConfigs.getByName("debug")
+            // The owner's release key (see releaseKey above); null leaves the APK unsigned, which checkReleaseKey
+            // allows only with -PunsignedRelease.
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -380,5 +407,33 @@ androidComponents {
             report.set(layout.buildDirectory.file("reports/dependencies/${variant.name}.txt"))
         }
         tasks.named("check") { dependsOn(task) }
+    }
+}
+
+// SPEC 9.3: a release APK is signed with the release key, or explicitly unsigned (-PunsignedRelease, CI only).
+val checkReleaseKey = tasks.register("checkReleaseKey") {
+    group = "verification"
+    description = "Fails a release build that has no release key and no -PunsignedRelease (SPEC 9.3)."
+    val keyFile = releaseKey?.getProperty("storeFile")?.let { file(it) }
+    val problem = when {
+        unsignedRelease -> null
+        releaseKey == null -> "keystore.properties is missing at the repository root (README, \"Release key\")"
+        keyFile == null || !keyFile.isFile -> "the key file named by keystore.properties (storeFile) does not exist"
+        releaseKey.getProperty("keyAlias").isNullOrBlank() -> "keystore.properties has no keyAlias"
+        releaseKeyPassword.isNullOrEmpty() -> "no password for the release key: build with tool/build_apk.ps1, which asks for it"
+        else -> null
+    }
+    doLast {
+        if (problem != null) {
+            throw GradleException("Release build refused: $problem. No fallback to the debug key (SPEC 9.3).")
+        }
+    }
+}
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val name = variant.name.replaceFirstChar { it.uppercase() }
+        tasks.matching { it.name == "package$name" || it.name == "sign${name}Bundle" }.configureEach {
+            dependsOn(checkReleaseKey)
+        }
     }
 }

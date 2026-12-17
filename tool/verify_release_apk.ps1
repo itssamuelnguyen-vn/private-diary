@@ -2,7 +2,10 @@
 #  1. aapt2: the manifest inside the APK is not debuggable, not test-only, and allowBackup is false.
 #  2. dexdump: no code calls android.util.Log (R8 removes them: proguard-rules.pro, -assumenosideeffects).
 # The dex files are copied out of the APK into build\apk-check (app code, no user data) and removed afterwards.
-param([Parameter(Mandatory = $true)][string]$Apk)
+#  3. With -Signed (the owner's build): apksigner verifies the signature, the certificate is not a debug one, and with
+#     -CertSha256 it is exactly the owner's release certificate.
+#     CI builds release APKs unsigned (-PunsignedRelease) and checks 1 and 2 only.
+param([Parameter(Mandatory = $true)][string]$Apk, [switch]$Signed, [string]$CertSha256)
 $ErrorActionPreference = 'Stop'
 
 $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { 'C:\Users\Sammy\AppData\Local\Android\sdk' }
@@ -41,3 +44,16 @@ if ($calls.Count -gt 0) {
   exit 1
 }
 Write-Host "Log calls: PASS (none)"
+
+if ($Signed) {
+  $apksigner = Join-Path $tools.FullName 'apksigner.bat'
+  $certs = & $apksigner verify --print-certs $Apk
+  if ($LASTEXITCODE -ne 0) { Write-Host "Signature: FAIL (apksigner verify)"; exit 1 }
+  if ($certs | Select-String -Pattern 'CN=Android Debug' -SimpleMatch) { Write-Host "Signature: FAIL (debug certificate)"; exit 1 }
+  if ($CertSha256) {
+    $want = ($CertSha256 -replace '[^0-9A-Fa-f]', '').ToLower()
+    $digests = $certs | Select-String -Pattern 'certificate SHA-256 digest: ([0-9a-f]+)' | ForEach-Object { $_.Matches[0].Groups[1].Value }
+    if ($digests -notcontains $want) { Write-Host "Signature: FAIL (not the release certificate named in keystore.properties)"; exit 1 }
+  }
+  Write-Host "Signature: PASS (release key)"
+}

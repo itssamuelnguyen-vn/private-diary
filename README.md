@@ -28,6 +28,7 @@ needed.
   - `privatediary-offline-<version>-<yyyyMMdd-HHmm>.apk`: the build without network permission
 
   Copy one of them to the phone and open it to install (it installs over an older build of the same flavor).
+  The script asks for the password of the release key (below) and checks that the APKs carry its signature.
 - **Checks:** `powershell -File tool/check.ps1` (same as `./gradlew check`: detekt, Android Lint, unit tests,
   manifest permission check).
 - **Desktop app:** `.\gradlew.bat :desktopApp:run`.
@@ -43,6 +44,43 @@ sdk.dir=C\:\\Users\\Sammy\\AppData\\Local\\Android\\sdk
 
 `compileSdk` is 37.1 (required by Compose 1.13, see SPEC 1.4). Install it once with
 `sdkmanager --channel=1 platforms/android-37.1`.
+
+## Release key (owner only)
+
+SPEC 9.3: release APKs are signed with the owner's own key, never with the debug key; a release build without it
+fails. CI builds release APKs unsigned on purpose (`-PunsignedRelease`) and never ships them.
+
+1. **Create the key once** (the owner runs it; keytool asks for the password, which never goes on the command line):
+
+   ```powershell
+   & 'D:\dev\android-sdk\jbr\bin\keytool.exe' -genkeypair -v -storetype PKCS12 -keystore D:\keys\nhatky-release.p12 -alias nhatky -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Nhat Ky"
+   ```
+
+   10 000 days is about 27 years. For EC P-256 instead, replace `-keyalg RSA -keysize 4096` by
+   `-keyalg EC -groupname secp256r1`. The name (`-dname`) is visible in every APK: keep it non-identifying. Keep the
+   key **outside** the repository.
+2. **Name it in `keystore.properties`** at the repository root (git-ignored; path and alias only, never a password):
+
+   ```properties
+   storeFile=D:/keys/nhatky-release.p12
+   keyAlias=nhatky
+   certSha256=<the "SHA256:" line of keytool -list -v -keystore D:\keys\nhatky-release.p12>
+   ```
+
+   `certSha256` is public (it is in every APK); `tool/verify_release_apk.ps1` refuses an APK signed by any other key.
+
+3. **Build** with Ctrl+Shift+B: `tool/build_apk.ps1` asks for the password (`Read-Host -AsSecureString`), gives it to
+   that one Gradle run only (`PD_RELEASE_KEY_PASSWORD`, Kotlin compiled inside Gradle), removes it and stops the Gradle
+   daemon afterwards. Never build releases with `--debug` or `--scan`.
+4. **Back the key up in two places outside the laptop** (for example an encrypted USB drive and an encrypted cloud
+   folder), and keep the password apart from the key file (in a password manager that holds no copy of the key). Once a year, check that a copy opens
+   (`keytool -list -keystore <copy>`). Without the key no update can be installed over the app: it would have to be
+   uninstalled (which deletes the phone's diary) and the diary restored from a `.pdbak`.
+5. **Moving from the debug key**: Android refuses an update signed by another key. Before keeping a real diary,
+   uninstall the build signed with the debug key and install the first one signed with the release key
+   (`docs/PENDING-DEVICE.md`).
+
+The desktop app is not concerned: the Microsoft Store signs its MSIX package.
 
 ## CI
 

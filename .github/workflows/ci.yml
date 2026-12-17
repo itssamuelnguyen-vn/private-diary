@@ -122,17 +122,17 @@ jobs:
           }
           $LASTEXITCODE = 0
 
-      # These APKs are signed with the runner's random debug key and cannot install over the phone's build:
-      # they only prove both flavors build and are 16 KB aligned, so they are not uploaded as artifacts.
-      - name: Build release (full, offline)
+      # SPEC 9.3: CI has no release key and builds the release APKs unsigned, on purpose (-PunsignedRelease=true, honoured only with CI=true). They only
+      # prove both flavors build and pass the checks below; they are never uploaded nor installed.
+      - name: Build release unsigned (full, offline)
         shell: pwsh
-        run: ./gradlew.bat :androidApp:assembleFullRelease :androidApp:assembleOfflineRelease --stacktrace "-Pkotlin.daemon.jvmargs=$env:CI_KOTLIN_DAEMON_JVMARGS"
+        run: ./gradlew.bat :androidApp:assembleFullRelease :androidApp:assembleOfflineRelease -PunsignedRelease=true --stacktrace "-Pkotlin.daemon.jvmargs=$env:CI_KOTLIN_DAEMON_JVMARGS"
 
       - name: Check 16 KB page alignment (zipalign -P 16 + ELF p_align)
         shell: pwsh
         run: |
           foreach ($flavor in 'full', 'offline') {
-            ./tool/verify_16kb.ps1 -Apk "androidApp/build/outputs/apk/$flavor/release/androidApp-$flavor-release.apk"
+            ./tool/verify_16kb.ps1 -Apk "androidApp/build/outputs/apk/$flavor/release/androidApp-$flavor-release-unsigned.apk"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
@@ -141,6 +141,6 @@ jobs:
         shell: pwsh
         run: |
           foreach ($flavor in 'full', 'offline') {
-            ./tool/verify_release_apk.ps1 -Apk "androidApp/build/outputs/apk/$flavor/release/androidApp-$flavor-release.apk"
+            ./tool/verify_release_apk.ps1 -Apk "androidApp/build/outputs/apk/$flavor/release/androidApp-$flavor-release-unsigned.apk"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }

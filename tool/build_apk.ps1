@@ -8,8 +8,29 @@ $app = 'privatediary'
 $version = (Select-String -Path androidApp\build.gradle.kts -Pattern 'versionName\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
 $stamp = Get-Date -Format 'yyyyMMdd-HHmm'
 
-.\gradlew.bat :androidApp:assembleFullRelease :androidApp:assembleOfflineRelease
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# SPEC 9.3: signed with the owner's release key (README, "Release key"). The password is asked here, kept in memory
+# only, handed to this one Gradle run through PD_RELEASE_KEY_PASSWORD, then removed; the Gradle daemon that saw it
+# is stopped.
+if (-not (Test-Path 'keystore.properties')) { throw 'keystore.properties is missing (README, "Release key")' }
+# The certificate the APKs must carry (README, "Release key"): another key would not install over the app.
+$certSha256 = (Select-String -Path keystore.properties -Pattern '^\s*certSha256\s*=\s*([0-9A-Fa-f:]+)\s*$').Matches |
+  ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1
+if (-not $certSha256) { throw 'keystore.properties has no certSha256 (README, "Release key")' }
+# APKs of an earlier build must never pass for this one.
+Remove-Item 'androidApp\build\outputs\apk\*\release\*.apk' -ErrorAction SilentlyContinue
+$secure = Read-Host -AsSecureString 'Release key password'
+$bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+try {
+  $env:PD_RELEASE_KEY_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+  # The Kotlin compiler runs inside Gradle, so no Kotlin daemon outlives this build with the password in its environment.
+  .\gradlew.bat :androidApp:assembleFullRelease :androidApp:assembleOfflineRelease -Pkotlin.compiler.execution.strategy=in-process
+  $code = $LASTEXITCODE
+} finally {
+  [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+  Remove-Item Env:PD_RELEASE_KEY_PASSWORD -ErrorAction SilentlyContinue
+  .\gradlew.bat --stop | Out-Null
+}
+if ($code -ne 0) { exit $code }
 
 $out = 'build\apk'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
@@ -19,7 +40,7 @@ foreach ($flavor in 'full', 'offline') {
   Copy-Item "androidApp\build\outputs\apk\$flavor\release\androidApp-$flavor-release.apk" $apk -Force
   & "$PSScriptRoot\verify_16kb.ps1" -Apk $apk
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-  & "$PSScriptRoot\verify_release_apk.ps1" -Apk $apk
+  & "$PSScriptRoot\verify_release_apk.ps1" -Apk $apk -Signed -CertSha256 $certSha256
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   $built += (Resolve-Path $apk)
 }
