@@ -37,6 +37,8 @@ data class BackupEntry(
     companion object {
         /** SPEC 7.1: the most tags and the most images of one entry. Far more than anyone adds by hand. */
         const val MAX_LIST = 10_000
+        const val TAGS = "tags of one entry"
+        const val IMAGES = "images of one entry"
     }
 }
 

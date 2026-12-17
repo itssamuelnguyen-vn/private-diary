@@ -44,7 +44,7 @@ internal object RawTags : BoundedList<String>(String.serializer(), OutboxItem.MA
 internal object RawAttachmentIds :
     BoundedList<String>(String.serializer(), OutboxItem.MAX_RAW_LIST, OutboxItem.ATTACHMENTS)
 
-internal object EntryTagIds : BoundedList<String>(String.serializer(), BackupEntry.MAX_LIST, "tags of one entry")
+internal object EntryTagIds : BoundedList<String>(String.serializer(), BackupEntry.MAX_LIST, BackupEntry.TAGS)
 
 internal object EntryAttachmentIds :
-    BoundedList<String>(String.serializer(), BackupEntry.MAX_LIST, "images of one entry")
+    BoundedList<String>(String.serializer(), BackupEntry.MAX_LIST, BackupEntry.IMAGES)

@@ -189,7 +189,7 @@ class BackupReader(
                     }
                 }
                 name == ArchiveNames.SETTINGS -> {
-                    val all = decodeAndWipe(small(data, "settings"), SettingsSer, "settings")
+                    val all = decodeAndWipe(settingsBytes(data), SettingsSer, "settings")
                     val kept = BackupSettingKeys.keepAllowed(all)
                     ignoredSettings = all.values.size - kept.values.size
                     sink?.settings(kept)
@@ -215,6 +215,7 @@ class BackupReader(
             )
             try {
                 for (line in generateSequence { lines.next() }.filter { it.isNotEmpty() }) {
+                    ensure(entries < limits.maxEntries) { BackupException.TooLarge("entry count") }
                     val entry = decodeAndWipe(line, EntrySer, "entries")
                     checkNotNull(content).entry(entry)
                     entries++
@@ -264,6 +265,9 @@ class BackupReader(
         fun summary(createdAt: Long) = BackupSummary(
             entries, attachmentsSeen.size, tags, templates, firstDate, lastDate, createdAt, ignoredSettings,
         )
+
+        private fun settingsBytes(data: InputStream) =
+            readBounded(data, limits.maxSettingsBytes, "settings", BackupErrors, budget)
 
         private fun small(data: InputStream, what: String) =
             readBounded(data, limits.maxSmallFileBytes, what, BackupErrors, budget)

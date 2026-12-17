@@ -26,6 +26,7 @@ internal object BackupRules {
         ensure(m.counts.entries >= 0 && m.counts.tags >= 0 && m.counts.templates >= 0) {
             BackupException.ManifestMismatch("Counts")
         }
+        ensure(m.counts.entries <= limits.maxEntries) { BackupException.TooLarge("entry count") }
         ensure(m.counts.tags <= limits.maxTags) { BackupException.TooLarge("tags") }
         ensure(m.counts.templates <= limits.maxTemplates) { BackupException.TooLarge("templates") }
         ensure(m.attachments.size <= limits.maxAttachments) { BackupException.TooLarge("attachments") }
@@ -92,9 +93,8 @@ internal class BackupContentCheck(manifest: BackupManifest) {
     fun entry(entry: BackupEntry) {
         BackupRules.checkEntryValues(entry)
         ensure(entryIds.add(entry.id)) { BackupException.InvalidContent("Duplicate entry id") }
-        ensure(entry.tagIds.size <= BackupEntry.MAX_LIST && entry.attachmentIds.size <= BackupEntry.MAX_LIST) {
-            BackupException.TooLarge("tags or images of one entry")
-        }
+        ensure(entry.tagIds.size <= BackupEntry.MAX_LIST) { BackupException.TooLarge(BackupEntry.TAGS) }
+        ensure(entry.attachmentIds.size <= BackupEntry.MAX_LIST) { BackupException.TooLarge(BackupEntry.IMAGES) }
         ensure(entry.tagIds.all { it in tagIds }) { BackupException.InvalidContent("Unknown tag") }
         ensure(entry.tagIds.toSet().size == entry.tagIds.size) { BackupException.InvalidContent("Tag listed twice") }
         for (id in entry.attachmentIds) {

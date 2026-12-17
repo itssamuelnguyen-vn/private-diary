@@ -291,7 +291,8 @@ class BackupZipTest {
         }.toByteArray()
         // As written, only the entry that owns the photo is missing: the reader gets that far.
         assertFailsWith<BackupException.ManifestMismatch> { verify(zip) }
-        assertFailsWith<BackupException.BadArchive> { verify(BrokenZip.declare(zip, name, Int.MAX_VALUE)) }
+        val e = assertFailsWith<BackupException.BadArchive> { verify(BrokenZip.declare(zip, name, Int.MAX_VALUE)) }
+        assertIs<java.util.zip.ZipException>(e.cause) // the end of the file came first, nothing else is wrong
     }
 
     @Test
@@ -302,6 +303,37 @@ class BackupZipTest {
         tooLarge("tags", base.map { if (it.first == "tags.json") it.first to tags else it }, BackupLimits(maxTags = 1))
         val templates = listOf("manifest.json" to manifestWith(BackupCounts(0, 0, 2, 0))) + base.drop(1)
         tooLarge("templates", templates, BackupLimits(maxTemplates = 1))
+        val two = List(2) { """{"id":"${uuid()}","name":"t$it","body":"","position":0}""" }
+        val listed = two.joinToString(",", "[", "]").encodeToByteArray()
+        val files = base.map { if (it.first == "templates.json") it.first to listed else it }
+        tooLarge("templates", files, BackupLimits(maxTemplates = 1))
+    }
+
+    @Test
+    fun moreEntriesThanTheLimitAreRefused() {
+        val counted = listOf("manifest.json" to manifest(entries = 2)) + base.drop(1)
+        tooLarge("entry count", counted, BackupLimits(maxEntries = 1))
+        val lines = base.dropLast(1) + ("entries.jsonl" to ownerOf(uuid()) + ownerOf(uuid()))
+        tooLarge("entry count", lines, BackupLimits(maxEntries = 1))
+    }
+
+    @Test
+    fun theSettingsHaveALimitOfTheirOwn() {
+        val long = """{"values":{"later":"${"x".repeat(1024 * 1024)}"}}""".encodeToByteArray()
+        val files = base.map { if (it.first == "settings.json") it.first to long else it }
+        tooLarge("settings", files, BackupLimits.DEFAULT)
+    }
+
+    @Test
+    fun theWriterRefusesAnEntryWithMoreTagsOrPhotosThanTheReaderTakes() {
+        fun refused(entry: app.privatediary.shared.model.BackupEntry) = assertFailsWith<BackupException.TooLarge> {
+            val settings = app.privatediary.shared.model.BackupSettings()
+            writeBackup(MemorySource(listOf(entry), emptyList(), emptyList(), settings, emptyMap()), keys)
+        }.what
+        val entry = app.privatediary.shared.model.BackupEntry(uuid(), "2026-12-17", 0, 1, 1, origin = "android")
+        val over = List(app.privatediary.shared.model.BackupEntry.MAX_LIST + 1) { name0 }
+        assertEquals("tags of one entry", refused(entry.copy(tagIds = over)))
+        assertEquals("images of one entry", refused(entry.copy(attachmentIds = over)))
     }
 
     private fun longLine() = ("{" + "x".repeat(5_000) + "}").encodeToByteArray() + byteArrayOf('\n'.code.toByte())

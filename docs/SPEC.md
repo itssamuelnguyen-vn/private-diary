@@ -1061,18 +1061,20 @@ không duyệt `settings_secure`: `theme` và `language` lấy từ ngoài CSDL 
 | Giới hạn | Giá trị |
 | --- | --- |
 | **Mỗi ảnh** (`attachments/<id>`) | **32 MiB** (ảnh đã nén lại ở cạnh dài 2560 px thường dưới 10 MB). Writer cũng từ chối ảnh lớn hơn, nên không tạo ra backup không đọc lại được |
-| Số ảnh | 50 000 (số mục trong ZIP ≤ 50 005) |
+| Số ảnh | 100 000 (số mục trong ZIP ≤ 100 005) |
+| Số bài | 1 000 000 (riêng `.pdbak`) |
 | Tổng kích thước ảnh **khai báo** trong manifest | 32 GiB, từ chối trước khi đọc ảnh nào |
-| `manifest.json` | 16 MiB (đủ cho 50 000 ảnh với mọi giá trị; có test) |
+| `manifest.json` | 32 MiB (đủ cho 100 000 ảnh với mọi giá trị; có test) |
 | Số tag, số mẫu bài | 100 000; 10 000 |
 | Tag và ảnh của một bài | 10 000 mỗi loại |
 | Độ lồng nhau của JSON | 16 cấp (định dạng hiện tại cần 3) |
-| `tags.json`, `templates.json`, `settings.json` | 16 MiB mỗi file |
+| `tags.json`, `templates.json` | 16 MiB mỗi file |
+| `settings.json` | 1 MiB |
 | `entries.jsonl` | 2 GiB; mỗi dòng (một bài) 16 MiB |
 | Tổng giải nén | 32 GiB |
 | Header (mục 7.2) | 64 KiB, kiểm trước khi đọc |
 
-**Siết ngày 2026-12-17 (chủ dự án duyệt):** năm dòng giữa của bảng, áp cho cả `.pdbak` lẫn `.pdpkg` (gói có giới hạn bài và tag riêng, mục 5.4). Độ lồng nhau được đếm trên byte trước khi giải mã; số phần tử được đếm trong lúc đọc danh sách. Writer từ chối như reader. Phiên bản định dạng không tăng: ảnh thật nặng khoảng 1–2 MB nên giới hạn tổng 32 GiB luôn chạm trước 50 000 ảnh.
+**Siết ngày 2026-12-17 (chủ dự án duyệt):** số bài, tổng khai báo, `manifest.json` (trước là 64 MiB), `settings.json` (trước là 16 MiB), số tag và mẫu bài, tag và ảnh của một bài, độ lồng nhau. `.pdpkg` dùng chung các giới hạn về ảnh, manifest, tổng khai báo và độ lồng nhau; bài và tag của gói có giới hạn riêng (mục 5.4). Độ lồng nhau được đếm trên byte trước khi giải mã, cho mọi JSON bên trong luồng (header đã có giới hạn 64 KiB); số phần tử được đếm trong lúc đọc danh sách. Writer từ chối như reader ở các giới hạn về số lượng và tổng khai báo; giới hạn về byte được phát hiện ở bước đọc lại sau khi ghi. Phiên bản định dạng không tăng, và không giới hạn nào dưới mức app tạo ra được khi dùng thật.
 
 SHA-256 của ảnh được tính một lần trên cả ảnh (`crypto_hash_sha256`), nên mỗi ảnh nằm trọn trong RAM khi kiểm tra; giới hạn 32 MiB làm cận bộ nhớ đó. Còn lại mọi thứ chạy theo luồng (test: 300 MB ảnh với heap 128 MiB).
 
