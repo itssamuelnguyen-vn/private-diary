@@ -44,6 +44,7 @@ class ScreenOffInstrumentedTest {
 
     @Test
     fun screenOffLocksAtOnceAndWipesTheDek() {
+        TestApp.wakeUp()
         TestApp.reset()
         ActivityScenario.launch(MainActivity::class.java).use {
             val dek = TestApp.installKeyfile().dek
@@ -54,8 +55,7 @@ class ScreenOffInstrumentedTest {
                 assertTrue(session.awaitCleanup(5_000))
                 assertTrue(dek.all { it == 0.toByte() })
             } finally {
-                shell("input keyevent KEYCODE_WAKEUP")
-                shell("wm dismiss-keyguard")
+                TestApp.wakeUp()
             }
         }
         TestApp.reset()
@@ -64,6 +64,7 @@ class ScreenOffInstrumentedTest {
     @Test
     fun screenOffReplacesTheBackStackWithTheLockScreen() {
         // Review finding 6: while the screen is off Compose does not recompose; the lock listener still navigates.
+        TestApp.wakeUp()
         TestApp.reset()
         val installed = TestApp.installKeyfile()
         var nav: NavHostController? = null
@@ -96,8 +97,7 @@ class ScreenOffInstrumentedTest {
                     old.forEach { assertEquals(Lifecycle.State.DESTROYED, it.lifecycle.currentState) }
                 }
             } finally {
-                shell("input keyevent KEYCODE_WAKEUP")
-                shell("wm dismiss-keyguard")
+                TestApp.wakeUp()
             }
         }
         TestApp.reset()

@@ -103,6 +103,25 @@ Bản: **offline** (bản dùng hằng ngày; bản full chỉ thêm `INTERNET`,
 Nguyên nhân dự đoán, chưa sửa: lần đạt trước đo trước #110; #110 bật tuỳ chọn `secure-delete` của FTS5 và `PRAGMA secure_delete`.
 Máy cũng đang nóng (cảm biến CPU 81 °C, mức nhiệt 0). Cách kiểm: chạy lại test trên commit ngay trước #110, máy nguội.
 
+## Viết sẵn sau buổi 7d, chạy ở buổi cắm máy sau (2026-12-17)
+
+Chưa chạy trên máy: mới biên dịch và qua `quickCheck`.
+
+- [ ] **Force-stop giữa chừng** (`data/ProcessDeathInstrumentedTest`, 6 kịch bản × 2 cách giết: `am force-stop` và SIGKILL):
+  sao lưu thủ công, sao lưu tự động, khôi phục Thay thế, thêm ảnh (sau khi ghi tệp; trong giao dịch), nhập gói. Mỗi kịch bản
+  chạy hai lần `am instrument`: lần "kill" kết thúc bằng "Process crashed" (đúng ý), lần "check" mở lại CSDL thử và kiểm:
+  `integrity_check`, không mất hay ghi dở bài nào, mọi ảnh còn tệp và giải mã được, thư mục ảnh chỉ có tệp mã hoá, tệp mồ
+  côi được dọn khi hết thời gian chờ, việc dở được báo một lần, làm lại thì được. Cài `installOfflineDebug` và
+  `installOfflineDebugAndroidTest`, rồi chạy `powershell -NoProfile -ExecutionPolicy Bypass -File tool\process_death.ps1`
+  (khoảng 10 phút).
+- [ ] **Sao lưu tự động với nhật ký lớn, đo thời gian** (`data/LargeAutoBackupInstrumentedTest`, bản `benchmark`): 1.000 bài,
+  500 ảnh 1.750 KB; phải xong trong hạn 60 giây của bản sao DEK tạm. Cần khoảng 2 GB trống. Cài APK benchmark và APK test
+  benchmark, rồi `adb shell am instrument -w -e bigBackup 1 -e class app.privatediary.data.LargeAutoBackupInstrumentedTest
+  app.privatediary.test/androidx.test.runner.AndroidJUnitRunner`; ghi dòng `PERF autobackup` (khoảng 15 phút).
+- [ ] **Tắt màn hình khi đang gõ, 20/20 lần sạch**: `TestApp.shell` nay chờ lệnh chạy xong, `TestApp.wakeUp()` chờ màn hình
+  sáng và hết màn khoá trước khi mở app, `waitForTag` chờ khi chưa có giao diện Compose. Chạy
+  `EditorScreenOffInstrumentedTest` 20 lần liền (không đánh thức máy từ ngoài), rồi `ScreenOffInstrumentedTest`.
+
 ## Phase 2a: data layer (`data/DatabaseInstrumentedTest`, 18 tests)
 
 - [x] `fileOnDiskIsNotPlainSqliteAndOpensWithNoOtherKey`: header is not `SQLite format 3`; plain SQLite and another DEK cannot open it; the right DEK can (SPEC 10.2). — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
