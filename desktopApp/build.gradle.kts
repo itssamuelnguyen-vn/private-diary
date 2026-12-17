@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import java.security.MessageDigest
 import java.time.Duration
+import java.util.zip.ZipFile
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -88,7 +89,7 @@ val packagedJvmArgs = listOf(
 )
 
 /** Version of the desktop app: the portable folder name, the install folder name, and the MSI version. */
-val appVersion = "0.5.3"
+val appVersion = "0.5.4"
 
 compose.desktop {
     application {
@@ -225,7 +226,27 @@ val portableRuntime = tasks.register<Exec>("portableRuntime") {
     )
 }
 
-/** The portable folder: runtime/, app/ (jars, skiko DLL), icon, launcher options, install and uninstall scripts. */
+/**
+ * The native libraries of the portable app, by file name in app/: the jar that brings each one, and its path in there.
+ * Skiko's comes out of createDistributable. They are loaded from app/ ([packagedLibraryArgs]) instead of being unpacked
+ * into %TEMP% at every start (SPEC 5.6).
+ */
+val packagedLibraries = mapOf(
+    "libsodium.dll" to ("lazysodium-java-" to "windows64/libsodium.dll"),
+    "jnidispatch.dll" to ("jna-5" to "com/sun/jna/win32-x86-64/jnidispatch.dll"),
+)
+
+/** Where the app finds its libraries: one fixed folder, never unpacked, never searched for in the system. */
+val packagedLibraryArgs = listOf(
+    "-Dskiko.library.path=\$APPDIR",
+    "-Djna.boot.library.path=\$APPDIR",
+    "-Djna.nounpack=true",
+    "-Dprivatediary.sodium.library=\$APPDIR\\libsodium.dll",
+)
+
+fun jarOf(prefix: String): File = configurations["jvmRuntimeClasspath"].files.single { it.name.startsWith(prefix) }
+
+/** The portable folder: runtime/, app/ (jars, native libraries), icon, launcher options, install and uninstall scripts. */
 val assemblePortable = tasks.register<Sync>("assemblePortable") {
     group = "distribution"
     description = "Assembles the portable desktop app folder."
@@ -236,15 +257,20 @@ val assemblePortable = tasks.register<Sync>("assemblePortable") {
         into("app")
         exclude("*.cfg", ".jpackage.xml")
     }
+    for ((file, origin) in packagedLibraries) {
+        val (jar, path) = origin
+        from({ zipTree(jarOf(jar)) }) {
+            include(path)
+            eachFile { relativePath = RelativePath(true, "app", file) }
+            includeEmptyDirs = false
+        }
+    }
     from("icon.ico") { rename { "NhatKy.ico" } }
     from("packaging")
     doLast {
         val dir = portableDir.get().asFile
         dir.resolve("version.txt").writeText(appVersion)
-        val options = packagedJvmArgs + listOf(
-            "-Dcompose.application.configure.swing.globals=true",
-            "-Dskiko.library.path=\$APPDIR",
-        )
+        val options = packagedJvmArgs + "-Dcompose.application.configure.swing.globals=true" + packagedLibraryArgs
         dir.resolve("jvm-options.txt").writeText(
             "# JVM options of the Start Menu shortcut (SPEC 9.2). \$APPDIR = <install>\\<version>\\app\n" +
                 options.joinToString("\n") + "\n",
@@ -255,8 +281,8 @@ val assemblePortable = tasks.register<Sync>("assemblePortable") {
 /**
  * SPEC 9.2: the launcher of the portable app is the Start Menu shortcut, so this checks what the shortcut will run:
  * the arguments install.ps1 builds (its -PrintArguments mode) hold every flag of [packagedJvmArgs] and no development
- * flag ([devPropertyPrefix]); the target is the JRE's javaw.exe with a valid Authenticode signature; and no other .exe
- * ships (no unsigned launcher).
+ * flag ([devPropertyPrefix]); the target is the JRE's javaw.exe with a valid Authenticode signature; no other .exe
+ * ships (no unsigned launcher); and app/ holds exactly the native libraries the arguments name, as in their jars.
  */
 val verifyPortableLauncher = tasks.register("verifyPortableLauncher") {
     group = "verification"
@@ -278,8 +304,18 @@ val verifyPortableLauncher = tasks.register("verifyPortableLauncher") {
             "& '${dir.resolve("install.ps1")}' -PrintArguments -InstallRoot 'C:\\NhatKyVerify'",
         )
         if (devPropertyPrefix in arguments) throw GradleException("Shortcut arguments carry a development flag: $arguments")
-        val missing = packagedJvmArgs.filterNot { it in arguments }
+        val appDir = "C:\\NhatKyVerify\\$appVersion\\app"
+        val expected = packagedJvmArgs + packagedLibraryArgs.map { it.replace("\$APPDIR", appDir) }
+        val missing = expected.filterNot { it in arguments }
         if (missing.isNotEmpty()) throw GradleException("Shortcut arguments lack JVM options: $missing")
+        val libraries = dir.resolve("app").walkTopDown().filter { it.extension.equals("dll", true) }.toList()
+        val names = libraries.map { it.relativeTo(dir.resolve("app")).path }.toSet()
+        if (names != packagedLibraries.keys + "skiko-windows-x64.dll") throw GradleException("Native libraries: $names")
+        for ((file, origin) in packagedLibraries) {
+            val (jar, path) = origin
+            val original = ZipFile(jarOf(jar)).use { zip -> zip.getInputStream(zip.getEntry(path)).readBytes() }
+            if (!dir.resolve("app/$file").readBytes().contentEquals(original)) throw GradleException("$file differs")
+        }
         if ("app.privatediary.desktop.MainKt" !in arguments) throw GradleException("No main class in: $arguments")
         val javaw = dir.resolve("runtime/bin/javaw.exe")
         if (!javaw.isFile) throw GradleException("No runtime/bin/javaw.exe")
@@ -319,7 +355,9 @@ tasks.register<JavaExec>("smokeTestInstalledApp") {
         tests.output.allOutputs + checkNotNull(tests.runtimeDependencyFiles)
     mainClass.set("org.junit.runner.JUnitCore")
     jvmArgs(packagedJvmArgs)
-    jvmArgs(installed.map { listOf("-Dskiko.library.path=$it/app") }.getOrElse(emptyList()))
+    jvmArgs(
+        installed.map { dir -> packagedLibraryArgs.map { it.replace("\$APPDIR", "$dir\\app") } }.getOrElse(emptyList()),
+    )
     providers.gradleProperty("installedPid").orNull?.let { systemProperty("installed.pid", it) }
     args(
         "app.privatediary.desktop.ui.AppFlowTest",

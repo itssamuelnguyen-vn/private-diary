@@ -82,9 +82,11 @@ $shortcut.IconLocation = (Join-Path $target 'NhatKy.ico') + ',0'
 $shortcut.Description = 'Nhật Ký'
 $shortcut.Save()
 
-# Đọc lại shortcut: đủ mọi cờ JVM (SPEC 9.2), đúng javaw.exe và icon của app.
+# Đọc lại shortcut: đủ mọi cờ JVM (SPEC 9.2) và đường dẫn thư viện (SPEC 5.6), đúng javaw.exe và icon của app.
 $check = $shell.CreateShortcut($asciiLnk)
-$required = Get-Content -LiteralPath (Join-Path $source 'jvm-options.txt') | Where-Object { $_.StartsWith('-XX:') }
+$required = Get-Content -LiteralPath (Join-Path $source 'jvm-options.txt') |
+    Where-Object { $_.StartsWith('-') } |
+    ForEach-Object { $_.Replace('$APPDIR', (Join-Path $target 'app')) }
 $missing = $required | Where-Object { -not $check.Arguments.Contains($_) }
 if ($missing -or $check.TargetPath -ne $javaw -or -not $check.IconLocation.StartsWith((Join-Path $target 'NhatKy.ico'))) {
     Remove-Item -LiteralPath $asciiLnk -Force
