@@ -1,15 +1,43 @@
 # Nhật Ký
 
-Offline personal diary app with all data encrypted. Full specification (Vietnamese): [docs/SPEC.md](docs/SPEC.md).
-Instructions for Claude Code: [CLAUDE.md](CLAUDE.md).
+A private diary for Android, with a Windows companion for writing on a laptop. Everything is encrypted on your own
+device. No account, no server, no ads, no data collection ([privacy policy](docs/PRIVACY.md)). Version **1.0.0**.
+
+**User guide (Vietnamese):** [docs/HUONG-DAN-SU-DUNG.md](docs/HUONG-DAN-SU-DUNG.md).
+
+## For users
+
+### Android
+
+- Install the APK `privatediary-<version>-<date>.apk`. Release 1.0 has no network permission at all.
+- **Check the download before installing.** Next to the APK is `<apk>.sha256`. On Windows, run
+  `certutil -hashfile privatediary-….apk SHA256`; on Linux or macOS, `sha256sum -c privatediary-….apk.sha256`. The
+  hash must match the file exactly; if it does not, do not install it.
+- Your diary is opened with your password (or fingerprint). **Write down the recovery key** shown once at setup, on
+  paper, and keep it safe: forgetting the password *and* losing the recovery key means the diary is lost for good.
+  Nobody, the developer included, can recover it.
+- **Back up**, encrypted: Settings → "Sao lưu và khôi phục". Keep copies in more than one place. A backup opens with
+  your app password or your recovery key.
+
+### Windows (Microsoft Store)
+
+- The laptop app is an *outbox*: write with a keyboard, export an encrypted `.pdpkg` package, import it on the phone,
+  then mark the entries as sent so they are destroyed on the laptop. The laptop never keeps your diary's history.
+- **Uninstalling the Store app deletes the desktop data**, unsent drafts included. Export and import every draft
+  before you uninstall.
+- The desktop password has no recovery key: forgetting it loses only the unsent drafts.
+- Turn on **BitLocker or Device encryption** ([how](https://support.microsoft.com/help/4502379)), and if your PC has
+  **Windows Recall**, add Nhật Ký to Recall's filter list
+  ([how](https://support.microsoft.com/en-us/windows/filtering-apps-websites-and-sensitive-information-in-recall-a4c28bee-e200-4a4a-b60d-c0522b404a5b)).
+
+## For developers
+
+Full specification (Vietnamese): [docs/SPEC.md](docs/SPEC.md). Instructions for Claude Code: [CLAUDE.md](CLAUDE.md).
 
 Display name: **Nhật Ký**. Internal names (Kotlin packages `app.privatediary.*`, data folders, file prefixes) stay
 unchanged.
 
-Status: **Phase 1** in progress (crypto core and keyfile done; onboarding and lock screen next). The Android app
-only shows a library self-check screen; the desktop app is an empty window.
-
-## Structure
+### Structure
 
 | Module | Content |
 | --- | --- |
@@ -17,7 +45,7 @@ only shows a library self-check screen; the desktop app is an empty window.
 | `androidApp/` | Android app, two flavors: `full` (LAN sync) and `offline` (no network permission) |
 | `desktopApp/` | Windows app (Compose Desktop) |
 
-## Build
+### Build
 
 Every command runs on the Windows side (JDK in `D:\dev\android-sdk\jbr`). Android Studio and emulators are never
 needed.
@@ -46,7 +74,7 @@ sdk.dir=C\:\\Users\\Sammy\\AppData\\Local\\Android\\sdk
 `compileSdk` is 37.1 (required by Compose 1.13, see SPEC 1.4). Install it once with
 `sdkmanager --channel=1 platforms/android-37.1`.
 
-## Release key (owner only)
+### Release key (owner only)
 
 SPEC 9.3: release APKs are signed with the owner's own key, never with the debug key; a release build without it
 fails. CI builds release APKs unsigned on purpose (`-PunsignedRelease`) and never ships them.
@@ -84,7 +112,7 @@ fails. CI builds release APKs unsigned on purpose (`-PunsignedRelease`) and neve
 
 The desktop app is not concerned: the Microsoft Store signs its MSIX package.
 
-## CI
+### CI
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on Windows for every pull request to `main`:
 
@@ -93,7 +121,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on Windows for every pull reque
 
 Both checks are required by the `protect-main` ruleset. Instrumented tests need a phone and do not run on CI.
 
-## Supply chain
+### Supply chain
 
 - Every library version lives in `gradle/libs.versions.toml`.
 - Gradle verifies each library's checksum against `gradle/verification-metadata.xml`. After adding or changing a
