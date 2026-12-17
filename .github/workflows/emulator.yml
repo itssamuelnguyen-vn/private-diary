@@ -95,6 +95,9 @@ jobs:
           target: ${{ matrix.target }}
           arch: x86_64
           disable-animations: true
+          # A phone-sized screen: the default AVD is 320x640 px, where the long forms (password, the 14 groups of the
+          # recovery key) put their buttons out of reach of the tests (run of 2026-12-17).
+          profile: pixel_7
           # Argon2id and SQLCipher need room: the default AVD has 2 GB of RAM and a small disk.
           ram-size: 4096M
           disk-size: 6G
