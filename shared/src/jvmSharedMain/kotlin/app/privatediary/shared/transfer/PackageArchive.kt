@@ -73,9 +73,12 @@ internal object PackageRules {
      * Checks [item] and returns it with its tags normalized: trimmed, refused when empty, longer than 64 characters
      * (counted after NFC) or holding an invisible character ([TagNames]), and merged when their [TagNames.key] is
      * equal (case and Unicode form ignored); the first spelling stays, byte for byte. More than
-     * [PackageLimits.maxTagsPerItem] of them once merged: [PackageException.TooManyTags].
+     * [PackageLimits.maxTagsPerItem] of them once merged: [PackageException.TooManyTags]. More than
+     * [OutboxItem.MAX_RAW_LIST] tags as written, or images: see [tooMany].
      */
     fun normalizeItem(item: OutboxItem, limits: PackageLimits): OutboxItem {
+        ensureThat(item.tags.size <= OutboxItem.MAX_RAW_LIST) { tooMany(OutboxItem.TAGS) }
+        ensureThat(item.attachmentIds.size <= OutboxItem.MAX_RAW_LIST) { tooMany(OutboxItem.ATTACHMENTS) }
         ensureThat(ArchivePaths.UUID.matches(item.itemId)) { PackageException.InvalidItem("Item id") }
         ensureThat(ContentRules.isRealDate(item.entryDate)) { PackageException.InvalidItem("Entry date") }
         ensureThat(ContentRules.isMood(item.mood)) { PackageException.InvalidItem("Mood") }
@@ -85,6 +88,15 @@ internal object PackageRules {
         }
         return item.copy(tags = normalizeTags(item.tags, limits.maxTagsPerItem))
     }
+
+    /** More than [OutboxItem.MAX_RAW_LIST] of [what] in one item, whether the reader or the writer finds it. */
+    fun tooMany(what: String): PackageException =
+        when (what) {
+            OutboxItem.TAGS -> PackageException.TooManyTags(inOneItem = true)
+            else -> PackageException.TooLarge(ITEM_IMAGES)
+        }
+
+    private const val ITEM_IMAGES = "images of one item"
 
     private fun normalizeTags(tags: List<String>, max: Int): List<String> {
         val seen = HashSet<String>()

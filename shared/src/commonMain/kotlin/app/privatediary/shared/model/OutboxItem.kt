@@ -26,8 +26,16 @@ data class OutboxItem(
     val mood: Int? = null,
     @SerialName("is_favorite") val isFavorite: Boolean = false,
     /** Tag NAMES, free text: the phone matches them to its tags by name, ignoring case (SPEC 5.2). */
-    val tags: List<String> = emptyList(),
+    @Serializable(with = RawTags::class) val tags: List<String> = emptyList(),
+    @Serializable(with = RawAttachmentIds::class)
     @SerialName("attachment_ids") val attachmentIds: List<String> = emptyList(),
 ) {
     override fun toString() = "OutboxItem(itemId=$itemId)"
+
+    companion object {
+        /** SPEC 5.4: the most tags (as written, before they are merged) and the most images of one item. */
+        const val MAX_RAW_LIST = 1_000
+        const val TAGS = "tags"
+        const val ATTACHMENTS = "attachments"
+    }
 }

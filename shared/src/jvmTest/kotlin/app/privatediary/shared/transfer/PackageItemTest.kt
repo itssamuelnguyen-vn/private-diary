@@ -123,6 +123,51 @@ class PackageItemTest {
     }
 
     @Test
+    fun `takes 1000 tags as written in an item and refuses one more on both sides`() {
+        val same = item(tags = List(OutboxItem.MAX_RAW_LIST) { "một" })
+        assertEquals(1_000, same.tags.size)
+        assertEquals(listOf("một"), read(archive(listOf(same))).items.single().tags)
+        verifyPackage(writePackage(MemoryPackage(listOf(same)), wrap), passwordSecret(pw)).close()
+
+        val over = same.copy(tags = same.tags + "một") // still one tag once merged
+        tooManyTags(inOneItem = true) { read(archive(listOf(over))) }
+        tooManyTags(inOneItem = true) { writePackage(MemoryPackage(listOf(over)), wrap) }
+        tooManyTags(inOneItem = true) { PackageWriter(Sodium.primitives).checkItem(over) }
+    }
+
+    @Test
+    fun `takes 1000 images in an item and refuses one more on both sides`() {
+        fun withImages(count: Int): MemoryPackage {
+            val id = uuid()
+            val data = byteArrayOf(1, 2, 3)
+            val images = List(count) { attachmentInfo(id, data) }
+            val item = item(id = id, attachments = images.map { it.id })
+            return MemoryPackage(listOf(item), images.associateWith { data })
+        }
+        val most = withImages(OutboxItem.MAX_RAW_LIST)
+        assertEquals(1_000, readPackage(writePackage(most, wrap), passwordSecret(pw)).second.attachments.size)
+
+        val over = withImages(OutboxItem.MAX_RAW_LIST + 1)
+        fun refused(block: () -> Unit) =
+            assertEquals("images of one item", assertFailsWith<PackageException.TooLarge> { block() }.what)
+        refused { read(archive(over.items, over.attachments)) }
+        refused { writePackage(over, wrap) }
+        refused { PackageWriter(Sodium.primitives).checkItem(over.items.single()) }
+    }
+
+    /** The list is dropped while the line is read, before anything else of the item is looked at. */
+    @Test
+    fun `stops reading a line stuffed with tags or image ids`() {
+        fun stuffed(list: String) = zipOf(
+            "manifest.json" to manifestBytes(items = 1),
+            "items.jsonl" to """{"$list":[${""""a",""".repeat(STUFFED)}"a"],"item_id":5""".encodeToByteArray(),
+        )
+        // The rest of the line is not even JSON: the limit is met first.
+        tooManyTags(inOneItem = true) { read(stuffed("tags")) }
+        assertFailsWith<PackageException.TooLarge> { read(stuffed("attachment_ids")) }
+    }
+
+    @Test
     fun `takes 10000 different tags in a package`() {
         val items = List(200) { i -> item(tags = tags(50, "t$i-")) }
         verifyPackage(writePackage(MemoryPackage(items), wrap), passwordSecret(pw)).close()
@@ -278,5 +323,9 @@ class PackageItemTest {
             "items.jsonl" to itemsBytes(item()),
         )
         assertFailsWith<PackageException.ManifestMismatch> { read(zip) }
+    }
+
+    private companion object {
+        const val STUFFED = 3_000_000
     }
 }

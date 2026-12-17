@@ -46,7 +46,8 @@ sealed class PackageException(message: String, cause: Throwable? = null) : Excep
 
     /**
      * Over a size or count limit (zip bomb guard). [what] names the limit: "archive", "manifest", "items", "item" (one
-     * line), "attachment" (bytes read), "declared attachment" (size in the manifest), "attachments" (count), "files".
+     * line), "attachment" (bytes read), "declared attachment" (size in the manifest), "attachments" (count),
+     * "images of one item" (count), "files".
      */
     class TooLarge(val what: String) : PackageException("Too large: $what")
 
