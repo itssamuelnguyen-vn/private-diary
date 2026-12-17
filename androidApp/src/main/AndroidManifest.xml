@@ -104,6 +104,16 @@
             android:name="androidx.work.impl.background.systemalarm.RescheduleReceiver"
             tools:node="remove" />
 
+        <!--
+          Added by androidx.profileinstaller: an exported receiver (permission DUMP) that only serves adb and benchmark
+          tools. Not needed, so removed (SPEC 9.1, T3, phase 7a). The profile is still installed at start by its
+          initializer. MissingClass: the library is on the runtime classpath only, which Lint does not read.
+        -->
+        <receiver
+            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+            tools:ignore="MissingClass"
+            tools:node="remove" />
+
         <!-- Plans the daily reminder again; touches neither the diary nor a key (SPEC 4.12). Only the system calls it. -->
         <receiver
             android:name=".data.reminder.ReminderReceiver"
