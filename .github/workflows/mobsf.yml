@@ -1,0 +1,88 @@
+# MobSF static scan of the release APK (SPEC 9.3), never on the laptop. Run by hand (Actions > MobSF > Run workflow).
+# The repository is public, so are its logs: no finding is printed. The report is an artifact kept one day; only a
+# summary goes into docs/ after the findings are fixed. MobSF runs from its Docker image pinned by digest, with a
+# random API key made for this run; no secret is used.
+name: MobSF
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build release APK
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          validate-wrappers: true
+
+      # Same as ci.yml: 37.1 is required by Compose 1.13 (SPEC 1.4) and ships on the beta channel only.
+      - name: Install Android SDK Platform 37.0 and 37.1
+        shell: pwsh
+        run: |
+          $sdkmanager = Join-Path $env:ANDROID_HOME 'cmdline-tools\latest\bin\sdkmanager.bat'
+          foreach ($p in 'android-37.0', 'android-37.1') {
+            $dir = Join-Path $env:ANDROID_HOME "platforms\$p"
+            foreach ($id in "platforms/$p", "platforms;$p") {
+              if (Test-Path $dir) { break }
+              ("y`n" * 20) | & $sdkmanager --channel=1 $id | Select-Object -Last 3
+            }
+            if (-not (Test-Path $dir)) { throw "Could not install $p" }
+          }
+          $LASTEXITCODE = 0
+
+      - name: Build release (full)
+        shell: pwsh
+        run: ./gradlew.bat :androidApp:assembleFullRelease --stacktrace "-Pkotlin.daemon.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-apk
+          retention-days: 1
+          path: androidApp/build/outputs/apk/full/release/androidApp-full-release.apk
+
+  scan:
+    name: scan
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-apk
+          path: apk
+
+      - name: Scan with MobSF (v4.7.1)
+        run: |
+          set -euo pipefail
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          docker run -d --name mobsf -p 127.0.0.1:8000:8000 -e MOBSF_API_KEY="$key" \
+            opensecurity/mobile-security-framework-mobsf:v4.7.1@sha256:1b45341273da0e3e520a979903b5c75a5814d165e31e3093fe20540ae70dec96
+          for i in $(seq 1 60); do
+            curl -sf -o /dev/null -H "Authorization: $key" http://127.0.0.1:8000/api/v1/scans && break
+            sleep 5
+          done
+          hash=$(curl -sf -H "Authorization: $key" -F "file=@apk/androidApp-full-release.apk" http://127.0.0.1:8000/api/v1/upload | jq -r .hash)
+          curl -sf -o /dev/null -H "Authorization: $key" --data "hash=$hash" http://127.0.0.1:8000/api/v1/scan
+          curl -sf -o mobsf-report.json -H "Authorization: $key" --data "hash=$hash" http://127.0.0.1:8000/api/v1/report_json
+          echo "Report written ($(stat -c %s mobsf-report.json) bytes); findings are in the artifact only."
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobsf-report
+          retention-days: 1
+          path: mobsf-report.json

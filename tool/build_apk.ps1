@@ -1,4 +1,5 @@
-﻿# Builds the release APK of both flavors (full, offline), copies them to build\apk\ and checks 16 KB page alignment.
+﻿# Builds the release APK of both flavors (full, offline), copies them to build\apk\, checks 16 KB page alignment and
+# the shipped manifest and code (tool/verify_release_apk.ps1).
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $env:JAVA_HOME = 'D:\dev\android-sdk\jbr'
@@ -17,6 +18,8 @@ foreach ($flavor in 'full', 'offline') {
   $apk = Join-Path $out "$app-$flavor-$version-$stamp.apk"
   Copy-Item "androidApp\build\outputs\apk\$flavor\release\androidApp-$flavor-release.apk" $apk -Force
   & "$PSScriptRoot\verify_16kb.ps1" -Apk $apk
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+  & "$PSScriptRoot\verify_release_apk.ps1" -Apk $apk
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   $built += (Resolve-Path $apk)
 }
