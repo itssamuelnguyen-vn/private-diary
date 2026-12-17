@@ -745,6 +745,32 @@ Thiết bị: Xiaomi 23078PND5G, Android 16 (API 36). Code: `phase-3a` `4a118fd`
 Lần sau: cài APK và chạy bằng `adb shell am instrument` (6 phút cả bộ, chỉ hỏi cho phép mỗi lần cài), không dùng
 `connectedFullDebugAndroidTest`. Test tắt màn hình để cuối, báo trước cho chủ dự án.
 
+## BẮT BUỘC trước khi dùng ảnh thật
+
+Chủ dự án yêu cầu, 2026-12-17. Phần tự động đã đạt trên máy ngày 2026-12-17 với ảnh tạo trong code; hai mục dưới là phần còn lại, với
+ảnh chụp thật và các màn thật của app.
+
+- [ ] **BẮT BUỘC trước khi dùng ảnh thật: ảnh không còn EXIF/GPS.** Bật vị trí cho camera, chụp một ảnh dọc (thử cả HEIC nếu máy có),
+  kiểm rằng ảnh gốc có GPS. Thêm vào một bài thử, "Xuất bài này" ra ZIP, chép sang laptop, đọc ảnh trong ZIP: không có khối
+  EXIF, GPS, XMP; ảnh đứng đúng chiều. Xoá ZIP và ảnh thử.
+- [ ] **BẮT BUỘC trước khi dùng ảnh thật: không có tệp ảnh bản rõ trong thư mục app.** Bản debug, sau khi thêm, xem lớn, xoá ảnh, sao
+  lưu, khôi phục, nhập gói và khoá app: dùng `run-as app.privatediary` đọc vài byte đầu của mọi file trong thư mục dữ liệu và
+  cache. Không file nào bắt đầu bằng `FF D8 FF`, `RIFF....WEBP`, `‰PNG` hay có `ftypheic`; file trong `no_backup/att` đều bắt
+  đầu bằng `PDAT`.
+
+## Autofill và tốc độ sao lưu (`chore/autofill-audit`, 2026-12-17)
+
+- [ ] `security/AutofillExposureInstrumentedTest` (2 test): một dịch vụ autofill giả trong APK test chỉ ghi số ô, số ô có giá trị, số ô có
+  chữ; không ghi nội dung. `theProbeSeesAnOrdinaryField` phải đạt thì test kia mới có nghĩa. **Trước khi sửa lỗi autofill (BACKLOG),
+  `theLockScreenPasswordIsNeverSent` được dự đoán là lỗi.**
+  `adb shell am instrument -w -e class app.privatediary.security.AutofillExposureInstrumentedTest app.privatediary.test/androidx.test.runner.AndroidJUnitRunner`
+- [ ] Ngay sau test trên: `adb shell settings get secure autofill_service` phải là dịch vụ chủ dự án đang dùng (ghi lại **trước** khi
+  chạy). Nếu test bị ngắt giữa chừng thì đặt lại bằng `settings put secure autofill_service <giá trị cũ>`.
+- [ ] `adb shell device_config list autofill`: ghi các công tắc có chữ `include` hay `unimportant` (công tắc (b) trong BACKLOG).
+- [ ] Chạm giữ ô mật khẩu màn khoá và ô nội dung bài: menu có mục "Tự động điền" hay không; ghi kết quả.
+- [ ] Sau khi sửa tốc độ sao lưu: đo lại 1.000 bài và 500 ảnh trên bản `benchmark`, ghi riêng thời gian ghi và kiểm; rồi khoá app khi
+  đến hạn để xem sao lưu tự động có xong trong 60 giây không.
+
 ## Desktop — cần ngồi trước laptop
 
 Giai đoạn 5c. Không cần điện thoại. Các test JVM (kể cả test Win32 thật: `GetWindowDisplayAffinity`, clipboard,

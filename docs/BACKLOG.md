@@ -6,12 +6,6 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 
 ## Sau buổi cắm máy kế tiếp
 
-- [ ] **Sao lưu nhật ký lớn vượt 60 giây (SPEC 10.4).** Đo 2026-12-17, bản `benchmark`: 1.000 bài, 500 ảnh, 877 MB mất khoảng 110
-  giây, gồm ghi rồi đọc kiểm lại toàn bộ. Sao lưu tự động bị dừng sau 60 giây, nên nhật ký cỡ này có thể không bao giờ tự
-  sao lưu xong. Việc cần làm: đo riêng bước ghi và bước kiểm, rồi chủ dự án chọn cách sửa hoặc đổi mục tiêu.
-- [ ] **Xem yêu cầu autofill từ ô nhập của app (SPEC 9.1).** 2026-12-17: `dumpsys autofill` không có phiên hay giá trị nào còn lại,
-  nhưng lịch sử có yêu cầu điền được tạo khi chạm ô mật khẩu và ô soạn thảo. Cần xác minh dịch vụ autofill có nhận được cấu
-  trúc hay nội dung nào không.
 - [ ] **`SessionManager.awaitCleanup` có thể trả lời cho lượt dọn cũ.** `lock()` đặt trạng thái Locked trước khi xếp lượt dọn mới; ai hỏi
   đúng lúc đó nhận kết quả của lượt trước. Test trên máy gặp thật; cần xem đường mở khoá có thể gặp không, và sửa cho chắc.
 - [ ] **Bật `PRAGMA secure_delete = ON` (Android).** (2026-12-17: trên máy thật đã là 1 theo mặc định của SQLCipher đóng gói; còn lại
@@ -46,6 +40,23 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   phải lỗi giao diện. Cách làm: nhánh `fix/` riêng sau đợt giao diện; viết test tái hiện trước, báo nguyên nhân cho
   chủ dự án trước khi sửa. Xong khi: test (bài khôi phục đã quá hạn, và bài vừa quá hạn) bị dọn ở lần mở khoá kế tiếp,
   thùng rác không bao giờ hiện "Còn 0 ngày" cho bài quá hạn. Nguồn: cố vấn được chủ dự án uỷ quyền, 2026-12-14.
+
+## Làm trước khi dùng nhật ký thật (điện thoại)
+
+- [ ] **Ảnh đã lưu không còn EXIF, GPS, với ảnh chụp thật.** Test trên máy (`PhotoPipelineInstrumentedTest`, ảnh tạo trong code) đạt
+  2026-12-17. Còn thiếu ảnh chụp thật từ camera, đi qua đúng các màn của app. Xong khi mục cùng tên ở
+  `docs/PENDING-DEVICE.md` đạt.
+- [ ] **Không có tệp ảnh bản rõ trong thư mục app, với ảnh chụp thật.** Test trên máy (`NoPlaintextImageOnDiskInstrumentedTest`) đạt
+  2026-12-17 sau khi sửa một lỗi của test. Còn thiếu kiểm sau khi dùng app thật. Xong khi mục cùng tên ở
+  `docs/PENDING-DEVICE.md` đạt.
+- [ ] **Dịch vụ autofill đọc được mật khẩu, khoá khôi phục và nội dung bài (SPEC 9.1, T3).** Thấy 2026-12-17 bằng
+  `AutofillStructureTest` (code thật của Android, API 36). Chạm vào ô thì không lộ gì. Nhưng Android bỏ qua
+  `NO_EXCLUDE_DESCENDANTS` khi (a) người dùng chọn "Tự động điền" trong menu của ô, hoặc (b) nền tảng bật công tắc gửi mọi
+  view; khi đó dịch vụ nhận nguyên văn mọi ô. Nguyên nhân: Compose lấy giá trị từ `fillableData`, còn app chỉ che `editableText`.
+  Đề xuất: đặt `fillableData` rỗng trong `secretForAccessibility` và `ContentTextField`; đã thử, hai test đang `@Ignore` thành
+  xanh. **Chờ chủ dự án duyệt.** Xong khi bỏ `@Ignore`, và `AutofillExposureInstrumentedTest` đạt trên máy.
+- [ ] **Sao lưu nhật ký lớn vượt 60 giây (SPEC 10.4).** 110 giây trên máy; 60 % là nén lại ảnh đã nén. Số đo và hai phương án:
+  `docs/design/backup-speed.md`. **Chờ chủ dự án duyệt.** Xong khi đo lại trên máy dưới 60 giây.
 
 ## Làm trước khi dùng desktop với nhật ký thật
 
