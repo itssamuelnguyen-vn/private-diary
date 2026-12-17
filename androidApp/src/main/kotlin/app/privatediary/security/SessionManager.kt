@@ -2,9 +2,11 @@ package app.privatediary.security
 
 import app.privatediary.shared.crypto.wipe
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import kotlin.coroutines.cancellation.CancellationException
@@ -82,17 +84,33 @@ class SessionManager(private val saveTimeoutMs: Long = DEFAULT_SAVE_TIMEOUT_MS) 
         block(dek ?: throw SessionLockedException())
     }
 
-    /** Locked at once; save → close → wipe the DEK follow on the cleanup thread (see the class comment). */
+    /**
+     * Locked at once; save → close → wipe the DEK follow on the cleanup thread (see the class comment). The cleanup of
+     * this lock is known to [awaitCleanup] from the moment the state is Locked, before the listeners run: whoever
+     * sees Locked never waits on the cleanup of an earlier lock instead.
+     */
     fun lock() {
-        val (old, toNotify) = synchronized(guard) {
+        val listenersDone = CountDownLatch(1)
+        val toNotify = synchronized(guard) {
             generation++
             val current = dek
             dek = null
+            // Queued here, under the guard: cleanups run in the order of the locks. It starts once the listeners
+            // have run, even if one of them threw, so the DEK is always wiped.
+            val cleanup = FutureTask {
+                listenersDone.await()
+                cleanUp(current)
+            }
+            lastCleanup = cleanup
+            cleanupThread.execute(cleanup)
             mutableState.value = SessionState.Locked
-            current to listeners.toList()
+            listeners.toList()
         }
-        toNotify.forEach { it() }
-        lastCleanup = cleanupThread.submit { cleanUp(old) }
+        try {
+            toNotify.forEach { it() }
+        } finally {
+            listenersDone.countDown()
+        }
     }
 
     private fun cleanUp(oldDek: ByteArray?) {
@@ -113,9 +131,12 @@ class SessionManager(private val saveTimeoutMs: Long = DEFAULT_SAVE_TIMEOUT_MS) 
         }
     }
 
-    /** Waits for the cleanup of the last [lock]; true when it has finished. */
+    /**
+     * Waits for the cleanup of the last [lock], queued or running; true when it has finished. Never from a lock
+     * listener: that cleanup starts only after the listeners, so the call would wait its whole time and say false.
+     */
     fun awaitCleanup(timeoutMs: Long): Boolean {
-        val pending = lastCleanup ?: return true
+        val pending = synchronized(guard) { lastCleanup } ?: return true
         return try {
             pending.get(timeoutMs, TimeUnit.MILLISECONDS)
             true
