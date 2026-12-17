@@ -132,7 +132,7 @@ class AutoBackupTest {
     fun `after stale keys or a lost folder the DEK is not handed off again for a day`() = runTest(dispatcher) {
         val trigger = AutoBackupTrigger(settings, vault, {}, { wall })
         enable()
-        for (error in listOf(AutoBackupError.KEYS_NEEDED, AutoBackupError.FOLDER)) {
+        for (error in listOf(AutoBackupError.KEYS_NEEDED, AutoBackupError.FOLDER, AutoBackupError.CONTENT)) {
             settings.values[BackupKeys.AUTO_ERROR] = "${wall - 1_000}|${error.name}"
             trigger.checkDue()
             trigger.handOff(dek())

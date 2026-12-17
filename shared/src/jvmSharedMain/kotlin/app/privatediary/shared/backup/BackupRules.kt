@@ -83,7 +83,7 @@ internal class BackupContentCheck(manifest: BackupManifest) {
         ensure(BackupRules.isId(tag.id)) { BackupException.InvalidContent("Tag id") }
         ensure(tagIds.add(tag.id)) { BackupException.InvalidContent("Duplicate tag id") }
         ensure(tag.name.isNotBlank()) { BackupException.InvalidContent("Empty tag") }
-        ensure(!TagNames.tooLongToCompare(tag.name)) { BackupException.InvalidContent("Tag too long") }
+        ensure(!TagNames.tooLongToCompare(tag.name)) { BackupException.TagTooLong(tag.id) }
         ensure(tagKeys.add(TagNames.key(tag.name))) { BackupException.InvalidContent("Duplicate tag name") }
     }
 

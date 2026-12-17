@@ -121,6 +121,45 @@ class ManualBackupTest {
         return old
     }
 
+    /** Review 2026-12-17: what refuses the diary is found before the chosen file is opened, and named. */
+    @Test
+    fun `a diary over the limits leaves a file chosen to overwrite as it was, and says why`() = runTest(dispatcher) {
+        unlock()
+        keepBoth()
+        val old = pickExisting()
+        engine.checkError = BackupException.TooLarge("entry count")
+        val result = assertIs<ManualBackup.Result.Failed>(backup.run(uri, Reauthenticated()))
+        assertTrue(result.untouched)
+        assertContentEquals(old, documents.content(uri), "the file was opened before the check")
+        assertEquals(BackupProblem.TooLarge, result.problem)
+    }
+
+    @Test
+    fun `a tag name too long and a damaged photo are named for the user to fix`() = runTest(dispatcher) {
+        unlock()
+        keepBoth()
+        val lookup = object : BackupProblemLookup {
+            override suspend fun tagName(tagId: String) = if (tagId == "t1") "tag rất dài" else null
+
+            override suspend fun photoEntry(attachmentId: String) =
+                if (attachmentId == "p1") "2026-12-01" to "Đà Lạt" else null
+        }
+        val named = ManualBackup(keeper, engine, documents, settings, keyfiles, session, dispatcher, problems = lookup)
+        suspend fun failed(): ManualBackup.Result.Failed =
+            assertIs<ManualBackup.Result.Failed>(named.run(uri, Reauthenticated()))
+        engine.checkError = BackupException.TagTooLong("t1")
+        pick()
+        assertEquals("tag rất dài", assertIs<BackupProblem.LongTag>(failed().problem).name)
+        engine.checkError = null
+        engine.writeError = BackupException.AttachmentMismatch("p1")
+        pick()
+        val photo = assertIs<BackupProblem.DamagedPhoto>(failed().problem)
+        assertEquals("2026-12-01" to "Đà Lạt", photo.day to photo.title)
+        engine.writeError = IOException("test")
+        pick()
+        assertEquals(BackupProblem.Unknown, failed().problem)
+    }
+
     @Test
     fun `an existing file chosen to overwrite is never deleted before it is written`() = runTest(dispatcher) {
         unlock()
@@ -474,6 +513,7 @@ internal class FakeBackupEngine : BackupEngine {
     var verifications = 0
     var writeError: Exception? = null
     var verifyError: Exception? = null
+    var checkError: Exception? = null
     var duringWrite: () -> Unit = {}
     var duringVerify: () -> Unit = {}
     var duringPassKek: () -> Unit = {}
@@ -495,6 +535,10 @@ internal class FakeBackupEngine : BackupEngine {
         writeError?.let { throw it }
         out.write("BK".encodeToByteArray())
         bytesWrittenAfterHook += 2
+    }
+
+    override fun check() {
+        checkError?.let { throw it }
     }
 
     override fun verify(input: InputStream, secret: BackupSecret): BackupSummary {

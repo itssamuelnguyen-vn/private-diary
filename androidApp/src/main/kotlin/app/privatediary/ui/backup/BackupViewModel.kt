@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.privatediary.domain.BackupProblem
 import app.privatediary.domain.KekCopyKeeper
 import app.privatediary.domain.ManualBackup
 import app.privatediary.domain.Reauthenticated
@@ -43,7 +44,12 @@ sealed interface CreateStep {
     class Done(val summary: BackupSummary) : CreateStep
 
     /** The backup into [name] failed; its document was deleted unless [deleted] is false. */
-    data class Failed(val name: String?, val deleted: Boolean, val untouched: Boolean = false) : CreateStep
+    data class Failed(
+        val name: String?,
+        val deleted: Boolean,
+        val untouched: Boolean = false,
+        val problem: BackupProblem = BackupProblem.Unknown,
+    ) : CreateStep
 
     /** The app locked during the backup into [name]. */
     data class Interrupted(val name: String?, val deleted: Boolean, val untouched: Boolean = false) : CreateStep
@@ -193,7 +199,8 @@ class BackupViewModel(
             // A copy went stale meanwhile: the document is deleted; start again from the password.
             is ManualBackup.Result.NeedsKeys ->
                 if (result.deleted) CreateStep.AskPassword() else CreateStep.Failed(null, deleted = false)
-            is ManualBackup.Result.Failed -> CreateStep.Failed(result.name, result.deleted, result.untouched)
+            is ManualBackup.Result.Failed ->
+                CreateStep.Failed(result.name, result.deleted, result.untouched, result.problem)
             is ManualBackup.Result.Interrupted ->
                 CreateStep.Interrupted(result.name, result.deleted, result.untouched)
         }

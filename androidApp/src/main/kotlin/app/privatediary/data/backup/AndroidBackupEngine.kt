@@ -35,6 +35,8 @@ class AndroidBackupEngine(
 ) : BackupEngine {
     override fun write(out: OutputStream, keys: BackupWrapKeys) = BackupWriter().write(out, source(), keys, now())
 
+    override fun check() = BackupWriter().check(source())
+
     override fun verify(input: InputStream, secret: BackupSecret): BackupSummary =
         BackupReader().verify(input, secret).use { it.summary }
 

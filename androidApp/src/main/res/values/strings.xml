@@ -213,6 +213,11 @@
     <string name="auto_failed">Không thực hiện được. Thử lại.</string>
     <string name="auto_error_keys">Sao lưu tự động lúc %1$s không chạy: cần nhập lại mật khẩu app. Sao lưu thủ công một lần (hoặc tắt rồi bật lại) là xong.</string>
     <string name="auto_error_folder">Sao lưu tự động lúc %1$s không dùng được thư mục (quyền bị thu hồi hoặc thẻ nhớ/USB đã rút). Tắt rồi bật lại để chọn thư mục.</string>
+    <string name="auto_error_content">Sao lưu tự động lúc %1$s không làm được vì nhật ký có chỗ cần sửa. Hãy sao lưu bằng tay để xem đó là gì; app thử lại sau 24 giờ.</string>
+    <string name="backup_problem_too_large">Nhật ký vượt giới hạn của một bản sao lưu (số bài, số ảnh hay tổng dung lượng).</string>
+    <string name="backup_problem_long_tag">Tag “%1$s” có tên dài quá 256 ký tự. Đổi tên ngắn hơn trong Quản lý tag rồi sao lưu lại.</string>
+    <string name="backup_problem_photo">Một ảnh trong bài ngày %1$s “%2$s” bị mất hoặc hỏng. Bỏ ảnh đó khỏi bài rồi sao lưu lại.</string>
+    <string name="backup_problem_untitled">không tiêu đề</string>
     <string name="auto_error_failed">Sao lưu tự động lúc %1$s bị lỗi; file dở đã bị xoá. App thử lại ở lần khoá sau.</string>
     <string name="auto_error_interrupted">Sao lưu tự động lúc %1$s bị dừng giữa chừng (quá thời gian hoặc app bị tắt); file dở đã bị xoá. App thử lại ở lần khoá sau.</string>
     <string name="settings_last_backup">Lần sao lưu gần nhất: %1$s</string>

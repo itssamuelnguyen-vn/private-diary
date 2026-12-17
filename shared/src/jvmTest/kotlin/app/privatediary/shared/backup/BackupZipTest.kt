@@ -11,6 +11,7 @@ import java.io.ByteArrayInputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertSame
@@ -335,6 +336,18 @@ class BackupZipTest {
         val old = ByteArrayInputStream(written("a".repeat(256)))
         BackupReader().verify(old, BackupSecret.WithPassword(Password.fromChars(pw))).key.close()
         assertFailsWith<BackupException.InvalidContent> { written("a".repeat(257)) }
+    }
+
+    @Test
+    fun aTooLongTagIsNamedByItsIdAndRefusedBeforeAnythingIsWritten() {
+        val id = uuid()
+        val source = MemorySource(
+            emptyList(), listOf(app.privatediary.shared.model.BackupTag(id, "a".repeat(257))), emptyList(),
+            app.privatediary.shared.model.BackupSettings(), emptyMap(),
+        )
+        val refused = assertFailsWith<BackupException.TagTooLong> { BackupWriter().check(source) }
+        assertEquals(id, refused.tagId)
+        assertFalse(refused.message.orEmpty().contains("aaa"), "the name never goes into the message")
     }
 
     @Test

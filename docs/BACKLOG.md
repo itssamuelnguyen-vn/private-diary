@@ -127,7 +127,7 @@ dùng tạm trong buổi kiểm 7d rồi bật lại ngay:
   lượt 2 (transaction rollback, không mất dữ liệu). Hướng sửa: thêm giới hạn vào `PackageLimits` (ví dụ 50 tag/bài,
   10 000 tag/gói), kiểm ở cả writer lẫn reader; đổi luật định dạng nên cần review riêng. Xong khi: test cả hai phía.
 
-- [ ] **Sao lưu nói rõ ảnh nào hỏng** (review phase-3a #1, 2026-12-16): một file ảnh mất hay hỏng làm mọi bản sao lưu thất
+- [x] (2026-12-17, `fix/backup-error-reason`) **Sao lưu nói rõ ảnh nào hỏng** (review phase-3a #1, 2026-12-16): một file ảnh mất hay hỏng làm mọi bản sao lưu thất
   bại với thông báo chung, có từ 4b. Từ 3a ảnh hỏng đã hiện rõ trong bài, nhưng màn Sao lưu chưa chỉ ra bài nào. Hướng sửa:
   báo ngày và tiêu đề bài có ảnh hỏng (chỉ trên màn hình, không log) để người dùng bỏ ảnh đó. Đụng tới `.pdbak`: cần review.
   Xong khi: test với một file hỏng và một file mất, thông báo chỉ đúng bài.
@@ -151,7 +151,7 @@ dùng tạm trong buổi kiểm 7d rồi bật lại ngay:
 
 - [x] (2026-12-17, `fix/archive-read-limits`) **Gia cố thêm việc đọc gói `.pdpkg` và `.pdbak` lạ:** độ lồng nhau, số phần tử, kích
   thước manifest và tổng kích thước khai báo (SPEC 7.1, 5.4).
-- [ ] **Nhật ký vượt giới hạn của bản sao lưu thì báo đúng lý do** (review 2026-12-17, mức Thấp; gần như không thể gặp). Hiện báo "thử lại", sao lưu tự
+- [x] (2026-12-17, `fix/backup-error-reason`; kiểm trên máy ở PENDING-DEVICE) **Nhật ký vượt giới hạn của bản sao lưu thì báo đúng lý do** (review 2026-12-17, mức Thấp; gần như không thể gặp). Hiện báo "thử lại", sao lưu tự
   động lặp ở mỗi lần khoá, và file chọn ghi đè bị mở trước khi manifest được kiểm. Hướng sửa: kiểm manifest trước khi mở
   file đích; lỗi riêng, thuộc nhóm chờ 24 giờ (SPEC 7.3). Xong khi có test cho sao lưu thủ công và tự động.
 - [x] (2026-12-17, `fix/tag-name-length`, SPEC 4.10, 7.1) **Độ dài tên tag:** 64 ký tự khi gõ trên Android, 256 ký tự thô trong `.pdbak`.

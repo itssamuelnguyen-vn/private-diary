@@ -29,6 +29,18 @@ class BackupWriter(
 ) {
     private val json = Json { encodeDefaults = true }
 
+    /**
+     * What can refuse a backup before anything is written (SPEC 7.1): the limits of the manifest and the tags and
+     * templates. Run before the target file is opened, so a diary over the limits never touches it.
+     */
+    fun check(source: BackupSource) {
+        val manifest = source.manifest()
+        BackupRules.checkManifest(manifest, limits)
+        val content = BackupContentCheck(manifest)
+        source.tags().forEach(content::tag)
+        source.templates().forEach(content::template)
+    }
+
     fun write(out: OutputStream, source: BackupSource, keys: BackupWrapKeys, createdAt: Long) {
         val manifest = source.manifest()
         BackupRules.checkManifest(manifest, limits)

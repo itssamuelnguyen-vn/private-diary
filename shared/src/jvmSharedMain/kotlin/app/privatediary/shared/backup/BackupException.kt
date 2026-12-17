@@ -58,7 +58,13 @@ sealed class BackupException(message: String, cause: Throwable? = null) : Except
     class ManifestMismatch(reason: String) : BackupException(reason)
 
     /** Content a restore cannot write into the schema (SPEC 3.2): an id, date, mood, origin, tag or template. */
-    class InvalidContent(reason: String) : BackupException(reason)
+    open class InvalidContent(reason: String) : BackupException(reason)
+
+    /**
+     * A tag name over the length a backup takes (SPEC 7.1). The id only, never the name: the app looks the name up to
+     * tell the user which tag to rename.
+     */
+    class TagTooLong(val tagId: String) : InvalidContent("Tag too long")
 
     /** The file given to [BackupReader.read] is not the one [BackupReader.verify] checked. */
     class ChangedBetweenPasses : BackupException("The backup file changed after it was verified")
