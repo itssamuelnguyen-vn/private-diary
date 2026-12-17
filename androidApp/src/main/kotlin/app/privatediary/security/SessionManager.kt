@@ -5,6 +5,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import kotlin.coroutines.cancellation.CancellationException
@@ -82,17 +83,23 @@ class SessionManager(private val saveTimeoutMs: Long = DEFAULT_SAVE_TIMEOUT_MS) 
         block(dek ?: throw SessionLockedException())
     }
 
-    /** Locked at once; save → close → wipe the DEK follow on the cleanup thread (see the class comment). */
+    /**
+     * Locked at once; save → close → wipe the DEK follow on the cleanup thread (see the class comment). The cleanup of
+     * this lock is known to [awaitCleanup] from the moment the state is Locked, before the listeners run: whoever
+     * sees Locked never waits on the cleanup of an earlier lock instead.
+     */
     fun lock() {
-        val (old, toNotify) = synchronized(guard) {
+        val (task, toNotify) = synchronized(guard) {
             generation++
             val current = dek
             dek = null
+            val cleanup = FutureTask { cleanUp(current) }
+            lastCleanup = cleanup
             mutableState.value = SessionState.Locked
-            current to listeners.toList()
+            cleanup to listeners.toList()
         }
         toNotify.forEach { it() }
-        lastCleanup = cleanupThread.submit { cleanUp(old) }
+        cleanupThread.execute(task)
     }
 
     private fun cleanUp(oldDek: ByteArray?) {
@@ -113,9 +120,9 @@ class SessionManager(private val saveTimeoutMs: Long = DEFAULT_SAVE_TIMEOUT_MS) 
         }
     }
 
-    /** Waits for the cleanup of the last [lock]; true when it has finished. */
+    /** Waits for the cleanup of the last [lock], queued or running; true when it has finished. */
     fun awaitCleanup(timeoutMs: Long): Boolean {
-        val pending = lastCleanup ?: return true
+        val pending = synchronized(guard) { lastCleanup } ?: return true
         return try {
             pending.get(timeoutMs, TimeUnit.MILLISECONDS)
             true

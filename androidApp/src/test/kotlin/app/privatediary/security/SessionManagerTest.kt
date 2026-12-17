@@ -16,6 +16,25 @@ class SessionManagerTest {
 
     private fun dek() = ByteArray(32) { (it + 1).toByte() }
 
+    /** BACKLOG "awaitCleanup ... lượt dọn cũ": from a lock listener, only the earlier cleanup is done. */
+    @Test
+    fun whoeverSeesLockedWaitsForTheCleanupOfThisLockNotAnEarlierOne() {
+        session.open(dek(), session.lockGeneration())
+        session.lock()
+        assertTrue(session.awaitCleanup(5_000))
+
+        val closing = CountDownLatch(1)
+        session.addCloseStep { closing.await(5, TimeUnit.SECONDS) }
+        var seenFromListener: Boolean? = null
+        session.addLockListener { seenFromListener = session.awaitCleanup(50) }
+        session.open(dek(), session.lockGeneration())
+        session.lock()
+        assertEquals(false, seenFromListener, "the cleanup of this lock has not even started")
+        assertFalse(session.awaitCleanup(50), "it is still closing")
+        closing.countDown()
+        assertTrue(session.awaitCleanup(5_000))
+    }
+
     @Test
     fun startsLockedAndOpensWithTheDek() {
         assertEquals(SessionState.Locked, session.state.value)
