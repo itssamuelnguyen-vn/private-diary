@@ -43,13 +43,14 @@ Bảng nguồn ở cuối.
   mục trong AppData [S10]. Đổi lại, tệp thấy được với tiến trình khác.
 - `PreserveApplicationData` (blog MSIX, 2026-12-01) là tuỳ chọn của API gỡ gói, chỉ giữ kho ApplicationData; ghi chuyển hướng
   vẫn bị xoá [S11]. Không dựa vào nó.
-- **Đề xuất:** giữ ảo hoá mặc định (gỡ app là mất dữ liệu desktop, đúng như README đã định cảnh báo; khuyên xuất gói hết bản
-  nháp trước khi gỡ). Không xin thêm quyền hạn chế thứ hai. `DataDirectory` không cần đổi đường dẫn; 7d kiểm: thư mục dữ liệu,
+- **Đã quyết (2026-12-17):** giữ ảo hoá mặc định; README và hướng dẫn cảnh báo: gỡ app bản Store là xoá dữ liệu desktop, xuất
+  gói hết bản nháp trước khi gỡ. Không xin thêm quyền hạn chế thứ hai. `DataDirectory` không cần đổi đường dẫn; 7d kiểm: thư mục dữ liệu,
   cảnh báo OneDrive, DPAPI, chặn chụp màn hình, DLL trong gói.
 
 ## 5. Ký số và Smart App Control: rủi ro chính
 
-- Gói nộp lên Store được Store ký, miễn phí: bảng lựa chọn ký ghi "Signed by the Store on submission" [S12].
+- Gói nộp lên Store được Store ký, miễn phí: bảng lựa chọn ký ghi "Signed by the Store on submission" [S12]; trang các cách
+  ký: "code signing is free and handled for you automatically" [S27].
 - Smart App Control chặn mã chưa ký: "unknown, unsigned code are blocked by default" [S13]; cho chạy mã ký bằng chứng chỉ của CA
   trong Trusted Root Program [S13]. **Không trang nào nói SAC cho chạy app cài từ Store hay gói do Store ký.** Trang kiểm thử
   của SAC còn ghi yêu cầu chữ ký CA tin cậy "also applies when publishing through the Microsoft Store" [S14].
@@ -65,8 +66,7 @@ Bảng nguồn ở cuối.
   one-way operation"; cách bật lại bằng registry chỉ "for testing purposes only", làm trong môi trường khôi phục và phải tạm
   tắt BitLocker [S14]. Trang hỗ trợ lại ghi "Recent Windows updates allow Smart App Control to be re‑enabled without requiring
   a clean installation", không nêu bản nào [S17]. Hai nguồn chưa khớp nhau.
-  - **Đề xuất:** không tắt SAC trên laptop ở 7d (khác quyết định C cũ, chờ chủ dự án duyệt lại). Kiểm desktop bằng bản Store
-    đã ký, qua nhóm người dùng riêng (mục 6).
+  - **Đã quyết (2026-12-17):** không tắt SAC. Kiểm desktop bằng bản Store đã ký, qua nhóm người dùng riêng (mục 6, 8).
 
 ## 6. Cài bản Store đã ký để kiểm trước khi công khai
 
@@ -95,11 +95,25 @@ Bảng nguồn ở cuối.
   không thấy. Lệnh: `MakeAppx pack /d <thư mục> /p <tên>.msix`; "Packages built by MakeAppx.exe are not guaranteed to be
   installable" [S24]; ký là việc của Store.
 
-## 8. Việc chủ dự án quyết
+## 8. Quyết định của chủ dự án (2026-12-17)
 
-1. Không tắt Smart App Control ở 7d, kiểm desktop bằng bản Private audience do Store ký (đề xuất), thay cho quyết định C cũ.
-2. Nếu bản Store vẫn bị SAC chặn: Artifact Signing (trả phí), hay cách khác; quyết khi có kết quả thử.
-3. Giữ ảo hoá AppData mặc định: gỡ app là mất dữ liệu desktop, có cảnh báo (đề xuất); hay xin thêm `unvirtualizedResources`.
+1. **Không tắt Smart App Control** (thay quyết định C cũ). Desktop kiểm ở 7d bằng bản 1.0.0 do Store ký, cài từ liên kết
+   Private audience, nhóm chỉ có tài khoản của chủ dự án; laptop giữ SAC bật.
+2. **Nếu bản Store vẫn bị SAC chặn:** quyết sau khi thử; các lựa chọn ở mục 9, chưa làm gì.
+3. **Giữ ảo hoá AppData mặc định**; cảnh báo trong README và hướng dẫn: gỡ app bản Store sẽ xoá dữ liệu desktop, xuất hết bản
+   nháp trước.
+
+## 9. Nếu bản Store vẫn bị SAC chặn: các lựa chọn còn lại (chưa làm gì)
+
+Bảng phương án đầy đủ hơn (gồm SignPath Foundation, chờ Microsoft đánh giá lại) ở `docs/design/desktop-smart-app-control.md`
+mục 4.
+
+| Lựa chọn | Điều kiện, chi phí | Nguồn |
+|---|---|---|
+| **Tắt SAC trên laptop** | Giảm bảo vệ cho cả máy. Bật lại có thể là một chiều: trang cho nhà phát triển ghi "one-way operation", cách bật lại bằng registry chỉ để thử, làm trong môi trường khôi phục và phải tạm tắt BitLocker; trang hỗ trợ lại ghi các bản cập nhật gần đây cho bật lại được, không nêu bản nào | S14, S17 |
+| **Ký trả phí: Azure Artifact Signing** | **Không dùng được:** "Individual developers must be located in the United States or Canada"; Việt Nam không có trong danh sách, kể cả cho tổ chức. Cần thêm gói Azure trả tiền (không nhận gói miễn phí hay dùng thử), tính phí ngay khi tạo tài khoản | S25, S26 |
+| **Ký trả phí: chứng chỉ OV/IV của một CA** | Microsoft ghi khoảng 150–300 USD/năm, cho mọi nơi; dùng khi không dùng được Artifact Signing. Ví dụ SSL.com cấp chứng chỉ IV cho cá nhân, 129 USD/năm (gói 1 năm), cần giấy tờ do nhà nước cấp, xác minh 3–5 ngày. Từ 2023-06-01 khoá phải nằm trên thiết bị phần cứng (YubiKey, thêm 379 USD) hoặc dịch vụ ký trên mây (eSigner, thuê bao, ký được từ CI). **Không trang nào nói Việt Nam được hay không**: hỏi CA trước khi mua. Phải ký các tệp bị chặn: `jnidispatch.dll`, `libsodium.dll`, DLL của Skiko, launcher | S27, S28, S29 |
+| **Dùng desktop trên máy khác** | Một máy Windows không bật SAC: bản portable hiện có chạy được. Không cần ký; máy đó phải được bảo vệ như laptop (BitLocker, tài khoản riêng) | SPEC 5.6, mục 9.2 |
 
 ## Nguồn
 
@@ -129,3 +143,8 @@ Bảng nguồn ở cuối.
 | S22 | https://docs.oracle.com/en/java/javase/25/docs/specs/man/jpackage.html | không ghi |
 | S23 | https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md | image 20261207.357.1 |
 | S24 | https://learn.microsoft.com/en-us/windows/msix/package/create-app-package-with-makeappx-tool | 2025-06-10 |
+| S25 | https://learn.microsoft.com/azure/artifact-signing/quickstart | 2026-11-20 |
+| S26 | https://learn.microsoft.com/azure/artifact-signing/faq | 2026-11-20 |
+| S27 | https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options | 2026-11-10 |
+| S28 | https://www.ssl.com/faqs/which-code-signing-certificate-do-i-need-ev-ov/ | 2026-08-25 |
+| S29 | https://www.ssl.com/products/software-integrity/code-signing/iv/ | không ghi |

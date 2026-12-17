@@ -36,7 +36,7 @@ Trạng thái: **Tick** (đã tick trong SPEC), **Chờ 7d** (code và test JVM 
 
 | # | Mục | Trạng thái | Bằng chứng | Còn lại |
 |---|---|---|---|---|
-| 1 | Dữ liệu ở `%LOCALAPPDATA%`, cảnh báo OneDrive | Chờ 7c, 7d | `DataDirectoryTest`, `StartupFlowTest` | MSIX đổi nơi lưu (7c); K20 |
+| 1 | Dữ liệu ở `%LOCALAPPDATA%`, cảnh báo OneDrive | Chờ 7c, 7d | `DataDirectoryTest`, `StartupFlowTest` | MSIX giữ ảo hoá AppData mặc định: gỡ bản Store xoá dữ liệu, cảnh báo trong README (7c); K20 trên bản Store |
 | 2 | Không ghi bản rõ ra đĩa | Chờ 7d | `DesktopEndToEndTest`, `OutboxPlaintextTest`, `NativeLibrariesTest` | `%TEMP%` khi chạy app thật |
 | 3 | Chặn chụp màn hình | Chờ 7d | `WindowsDisplayAffinityTest`, `InstalledAppWindowTest` | K21, K22, K23 |
 | 4 | Ô mật khẩu không đưa chữ cho trợ năng | Chờ 7d | `PasswordAccessibilityTest` | `jaccessinspector` hoặc NVDA |
@@ -75,3 +75,10 @@ hai mục emulator của SPEC 10.3 chưa đạt.
 Bản 1.0 chỉ phát hành flavor **offline**. Flavor **full** (`INTERNET`, `ACCESS_LOCAL_NETWORK`, `CAMERA`) để dành cho 1.1 (đồng bộ
 LAN, quét QR) và không phát hành ở 1.0. Việc cần làm ở 7c: README, SPEC 9.3 và `tool/build_apk.ps1` nói rõ APK phát hành là bản
 offline.
+
+## Kiểm desktop ở 7d (chủ dự án, 2026-12-17)
+
+**Không tắt Smart App Control**, thay quyết định C cũ. Phần desktop của 7d chạy trên bản 1.0.0 do Microsoft Store ký, cài từ
+liên kết Private audience (nhóm chỉ có tài khoản của chủ dự án), laptop giữ SAC bật. Các mục 9.2 tick khi phần đó đạt trên
+bản Store. Nếu bản Store vẫn bị SAC chặn: quyết khi đó (`docs/design/desktop-store.md` mục 9). Nguồn và lý do:
+`docs/design/desktop-store.md`.

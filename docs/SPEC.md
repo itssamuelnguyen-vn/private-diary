@@ -1706,8 +1706,10 @@ chuyển bài bằng file `.pdpkg` (mục 5). Ghép đôi QR và đồng bộ LA
   hợp thì ghi "chưa đạt — kiểm khi máy lên 17". Thay cho câu "người dùng tự mở emulator trong Android Studio".
 - Desktop dùng hằng ngày qua **Microsoft Store**: tài khoản nhà phát triển cá nhân miễn phí, Store ký gói MSIX. Đóng gói
   MSIX và chuẩn bị nộp Store ở 7c, kèm tìm hiểu đăng ẩn (chỉ chủ dự án thấy) và có cần trang chính sách quyền riêng tư
-  không. Kiểm desktop ở 7d: tắt tạm Smart App Control trong buổi kiểm rồi bật lại ngay, sau khi đã kiểm lại nguồn
-  Microsoft rằng bật lại được trên đúng bản Windows của máy.
+  không. Kiểm desktop ở 7d **không tắt Smart App Control** (chủ dự án, 2026-12-17, thay quyết định cũ): dùng bản 1.0.0 do
+  Store ký, cài từ liên kết Private audience, nhóm chỉ có tài khoản của chủ dự án; đạt thì nộp bài mới chuyển công khai.
+  Nếu bản Store vẫn bị SAC chặn thì quyết khi đó (lựa chọn và nguồn: `docs/design/desktop-store.md` mục 9). Gói MSIX giữ
+  ảo hoá AppData mặc định: gỡ app bản Store là xoá dữ liệu desktop; README và hướng dẫn cảnh báo xuất hết bản nháp trước.
 - MobSF: không cài trên laptop. Một job CI chạy tay chạy MobSF bản Docker quét APK release; artifact báo cáo giữ 1 ngày
   (repo công khai); chỉ đưa tóm tắt vào `docs/` sau khi đã sửa. Kết hợp kiểm APK bằng công cụ của Android SDK (mục 9.3).
 - Tìm nội dung bài trong thư mục dữ liệu (mục 10.3): bản debug, `run-as`, dữ liệu thử; không cần máy đã root.

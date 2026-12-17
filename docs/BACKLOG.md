@@ -95,13 +95,16 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 ## Desktop dùng thật
 
 Smart App Control của Windows chặn DLL chưa ký số của app (`docs/design/desktop-smart-app-control.md`). Bước nền đã xong
-(0.5.4: DLL nằm trong thư mục app). Hai đường miễn phí. **Chủ dự án chọn (a), 2026-12-17**: MSIX và hồ sơ Store làm ở 7c (SPEC 11.1, Giai đoạn 7); (b) chỉ
-dùng tạm trong buổi kiểm 7d rồi bật lại ngay:
+(0.5.4: DLL nằm trong thư mục app). Hai đường miễn phí. **Chủ dự án chọn (a), 2026-12-17**: MSIX và hồ sơ Store làm ở 7c (SPEC 11.1, Giai đoạn 7).
+Cùng ngày, sau khi tìm hiểu (`docs/design/desktop-store.md`): **không tắt SAC**, kể cả trong buổi kiểm 7d; kiểm bằng bản Store
+do Microsoft ký, cài riêng (Private audience):
 
-- [ ] **(a) Đưa lên Microsoft Store (MSIX, Microsoft ký lại gói).** Tìm hiểu, kèm nguồn chính thức: tài khoản cá nhân có miễn phí không;
+- [ ] **(a) Đưa lên Microsoft Store (MSIX, Microsoft ký lại gói).** Tìm hiểu xong 2026-12-17 (`docs/design/desktop-store.md`,
+  PR #121); đóng gói và hồ sơ đang làm ở 7c. Tìm hiểu, kèm nguồn chính thức: tài khoản cá nhân có miễn phí không;
   có đăng ẩn được không (chỉ chủ dự án thấy và cài); cần những gì (tên, chính sách riêng tư, ảnh, duyệt, xác minh danh tính);
   MSIX đổi gì ở nơi lưu dữ liệu, cập nhật, gỡ. Xong khi có bảng trả lời và chủ dự án quyết.
-- [ ] **(b) Tắt Smart App Control.** Microsoft ghi là bật lại được mà không cần cài lại Windows (nguồn trong báo cáo trên, đọc 2026-12-17; một
+- [ ] **(b) Tắt Smart App Control.** **Không chọn** (chủ dự án, 2026-12-17); chỉ xét lại nếu bản Store vẫn bị chặn
+  (`docs/design/desktop-store.md` mục 9). Microsoft ghi là bật lại được mà không cần cài lại Windows (nguồn trong báo cáo trên, đọc 2026-12-17; một
   trang khác của Microsoft vẫn ghi ngược lại). Giảm bảo vệ cho cả máy. Trước khi quyết: xem máy có nút bật lại không.
 - [x] (2026-12-17, `fix/desktop-library-error`) **Báo rõ khi thiếu hay bị chặn DLL** (review gộp `fix/desktop-native-libraries` #1, 2026-12-17). Nay thiếu `jnidispatch.dll`
   thì app không mở mà không báo gì; thiếu libsodium thì chỉ báo lỗi lúc mở khoá. Sửa: đầu `main()` nạp JNA và libsodium trước
