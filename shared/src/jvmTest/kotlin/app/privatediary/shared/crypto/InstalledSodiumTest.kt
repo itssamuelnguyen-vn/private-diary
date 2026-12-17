@@ -18,7 +18,7 @@ class InstalledSodiumTest {
     }
 
     @Test
-    fun `without the property the library comes from the jar`() {
+    fun `without the property no file is named (the library in the jar is used)`() {
         assertNull(installedSodium(null))
     }
 

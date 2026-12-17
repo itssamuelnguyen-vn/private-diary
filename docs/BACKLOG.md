@@ -90,6 +90,9 @@ Smart App Control của Windows chặn DLL chưa ký số của app (`docs/desig
   MSIX đổi gì ở nơi lưu dữ liệu, cập nhật, gỡ. Xong khi có bảng trả lời và chủ dự án quyết.
 - [ ] **(b) Tắt Smart App Control.** Microsoft ghi là bật lại được mà không cần cài lại Windows (nguồn trong báo cáo trên, đọc 2026-12-17; một
   trang khác của Microsoft vẫn ghi ngược lại). Giảm bảo vệ cho cả máy. Trước khi quyết: xem máy có nút bật lại không.
+- [ ] **Báo rõ khi thiếu hay bị chặn DLL** (review gộp `fix/desktop-native-libraries` #1, 2026-12-17). Nay thiếu `jnidispatch.dll`
+  thì app không mở mà không báo gì; thiếu libsodium thì chỉ báo lỗi lúc mở khoá. Sửa: đầu `main()` nạp JNA và libsodium trước
+  mọi việc khác; lỗi thì hiện một hộp thoại (thiếu hay Windows chặn thư viện, cài lại) rồi thoát.
 
 ## Giai đoạn 3
 
