@@ -773,7 +773,7 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
 - Quy tắc tên file, đọc hai lượt và giới hạn chống zip bomb như mục 7.1–7.2 (mỗi ảnh 32 MiB, `items.jsonl` 2 GiB, mỗi dòng 16 MiB, tổng 32 GiB). Reader và writer dùng chung một bộ kiểm tra, nên desktop không tạo được gói mà điện thoại từ chối:
   - `item_id` là UUID chữ thường, không trùng; `entry_date` là ngày có thật (`YYYY-MM-DD`, parse bằng `LocalDate`, từ chối `2026-02-31`); `mood` rỗng hoặc 1–5; `tz_offset_min` trong khoảng ±1080 phút; `created_at`, `updated_at` ≥ 0.
   - Tên tag: cắt khoảng trắng hai đầu; từ chối nếu rỗng, dài hơn 64 ký tự (đếm sau NFC) hoặc có ký tự điều khiển hay ký tự vô hình (loại Unicode `Cc`, `Cf` như U+200B, U+202E, U+FEFF; `Zl`, `Zp`; surrogate lẻ), để không có tag trông giống hệt tag khác hay hiển thị đảo ngược; các tag trùng nhau không phân biệt hoa thường (và dạng Unicode) được gộp, giữ cách viết đầu tiên nguyên từng ký tự.
-  - **Số tag (3f-1, chủ dự án, 2026-12-16):** tối đa **50 tag mỗi bài** (đếm sau khi gộp) và **10 000 tag khác nhau mỗi gói** (so bằng `TagNames.key`, dùng lại một tag không tính thêm). Lý do: lượt nhập giữ mọi tag khác nhau trong RAM và thêm vào bảng `tags`, nên không có giới hạn thì một gói cố ý tạo ra làm app hết bộ nhớ. Reader từ chối ngay ở lượt 1, trước khi ghi gì; writer từ chối như nhau. Phiên bản định dạng **không** tăng (luật hẹp hơn, gói hợp lệ cũ vẫn đọc được; golden file giữ nguyên). Desktop báo ngay ở tag thứ 51. Bản nháp lưu từ trước có hơn 50 tag vẫn mở được, nhưng phải bớt tag mới lưu và gửi được; gói cũ như vậy thì điện thoại báo file hỏng, xuất lại sau khi bớt tag. Tên tag dài hơn 256 điểm mã bị từ chối **trước khi** chuẩn hoá NFC (64 ký tự không bao giờ dài hơn thế ở bất kỳ cách viết nào): NFC của một chuỗi dấu rất dài mất hàng giờ. **Danh sách thô (chủ dự án, 2026-12-17):** mỗi bài tối đa **1 000 tag như đã ghi** (đếm trước khi gộp) và **1 000 ảnh**. Reader dừng ngay ở phần tử thứ 1 001 trong lúc đọc dòng, nên một dòng cố ý nhồi hàng triệu phần tử không bao giờ thành danh sách trong RAM; writer từ chối như nhau. Phiên bản định dạng không tăng. Giới hạn này chỉ nói về hai danh sách đó, không phải mức RAM tối đa khi đọc một gói.
+  - **Số tag (3f-1, chủ dự án, 2026-12-16):** tối đa **50 tag mỗi bài** (đếm sau khi gộp) và **10 000 tag khác nhau mỗi gói** (so bằng `TagNames.key`, dùng lại một tag không tính thêm). Lý do: lượt nhập giữ mọi tag khác nhau trong RAM và thêm vào bảng `tags`, nên không có giới hạn thì một gói cố ý tạo ra làm app hết bộ nhớ. Reader từ chối ngay ở lượt 1, trước khi ghi gì; writer từ chối như nhau. Phiên bản định dạng **không** tăng (luật hẹp hơn, gói hợp lệ cũ vẫn đọc được; golden file giữ nguyên). Desktop báo ngay ở tag thứ 51. Bản nháp lưu từ trước có hơn 50 tag vẫn mở được, nhưng phải bớt tag mới lưu và gửi được; gói cũ như vậy thì điện thoại báo file hỏng, xuất lại sau khi bớt tag. Tên tag dài hơn 256 điểm mã bị từ chối **trước khi** chuẩn hoá NFC (64 ký tự không bao giờ dài hơn thế ở bất kỳ cách viết nào): NFC của một chuỗi dấu rất dài mất hàng giờ. **Danh sách thô (chủ dự án, 2026-12-17):** mỗi bài tối đa **1 000 tag như đã ghi** (đếm trước khi gộp) và **1 000 ảnh**. Reader dừng ngay ở phần tử thứ 1 001 trong lúc đọc dòng, nên một dòng cố ý nhồi hàng triệu phần tử không bao giờ thành danh sách trong RAM; writer từ chối như nhau. Phiên bản định dạng không tăng. Độ lồng nhau và manifest: mục 7.1.
   - Khoá so sánh tag là `TagNames.key` trong `shared`: cắt khoảng trắng, NFC, rồi chuyển chữ thường (`Locale.ROOT`). Khi nhập gói (giai đoạn 5d), điện thoại khớp tag của gói với tag đã có bằng đúng khoá này, **không** dùng `COLLATE NOCASE` của SQL (chỉ gộp chữ hoa/thường ASCII, nên "Đà Lạt"/"đà lạt" và bản NFC/NFD sẽ thành tag trùng). Tên lưu vào CSDL vẫn giữ nguyên cách viết.
   - Ảnh: `kind = image`, `mime` là `image/jpeg` hoặc `image/webp`; `width`, `height` rỗng hoặc 1–16384; `position` ≥ 0; `created_at` ≥ 0; mọi `attachment_id` của một bài phải có trong manifest và thuộc đúng bài đó, mỗi ảnh chỉ thuộc một bài, không có ảnh nào thừa; kích thước và SHA-256 phải khớp.
 - Golden file: `shared/src/jvmTest/resources/fixtures/pdpkg-v1-pass.pdpkg` và `pdpkg-v1-device.pdpkg` (tham số KDF tối thiểu; mật khẩu và cặp khoá X25519 là fixture công khai ghi trong test). Lệnh sinh lại không bao giờ ghi đè file đã có.
@@ -1061,12 +1061,18 @@ không duyệt `settings_secure`: `theme` và `language` lấy từ ngoài CSDL 
 | Giới hạn | Giá trị |
 | --- | --- |
 | **Mỗi ảnh** (`attachments/<id>`) | **32 MiB** (ảnh đã nén lại ở cạnh dài 2560 px thường dưới 10 MB). Writer cũng từ chối ảnh lớn hơn, nên không tạo ra backup không đọc lại được |
-| Số ảnh | 100 000 (số mục trong ZIP ≤ 100 005) |
-| `manifest.json` | 64 MiB |
+| Số ảnh | 50 000 (số mục trong ZIP ≤ 50 005) |
+| Tổng kích thước ảnh **khai báo** trong manifest | 32 GiB, từ chối trước khi đọc ảnh nào |
+| `manifest.json` | 16 MiB (đủ cho 50 000 ảnh với mọi giá trị; có test) |
+| Số tag, số mẫu bài | 100 000; 10 000 |
+| Tag và ảnh của một bài | 10 000 mỗi loại |
+| Độ lồng nhau của JSON | 16 cấp (định dạng hiện tại cần 3) |
 | `tags.json`, `templates.json`, `settings.json` | 16 MiB mỗi file |
 | `entries.jsonl` | 2 GiB; mỗi dòng (một bài) 16 MiB |
 | Tổng giải nén | 32 GiB |
 | Header (mục 7.2) | 64 KiB, kiểm trước khi đọc |
+
+**Siết ngày 2026-12-17 (chủ dự án duyệt):** năm dòng giữa của bảng, áp cho cả `.pdbak` lẫn `.pdpkg` (gói có giới hạn bài và tag riêng, mục 5.4). Độ lồng nhau được đếm trên byte trước khi giải mã; số phần tử được đếm trong lúc đọc danh sách. Writer từ chối như reader. Phiên bản định dạng không tăng: ảnh thật nặng khoảng 1–2 MB nên giới hạn tổng 32 GiB luôn chạm trước 50 000 ảnh.
 
 SHA-256 của ảnh được tính một lần trên cả ảnh (`crypto_hash_sha256`), nên mỗi ảnh nằm trọn trong RAM khi kiểm tra; giới hạn 32 MiB làm cận bộ nhớ đó. Còn lại mọi thứ chạy theo luồng (test: 300 MB ảnh với heap 128 MiB).
 

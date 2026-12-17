@@ -28,7 +28,8 @@ class OutboxItemTest {
     fun `stops at the first one too many, before the rest of the line`() {
         val over = most + "x"
         val broken = " this is not JSON"
-        fun refused(text: String) = assertFailsWith<TooManyStringsException> { Json.decodeFromString<OutboxItem>(text) }
+        fun refused(text: String) =
+            assertFailsWith<TooManyElementsException> { Json.decodeFromString<OutboxItem>(text) }
         assertEquals(OutboxItem.TAGS, refused(line(tags = over, end = broken)).what)
         assertEquals(OutboxItem.ATTACHMENTS, refused(line(images = over, end = broken)).what)
     }

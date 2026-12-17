@@ -7,6 +7,7 @@ import app.privatediary.shared.container.ContainerCodec
 import app.privatediary.shared.container.ContainerFormat
 import app.privatediary.shared.container.ContainerPrefix
 import app.privatediary.shared.container.DecryptingInputStream
+import app.privatediary.shared.container.JsonDepth
 import app.privatediary.shared.container.LineReader
 import app.privatediary.shared.container.TotalBudget
 import app.privatediary.shared.container.ensureThat
@@ -18,7 +19,7 @@ import app.privatediary.shared.crypto.SodiumPrimitives
 import app.privatediary.shared.crypto.wipe
 import app.privatediary.shared.model.OutboxItem
 import app.privatediary.shared.model.PackageManifest
-import app.privatediary.shared.model.TooManyStringsException
+import app.privatediary.shared.model.TooManyElementsException
 import java.io.InputStream
 import java.util.zip.ZipInputStream
 import kotlinx.serialization.KSerializer
@@ -270,8 +271,9 @@ class PackageReader(
 
         /** Decodes [bytes] (plaintext of the archive) and wipes them, whatever happens. */
         private fun <T> decodeAndWipe(bytes: ByteArray, serializer: KSerializer<T>, what: String): T = try {
+            JsonDepth.check(bytes, PackageErrors)
             json.decodeFromString(serializer, bytes.decodeToString(throwOnInvalidSequence = true))
-        } catch (expected: TooManyStringsException) {
+        } catch (expected: TooManyElementsException) {
             throw PackageRules.tooMany(expected.what)
         } catch (e: SerializationException) {
             throw PackageException.BadArchive("Malformed $what", e)

@@ -4,6 +4,8 @@ package app.privatediary.shared.backup
 data class BackupLimits(
     val maxHeaderBytes: Int = HEADER_BYTES,
     val maxAttachments: Int = ATTACHMENTS,
+    val maxTags: Int = TAGS,
+    val maxTemplates: Int = TEMPLATES,
     val maxManifestBytes: Long = MANIFEST_BYTES,
     val maxSmallFileBytes: Long = SMALL_FILE_BYTES,
     val maxEntriesBytes: Long = ENTRIES_BYTES,
@@ -16,8 +18,13 @@ data class BackupLimits(
         private const val MIB = 1024 * KIB
         private const val GIB = 1024L * MIB
         const val HEADER_BYTES = 64 * KIB
-        const val ATTACHMENTS = 100_000
-        const val MANIFEST_BYTES = 64L * MIB
+        /** Their list fits into [MANIFEST_BYTES] whatever their values are. */
+        const val ATTACHMENTS = 50_000
+        const val TAGS = 100_000
+        const val TEMPLATES = 10_000
+
+        /** Held in memory at once, so small (`maxAttachments` rows of about 300 bytes). */
+        const val MANIFEST_BYTES = 16L * MIB
         const val SMALL_FILE_BYTES = 16L * MIB
         const val ENTRIES_BYTES = 2 * GIB
         const val ENTRY_LINE_BYTES = 16 * MIB

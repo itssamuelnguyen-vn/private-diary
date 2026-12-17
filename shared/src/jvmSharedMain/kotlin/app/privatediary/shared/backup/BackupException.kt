@@ -48,7 +48,8 @@ sealed class BackupException(message: String, cause: Throwable? = null) : Except
     /**
      * Over a SPEC 7.1 size or count limit (zip bomb guard). [what] names the limit: "archive", "manifest", "tags",
      * "templates", "settings", "entries", "entry" (one line), "attachment" (bytes read), "declared attachment" (size in
-     * the manifest), "attachments" (count), "files".
+     * the manifest), "declared total", "attachments" (count), "files", "tags of one entry", "images of one entry",
+     * "nesting" (of the JSON).
      */
     class TooLarge(val what: String) : BackupException("Too large: $what")
 
