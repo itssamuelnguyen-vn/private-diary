@@ -43,8 +43,8 @@ Trạng thái: **Tick** (đã tick trong SPEC), **Chờ 7d** (code và test JVM 
 | 5 | Clipboard Windows | Chờ 7d | `WindowsClipboardTest` | K25, chờ 60 giây |
 | 6 | Tự khoá | Chờ 7d | `AutoLockTest`, `WindowsSystemEventSourceTest`; kiểm tay đã đạt 2026-12-06 | Tick cùng phần desktop |
 | 7 | Cổng đồng bộ 120 giây | 1.1 | | Giai đoạn 6 |
-| 8 | README: BitLocker, Recall | Chờ 7c | | README mới |
-| 9 | Cờ JVM của bản phân phối | Chờ 7c, 7d | `verifyPortableLauncher`, `InstallScriptTest` | Cách kiểm tương đương cho MSIX |
+| 8 | README: BitLocker, Recall | Chờ 7d | README "For users", `docs/HUONG-DAN-SU-DUNG.md` mục 6 (7c) | Tick cùng phần desktop |
+| 9 | Cờ JVM của bản phân phối | Chờ 7d | `verifyPortableLauncher`, `InstallScriptTest`; MSIX: `verifyMsix` (7c) | Kiểm trên bản Store đã cài |
 
 ## 9.3 Mã nguồn và chuỗi cung ứng
 
