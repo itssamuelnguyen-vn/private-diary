@@ -35,6 +35,22 @@ Mục tiêu: làm hết phần cần điện thoại và laptop trong một bu�
 giữ nhật ký thật (`TestApp.reset()` xoá keyfile). Mục tắt màn hình dồn cuối và **báo trước** cho chủ dự án.
 Bảng trạng thái từng mục SPEC 9: `docs/design/phase-7-audit.md`.
 
+### Cách kiểm NHANH (chủ dự án, 2026-12-17; áp dụng từ 7d)
+
+1. **Tự động hoá trước, kiểm tay sau.** Mục nào tự động hoá được thì viết thành instrumented test: Compose test cho màn
+   hình của app; UI Automator cho những gì ngoài app (hộp chọn file hệ thống, thông báo, xoay máy, màn hình khoá,
+   autofill). Chỉ để kiểm tay những gì cần mắt người: bố cục, nghe TalkBack, cảm giác dùng. Viết các test này dần trong
+   lúc làm 7a–7c (không cần máy); mục nào đã có test thì ghi tên test cạnh mục đó.
+2. **Tắt hiệu ứng đầu buổi, trả lại cuối buổi.** Ghi lại giá trị cũ rồi đặt 0:
+   `adb shell settings get global window_animation_scale` (tương tự `transition_animation_scale`,
+   `animator_duration_scale`), rồi `adb shell settings put global <tên> 0` cho cả ba. Cuối buổi đặt lại đúng giá trị
+   đã ghi (giá trị trống, `null`, thì `adb shell settings delete global <tên>`).
+3. **Điều khiển máy bằng adb theo script.** Gom thao tác thành script chạy liền một mạch; chờ theo điều kiện (phần tử
+   xuất hiện trong cây giao diện, `sys.boot_completed`, tiến trình chạy) thay cho `sleep` cố định; chỉ chụp màn hình ở
+   điểm kiểm; ưu tiên đọc cây giao diện (`uiautomator dump`) hơn đọc ảnh.
+4. **Giữ ảnh chụp ở các điểm kiểm giao diện**, ở giao diện sáng và tối, và ở cỡ chữ lớn nhất, để so lại về sau (dữ liệu
+   thử, chỉ bản debug có cờ cho phép chụp: SPEC 9.1).
+
 1. **Chuẩn bị (5 phút).** Cài bản `fullDebug` và APK test; dữ liệu thử và mật khẩu thử ở `build/phone-session/`.
 2. **Instrumented test tự động, trừ test tắt màn hình (khoảng 20 phút, không cần thao tác).** Lệnh ở "How to run",
    gồm cả `AutofillExposureInstrumentedTest`.
