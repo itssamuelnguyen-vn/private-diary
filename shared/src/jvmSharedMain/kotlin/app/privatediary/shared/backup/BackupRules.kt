@@ -14,8 +14,9 @@ import app.privatediary.shared.model.BackupTemplate
  * backup" (SPEC 7.4) never passes a file the restore would refuse, and the phone never writes one.
  *
  * Only what the phone itself guarantees is required, so a backup of real data is never refused: tag names must be
- * non-blank and unique by [TagNames.key] (the phone's own comparison), but the 64-character and invisible-character
- * rules of a `.pdpkg` (SPEC 5.4) do not apply, since the phone does not enforce them when a tag is typed.
+ * non-blank, unique by [TagNames.key] (the phone's own comparison) and at most 256 characters as written. The rules
+ * of a `.pdpkg` (SPEC 5.4) are tighter: 64 characters, which the phone asks for when a tag is typed but did not
+ * always, and no invisible character, which it does not check.
  */
 internal object BackupRules {
     /** SPEC 3.2 `entries.origin`. */
@@ -82,6 +83,7 @@ internal class BackupContentCheck(manifest: BackupManifest) {
         ensure(BackupRules.isId(tag.id)) { BackupException.InvalidContent("Tag id") }
         ensure(tagIds.add(tag.id)) { BackupException.InvalidContent("Duplicate tag id") }
         ensure(tag.name.isNotBlank()) { BackupException.InvalidContent("Empty tag") }
+        ensure(!TagNames.tooLongToCompare(tag.name)) { BackupException.InvalidContent("Tag too long") }
         ensure(tagKeys.add(TagNames.key(tag.name))) { BackupException.InvalidContent("Duplicate tag name") }
     }
 

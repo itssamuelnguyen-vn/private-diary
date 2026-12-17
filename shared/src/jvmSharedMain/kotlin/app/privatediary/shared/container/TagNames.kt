@@ -34,14 +34,31 @@ object TagNames {
     fun key(name: String): String = Normalizer.normalize(name.trim(), Normalizer.Form.NFC).lowercase(Locale.ROOT)
 
     /**
+     * Whether [name], trimmed, is over [MAX_CHARS] characters after NFC. Nobody may type such a tag, on the phone or
+     * the desktop. Quick for a text of any length.
+     */
+    fun tooLong(name: String): Boolean {
+        val trimmed = name.trim()
+        if (tooLongToCompare(trimmed)) return true
+        val nfc = Normalizer.normalize(trimmed, Normalizer.Form.NFC)
+        return nfc.codePointCount(0, nfc.length) > MAX_CHARS
+    }
+
+    /**
+     * Whether [name] is over [MAX_RAW_CHARS] characters as written. The limit of a backup (SPEC 7.1): wider than
+     * [tooLong], so that a tag typed before there was a limit is still restored, and tight enough to keep [key] quick.
+     */
+    fun tooLongToCompare(name: String): Boolean = name.codePointCount(0, name.length) > MAX_RAW_CHARS
+
+    /**
      * Why [name] cannot be a tag, or null when it can. [name] must already be trimmed. Refused: empty, more than
      * [MAX_CHARS] characters after NFC, or holding a character of [INVISIBLE] (look-alike or reversed names).
      */
     internal fun problem(name: String): String? = when {
         name.isEmpty() -> "Empty tag"
-        name.codePointCount(0, name.length) > MAX_RAW_CHARS -> TOO_LONG
+        tooLongToCompare(name) -> TOO_LONG
         name.codePoints().anyMatch { Character.getType(it) in INVISIBLE } -> "Invisible character in a tag"
-        Normalizer.normalize(name, Normalizer.Form.NFC).let { it.codePointCount(0, it.length) } > MAX_CHARS -> TOO_LONG
+        tooLong(name) -> TOO_LONG
         else -> null
     }
 

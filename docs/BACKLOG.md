@@ -153,9 +153,8 @@ Smart App Control của Windows chặn DLL chưa ký số của app (`docs/desig
 - [ ] **Nhật ký vượt giới hạn của bản sao lưu thì báo đúng lý do** (review 2026-12-17, mức Thấp; gần như không thể gặp). Hiện báo "thử lại", sao lưu tự
   động lặp ở mỗi lần khoá, và file chọn ghi đè bị mở trước khi manifest được kiểm. Hướng sửa: kiểm manifest trước khi mở
   file đích; lỗi riêng, thuộc nhóm chờ 24 giờ (SPEC 7.3). Xong khi có test cho sao lưu thủ công và tự động.
-- [ ] **Độ dài tên tag trong `.pdbak`** (review phase-3f-1 #3). Điện thoại không giới hạn tên tag người dùng gõ, nên đặt giới hạn khi đọc có thể
-  làm một bản sao lưu thật không khôi phục được. Cần giới hạn lúc gõ trước. Chủ dự án quyết. Xong khi có giới hạn ở ô tag,
-  ở bản sao lưu, và test.
+- [x] (2026-12-17, `fix/tag-name-length`, SPEC 4.10, 7.1) **Độ dài tên tag:** 64 ký tự khi gõ trên Android, 256 ký tự thô trong `.pdbak`.
+  Gồm cả tag dài hơn 256 ký tự gõ trước khi có giới hạn (2026-12-17, review gộp `fix/tag-name-length` #6): báo tên tag cần đổi.
 
 ## Giai đoạn 7: gia cố và phát hành
 

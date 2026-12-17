@@ -19,9 +19,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -71,6 +73,49 @@ class EditorScreenTest {
         compose.waitForIdle()
         compose.awaitIdleUntil { left }
         assertEquals("gõ rồi bấm back", entries.rows[e.id]?.body)
+    }
+
+    @Test
+    fun aNewTagOfMoreThan64CharactersIsNotAddedAndTheTextStays() {
+        val vm = vm(runBlocking { entries.create(title = "t", body = "b") }.id)
+        compose.setContent { EditorScreen(vm, NoPhotoLoader, onDone = {}) }
+        compose.onNodeWithTag(UiTags.EDITOR_TAG_INPUT).performTextInput("a".repeat(65))
+        compose.onNodeWithTag(UiTags.EDITOR_TAG_ERROR).assertExists()
+        compose.onNodeWithTag(UiTags.EDITOR_TAG_INPUT).performImeAction()
+        compose.waitForIdle()
+        assertTrue(tags.tags.isEmpty())
+        compose.onNodeWithTag(UiTags.EDITOR_TAG_ERROR).assertExists() // the text is still there to be shortened
+        compose.onNodeWithTag(UiTags.EDITOR_TAG_INPUT).performTextReplacement("a".repeat(64))
+        compose.onNodeWithTag(UiTags.EDITOR_TAG_ERROR).assertDoesNotExist()
+        compose.onNodeWithTag(UiTags.EDITOR_TAG_INPUT).performImeAction()
+        compose.awaitIdleUntil { tags.tags.values.any { it.name.length == 64 } }
+    }
+
+    @Test
+    fun aLongTagFromBeforeTheLimitCanStillBeAdded() {
+        val old = runBlocking { tags.getOrCreate("b".repeat(80)) }
+        val e = runBlocking { entries.create(title = "t", body = "b") }
+        val vm = vm(e.id)
+        compose.setContent { EditorScreen(vm, NoPhotoLoader, onDone = {}) }
+        compose.onNodeWithTag(UiTags.EDITOR_TAG_INPUT).performTextInput("B".repeat(80))
+        compose.onNodeWithTag(UiTags.EDITOR_TAG_ERROR).assertDoesNotExist()
+        compose.onNodeWithTag(UiTags.EDITOR_TAG_INPUT).performImeAction()
+        compose.awaitIdleUntil { e.id to old.id in tags.links }
+    }
+
+    /** The comparison of the repository: Unicode form and case, as Locale.ROOT folds them (not String.equals). */
+    @Test
+    fun aLongTagFromBeforeTheLimitIsFoundAsTheRepositoryFindsIt() {
+        val decomposed = java.text.Normalizer.normalize("ệ".repeat(70), java.text.Normalizer.Form.NFD)
+        val old = runBlocking { tags.getOrCreate("ệ".repeat(70)) }
+        val dotted = runBlocking { tags.getOrCreate("İ" + "x".repeat(69)) }
+        val vm = vm(runBlocking { entries.create(title = "t", body = "b") }.id)
+        compose.setContent { EditorScreen(vm, NoPhotoLoader, onDone = {}) }
+        compose.waitForIdle()
+        assertTrue(!vm.allTags.refuse(decomposed), "the same name in NFD")
+        // equalsIgnoreCase finds the dotted capital I here; the repository does not, so a new tag would be created.
+        assertTrue(vm.allTags.refuse("i" + "x".repeat(69)))
+        assertTrue(old.id != dotted.id)
     }
 
     @Test

@@ -3,6 +3,7 @@ package app.privatediary.data
 import androidx.room.withTransaction
 import app.privatediary.data.db.EntryTagEntity
 import app.privatediary.data.db.TagEntity
+import app.privatediary.shared.container.TagNames
 import java.text.Normalizer
 import java.util.Locale
 
@@ -17,14 +18,16 @@ class TagRepository(
 ) : TagStore {
     override suspend fun all(): List<TagEntity> = holder.withDb { it.tagDao().all() }
 
-    /** The tag with this name (ignoring case), created if missing. */
+    /** The tag with this name (ignoring case), created if missing; a new one may not be [TagNames.tooLong]. */
     override suspend fun getOrCreate(name: String, color: Int?): TagEntity {
         val clean = Normalizer.normalize(name.trim(), Normalizer.Form.NFC)
         require(clean.isNotEmpty()) { "empty tag name" }
         return holder.withDb { db ->
             val key = foldCase(clean)
-            db.tagDao().all().firstOrNull { foldCase(it.name) == key }
-                ?: TagEntity(newId(), clean, color).also { db.tagDao().insert(it) }
+            db.tagDao().all().firstOrNull { foldCase(it.name) == key } ?: run {
+                require(!TagNames.tooLong(clean)) { "tag name too long" }
+                TagEntity(newId(), clean, color).also { db.tagDao().insert(it) }
+            }
         }
     }
 
@@ -41,6 +44,7 @@ class TagRepository(
     override suspend fun rename(id: String, name: String): Boolean {
         val clean = Normalizer.normalize(name.trim(), Normalizer.Form.NFC)
         require(clean.isNotEmpty()) { "empty tag name" }
+        require(!TagNames.tooLong(clean)) { "tag name too long" }
         return holder.withDb { db ->
             db.withTransaction {
                 val taken = db.tagDao().all().any { it.id != id && foldCase(it.name) == foldCase(clean) }

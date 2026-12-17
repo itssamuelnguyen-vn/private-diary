@@ -318,6 +318,26 @@ class BackupZipTest {
     }
 
     @Test
+    fun aTagNameOfMoreThan256CharactersIsRefusedOnBothSides() {
+        // Compared only after this check: such a run of marks would keep the phone busy for hours.
+        for (name in listOf("a".repeat(257), "a" + "\u0301\u0323".repeat(1_000_000))) {
+            val tags = """[{"id":"${uuid()}","name":"$name"}]""".encodeToByteArray()
+            rejected<BackupException.InvalidContent>(base.map { if (it.first == "tags.json") it.first to tags else it })
+        }
+        fun written(name: String) = writeBackup(
+            MemorySource(
+                emptyList(), listOf(app.privatediary.shared.model.BackupTag(uuid(), name)), emptyList(),
+                app.privatediary.shared.model.BackupSettings(), emptyMap(),
+            ),
+            keys,
+        )
+        // Typed on a phone before there was a limit: still backed up and restored.
+        val old = ByteArrayInputStream(written("a".repeat(256)))
+        BackupReader().verify(old, BackupSecret.WithPassword(Password.fromChars(pw))).key.close()
+        assertFailsWith<BackupException.InvalidContent> { written("a".repeat(257)) }
+    }
+
+    @Test
     fun theSettingsHaveALimitOfTheirOwn() {
         val long = """{"values":{"later":"${"x".repeat(1024 * 1024)}"}}""".encodeToByteArray()
         val files = base.map { if (it.first == "settings.json") it.first to long else it }
