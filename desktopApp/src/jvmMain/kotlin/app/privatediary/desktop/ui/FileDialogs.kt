@@ -1,5 +1,6 @@
 package app.privatediary.desktop.ui
 
+import app.privatediary.desktop.security.DevCapture
 import app.privatediary.desktop.security.windows.DesktopPlatform
 import app.privatediary.desktop.security.windows.WindowsDisplayAffinity
 import app.privatediary.desktop.security.windows.WindowsFileDialog
@@ -83,9 +84,9 @@ object FileDialogs {
     private suspend fun ownerHandle(owner: Frame?) =
         owner?.let { withContext(Dispatchers.Swing) { WindowsDisplayAffinity.hwndOf(it) } }
 
-    /** Only the HRESULT, on stderr (which the packaged app does not have); never a path or a file name. */
+    /** Only the HRESULT, on stderr in a development run ([DevCapture.printLine]); never a path or a file name. */
     private fun reportUnavailable(outcome: Outcome.Unavailable) {
-        System.err.println("IFileDialog unavailable: 0x%08X; using the AWT dialog".format(outcome.hresult))
+        DevCapture.printLine("IFileDialog unavailable: 0x%08X; using the AWT dialog".format(outcome.hresult))
     }
 
     private fun awtPickImages(owner: Frame?, patterns: String): List<Path> {

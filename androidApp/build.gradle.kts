@@ -222,6 +222,27 @@ abstract class VerifyPermissionsTask : DefaultTask() {
     }
 }
 
+// SPEC 9.3: Robolectric runs offline. Its Android jars come through Gradle (libs.versions.toml, robolectricSdk*), so
+// their checksums are verified; they are copied into one folder, where Robolectric looks for them by file name.
+// One configuration per SDK: in a single one, Gradle would keep only the highest version of the module.
+val robolectricSdks = listOf(libs.robolectric.sdk32, libs.robolectric.sdk33, libs.robolectric.sdk34, libs.robolectric.sdk36)
+    .mapIndexed { i, sdk ->
+        configurations.create("robolectricSdk$i") { isTransitive = false }.also { dependencies.add(it.name, sdk) }
+    }
+val robolectricJars = tasks.register<Sync>("robolectricJars") {
+    from(robolectricSdks)
+    into(layout.buildDirectory.dir("robolectric"))
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(robolectricJars)
+    val folder = robolectricJars.map { it.destinationDir.absolutePath }
+    jvmArgumentProviders.add(
+        CommandLineArgumentProvider {
+            listOf("-Drobolectric.offline=true", "-Drobolectric.dependency.dir=${folder.get()}")
+        },
+    )
+}
+
 // SPEC 9.1: release unit tests run only the release-only checks (src/testRelease); the shared JVM UI tests need the
 // debug-only test manifest. Benchmark builds are for timing on the phone and get no unit tests.
 androidComponents {

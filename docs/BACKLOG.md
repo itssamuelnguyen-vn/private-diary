@@ -182,6 +182,10 @@ dùng tạm trong buổi kiểm 7d rồi bật lại ngay:
 
 ## Bảo trì build
 
+- [ ] **Cập nhật JRE đóng gói theo quý (SPEC 9.3).** Đợt bản vá bảo mật (CPU) kế tiếp của Oracle và Adoptium: tháng 1/2027.
+  Làm theo quy trình ở SPEC 9.3 (tải, kiểm SHA-256 ba nguồn, đổi phiên bản trong SPEC và `tool/build_portable.ps1`,
+  tăng phiên bản app, build lại). Xong khi bản mới đã cài và mục này ghi đợt kế tiếp (tháng 4/2027). Nguồn: rà 7a, 2026-12-17.
+
 - [ ] **Cảnh báo deprecated còn lại** (rà `--warning-mode all`, 2026-12-15; `chore/gradle-deprecations` đã sửa cú pháp
   `by registering`, cờ native access của JVM test và override clipboard). Còn lại, chưa sửa vì đổi hành vi:
   - `createComposeRule()` (11 test desktop) → `androidx.compose.ui.test.junit4.v2.createComposeRule`: bản v2 dùng

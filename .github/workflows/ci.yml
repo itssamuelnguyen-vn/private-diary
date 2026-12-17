@@ -66,6 +66,13 @@ jobs:
           }
           $LASTEXITCODE = 0
 
+      # SPEC 9.3: no key or local secret file is ever committed (git add -f gets past .gitignore).
+      - name: No secret files in the repository
+        shell: pwsh
+        run: |
+          $bad = git ls-files | Where-Object { $_ -match '(\.(jks|keystore|p12|pfx)|(^|/)keystore\.properties|(^|/)local\.properties|(^|/)\.env(\..+)?)$' }
+          if ($bad) { $bad; throw 'Secret files are committed (SPEC 9.3)' }
+
       # The heaps below must fit in this runner's RAM: printed so a smaller runner is noticed.
       - name: Runner memory
         shell: pwsh

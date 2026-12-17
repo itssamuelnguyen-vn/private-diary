@@ -149,6 +149,7 @@ class AutoBackupViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
+                // Boundary of the screen: any other failure shows the failed step, never a crash.
                 failed = true
                 step = AutoStep.Status
             }
