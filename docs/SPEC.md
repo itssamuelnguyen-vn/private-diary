@@ -1582,6 +1582,9 @@ Dự án chia thành 8 giai đoạn (0–7). Mỗi giai đoạn có sản phẩm
 | 6 | Ghép đôi QR + đồng bộ LAN | 8 | Chuyển bài một chạm qua WiFi |
 | 7 | Gia cố bảo mật và phát hành | 9, 10 | Bản 1.0 đã qua checklist |
 
+**Thứ tự (chủ dự án, 2026-12-17): Giai đoạn 7 làm trước Giai đoạn 6.** Bản 1.0 không có đồng bộ: điện thoại và laptop
+chuyển bài bằng file `.pdpkg` (mục 5). Ghép đôi QR và đồng bộ LAN (Giai đoạn 6, mục 8) vào bản 1.1.
+
 ### 11.1 Tiêu chí "Hoàn thành khi" của từng giai đoạn
 
 **Giai đoạn 0**
@@ -1677,18 +1680,34 @@ Dự án chia thành 8 giai đoạn (0–7). Mỗi giai đoạn có sản phẩm
 - **5d (giai đoạn con riêng): nhập `.pdpkg` trên Android** (chọn file, xem trước danh sách, ghi Room trong một transaction, `origin = 'desktop'`, chỉ thêm mới, khớp tag bằng `TagNames.key`; mục 5.4). Cần điện thoại thật. Thứ tự: chạy hết `docs/PENDING-DEVICE.md` trên điện thoại → giai đoạn 4b → 5d. **Đã làm code (2026-12-15)**, như 4b: viết code trước, kiểm trên máy ở buổi cắm máy (mục 5.4 "Hiện thực 5d"; PENDING-DEVICE "Giai đoạn 5d").
 - **Đã làm sớm (5a, 2026-12-04):** định dạng `.pdpkg` trong module `shared` (JVM thuần): mô hình `OutboxItem` trong `shared/model`, writer/reader hai lượt dùng chung lớp vỏ với `.pdbak` (tách ra `shared/container`; định dạng `.pdbak` không đổi, golden `backup-v1.pdbak` vẫn đọc được), hai cách bọc khoá (mật khẩu chuyển giao và `crypto_box_seal` tới điện thoại đã ghép đôi), kiểm tra bài và tag, golden file `pdpkg-v1-pass.pdpkg` và `pdpkg-v1-device.pdpkg` (mục 5.4). **Còn lại cho 5b:** app desktop (thiết lập, soạn thảo, outbox mã hoá, xuất gói), phần nhập trên Android (chọn file, xem trước danh sách, ghi Room trong một transaction, `origin = 'desktop'`; chuyển sang 5d), giao diện, đóng gói `.msi`.
 
-**Giai đoạn 6**
+**Giai đoạn 6** (làm sau Giai đoạn 7, cho bản 1.1)
 
 - Ghép đôi và đồng bộ đúng mục 8; mọi test nhóm Sync ở 10.1 xanh; xin quyền `ACCESS_LOCAL_NETWORK` đúng cách.
 - Khi đã ghép đôi, `.pdpkg` mã hoá tới khoá công khai của điện thoại (mục 5.4).
 - Thử thành công qua WiFi nhà và qua hotspot.
 - Chạy được trên emulator Android 17 (API 37): xin quyền `ACCESS_LOCAL_NETWORK` và đồng bộ LAN đều chạy. Người dùng tự mở emulator trong Android Studio; Claude Code không mở Android Studio hay emulator, chỉ chạy test qua adb khi emulator đã chạy.
 
-**Giai đoạn 7**
+**Giai đoạn 7** (bản 1.0; kế hoạch và các quyết định của chủ dự án, 2026-12-17)
 
-- Mọi mục của mục 9 và 10.3 đã tick. Phiên review độc lập (prompt C bên dưới) không còn vấn đề mức Cao.
-- README cho người dùng: cách backup, cách ghép đôi, cảnh báo quên mật khẩu, kiểm tra SHA-256 file cài đặt.
-- Chạy được trên emulator Android 17 (API 37): toàn bộ luồng chính (mở khoá, viết, backup, đồng bộ) không crash. Người dùng tự mở emulator trong Android Studio; Claude Code không mở Android Studio hay emulator, chỉ chạy test qua adb khi emulator đã chạy.
+- Mọi mục của mục 9 và 10.3 đã tick. Mục về đồng bộ không để trống: ghi "không áp dụng cho 1.0 — chuyển sang 1.1" kèm
+  lý do (bản 1.0 không có đồng bộ, xem thứ tự ở trên).
+- Phiên review độc lập (prompt C bên dưới) chạy cho bản 1.0 ngay sau buổi kiểm trên máy (7d) và không còn vấn đề mức Cao.
+- README cho người dùng: cách backup, cảnh báo quên mật khẩu, kiểm tra SHA-256 file cài đặt. Cách ghép đôi: bản 1.1.
+- Android 17 (API 37) và trang 16 KB: **không chạy emulator trên laptop.** Một job CI chạy tay (`workflow_dispatch`) chạy
+  instrumented test trên emulator Android 17 và emulator Android trang 16 KB của runner GitHub: luồng chính (mở khoá,
+  viết, backup) không crash. Vẫn giữ `tool/verify_16kb.ps1` và kiểm trên máy Android 16 thật. Không có system image phù
+  hợp thì ghi "chưa đạt — kiểm khi máy lên 17". Thay cho câu "người dùng tự mở emulator trong Android Studio".
+- Desktop dùng hằng ngày qua **Microsoft Store**: tài khoản nhà phát triển cá nhân miễn phí, Store ký gói MSIX. Đóng gói
+  MSIX và chuẩn bị nộp Store ở 7c, kèm tìm hiểu đăng ẩn (chỉ chủ dự án thấy) và có cần trang chính sách quyền riêng tư
+  không. Kiểm desktop ở 7d: tắt tạm Smart App Control trong buổi kiểm rồi bật lại ngay, sau khi đã kiểm lại nguồn
+  Microsoft rằng bật lại được trên đúng bản Windows của máy.
+- MobSF: không cài trên laptop. Một job CI chạy tay chạy MobSF bản Docker quét APK release; artifact báo cáo giữ 1 ngày
+  (repo công khai); chỉ đưa tóm tắt vào `docs/` sau khi đã sửa. Kết hợp kiểm APK bằng công cụ của Android SDK (mục 9.3).
+- Tìm nội dung bài trong thư mục dữ liệu (mục 10.3): bản debug, `run-as`, dữ liệu thử; không cần máy đã root.
+- Các bước, mỗi bước liệt kê file và chờ duyệt trước khi code: **7a** rà mục 9 có bằng chứng (code, test), làm mục còn
+  thiếu; **7b** các mục gia cố trong `docs/BACKLOG.md`; **7c** phát hành (hướng dẫn người dùng, README, phiên bản 1.0.0,
+  SHA-256 file cài, MSIX và hồ sơ Store); **7d** buổi kiểm trên điện thoại và laptop (mục 10.3, 10.4, các mục BẮT BUỘC
+  của `docs/PENDING-DEVICE.md`); **7e** review C.
 
 ### 11.2 Prompt mẫu
 

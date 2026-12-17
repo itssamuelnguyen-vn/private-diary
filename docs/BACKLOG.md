@@ -83,7 +83,8 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 ## Desktop dùng thật
 
 Smart App Control của Windows chặn DLL chưa ký số của app (`docs/design/desktop-smart-app-control.md`). Bước nền đã xong
-(0.5.4: DLL nằm trong thư mục app). Hai đường miễn phí, **chưa làm, chủ dự án quyết sau Giai đoạn 7**:
+(0.5.4: DLL nằm trong thư mục app). Hai đường miễn phí. **Chủ dự án chọn (a), 2026-12-17**: MSIX và hồ sơ Store làm ở 7c (SPEC 11.1, Giai đoạn 7); (b) chỉ
+dùng tạm trong buổi kiểm 7d rồi bật lại ngay:
 
 - [ ] **(a) Đưa lên Microsoft Store (MSIX, Microsoft ký lại gói).** Tìm hiểu, kèm nguồn chính thức: tài khoản cá nhân có miễn phí không;
   có đăng ẩn được không (chỉ chủ dự án thấy và cài); cần những gì (tên, chính sách riêng tư, ảnh, duyệt, xác minh danh tính);
