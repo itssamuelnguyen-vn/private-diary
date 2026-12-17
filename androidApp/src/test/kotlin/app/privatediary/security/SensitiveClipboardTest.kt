@@ -1,3 +1,5 @@
+@file:Suppress("ForbiddenImport") // A test reads the platform clipboard to check what the app put there.
+
 package app.privatediary.security
 
 import android.content.ClipData
@@ -97,6 +99,35 @@ class SensitiveClipboardTest {
         clipboard.copy(ClipData.newPlainText("", "nhật ký"))
         clipboard.onFocus()
         assertEquals("nhật ký", text())
+    }
+
+    @Test
+    fun `a copy inside a dialog, a window of its own, goes through it too`() {
+        compose.setContent {
+            ProvideSensitiveClipboard(clipboard) {
+                SecureAlertDialog(
+                    onDismissRequest = {},
+                    confirmButton = {},
+                    text = {
+                        val platform = LocalClipboard.current
+                        LaunchedEffect(platform) {
+                            platform.setClipEntry(ClipEntry(ClipData.newPlainText("", "trong hộp thoại")))
+                        }
+                    },
+                )
+            }
+        }
+        compose.waitForIdle()
+        assertTrue(assertNotNull(manager.primaryClipDescription?.extras).getBoolean(ClipDescription.EXTRA_IS_SENSITIVE))
+        assertEquals("trong hộp thoại", text())
+    }
+
+    @Test
+    fun `a copy an earlier process left goes at the first focus`() {
+        clipboard.copy(ClipData.newPlainText("", "nhật ký"))
+        val next = SensitiveClipboard(manager, scope, { now }, { manager.primaryClipDescription })
+        next.onFocus()
+        assertFalse(manager.hasPrimaryClip())
     }
 
     @Test

@@ -765,6 +765,8 @@ Chủ dự án yêu cầu, 2026-12-17. Phần tự động đã đạt trên má
 - [ ] Chép, sang app khác ngay, quay lại sau hơn 60 giây: clipboard trống sau khi app hiện lại. Chép trong app, sang app khác
   chép một chữ khác, quay lại: chữ của app khác vẫn còn.
 - [ ] Chép rồi bấm khoá (hoặc chờ tự khoá khi đang mở app): clipboard trống.
+- [ ] Chép từ ô trong một hộp thoại (Tag → Đổi tên): cũng không có xem trước, cũng bị xoá sau 60 giây.
+- [ ] Sau 60 giây, lịch sử clipboard của Gboard không còn đoạn đã chép (Gboard có tôn trọng cờ nhạy cảm không).
 - [ ] Cài đặt → nhóm Riêng tư: máy thường không có dòng cảnh báo root.
 
 ## Autofill và tốc độ sao lưu (`chore/autofill-audit`, 2026-12-17)

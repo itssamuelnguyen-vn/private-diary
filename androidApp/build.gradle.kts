@@ -267,7 +267,12 @@ abstract class VerifyManifestTask : DefaultTask() {
             for (i in 0 until nodes.length) {
                 val node = nodes.item(i) as Element
                 val flag = node.getAttributeNS(androidNs, "exported")
-                val exported = flag == "true" || (flag.isEmpty() && node.getElementsByTagName("intent-filter").length > 0)
+                // Anything but "false" (a resource reference too) counts as exported.
+                val exported = flag.isNotEmpty() && flag != "false" ||
+                    flag.isEmpty() && node.getElementsByTagName("intent-filter").length > 0
+                if (tag == "provider" && node.getAttributeNS(androidNs, "grantUriPermissions") == "true") {
+                    problems += "provider ${node.getAttributeNS(androidNs, "name")} grants URI permissions"
+                }
                 if (!exported) continue
                 val name = node.getAttributeNS(androidNs, "name")
                 val permission = exportedComponents[name] ?: debugOnlyComponents[name]?.takeIf { buildType.get() == "debug" }

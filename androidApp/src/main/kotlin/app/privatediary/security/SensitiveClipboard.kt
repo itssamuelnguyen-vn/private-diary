@@ -1,12 +1,17 @@
+@file:Suppress("ForbiddenImport") // The one place that may touch the platform clipboard (config/detekt/detekt.yml).
+
 package app.privatediary.security
 
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
+import android.content.Context
 import android.os.PersistableBundle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
@@ -65,8 +70,14 @@ class SensitiveClipboard(
         clearIfDue()
     }
 
-    /** A window of the app has the focus again: a clear that could not be checked in the background is done now. */
-    fun onFocus() = synchronized(guard) { clearIfDue() }
+    /**
+     * A window of the app has the focus again: a clear that could not be checked in the background is done now, and a
+     * copy left by an earlier process of the app (killed before its clear) goes too.
+     */
+    fun onFocus() = synchronized(guard) {
+        if (mark == null && description()?.extras?.containsKey(MARK) == true) manager.clearPrimaryClip()
+        clearIfDue()
+    }
 
     private fun clearIfDue() {
         synchronized(guard) {
@@ -87,17 +98,38 @@ class SensitiveClipboard(
         /** ClipDescription.EXTRA_IS_SENSITIVE (API 33), the same key below: older versions ignore it. */
         const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
 
-        /** Our mark on a clip; a random value, the copied text never leaves the clip. */
-        internal const val MARK = "app.privatediary.clip"
+        /** Our mark on a clip; a random value, the copied text never leaves the clip. Names no app. */
+        internal const val MARK = "clip.mark"
+
+        /** The app's instance: the system clipboard, a background scope, the elapsed-time clock. */
+        fun of(context: Context, scope: CoroutineScope, now: () -> Long) =
+            SensitiveClipboard(checkNotNull(context.getSystemService(ClipboardManager::class.java)), scope, now)
     }
 }
+
+/** The app's [SensitiveClipboard], for the windows of dialogs, menus and sheets ([KeepSensitiveClipboard]). */
+val LocalSensitiveClipboard: ProvidableCompositionLocal<SensitiveClipboard?> = staticCompositionLocalOf { null }
 
 /** Every copy of the app (text fields, selected text) goes through [sensitive] (SPEC 9.1). Wraps the whole UI. */
 @Composable
 fun ProvideSensitiveClipboard(sensitive: SensitiveClipboard, content: @Composable () -> Unit) {
     val platform = LocalClipboard.current
     val wrapped = remember(platform, sensitive) { SensitiveComposeClipboard(platform, sensitive) }
-    CompositionLocalProvider(LocalClipboard provides wrapped, content = content)
+    CompositionLocalProvider(
+        LocalSensitiveClipboard provides sensitive,
+        LocalClipboard provides wrapped,
+        content = content,
+    )
+}
+
+/**
+ * Inside a dialog, popup or bottom sheet: such a window gets the platform clipboard again from Compose, so copies made
+ * there would not be marked nor cleared. Every wrapper of security/SecureUi.kt puts its content in this.
+ */
+@Composable
+fun KeepSensitiveClipboard(content: @Composable () -> Unit) {
+    val sensitive = LocalSensitiveClipboard.current
+    if (sensitive == null) content() else ProvideSensitiveClipboard(sensitive, content)
 }
 
 private class SensitiveComposeClipboard(

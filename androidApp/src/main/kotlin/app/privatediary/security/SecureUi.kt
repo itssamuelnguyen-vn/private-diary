@@ -99,13 +99,13 @@ fun SecureAlertDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = {
             NoAutofillWindow()
-            AppFontScale(confirmButton)
+            KeepSensitiveClipboard { AppFontScale(confirmButton) }
         },
         modifier = modifier,
-        dismissButton = dismissButton?.let { { AppFontScale(it) } },
+        dismissButton = dismissButton?.let { { KeepSensitiveClipboard { AppFontScale(it) } } },
         icon = icon,
-        title = title?.let { { AppFontScale(it) } },
-        text = text?.let { { AppFontScale(it) } },
+        title = title?.let { { KeepSensitiveClipboard { AppFontScale(it) } } },
+        text = text?.let { { KeepSensitiveClipboard { AppFontScale(it) } } },
         properties = secureDialogProperties(),
     )
 }
@@ -122,11 +122,11 @@ fun SecureDatePickerDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = {
             NoAutofillWindow()
-            AppFontScale(confirmButton)
+            KeepSensitiveClipboard { AppFontScale(confirmButton) }
         },
-        dismissButton = dismissButton?.let { { AppFontScale(it) } },
+        dismissButton = dismissButton?.let { { KeepSensitiveClipboard { AppFontScale(it) } } },
         properties = secureDialogProperties(),
-        content = { AppFontScale { content() } },
+        content = { KeepSensitiveClipboard { AppFontScale { content() } } },
     )
 }
 
@@ -144,12 +144,12 @@ fun SecureTimePickerDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = {
             NoAutofillWindow()
-            AppFontScale(confirmButton)
+            KeepSensitiveClipboard { AppFontScale(confirmButton) }
         },
-        title = { AppFontScale(title) },
-        dismissButton = { AppFontScale(dismissButton) },
+        title = { KeepSensitiveClipboard { AppFontScale(title) } },
+        dismissButton = { KeepSensitiveClipboard { AppFontScale(dismissButton) } },
         properties = secureDialogProperties(),
-        content = { PickerFontScale { content() } },
+        content = { KeepSensitiveClipboard { PickerFontScale { content() } } },
     )
 }
 
@@ -172,7 +172,7 @@ fun SecureDropdownMenu(
             focusable = true,
             securePolicy = dialogSecurePolicy(LocalScreenCaptureAllowed.current),
         ),
-        content = { AppFontScale { content() } },
+        content = { KeepSensitiveClipboard { AppFontScale { content() } } },
     )
 }
 
@@ -196,7 +196,7 @@ fun SecureBottomSheet(
         ),
     ) {
         NoAutofillWindow()
-        AppFontScale { content() }
+        KeepSensitiveClipboard { AppFontScale { content() } }
     }
 }
 

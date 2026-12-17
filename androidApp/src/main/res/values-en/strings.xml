@@ -539,7 +539,7 @@
     <string name="accessibility_warning">“%1$s” (%2$s) has accessibility access, so it can read everything on the screen, your diary included. If you did not turn it on yourself, turn it off in Android Settings, under Accessibility.</string>
     <string name="accessibility_trust">I trust this app</string>
     <string name="accessibility_recovery_key">Another app can read this screen: %1$s. Turn off its accessibility access in Android Settings before you write down the recovery key.</string>
-    <string name="root_warning">This phone looks rooted. An app with root access can read the diary while the app is unlocked. This is only a hint, easy to fool, and not a protection: the app works as usual.</string>
+    <string name="root_warning">This phone looks rooted. An app with root access can read the diary while the app is unlocked, and record your password as you type it. This is only a hint, easy to fool, and not a protection: the app works as usual.</string>
     <string name="private_space_title">Private Space</string>
     <string name="private_space_supporting">Hide the whole app with a feature of Android</string>
     <string name="private_space_body">Android 15 and later have Private Space: a separate, locked place whose apps are not shown outside it. Turn it on in Android Settings, under Security and privacy, then install this app there.\n\nWhile Private Space is locked, the writing reminder and automatic backups do not run.\n\nThe app installed there is a new, empty diary. To move your diary, make a backup here and restore it there.</string>
