@@ -517,7 +517,7 @@ Hiện thực 3c (quyết định 2026-12-16):
 
 ### 4.10 Quản lý tag
 
-Đổi tên, đổi màu, gộp hai tag, xoá tag (bài viết giữ nguyên). Tên tag gõ vào (tạo mới hay đổi tên) tối đa **64 ký tự** đếm sau NFC, như desktop (mục 5.4; chủ dự án, 2026-12-17): dài hơn thì báo ngay, chữ đang gõ còn nguyên. Tag dài hơn có từ trước vẫn dùng được.
+Đổi tên, đổi màu, gộp hai tag, xoá tag (bài viết giữ nguyên). Tên tag gõ vào (tạo mới hay đổi tên) tối đa **64 ký tự** đếm sau NFC, như desktop (mục 5.4; chủ dự án, 2026-12-17): dài hơn thì báo ngay, chữ đang gõ còn nguyên. Tag dài hơn có từ trước vẫn gắn được vào bài (tìm theo cùng phép so tên của kho dữ liệu, mục 5.4); muốn đổi tên thì phải rút xuống 64 ký tự.
 
 ### 4.11 Thùng rác
 
@@ -1052,7 +1052,7 @@ không duyệt `settings_secure`: `theme` và `language` lấy từ ngoài CSDL 
 - Mỗi ảnh phải đúng kích thước và SHA-256 ghi trong manifest; số bài, tag, mẫu bài phải khớp `counts`.
 - Nội dung phải ghi được vào schema mục 3.2. Reader và writer dùng chung một bộ kiểm tra (`BackupRules`), nên "Kiểm tra file backup" không bao giờ báo hợp lệ một file mà lúc khôi phục bị từ chối, và điện thoại không tạo ra file như vậy:
   - `id` của bài, tag, mẫu bài, ảnh và `entry_id` của ảnh là UUID chữ thường, không trùng; `entry_date` là ngày có thật (`LocalDate`); `mood` rỗng hoặc 1–5; `origin` là `android`, `desktop` hoặc `import`; `tz_offset_min` trong khoảng ±1080 phút (±18 giờ, mọi múi giờ thật đều nằm trong đó); `created_at`, `updated_at` ≥ 0.
-  - Tag: tên không rỗng, không trùng theo `TagNames.key` (mục 5.4, đúng cách điện thoại so tên tag). Tên dài hơn **256 ký tự như đã ghi** bị từ chối trước khi chuẩn hoá NFC, ở cả writer lẫn reader (2026-12-17); không dùng mức 64 của `.pdpkg` để tag dài gõ từ trước khi có giới hạn (mục 4.10) vẫn sao lưu và khôi phục được. Luật ký tự vô hình của `.pdpkg` **không** áp dụng cho backup, vì điện thoại không chặn chúng khi gõ: backup phải luôn khôi phục được dữ liệu thật.
+  - Tag: tên không rỗng, không trùng theo `TagNames.key` (mục 5.4, đúng cách điện thoại so tên tag). Tên dài hơn **256 ký tự như đã ghi** bị từ chối trước khi chuẩn hoá NFC, ở cả writer lẫn reader (2026-12-17); không dùng mức 64 của `.pdpkg` để tag dài gõ từ trước khi có giới hạn (mục 4.10) vẫn sao lưu và khôi phục được. Ngoại lệ: tag dài hơn 256 ký tự gõ từ trước làm sao lưu thất bại cho tới khi người dùng đổi tên nó (bản sao lưu cũ chứa tag như vậy cũng không khôi phục được); app chưa nêu tên tag gây lỗi (BACKLOG "báo đúng lý do"). Luật ký tự vô hình của `.pdpkg` **không** áp dụng cho backup, vì điện thoại không chặn chúng khi gõ: backup phải luôn khôi phục được dữ liệu thật.
   - Mọi `tag_ids` của bài có trong `tags.json`, không lặp.
   - Ảnh: `kind = image`, `mime` là `image/jpeg` hoặc `image/webp`, `sha256` là 64 ký tự hex chữ thường, `size` từ 0 tới 32 MiB; `width`, `height` rỗng hoặc 1–16384 (tránh chia cho 0 hay bố cục khổng lồ khi hiển thị); `position` ≥ 0; `created_at` ≥ 0; mọi `attachment_ids` của bài có trong manifest và thuộc đúng bài đó, mỗi ảnh thuộc đúng một bài, không có ảnh thừa.
 

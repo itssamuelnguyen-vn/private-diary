@@ -27,6 +27,9 @@ import androidx.compose.ui.draw.paint
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.privatediary.R
@@ -129,6 +132,7 @@ fun ErrorText(text: String, tag: String) {
         text,
         color = Diary.colors.danger,
         style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.testTag(tag),
+        // Read out by TalkBack as it appears, not only when the user moves to it.
+        modifier = Modifier.testTag(tag).semantics { liveRegion = LiveRegionMode.Polite },
     )
 }

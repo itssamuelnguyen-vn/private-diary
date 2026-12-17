@@ -1,5 +1,6 @@
 package app.privatediary.ui
 
+import app.privatediary.shared.container.TagNames
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import app.privatediary.data.DayMark
@@ -283,7 +284,8 @@ class FakeTagStore : TagStore {
 
     override suspend fun getOrCreate(name: String, color: Int?): TagEntity {
         beforeWrite()
-        return tags.values.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+        // The comparison of TagRepository.
+        return tags.values.firstOrNull { TagNames.key(it.name) == TagNames.key(name) }
             ?: TagEntity("t" + nextId++, name.trim(), color).also { tags[it.id] = it }
     }
 

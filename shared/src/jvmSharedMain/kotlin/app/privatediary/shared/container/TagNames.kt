@@ -48,7 +48,7 @@ object TagNames {
      * Whether [name] is over [MAX_RAW_CHARS] characters as written. The limit of a backup (SPEC 7.1): wider than
      * [tooLong], so that a tag typed before there was a limit is still restored, and tight enough to keep [key] quick.
      */
-    internal fun tooLongToCompare(name: String): Boolean = name.codePointCount(0, name.length) > MAX_RAW_CHARS
+    fun tooLongToCompare(name: String): Boolean = name.codePointCount(0, name.length) > MAX_RAW_CHARS
 
     /**
      * Why [name] cannot be a tag, or null when it can. [name] must already be trimmed. Refused: empty, more than

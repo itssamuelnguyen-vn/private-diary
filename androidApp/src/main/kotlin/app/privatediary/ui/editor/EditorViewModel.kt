@@ -28,9 +28,15 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Whether [name] is too long for a new tag (SPEC 4.10). One of these, from before the limit, can still be used. */
-internal fun List<TagEntity>.refuse(name: String): Boolean =
-    TagNames.tooLong(name) && none { it.name.equals(name.trim(), ignoreCase = true) }
+/**
+ * Whether [name] is too long for a new tag (SPEC 4.10). One of these tags from before the limit can still be used: it
+ * is found with [TagNames.key], the comparison of the repository, so that the two never disagree.
+ */
+internal fun List<TagEntity>.refuse(name: String): Boolean = when {
+    !TagNames.tooLong(name) -> false
+    TagNames.tooLongToCompare(name.trim()) -> true
+    else -> TagNames.key(name).let { key -> none { TagNames.key(it.name) == key } }
+}
 
 /**
  * The editor (SPEC 4.4). The database is the source of truth: only the entry id goes into [SavedStateHandle]

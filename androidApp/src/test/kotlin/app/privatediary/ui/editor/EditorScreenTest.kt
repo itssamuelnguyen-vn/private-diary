@@ -103,6 +103,21 @@ class EditorScreenTest {
         compose.awaitIdleUntil { e.id to old.id in tags.links }
     }
 
+    /** The comparison of the repository: Unicode form and case, as Locale.ROOT folds them (not String.equals). */
+    @Test
+    fun aLongTagFromBeforeTheLimitIsFoundAsTheRepositoryFindsIt() {
+        val decomposed = java.text.Normalizer.normalize("ệ".repeat(70), java.text.Normalizer.Form.NFD)
+        val old = runBlocking { tags.getOrCreate("ệ".repeat(70)) }
+        val dotted = runBlocking { tags.getOrCreate("İ" + "x".repeat(69)) }
+        val vm = vm(runBlocking { entries.create(title = "t", body = "b") }.id)
+        compose.setContent { EditorScreen(vm, NoPhotoLoader, onDone = {}) }
+        compose.waitForIdle()
+        assertTrue(!vm.allTags.refuse(decomposed), "the same name in NFD")
+        // equalsIgnoreCase finds the dotted capital I here; the repository does not, so a new tag would be created.
+        assertTrue(vm.allTags.refuse("i" + "x".repeat(69)))
+        assertTrue(old.id != dotted.id)
+    }
+
     @Test
     fun focusModeHidesEverythingButTheText() {
         val vm = vm(runBlocking { entries.create(title = "t", body = "b") }.id)

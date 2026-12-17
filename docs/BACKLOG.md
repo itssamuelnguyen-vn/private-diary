@@ -140,6 +140,7 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   động lặp ở mỗi lần khoá, và file chọn ghi đè bị mở trước khi manifest được kiểm. Hướng sửa: kiểm manifest trước khi mở
   file đích; lỗi riêng, thuộc nhóm chờ 24 giờ (SPEC 7.3). Xong khi có test cho sao lưu thủ công và tự động.
 - [x] (2026-12-17, `fix/tag-name-length`, SPEC 4.10, 7.1) **Độ dài tên tag:** 64 ký tự khi gõ trên Android, 256 ký tự thô trong `.pdbak`.
+  Gồm cả tag dài hơn 256 ký tự gõ trước khi có giới hạn (2026-12-17, review gộp `fix/tag-name-length` #6): báo tên tag cần đổi.
 
 ## Giai đoạn 7: gia cố và phát hành
 
