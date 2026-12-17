@@ -162,6 +162,7 @@ private fun errorText(error: AutoBackupError): Int = when (error) {
     AutoBackupError.KEYS_NEEDED -> R.string.auto_error_keys
     AutoBackupError.FOLDER -> R.string.auto_error_folder
     AutoBackupError.FAILED -> R.string.auto_error_failed
+    AutoBackupError.CONTENT -> R.string.auto_error_content
     AutoBackupError.INTERRUPTED -> R.string.auto_error_interrupted
 }
 

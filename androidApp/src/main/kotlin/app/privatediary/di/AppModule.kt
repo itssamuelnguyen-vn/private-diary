@@ -41,6 +41,7 @@ import app.privatediary.data.reminder.ReminderStore
 import app.privatediary.domain.Reminders
 import app.privatediary.data.TagRepository
 import app.privatediary.data.installDataLayer
+import app.privatediary.data.backup.RoomBackupProblems
 import app.privatediary.data.backup.AndroidBackupEngine
 import app.privatediary.data.backup.AndroidAutoBackupEnvironments
 import app.privatediary.data.backup.AndroidDisplayOutside
@@ -210,7 +211,9 @@ val appModule = module {
     single { PickerGate(get(), get()) }
     // Phase 3f-2: a package from another app, until the import screen takes it.
     single { IncomingPackage(get()) }
-    single { ManualBackup(get(), get(), get(), get(), get(), get(), Dispatchers.IO) }
+    single {
+        ManualBackup(get(), get(), get(), get(), get(), get(), Dispatchers.IO, problems = RoomBackupProblems(get()))
+    }
     // Reads the whole file inside the gate: on the IO pool, with the lock screen's attempt count (SPEC 4.2).
     single { VerifyBackup(get(), get(), get(), PasswordGate(get(), Dispatchers.IO), Dispatchers.IO) }
     // Phase 4b-3: restore (SPEC 7.5), password tries counted like "check a backup file".

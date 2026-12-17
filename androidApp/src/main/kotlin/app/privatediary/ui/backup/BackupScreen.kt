@@ -1,6 +1,8 @@
 package app.privatediary.ui.backup
 
+import androidx.core.text.BidiFormatter
 import androidx.compose.ui.platform.LocalContext
+import app.privatediary.domain.BackupProblem
 import app.privatediary.ui.components.openPicker
 import app.privatediary.ui.components.PickerLockNotice
 import app.privatediary.ui.components.LocalAppPickers
@@ -140,22 +142,54 @@ internal fun CancelButton(onClick: () -> Unit) {
 @Composable
 private fun fileName(name: String?): String = name ?: stringResource(R.string.backup_unknown_name)
 
+/** What the user can fix, when that is why the backup failed (SPEC 7.1). */
+@Composable
+private fun ProblemText(problem: BackupProblem) {
+    val text = when (problem) {
+        BackupProblem.Unknown -> return
+        BackupProblem.TooLarge -> stringResource(R.string.backup_problem_too_large)
+        is BackupProblem.LongTag -> stringResource(R.string.backup_problem_long_tag, shown(problem.name))
+        is BackupProblem.DamagedPhoto -> stringResource(
+            R.string.backup_problem_photo,
+            problem.day,
+            if (problem.title.isBlank()) stringResource(R.string.backup_problem_untitled) else shown(problem.title),
+        )
+    }
+    ErrorText(text, UiTags.BACKUP_PROBLEM)
+}
+
+/**
+ * A name of the diary inside a sentence: its start only (whole characters, never half an emoji), isolated so that a
+ * right-to-left mark in it cannot turn the rest of the sentence around.
+ */
+private fun shown(text: String): String {
+    val count = text.codePointCount(0, text.length)
+    val start = if (count <= SHOWN_CHARS) text else text.substring(0, text.offsetByCodePoints(0, SHOWN_CHARS)) + "…"
+    return BidiFormatter.getInstance().unicodeWrap(start)
+}
+
+/** How much of a tag name or a title is shown. */
+private const val SHOWN_CHARS = 40
+
 @Composable
 private fun CreateResult(step: CreateStep) {
     when (step) {
         is CreateStep.Done ->
             Text(summaryText(step.summary, R.string.backup_done), Modifier.testTag(UiTags.BACKUP_DONE))
-        is CreateStep.Failed -> ErrorText(
-            stringResource(
-                when {
-                    step.untouched -> R.string.backup_failed_untouched
-                    step.deleted -> R.string.backup_failed_deleted
-                    else -> R.string.backup_failed_kept
-                },
-                fileName(step.name),
-            ),
-            UiTags.BACKUP_ERROR,
-        )
+        is CreateStep.Failed -> {
+            ErrorText(
+                stringResource(
+                    when {
+                        step.untouched -> R.string.backup_failed_untouched
+                        step.deleted -> R.string.backup_failed_deleted
+                        else -> R.string.backup_failed_kept
+                    },
+                    fileName(step.name),
+                ),
+                UiTags.BACKUP_ERROR,
+            )
+            ProblemText(step.problem)
+        }
         is CreateStep.Interrupted -> ErrorText(
             stringResource(
                 when {

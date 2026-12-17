@@ -47,6 +47,7 @@ class ManualBackup(
     private val session: SessionManager,
     private val io: CoroutineDispatcher,
     private val now: () -> Long = System::currentTimeMillis,
+    private val problems: BackupProblemLookup = BackupProblemLookup.NONE,
 ) {
     sealed interface Result {
         /** Written and checked in full. */
@@ -62,8 +63,16 @@ class ManualBackup(
         /** The app locked: the document was deleted (else the next unlock reports it), or kept [untouched]. */
         data class Interrupted(val name: String?, val deleted: Boolean, val untouched: Boolean = false) : Result
 
-        /** Could not be written or did not verify; deleted unless [deleted] is false, or kept [untouched]. */
-        data class Failed(val name: String?, val deleted: Boolean, val untouched: Boolean = false) : Result
+        /**
+         * Could not be written or did not verify; deleted unless [deleted] is false, or kept [untouched].
+         * [problem]: what the user can fix, when that is the reason (SPEC 7.1).
+         */
+        data class Failed(
+            val name: String?,
+            val deleted: Boolean,
+            val untouched: Boolean = false,
+            val problem: BackupProblem = BackupProblem.Unknown,
+        ) : Result
     }
 
     /** A backup that did not finish earlier (killed or locked), reported once. */
@@ -145,10 +154,11 @@ class ManualBackup(
             } catch (expected: SessionLockedException) {
                 val kept = untouched.holds(uri)
                 Result.Interrupted(name, abandonAfter(uri), kept)
-            } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                 // Boundary of the operation (BackupException, IOException, database and provider errors): reported.
                 val kept = untouched.holds(uri)
-                Result.Failed(name, abandonAfter(uri), kept)
+                val problem = withContext(NonCancellable) { problems.problemOrUnknown(e) }
+                Result.Failed(name, abandonAfter(uri), kept, problem)
             }
             if (outcome is Result.Done) recorded(uri)
             outcome
@@ -167,6 +177,9 @@ class ManualBackup(
             val pass = separate ?: keks.pass
             val summary = withContext(io) {
                 val keys = BackupWrapKeys.FromKeks(pass.kek, pass.salt, pass.params, keks.recoveryKek)
+                // What can refuse the diary is checked before the file is opened: a file chosen to be overwritten
+                // stays as it was (review 2026-12-17).
+                engine.check()
                 // Opened first: until that has worked, an existing file is as it was and is never deleted.
                 untouched.opening(uri)
                 GuardedOutput(documents.openOutput(uri), guard::check).use { out ->
@@ -191,6 +204,10 @@ class ManualBackup(
     private suspend fun recorded(uri: String) {
         try {
             settings.put(BackupKeys.LAST_BACKUP, now().toString())
+            // The diary was backed up whole: what the automatic backup waited a day for is fixed (review #113 #2).
+            if (AutoBackupError.parse(settings.get(BackupKeys.AUTO_ERROR))?.second == AutoBackupError.CONTENT) {
+                settings.remove(BackupKeys.AUTO_ERROR)
+            }
             withContext(io) { documents.release(uri) }
         } catch (e: CancellationException) {
             throw e

@@ -208,6 +208,11 @@
     <string name="auto_failed">That did not work. Try again.</string>
     <string name="auto_error_keys">The automatic backup at %1$s did not run: the app password must be typed again. Make one manual backup (or turn it off and on) to fix it.</string>
     <string name="auto_error_folder">The automatic backup at %1$s could not use the folder (permission revoked, or the card/USB removed). Turn it off and on to choose a folder.</string>
+    <string name="auto_error_content">The automatic backup at %1$s could not be made: something in the diary needs fixing. Back up by hand to see what; the app tries again after 24 hours.</string>
+    <string name="backup_problem_too_large">The diary is over the limits of a backup (entries, photos or total size).</string>
+    <string name="backup_problem_long_tag">The tag “%1$s” has a name over 256 characters. Rename it in Tags, then back up again.</string>
+    <string name="backup_problem_photo">A photo in the entry of %1$s “%2$s” is missing or damaged. Remove it from the entry, then back up again.</string>
+    <string name="backup_problem_untitled">untitled</string>
     <string name="auto_error_failed">The automatic backup at %1$s failed; its unfinished file was deleted. The app tries again at the next lock.</string>
     <string name="auto_error_interrupted">The automatic backup at %1$s stopped half-way (out of time or the app was closed); its unfinished file was deleted. The app tries again at the next lock.</string>
     <string name="settings_last_backup">Last backup: %1$s</string>

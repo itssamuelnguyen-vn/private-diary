@@ -1,6 +1,7 @@
 package app.privatediary.domain
 
 import app.privatediary.security.SessionLockedException
+import app.privatediary.shared.backup.BackupException
 import app.privatediary.shared.crypto.KdfParams
 import app.privatediary.shared.crypto.PassKekCopy
 import java.io.ByteArrayInputStream
@@ -129,10 +130,10 @@ class AutoBackupTest {
     }
 
     @Test
-    fun `after stale keys or a lost folder the DEK is not handed off again for a day`() = runTest(dispatcher) {
+    fun `after stale keys, a lost folder or content to fix no DEK is handed off for a day`() = runTest(dispatcher) {
         val trigger = AutoBackupTrigger(settings, vault, {}, { wall })
         enable()
-        for (error in listOf(AutoBackupError.KEYS_NEEDED, AutoBackupError.FOLDER)) {
+        for (error in listOf(AutoBackupError.KEYS_NEEDED, AutoBackupError.FOLDER, AutoBackupError.CONTENT)) {
             settings.values[BackupKeys.AUTO_ERROR] = "${wall - 1_000}|${error.name}"
             trigger.checkDue()
             trigger.handOff(dek())
@@ -379,6 +380,17 @@ class AutoBackupTest {
         assertEquals(AutoBackupRunner.Outcome.FAILED, runner.runOnce())
         assertTrue(folder.names().isEmpty())
         assertTrue(settings.values.getValue(BackupKeys.AUTO_ERROR).endsWith("|KEYS_NEEDED"))
+    }
+
+    /** SPEC 7.1, 7.3: what only the user can fix is found before a file is made, and waits a day. */
+    @Test
+    fun `a diary a backup refuses makes no file and is reported as content to fix`() = runTest(dispatcher) {
+        enable()
+        engine.checkError = BackupException.TagTooLong("t1")
+        handOff()
+        assertEquals(AutoBackupRunner.Outcome.FAILED, runner.runOnce())
+        assertTrue(folder.created.isEmpty(), "no document was made")
+        assertTrue(settings.values.getValue(BackupKeys.AUTO_ERROR).endsWith("|CONTENT"))
     }
 
     @Test

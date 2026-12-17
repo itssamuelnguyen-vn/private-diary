@@ -1,10 +1,13 @@
 package app.privatediary.data.backup
 
 import app.privatediary.data.DatabaseHolder
+import app.privatediary.data.db.AttachmentEntity
 import app.privatediary.data.db.BackupDao
 import app.privatediary.data.db.DiaryDatabase
 import app.privatediary.data.db.EntryEntity
+import app.privatediary.shared.backup.BackupException
 import app.privatediary.shared.backup.BackupSource
+import app.privatediary.shared.crypto.CryptoException
 import app.privatediary.shared.crypto.wipe
 import app.privatediary.shared.model.BackupAttachmentInfo
 import app.privatediary.shared.model.BackupCounts
@@ -77,14 +80,27 @@ class RoomBackupSource(
         }
     }
 
+    /**
+     * A photo that is gone or damaged is named by its id (`BackupException.AttachmentMismatch`): the app then tells
+     * which entry holds it, so the user can remove it (SPEC 7.1). A lock still stops the backup as such.
+     */
     override fun openAttachment(id: String): InputStream {
-        val row = query { it.attachment(id) } ?: throw java.io.IOException("Attachment not found")
-        val image = try {
-            files.read(row.fileName, row.id, row.fileKey)
-        } finally {
-            row.fileKey.wipe()
-        }
+        val image = query { it.attachment(id) }?.let(::readImage) ?: throw BackupException.AttachmentMismatch(id)
         return WipingInputStream(image)
+    }
+
+    /**
+     * The photo, or null when its file is gone or damaged. Another read error (the storage this time) goes up as it is:
+     * trying again may work, it is not the user's to fix.
+     */
+    private fun readImage(row: AttachmentEntity): ByteArray? = try {
+        files.read(row.fileName, row.id, row.fileKey)
+    } catch (expected: AttachmentLostException) {
+        null
+    } catch (expected: CryptoException) {
+        null
+    } finally {
+        row.fileKey.wipe()
     }
 
     private fun EntryEntity.toBackup(tagIds: List<String>, attachmentIds: List<String>) = BackupEntry(

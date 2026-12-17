@@ -88,6 +88,12 @@ enum class AutoBackupError {
     /** Writing or checking failed. */
     FAILED,
 
+    /**
+     * The diary holds what a backup refuses (over the limits, a tag name too long, a damaged photo): only the user
+     * can fix it; a manual backup names it (SPEC 7.1, 7.3).
+     */
+    CONTENT,
+
     /** The run was cut short (deadline, app killed); its unfinished file is deleted. */
     INTERRUPTED,
     ;
@@ -273,7 +279,8 @@ class AutoBackupTrigger(
 
         private fun waitingForUser(error: Pair<Long, AutoBackupError>?, now: Long): Boolean {
             val (time, kind) = error ?: return false
-            val needsUser = kind == AutoBackupError.KEYS_NEEDED || kind == AutoBackupError.FOLDER
+            val needsUser = kind == AutoBackupError.KEYS_NEEDED || kind == AutoBackupError.FOLDER ||
+                kind == AutoBackupError.CONTENT
             return needsUser && now >= time && now - time < RETRY_MS
         }
     }

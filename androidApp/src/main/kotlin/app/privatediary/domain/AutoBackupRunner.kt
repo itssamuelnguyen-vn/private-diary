@@ -1,6 +1,7 @@
 package app.privatediary.domain
 
 import app.privatediary.security.SessionLockedException
+import app.privatediary.shared.backup.BackupException
 import app.privatediary.shared.backup.BackupSecret
 import app.privatediary.shared.backup.BackupWrapKeys
 import app.privatediary.shared.crypto.wipe
@@ -190,6 +191,8 @@ class AutoBackupRunner(
             ensureBefore(elapsedMs(), deadline)
         }
         check()
+        // What can refuse the diary is checked before a file is made in the folder (SPEC 7.1).
+        withContext(io) { env.engine.check() }
         val name = fileName()
         val temporary = withContext(io) { createDocument(config.treeUri, name) }
         var document = temporary.uri
@@ -321,6 +324,9 @@ private fun errorOf(e: Exception): AutoBackupError = when (e) {
     is FolderRefusedException -> AutoBackupError.FOLDER
     is BackupDeadlineException, is SessionLockedException -> AutoBackupError.INTERRUPTED
     is SecurityException -> AutoBackupError.FOLDER
+    // What only the user can fix (SPEC 7.1): waits 24 hours instead of trying again at every lock.
+    is BackupException.TooLarge, is BackupException.TagTooLong, is BackupException.AttachmentMismatch ->
+        AutoBackupError.CONTENT
     else -> AutoBackupError.FAILED
 }
 

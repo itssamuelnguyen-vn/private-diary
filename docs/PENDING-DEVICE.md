@@ -798,6 +798,14 @@ Lần sau: cài APK và chạy bằng `adb shell am instrument` (6 phút cả b�
   `adb shell settings put secure backup_local_transport_parameters is_device_transfer=true`, rồi backupnow: cũng rỗng; xong
   thì `settings delete secure backup_local_transport_parameters`.
 
+## Sao lưu báo đúng lý do (`fix/backup-error-reason`, 2026-12-17)
+
+- [ ] Dữ liệu thử: xoá file của một ảnh bằng `run-as` (thư mục `no_backup/att/`), rồi sao lưu tay: màn Sao lưu nêu đúng ngày và tiêu đề
+  bài có ảnh đó. Ghi đè một file ảnh khác bằng rác: cũng nêu đúng bài. Bỏ ảnh khỏi bài: sao lưu được.
+- Giới hạn đã biết (review #113 #3): ảnh mất hay hỏng chỉ lộ ra lúc ghi, sau khi file đích đã mở; nếu đang ghi đè lên bản sao lưu cũ thì bản
+  cũ bị xoá như mọi lần sao lưu thất bại giữa chừng. Nên sao lưu vào file mới khi màn hình đã báo ảnh hỏng.
+- [ ] Sao lưu tự động khi có ảnh hỏng: màn Sao lưu báo lỗi "nhật ký có chỗ cần sửa", và không thử lại ở mỗi lần khoá trong 24 giờ.
+
 ## BẮT BUỘC trước khi dùng nhật ký thật: đổi sang khoá ký release (2026-12-17)
 
 - [ ] Gỡ bản đang cài (ký bằng debug key; Android không cho bản ký khoá khác cài đè). Việc gỡ xoá dữ liệu trên máy: hiện chỉ

@@ -17,6 +17,9 @@ interface BackupEngine {
     /** Writes the whole diary to [out] with [keys] (SPEC 7.1, 7.2). The caller owns [keys] and [out]. */
     fun write(out: OutputStream, keys: BackupWrapKeys)
 
+    /** Throws the `BackupException` that would refuse the diary (limits, tags), before any file is opened. */
+    fun check()
+
     /** Decrypts and checks all of [input] (SPEC 7.4); throws `BackupException`. Nothing is written anywhere. */
     fun verify(input: InputStream, secret: BackupSecret): BackupSummary
 
