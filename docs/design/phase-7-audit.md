@@ -61,7 +61,7 @@ Trạng thái: **Tick** (đã tick trong SPEC), **Chờ 7d** (code và test JVM 
 | 9 | detekt, Lint, suppress có lý do | Tick | `check`; mọi `@Suppress` có lý do; `lint.xml` | |
 | 10 | Không console, không mục cấm 6.7 | Tick (7b) | `NoConsoleOutputTest`, detekt; `sameSecret` của `shared` cho cả desktop và Android | |
 | 11 | MobSF | Chờ xử lý | `.github/workflows/mobsf.yml` đã chạy 2026-12-17 | Xử lý các mục High (tóm tắt đưa vào `docs/` sau khi sửa) |
-| 12 | Khoá ký ngoài repo | Chờ chủ dự án | `.gitignore`, bước CI chặn file bí mật | Chọn khoá ký release |
+| 12 | Khoá ký ngoài repo | Chờ chủ dự án tạo khoá | `.gitignore`, bước CI chặn file bí mật; khoá release riêng (README "Release key"), `checkReleaseKey`, `verify_release_apk.ps1 -Signed -CertSha256` | Chủ dự án chạy keytool, sao lưu khoá |
 | 13 | Review AI độc lập | Chờ 7e | Các review của từng giai đoạn trong `docs/reviews/` | Review C cho 1.0; phần sync: 1.1 |
 
 ## Emulator trên runner GitHub (SPEC 10.3, 11.1)

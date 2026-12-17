@@ -786,6 +786,12 @@ Thiết bị: Xiaomi 23078PND5G, Android 16 (API 36). Code: `phase-3a` `4a118fd`
 Lần sau: cài APK và chạy bằng `adb shell am instrument` (6 phút cả bộ, chỉ hỏi cho phép mỗi lần cài), không dùng
 `connectedFullDebugAndroidTest`. Test tắt màn hình để cuối, báo trước cho chủ dự án.
 
+## BẮT BUỘC trước khi dùng nhật ký thật: đổi sang khoá ký release (2026-12-17)
+
+- [ ] Gỡ bản đang cài (ký bằng debug key; Android không cho bản ký khoá khác cài đè). Việc gỡ xoá dữ liệu trên máy: hiện chỉ
+  có dữ liệu thử nên được xoá. Rồi cài bản đầu tiên ký bằng khoá release (`tool/build_apk.ps1`, README "Release key"),
+  kiểm `apksigner verify --print-certs` không phải "CN=Android Debug". Từ đây mọi bản cài đè lên nhau được.
+
 ## BẮT BUỘC trước khi dùng ảnh thật
 
 Chủ dự án yêu cầu, 2026-12-17. Phần tự động đã đạt trên máy ngày 2026-12-17 với ảnh tạo trong code; hai mục dưới là phần còn lại, với
