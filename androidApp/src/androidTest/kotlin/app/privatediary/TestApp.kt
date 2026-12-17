@@ -1,6 +1,9 @@
 package app.privatediary
 
+import android.app.KeyguardManager
 import android.content.Context
+import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.os.SystemClock
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -100,8 +103,29 @@ object TestApp {
         return checkNotNull(result).getOrThrow()
     }
 
+    /**
+     * Runs [command] in the shell and waits until it is done (its output read to the end). Closing the descriptor at
+     * once returned before the command ran: a wake-up was still under way when the next step started (7d, 2026-12-17).
+     */
     fun shell(command: String) {
-        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command).close()
+        val output = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+        ParcelFileDescriptor.AutoCloseInputStream(output).use { it.copyTo(NullOutput) }
+    }
+
+    /**
+     * Screen on and the phone's lock screen gone, checked rather than assumed: a screen-off test just before may have
+     * left the phone asleep or locked, and an Activity launched under the lock screen has no Compose hierarchy
+     * ("No compose hierarchies found", 3 of 28 runs on 2026-12-17).
+     */
+    fun wakeUp(timeoutMs: Long = 10_000) {
+        val power = checkNotNull(context.getSystemService(PowerManager::class.java))
+        val keyguard = checkNotNull(context.getSystemService(KeyguardManager::class.java))
+        val ready = waitUntil(timeoutMs) {
+            if (!power.isInteractive) shell("input keyevent KEYCODE_WAKEUP")
+            if (keyguard.isKeyguardLocked) shell("wm dismiss-keyguard")
+            power.isInteractive && !keyguard.isKeyguardLocked
+        }
+        check(ready) { "the phone stays on its lock screen: unlock it, or keep it unlocked while the tests run" }
     }
 
     /** Polls [condition] every 100 ms on the test thread. */
@@ -115,12 +139,25 @@ object TestApp {
     }
 }
 
+/** Discards what a shell command prints. */
+private object NullOutput : java.io.OutputStream() {
+    override fun write(b: Int) = Unit
+
+    override fun write(b: ByteArray, off: Int, len: Int) = Unit
+}
+
 fun hasTestTagPrefix(prefix: String) = SemanticsMatcher("test tag starts with $prefix") {
     it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
 }
 
 fun ComposeTestRule.waitForTag(tag: String, timeoutMs: Long = 15_000) {
-    waitUntil(timeoutMs) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+    waitUntil(timeoutMs) {
+        try {
+            onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+        } catch (@Suppress("SwallowedException") notYet: IllegalStateException) {
+            false // no Compose hierarchy yet: the Activity is still starting (or waits for the lock screen to go)
+        }
+    }
 }
 
 fun ComposeTestRule.textOfTag(tag: String): String =

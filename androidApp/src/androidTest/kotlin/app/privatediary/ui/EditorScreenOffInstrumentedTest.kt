@@ -40,14 +40,14 @@ class EditorScreenOffInstrumentedTest {
 
     @Before
     fun setUp() {
+        TestApp.wakeUp() // the run before may have left the screen off or the phone locked
         TestApp.reset()
         TestApp.context.deleteDatabase(DatabaseHolder.FILE_NAME)
     }
 
     @After
     fun tearDown() {
-        TestApp.shell("input keyevent KEYCODE_WAKEUP")
-        TestApp.shell("wm dismiss-keyguard")
+        TestApp.wakeUp()
         scenario?.close()
         TestApp.reset()
         session.awaitCleanup(5_000)
