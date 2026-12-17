@@ -134,12 +134,14 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   cho người review: còn đường nào để trạng thái, ViewModel hay saved state của một tab sống qua lần khoá (app ở nền, tiến trình
   bị giết rồi dựng lại, khoá đúng lúc đang chuyển tab)? Xong khi báo cáo 3e-1 có mục này.
 
-- [ ] **Gia cố thêm việc đọc gói `.pdpkg` và `.pdbak` lạ** (review 2026-12-17, mức Thấp). Hướng sửa là luật đọc mới: chủ dự án quyết
-  trước. Xong khi có test và cập nhật SPEC 5.4, 7.1.
-- [ ] **Bản sao lưu: đếm phần tử thô trước khi giải mã cả dòng** (review phase-3f-1 #3, 2026-12-16). Phần gói `.pdpkg` đã xong 2026-12-17
-  (1 000 tag thô và 1 000 ảnh mỗi bài, SPEC 5.4). Còn `.pdbak`: một dòng 16 MiB có thể chứa hàng triệu `tag_ids` hay
-  `attachment_ids`. Ngưỡng là luật định dạng mới: chủ dự án quyết trước. Cùng lúc: tên tag trong `.pdbak` cũng đi qua NFC mà không giới hạn độ dài (`BackupRules`, `RestoreSink`).
-  Xong khi: có test với dòng nhồi tag và với một tag rất dài cho `.pdbak`.
+- [x] (2026-12-17, `fix/archive-read-limits`) **Gia cố thêm việc đọc gói `.pdpkg` và `.pdbak` lạ:** độ lồng nhau, số phần tử, kích
+  thước manifest và tổng kích thước khai báo (SPEC 7.1, 5.4).
+- [ ] **Nhật ký vượt giới hạn của bản sao lưu thì báo đúng lý do** (review 2026-12-17, mức Thấp; gần như không thể gặp). Hiện báo "thử lại", sao lưu tự
+  động lặp ở mỗi lần khoá, và file chọn ghi đè bị mở trước khi manifest được kiểm. Hướng sửa: kiểm manifest trước khi mở
+  file đích; lỗi riêng, thuộc nhóm chờ 24 giờ (SPEC 7.3). Xong khi có test cho sao lưu thủ công và tự động.
+- [ ] **Độ dài tên tag trong `.pdbak`** (review phase-3f-1 #3). Điện thoại không giới hạn tên tag người dùng gõ, nên đặt giới hạn khi đọc có thể
+  làm một bản sao lưu thật không khôi phục được. Cần giới hạn lúc gõ trước. Chủ dự án quyết. Xong khi có giới hạn ở ô tag,
+  ở bản sao lưu, và test.
 
 ## Giai đoạn 7: gia cố và phát hành
 

@@ -27,10 +27,19 @@ data class BackupEntry(
     val origin: String,
     @SerialName("origin_device") val originDevice: String? = null,
     val version: Int = 1,
+    @Serializable(with = EntryTagIds::class)
     @SerialName("tag_ids") val tagIds: List<String> = emptyList(),
+    @Serializable(with = EntryAttachmentIds::class)
     @SerialName("attachment_ids") val attachmentIds: List<String> = emptyList(),
 ) {
     override fun toString() = "BackupEntry(id=$id)"
+
+    companion object {
+        /** SPEC 7.1: the most tags and the most images of one entry. Far more than anyone adds by hand. */
+        const val MAX_LIST = 10_000
+        const val TAGS = "tags of one entry"
+        const val IMAGES = "images of one entry"
+    }
 }
 
 /** `tags.json` holds a list of these. */

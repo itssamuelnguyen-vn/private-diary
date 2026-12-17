@@ -6,6 +6,7 @@ import app.privatediary.shared.container.AttachmentInput
 import app.privatediary.shared.container.ContainerCodec
 import app.privatediary.shared.container.ContainerFormat
 import app.privatediary.shared.container.DecryptingInputStream
+import app.privatediary.shared.container.JsonDepth
 import app.privatediary.shared.container.LineReader
 import app.privatediary.shared.container.TotalBudget
 import app.privatediary.shared.container.hex
@@ -16,11 +17,12 @@ import app.privatediary.shared.crypto.SodiumPrimitives
 import app.privatediary.shared.crypto.wipe
 import app.privatediary.shared.model.BackupAttachmentInfo
 import app.privatediary.shared.model.BackupManifest
+import app.privatediary.shared.model.BoundedList
+import app.privatediary.shared.model.TooManyElementsException
 import java.io.InputStream
 import java.util.zip.ZipInputStream
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 /**
@@ -173,18 +175,21 @@ class BackupReader(
             when {
                 attachmentId != null -> onAttachment(attachmentId, data)
                 name == ArchiveNames.MANIFEST -> onManifest(data)
-                name == ArchiveNames.TAGS -> decodeList(data, TagSer, "tags").forEach {
+                name == ArchiveNames.TAGS -> decodeList(data, TagSer, limits.maxTags, "tags").forEach {
                     checkNotNull(content).tag(it)
                     tags++
                     sink?.tag(it)
                 }
-                name == ArchiveNames.TEMPLATES -> decodeList(data, TemplateSer, "templates").forEach {
-                    checkNotNull(content).template(it)
-                    templates++
-                    sink?.template(it)
+                name == ArchiveNames.TEMPLATES -> {
+                    val list = decodeList(data, TemplateSer, limits.maxTemplates, "templates")
+                    list.forEach {
+                        checkNotNull(content).template(it)
+                        templates++
+                        sink?.template(it)
+                    }
                 }
                 name == ArchiveNames.SETTINGS -> {
-                    val all = decodeAndWipe(small(data, "settings"), SettingsSer, "settings")
+                    val all = decodeAndWipe(settingsBytes(data), SettingsSer, "settings")
                     val kept = BackupSettingKeys.keepAllowed(all)
                     ignoredSettings = all.values.size - kept.values.size
                     sink?.settings(kept)
@@ -210,6 +215,7 @@ class BackupReader(
             )
             try {
                 for (line in generateSequence { lines.next() }.filter { it.isNotEmpty() }) {
+                    ensure(entries < limits.maxEntries) { BackupException.TooLarge("entry count") }
                     val entry = decodeAndWipe(line, EntrySer, "entries")
                     checkNotNull(content).entry(entry)
                     entries++
@@ -260,15 +266,21 @@ class BackupReader(
             entries, attachmentsSeen.size, tags, templates, firstDate, lastDate, createdAt, ignoredSettings,
         )
 
+        private fun settingsBytes(data: InputStream) =
+            readBounded(data, limits.maxSettingsBytes, "settings", BackupErrors, budget)
+
         private fun small(data: InputStream, what: String) =
             readBounded(data, limits.maxSmallFileBytes, what, BackupErrors, budget)
 
-        private fun <T> decodeList(data: InputStream, serializer: KSerializer<T>, what: String): List<T> =
-            decodeAndWipe(small(data, what), ListSerializer(serializer), what)
+        private fun <T> decodeList(data: InputStream, serializer: KSerializer<T>, max: Int, what: String): List<T> =
+            decodeAndWipe(small(data, what), BoundedList(serializer, max, what), what)
 
         /** Decodes [bytes] (plaintext of the archive) and wipes them, whatever happens. */
         private fun <T> decodeAndWipe(bytes: ByteArray, serializer: KSerializer<T>, what: String): T = try {
+            JsonDepth.check(bytes, BackupErrors)
             json.decodeFromString(serializer, bytes.decodeToString(throwOnInvalidSequence = true))
+        } catch (expected: TooManyElementsException) {
+            throw BackupException.TooLarge(expected.what)
         } catch (e: SerializationException) {
             throw BackupException.BadArchive("Malformed $what", e)
         } catch (e: IllegalArgumentException) {

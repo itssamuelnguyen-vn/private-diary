@@ -51,6 +51,10 @@ internal object PackageRules {
             PackageException.ManifestMismatch("Duplicate attachment id")
         }
         for (info in m.attachments) checkAttachment(info, limits)
+        // Each is at most maxAttachmentBytes here, so the sum cannot overflow.
+        ensureThat(m.attachments.sumOf { it.size } <= limits.maxTotalBytes) {
+            PackageException.TooLarge("declared total")
+        }
     }
 
     private fun checkAttachment(info: PackageAttachmentInfo, limits: PackageLimits) {

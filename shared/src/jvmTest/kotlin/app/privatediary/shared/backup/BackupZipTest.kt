@@ -1,5 +1,6 @@
 package app.privatediary.shared.backup
 
+import app.privatediary.shared.container.putStoredFile
 import app.privatediary.shared.crypto.Password
 import app.privatediary.shared.crypto.RecoveryKey
 import app.privatediary.shared.crypto.Sodium
@@ -238,6 +239,101 @@ class BackupZipTest {
         tooLarge("manifest", base, BackupLimits(maxManifestBytes = 16))
         val twoLines = longLine() + longLine()
         tooLarge("entries", base.dropLast(1) + ("entries.jsonl" to twoLines), BackupLimits(maxEntriesBytes = 6_000))
+    }
+
+    private val nested = "[".repeat(1_000_000)
+
+    @Test
+    fun deeplyNestedJsonIsRefusedInEveryFile() {
+        val m = manifest().decodeToString().dropLast(1)
+        val line = ownerOf(uuid()).decodeToString().trim().dropLast(1)
+        for ((name, text) in listOf(
+            "manifest.json" to """$m,"later":$nested""",
+            "tags.json" to """[{"id":"$name0","name":"a","later":$nested""",
+            "templates.json" to nested,
+            "settings.json" to """{"later":$nested""",
+            "entries.jsonl" to """$line,"later":$nested""",
+        )) {
+            val files = base.map { if (it.first == name) name to text.encodeToByteArray() else it }
+            assertEquals("nesting", rejected<BackupException.TooLarge>(files).what, name)
+        }
+    }
+
+    @Test
+    fun photosDeclaredLargerThanAnyBackupAreRefusedBeforeTheyAreRead() {
+        // 1 025 photos of 32 MiB: each is allowed, together they are over 32 GiB. None of them is in the file.
+        val huge = List(1_025) { attachment(name0, ByteArray(0)).copy(size = 32L * 1024 * 1024) }
+        tooLarge(
+            "declared total",
+            listOf("manifest.json" to manifest(*huge.toTypedArray())) + base.drop(1),
+            BackupLimits.DEFAULT,
+        )
+        val source = MemorySource(
+            emptyList(), emptyList(), emptyList(), app.privatediary.shared.model.BackupSettings(),
+            huge.associateWith { ByteArray(0) },
+        )
+        val written = assertFailsWith<BackupException.TooLarge> { writeBackup(source, keys) }
+        assertEquals("declared total", written.what)
+    }
+
+    @Test
+    fun aSizeDeclaredInTheZipIsNotBelieved() {
+        val data = ByteArray(1_000) { 1 }
+        val info = attachment(uuid(), data)
+        val name = "attachments/${info.id}"
+        val zip = java.io.ByteArrayOutputStream().also { out ->
+            java.util.zip.ZipOutputStream(out).use { z ->
+                for ((file, bytes) in listOf("manifest.json" to manifest(info)) + base.drop(1)) {
+                    z.putStoredFile(file, bytes)
+                }
+                z.putStoredFile(name, data)
+            }
+        }.toByteArray()
+        // As written, only the entry that owns the photo is missing: the reader gets that far.
+        assertFailsWith<BackupException.ManifestMismatch> { verify(zip) }
+        val e = assertFailsWith<BackupException.BadArchive> { verify(BrokenZip.declare(zip, name, Int.MAX_VALUE)) }
+        assertIs<java.util.zip.ZipException>(e.cause) // the end of the file came first, nothing else is wrong
+    }
+
+    @Test
+    fun moreTagsOrTemplatesThanTheLimitAreRefused() {
+        val counted = listOf("manifest.json" to manifestWith(BackupCounts(0, 2, 0, 0))) + base.drop(1)
+        tooLarge("tags", counted, BackupLimits(maxTags = 1))
+        val tags = List(2) { """{"id":"${uuid()}","name":"t$it"}""" }.joinToString(",", "[", "]").encodeToByteArray()
+        tooLarge("tags", base.map { if (it.first == "tags.json") it.first to tags else it }, BackupLimits(maxTags = 1))
+        val templates = listOf("manifest.json" to manifestWith(BackupCounts(0, 0, 2, 0))) + base.drop(1)
+        tooLarge("templates", templates, BackupLimits(maxTemplates = 1))
+        val two = List(2) { """{"id":"${uuid()}","name":"t$it","body":"","position":0}""" }
+        val listed = two.joinToString(",", "[", "]").encodeToByteArray()
+        val files = base.map { if (it.first == "templates.json") it.first to listed else it }
+        tooLarge("templates", files, BackupLimits(maxTemplates = 1))
+    }
+
+    @Test
+    fun moreEntriesThanTheLimitAreRefused() {
+        val counted = listOf("manifest.json" to manifest(entries = 2)) + base.drop(1)
+        tooLarge("entry count", counted, BackupLimits(maxEntries = 1))
+        val lines = base.dropLast(1) + ("entries.jsonl" to ownerOf(uuid()) + ownerOf(uuid()))
+        tooLarge("entry count", lines, BackupLimits(maxEntries = 1))
+    }
+
+    @Test
+    fun theSettingsHaveALimitOfTheirOwn() {
+        val long = """{"values":{"later":"${"x".repeat(1024 * 1024)}"}}""".encodeToByteArray()
+        val files = base.map { if (it.first == "settings.json") it.first to long else it }
+        tooLarge("settings", files, BackupLimits.DEFAULT)
+    }
+
+    @Test
+    fun theWriterRefusesAnEntryWithMoreTagsOrPhotosThanTheReaderTakes() {
+        fun refused(entry: app.privatediary.shared.model.BackupEntry) = assertFailsWith<BackupException.TooLarge> {
+            val settings = app.privatediary.shared.model.BackupSettings()
+            writeBackup(MemorySource(listOf(entry), emptyList(), emptyList(), settings, emptyMap()), keys)
+        }.what
+        val entry = app.privatediary.shared.model.BackupEntry(uuid(), "2026-12-17", 0, 1, 1, origin = "android")
+        val over = List(app.privatediary.shared.model.BackupEntry.MAX_LIST + 1) { name0 }
+        assertEquals("tags of one entry", refused(entry.copy(tagIds = over)))
+        assertEquals("images of one entry", refused(entry.copy(attachmentIds = over)))
     }
 
     private fun longLine() = ("{" + "x".repeat(5_000) + "}").encodeToByteArray() + byteArrayOf('\n'.code.toByte())

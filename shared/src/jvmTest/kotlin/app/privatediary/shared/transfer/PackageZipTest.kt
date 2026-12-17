@@ -58,6 +58,30 @@ class PackageZipTest {
     }
 
     @Test
+    fun `refuses deeply nested JSON in every file`() {
+        val nested = "[".repeat(1_000_000)
+        val manifest = manifestBytes().decodeToString().dropLast(1)
+        val line = itemsBytes(item()).decodeToString().trim().dropLast(1)
+        for ((name, text) in listOf(
+            "manifest.json" to """$manifest,"later":$nested""",
+            "items.jsonl" to """$line,"later":$nested""",
+        )) {
+            val files = base.map { if (it.first == name) name to text.encodeToByteArray() else it }
+            assertEquals("nesting", rejected<PackageException.TooLarge>(files).what, name)
+        }
+    }
+
+    @Test
+    fun `refuses photos declared larger than any package before they are read`() {
+        // 1 025 photos of 32 MiB: each is allowed, together they are over 32 GiB. None of them is in the file.
+        val huge = List(1_025) { attachmentInfo(NAME0, ByteArray(0)).copy(size = 32L * 1024 * 1024) }
+        val files = listOf("manifest.json" to manifestBytes(*huge.toTypedArray())) + base.drop(1)
+        tooLarge("declared total", files, PackageLimits.DEFAULT)
+        val source = MemoryPackage(emptyList(), huge.associateWith { ByteArray(0) })
+        assertEquals("declared total", assertFailsWith<PackageException.TooLarge> { writePackage(source, wrap) }.what)
+    }
+
+    @Test
     fun `rejects unsafe or unknown file names`() {
         for (name in listOf(
             "../x", "attachments/../../x", "/etc/passwd", "C:\\x", "attachments\\$NAME0", "evil.txt",

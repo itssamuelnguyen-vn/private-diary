@@ -23,6 +23,7 @@ data class PackageLimits(
         private const val MIB = 1024 * KIB
         private const val GIB = 1024L * MIB
         const val HEADER_BYTES = 64 * KIB
+        /** Their list fits into [MANIFEST_BYTES] whatever their values are. */
         const val ATTACHMENTS = 100_000
 
         /** SPEC 5.4: the confirmation list of pass 1 is held in RAM, one line per item. */
@@ -33,7 +34,8 @@ data class PackageLimits(
 
         /** SPEC 5.4: different tags of a package ([TagNames.key]); the phone holds them in RAM and in its table. */
         const val TAGS = 10_000
-        const val MANIFEST_BYTES = 64L * MIB
+        /** Held in memory at once, so small (`maxAttachments` rows of about 300 bytes). */
+        const val MANIFEST_BYTES = 32L * MIB
         const val ITEMS_BYTES = 2 * GIB
         const val ITEM_LINE_BYTES = 16 * MIB
 

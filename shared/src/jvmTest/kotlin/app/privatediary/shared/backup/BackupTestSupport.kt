@@ -237,6 +237,18 @@ internal object BrokenZip {
         it[dd + 4] = (it[dd + 4].toInt() xor 0x01).toByte()
     }
 
+    /** Makes the local header of [name], a stored file, declare [size] bytes. */
+    fun declare(zip: ByteArray, name: String, size: Int): ByteArray = zip.copyOf().also {
+        val header = dataOffset(zip, name) - name.encodeToByteArray().size - LOCAL_HEADER
+        for (field in listOf(COMPRESSED_SIZE, SIZE)) {
+            for (i in 0 until Int.SIZE_BYTES) it[header + field + i] = (size ushr (i * Byte.SIZE_BITS)).toByte()
+        }
+    }
+
+    private const val LOCAL_HEADER = 30
+    private const val COMPRESSED_SIZE = 18
+    private const val SIZE = 22
+
     /** Cuts the ZIP in the middle of [name]'s data (the central directory is gone too). */
     fun cutInside(zip: ByteArray, name: String): ByteArray = zip.copyOf(dataOffset(zip, name) + 4)
 }
