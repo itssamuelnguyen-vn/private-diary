@@ -70,6 +70,39 @@ Bảng trạng thái từng mục SPEC 9: `docs/design/phase-7-audit.md`.
    (SPEC 11.1). Chạy phần "Desktop — cần ngồi trước laptop" (DLL 0.5.4, K20 đến K25, Narrator, tỉ lệ 200 %,
    `jaccessinspector`), trên bản MSIX nếu 7c đã xong; rồi bật lại Smart App Control ngay.
 
+## Buổi kiểm 7d, phần điện thoại (2026-12-17)
+
+Máy: Xiaomi 23078PND5G, Android 16 (API 36). Code: `main` b908b89 (APK release build từ `main` 7e53c74, cùng mã app).
+Bản: **offline** (bản dùng hằng ngày; bản full chỉ thêm `INTERNET`, `ACCESS_LOCAL_NETWORK`, `CAMERA` cho đồng bộ và QR của
+1.1). Hiệu ứng đặt 0 trong buổi, đã trả về 1.0; `autofill_service` và `location_mode` trả về giá trị cũ.
+
+| Mục | Kết quả |
+| --- | --- |
+| Toàn bộ instrumented test `offlineDebug` (trừ 2 lớp tắt màn hình) | 143 test: 141 đạt, 1 bỏ qua (`RealPhotoInstrumentedTest`, cần tham số), 2 lỗi (dưới) |
+| `DatabaseInstrumentedTest#softDeleteRestoreAndDeleteForever` | Lỗi phía test: còn chờ `deleteForever` ném lỗi với bài ngoài thùng rác, #110 đổi thành không làm gì. Đã sửa test; cả lớp chạy lại 22/22 đạt |
+| Tìm kiếm 10.000 bài (SPEC 10.4), bản `offlineBenchmark` | **Chưa đạt**, xem dưới |
+| Ảnh thật: không còn EXIF/GPS | Đạt: 2 ảnh camera có GPS ở ảnh gốc; sau `AndroidPhotoCodec` không còn EXIF, XMP, GPS; ảnh đứng đúng chiều (`RealPhotoInstrumentedTest`) |
+| Không có tệp ảnh bản rõ | Đạt phần tự động: 24 test ảnh, sao lưu, khôi phục, nhập gói, xuất; quét `run-as` không thấy ảnh rõ. Chưa làm lại bằng các màn thật với ảnh thật |
+| AutofillService giả không nhận gì | Đạt (`AutofillExposureInstrumentedTest`, 4 test) |
+| `secure_delete` | Đạt: `secureDeleteIsOn`, `deletingForGoodMergesTheIndexAndEmptiesTheWal` |
+| Tắt màn hình khi đang gõ | 25/28 lần chạy `EditorScreenOffInstrumentedTest` đạt; chữ gõ ngay trước khi tắt màn hình luôn được lưu. 3 lần lỗi ở dòng 62 lúc khởi động ("No compose hierarchies found": máy còn tắt màn hình hoặc còn khoá từ lần trước), chưa tới bước kiểm. `ScreenOffInstrumentedTest` 2/2 |
+| Khoá giữa lúc sao lưu, ghi bài, ghi ảnh | Đạt (các test có sẵn trong bộ chạy) |
+| Force-stop giữa lúc sao lưu, khôi phục, thêm ảnh, nhập gói | **Chưa làm**: chưa có test; cần test kiểu giết tiến trình rồi mở lại |
+| Sao lưu tự động với nhật ký lớn (đo thời gian) | **Chưa làm** |
+| Đổi sang khoá release | Đạt: APK `privatediary-offline-0.0.1-20261217-2038.apk`, chứng chỉ SHA-256 `5a413d7a…f59a` (khớp chứng chỉ đã ghim). Cài, tạo mật khẩu thử, viết một bài, cài đè chính APK đó: bài còn, mật khẩu thử mở được. Sau đó xoá dữ liệu app (`pm clear`); bản release vẫn cài trên máy |
+
+**Tìm kiếm 10.000 bài, chưa đạt.** Bản `offlineBenchmark`, 4 lần chạy đủ (thêm một lần chỉ còn log #3–#6: #4 = 345 ms); trung vị từng truy vấn (ms):
+
+| Truy vấn | #0 "nhat ky" | #1 "n" | #2 "duong bien" | #3 "Bài 9999" | #4 "nhat" + tâm trạng | #5 tâm trạng | #6 "không có" |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Lần 1 | 203 | 209 | 184 | 26 | 367 | 117 | 19 |
+| Lần 2 | 194 | 319 | 210 | 22 | 383 | 117 | 21 |
+| Lần 3 | 220 | 360 | 242 | 26 | 369 | 131 | 19 |
+| Lần 4 | 218 | 360 | 234 | 26 | 393 | 122 | 20 |
+
+Nguyên nhân dự đoán, chưa sửa: lần đạt trước đo trước #110; #110 bật tuỳ chọn `secure-delete` của FTS5 và `PRAGMA secure_delete`.
+Máy cũng đang nóng (cảm biến CPU 81 °C, mức nhiệt 0). Cách kiểm: chạy lại test trên commit ngay trước #110, máy nguội.
+
 ## Phase 2a: data layer (`data/DatabaseInstrumentedTest`, 18 tests)
 
 - [x] `fileOnDiskIsNotPlainSqliteAndOpensWithNoOtherKey`: header is not `SQLite format 3`; plain SQLite and another DEK cannot open it; the right DEK can (SPEC 10.2). — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
@@ -808,22 +841,23 @@ Lần sau: cài APK và chạy bằng `adb shell am instrument` (6 phút cả b�
 
 ## BẮT BUỘC trước khi dùng nhật ký thật: đổi sang khoá ký release (2026-12-17)
 
-- [ ] Gỡ bản đang cài (ký bằng debug key; Android không cho bản ký khoá khác cài đè). Việc gỡ xoá dữ liệu trên máy: hiện chỉ
+- [x] Gỡ bản đang cài (ký bằng debug key; Android không cho bản ký khoá khác cài đè). Việc gỡ xoá dữ liệu trên máy: hiện chỉ
   có dữ liệu thử nên được xoá. Rồi cài bản đầu tiên ký bằng khoá release (`tool/build_apk.ps1`, README "Release key"),
-  kiểm `apksigner verify --print-certs` không phải "CN=Android Debug". Từ đây mọi bản cài đè lên nhau được.
+  kiểm `apksigner verify --print-certs` không phải "CN=Android Debug". Từ đây mọi bản cài đè lên nhau được. — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), bản offline, xem "Buổi kiểm 7d, phần điện thoại".
 
 ## BẮT BUỘC trước khi dùng ảnh thật
 
 Chủ dự án yêu cầu, 2026-12-17. Phần tự động đã đạt trên máy ngày 2026-12-17 với ảnh tạo trong code; hai mục dưới là phần còn lại, với
 ảnh chụp thật và các màn thật của app.
 
-- [ ] **BẮT BUỘC trước khi dùng ảnh thật: ảnh không còn EXIF/GPS.** Bật vị trí cho camera, chụp một ảnh dọc (thử cả HEIC nếu máy có),
+- [x] **BẮT BUỘC trước khi dùng ảnh thật: ảnh không còn EXIF/GPS.** Bật vị trí cho camera, chụp một ảnh dọc (thử cả HEIC nếu máy có),
   kiểm rằng ảnh gốc có GPS. Thêm vào một bài thử, "Xuất bài này" ra ZIP, chép sang laptop, đọc ảnh trong ZIP: không có khối
-  EXIF, GPS, XMP; ảnh đứng đúng chiều. Xoá ZIP và ảnh thử.
+  EXIF, GPS, XMP; ảnh đứng đúng chiều. Xoá ZIP và ảnh thử. — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), theo cách khác: `RealPhotoInstrumentedTest` đưa ảnh camera có GPS qua `AndroidPhotoCodec` (đường mọi ảnh đi qua trước khi mã hoá). Chưa đi qua màn "Xuất bài này"; chưa có ảnh HEIC (camera chụp JPEG).
 - [ ] **BẮT BUỘC trước khi dùng ảnh thật: không có tệp ảnh bản rõ trong thư mục app.** Bản debug, sau khi thêm, xem lớn, xoá ảnh, sao
   lưu, khôi phục, nhập gói và khoá app: dùng `run-as app.privatediary` đọc vài byte đầu của mọi file trong thư mục dữ liệu và
   cache. Không file nào bắt đầu bằng `FF D8 FF`, `RIFF....WEBP`, `‰PNG` hay có `ftypheic`; file trong `no_backup/att` đều bắt
   đầu bằng `PDAT`.
+  **2026-12-17, một phần:** 24 test tự động đạt và quét `run-as` sau đó không thấy ảnh rõ; chưa làm lại bằng các màn thật.
 
 ## Giai đoạn 7a-1: clipboard, root, manifest (`phase-7a-1`, 2026-12-17)
 

@@ -69,3 +69,9 @@ Trạng thái: **Tick** (đã tick trong SPEC), **Chờ 7d** (code và test JVM 
 Lần chạy đầu `.github/workflows/emulator.yml` (2026-12-17): cả hai image có trên runner và khởi động được (`android-37.0;google_apis`,
 `android-36;google_apis_ps16k`), nhưng tiến trình test dừng ngay khi bắt đầu ("Process crashed"). Đang tìm nguyên nhân;
 hai mục emulator của SPEC 10.3 chưa đạt.
+
+## Phát hành bản 1.0 (chủ dự án, 2026-12-17)
+
+Bản 1.0 chỉ phát hành flavor **offline**. Flavor **full** (`INTERNET`, `ACCESS_LOCAL_NETWORK`, `CAMERA`) để dành cho 1.1 (đồng bộ
+LAN, quét QR) và không phát hành ở 1.0. Việc cần làm ở 7c: README, SPEC 9.3 và `tool/build_apk.ps1` nói rõ APK phát hành là bản
+offline.
