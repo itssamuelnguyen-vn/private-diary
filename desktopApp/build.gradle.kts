@@ -89,7 +89,7 @@ val packagedJvmArgs = listOf(
 )
 
 /** Version of the desktop app: the portable folder name, the install folder name, and the MSI version. */
-val appVersion = "0.5.4"
+val appVersion = "1.0.0"
 
 compose.desktop {
     application {
