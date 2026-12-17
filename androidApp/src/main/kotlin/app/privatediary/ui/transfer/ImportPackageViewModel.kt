@@ -163,6 +163,7 @@ class ImportPackageViewModel(private val import: ImportPackage) : ViewModel() {
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
+            // Boundary of the screen: any other failure shows the failed step, never a crash.
             import.discard()
             step = ImportStep.Failed(null)
         }

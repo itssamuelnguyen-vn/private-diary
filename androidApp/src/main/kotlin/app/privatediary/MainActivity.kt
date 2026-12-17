@@ -17,6 +17,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import app.privatediary.security.DebugCapture
 import app.privatediary.security.LocalScreenCaptureAllowed
+import app.privatediary.security.ProvideSensitiveClipboard
+import app.privatediary.security.SensitiveClipboard
 import androidx.fragment.app.FragmentActivity
 import app.privatediary.security.excludeFromAutofill
 import app.privatediary.security.secureWindow
@@ -42,6 +44,7 @@ import org.koin.compose.koinInject
  */
 class MainActivity : FragmentActivity() {
     private val pickerGate: PickerGate by lazy { GlobalContext.get().get() }
+    private val clipboard: SensitiveClipboard by lazy { GlobalContext.get().get() }
 
     /**
      * SPEC 7.3: "choose where to save" is registered here, not in the backup screen, so its result arrives even after
@@ -70,16 +73,24 @@ class MainActivity : FragmentActivity() {
                     LocalScreenCaptureAllowed provides captureAllowed,
                     LocalAppPickers provides pickers,
                 ) {
-                    if (captureAllowed) {
-                        Column(Modifier.fillMaxSize()) {
-                            DebugCapture.Banner()
-                            Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) { AppNavHost() }
+                    ProvideSensitiveClipboard(clipboard) {
+                        if (captureAllowed) {
+                            Column(Modifier.fillMaxSize()) {
+                                DebugCapture.Banner()
+                                Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) { AppNavHost() }
+                            }
+                        } else {
+                            AppNavHost()
                         }
-                    } else {
-                        AppNavHost()
                     }
                 }
             }
         }
+    }
+
+    /** Android lets the app read the clipboard only now: a clear that was due in the background is done (SPEC 9.1). */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) clipboard.onFocus()
     }
 }

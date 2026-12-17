@@ -1,3 +1,5 @@
+@file:Suppress("ForbiddenImport") // A test reads the platform clipboard to check what the app put there.
+
 package app.privatediary.ui
 
 import android.content.ClipData

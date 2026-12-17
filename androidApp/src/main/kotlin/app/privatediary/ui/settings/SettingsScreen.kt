@@ -28,6 +28,7 @@ import app.privatediary.domain.BiometricInteractor
 import app.privatediary.domain.Reminders
 import app.privatediary.domain.SecureSettingsStore
 import app.privatediary.security.BiometricUnlock
+import app.privatediary.security.RootCheck
 import app.privatediary.security.SecureAlertDialog
 import app.privatediary.security.SessionLockedException
 import app.privatediary.ui.UiTags
@@ -125,7 +126,7 @@ fun SettingsScreen(sources: SettingsSources, nav: SettingsNav) {
         }
         SettingsGroup(stringResource(R.string.settings_group_reminder)) { ReminderRows(sources.reminders) }
         DataGroup(sources, nav)
-        PrivacyGroup(sources.secure)
+        PrivacyGroup(sources.secure, rooted = remember { RootCheck.looksRooted() })
         SettingsGroup(stringResource(R.string.settings_group_about)) {
             SettingsItem(DiaryIcons.Info, stringResource(R.string.about_title), UiTags.SETTINGS_ABOUT, nav.onAbout)
         }

@@ -1,6 +1,7 @@
 package app.privatediary.desktop.ui
 
 import androidx.compose.ui.ExperimentalComposeUiApi
+import app.privatediary.desktop.security.DevCapture
 import androidx.compose.ui.window.WindowExceptionHandler
 import androidx.compose.ui.window.WindowExceptionHandlerFactory
 import java.awt.Window
@@ -15,8 +16,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * ([installAsDefault]) come here instead; the window shows one line with the error's type until it is dismissed, and
  * the app runs on.
  *
- * Only the type and the stack frames are kept or printed (to stderr, which the packaged app does not have), never a
- * message: a library's message could hold a file name.
+ * Only the type and the stack frames are kept or printed (to stderr, in a development run only:
+ * [DevCapture.printLine]), never a message: a library's message could hold a file name.
  */
 class UnexpectedErrors {
     private val mutableLast = MutableStateFlow<String?>(null)
@@ -50,8 +51,8 @@ class UnexpectedErrors {
         var current: Throwable? = error
         var depth = 0
         while (current != null && depth < MAX_CAUSES) {
-            System.err.println(current.javaClass.name)
-            current.stackTrace.forEach { System.err.println("\tat $it") }
+            DevCapture.printLine(current.javaClass.name)
+            current.stackTrace.forEach { DevCapture.printLine("\tat $it") }
             current = current.cause.takeIf { it !== current }
             depth++
         }

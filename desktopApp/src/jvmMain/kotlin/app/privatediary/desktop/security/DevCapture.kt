@@ -28,6 +28,15 @@ object DevCapture {
     fun isDevelopmentRun(property: (String) -> String?): Boolean =
         property(DEV_RUN) == "true" || property(ALLOW_CAPTURE) == "true"
 
+    /**
+     * One line on stderr, in a development run only: the packaged app writes nothing anywhere (SPEC 9.3, exception for
+     * the error type, its stack frames and Windows result codes; never a message, a path or any text of the diary).
+     * The one place of the app that may write to the console (NoConsoleOutputTest).
+     */
+    fun printLine(text: String) {
+        if (developmentRun) System.err.println(text)
+    }
+
     /** True only for a development run ([DEV_RUN]) with the opt-in ([ALLOW_CAPTURE]), both exactly "true". */
     fun isAllowed(property: (String) -> String?): Boolean =
         property(DEV_RUN) == "true" && property(ALLOW_CAPTURE) == "true"

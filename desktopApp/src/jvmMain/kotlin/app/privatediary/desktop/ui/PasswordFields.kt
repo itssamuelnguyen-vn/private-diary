@@ -46,6 +46,8 @@ import app.privatediary.desktop.security.DesktopPasswordPolicy
 import app.privatediary.desktop.ui.icons.AppIcons
 import app.privatediary.desktop.ui.theme.AppTheme
 import app.privatediary.shared.crypto.Password
+import app.privatediary.shared.crypto.Sodium
+import app.privatediary.shared.crypto.wipe
 import app.privatediary.shared.crypto.fromChars
 
 /**
@@ -170,7 +172,29 @@ class NewPasswordCheck(val verdict: DesktopPasswordPolicy.Verdict, val score: In
 fun checkNewPassword(password: CharSequence, confirm: CharSequence, extraWords: List<String>): NewPasswordCheck {
     val verdict = Password.fromChars(password).use { DesktopPasswordPolicy.verdict(it, password, extraWords) }
     val score = DesktopPasswordPolicy.score(password, extraWords)
-    return NewPasswordCheck(verdict, score, password.isNotEmpty() && password.contentEquals(confirm))
+    return NewPasswordCheck(verdict, score, password.isNotEmpty() && sameSecret(password, confirm))
+}
+
+/**
+ * Whether two typed secrets are the same, in constant time for a given length (SPEC 6.7: `sodium_memcmp`). The length
+ * itself is not secret here: both are on the user's own screen. The UTF-16 copies are wiped.
+ */
+internal fun sameSecret(a: CharSequence, b: CharSequence): Boolean {
+    if (a.length != b.length) return false
+    val x = ByteArray(a.length * 2)
+    val y = ByteArray(b.length * 2)
+    return try {
+        for (i in a.indices) {
+            x[2 * i] = (a[i].code shr Byte.SIZE_BITS).toByte()
+            x[2 * i + 1] = a[i].code.toByte()
+            y[2 * i] = (b[i].code shr Byte.SIZE_BITS).toByte()
+            y[2 * i + 1] = b[i].code.toByte()
+        }
+        Sodium.primitives.memcmp(x, y)
+    } finally {
+        x.wipe()
+        y.wipe()
+    }
 }
 
 /**

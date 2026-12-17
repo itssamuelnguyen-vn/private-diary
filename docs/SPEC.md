@@ -158,13 +158,14 @@ Claude Code phải kiểm tra phiên bản mới nhất của từng thư viện
 | Tích hợp Windows | Không có | `jna-platform` (cùng phiên bản JNA mà lazysodium dùng) | Giai đoạn 5c: chặn chụp màn hình, sự kiện khoá phiên/ngủ/tắt màn hình, clipboard, DPAPI, đổi tên file bền (mục 5.5, 9.2) |
 | Khoá phần cứng | Android Keystore + `androidx.biometric` | Không có | Không dùng `androidx.security:security-crypto` (EncryptedSharedPreferences), đã ngừng phát triển ([nguồn](https://developer.android.com/reference/androidx/security/crypto/package-summary)) |
 | Serialize | kotlinx.serialization (JSON) | như Android |  |
-| QR | `zxing-android-embedded` (quét) | `zxing core` (sinh mã) | Không dùng ML Kit để không phụ thuộc Google Play Services |
+| QR | `zxing-android-embedded` (quét) | `zxing core` (sinh mã) | Không dùng ML Kit để không phụ thuộc Google Play Services. Chỉ cho Giai đoạn 6 (bản 1.1): chưa có trong catalog cho tới lúc đó (dọn 2026-12-17, 7a) |
 | Ảnh | `android.graphics.ImageDecoder` của nền tảng (không thêm thư viện); ảnh đã giải mã chỉ nằm trong một LRU cache trong RAM | Compose image (Skia) | Quyết định 2026-12-15 (Giai đoạn 3a): không dùng Coil. `ImageDecoder` tự xoay theo EXIF, thu nhỏ khi giải mã; không cần `androidx.exifinterface` |
 | Markdown | `multiplatform-markdown-renderer` | như Android |  |
 | Độ mạnh mật khẩu | `zxcvbn4j` | `zxcvbn4j` |  |
 | Nền | WorkManager, Paging 3, DataStore (chỉ cài đặt không nhạy cảm) | Không có |  |
-| DI | Koin | Koin |  |
-| Kiểm tra | kotlin.test, Turbine, Robolectric, Compose UI test, `androidx.room:room-testing` (cùng phiên bản Room 2.8.5, chỉ trong test: `MigrationTestHelper` cho test migration) | kotlin.test, kotlinx-coroutines-test, Compose UI test trên JVM (`org.jetbrains.compose.ui:ui-test-junit4`, cùng phiên bản Compose Multiplatform; kéo theo Truth/Guava, chỉ trong test) | detekt + Android Lint chạy trong `./gradlew check` |
+| DI | Koin | Không dùng (khởi tạo tay trong `AppServices`) |  |
+| Kiểm tra | kotlin.test, Robolectric (chạy offline; các jar `android-all-instrumented` khai báo qua Gradle để có checksum, mục 9.3), Compose UI test, `androidx.room:room-testing` (cùng phiên bản Room 2.8.5, chỉ trong test: `MigrationTestHelper` cho test migration) | kotlin.test, kotlinx-coroutines-test, Compose UI test trên JVM (`org.jetbrains.compose.ui:ui-test-junit4`, cùng phiên bản Compose Multiplatform; kéo theo Truth/Guava, chỉ trong test) | detekt + Android Lint chạy trong `./gradlew check` |
+| Phụ trợ (thêm khi rà 7a, 2026-12-17) | `androidx.activity:activity-compose`, `androidx.core:core-ktx`, `androidx.lifecycle` (runtime-compose, viewmodel-compose, process), `androidx.sqlite`, `androidx.room:room-paging`, `kotlinx-coroutines-core`, JNA (`net.java.dev.jna:jna@aar`, cho lazysodium-android); trong test: JUnit 4 (runner của Robolectric), `androidx.test` (runner, core, ext-junit), `androidx.paging:paging-testing`, `androidx.compose.ui:ui-test-manifest`, `kotlinx-coroutines-test` | `kotlinx-coroutines-core`, `kotlinx-coroutines-swing`, JNA (`net.java.dev.jna:jna`, cùng bản lazysodium dùng); trong test: JUnit 4 | Thư viện của chính Android/Kotlin hoặc thư viện đi kèm thư viện trong bảng; không gửi dữ liệu đi đâu |
 
 Nếu Lazysodium không còn được duy trì hoặc không build được với SDK 37, dùng Google Tink cho AEAD và Argon2id từ Bouncy Castle. Phải hỏi tôi trước khi đổi.
 
@@ -1408,7 +1409,7 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
 
 ### 9.1 Android
 
-- [ ] `android:allowBackup="false"`, `android:fullBackupContent="false"`, và `dataExtractionRules` loại trừ mọi thứ cho cả `cloud-backup` lẫn `device-transfer` (T4)
+- [ ] `android:allowBackup="false"`, `android:fullBackupContent="false"`, và `dataExtractionRules` loại trừ mọi thứ cho cả `cloud-backup` lẫn `device-transfer` (T4). Kiểm tự động (7a): task `verify<Variant>Permissions` đọc merged manifest của mọi biến thể, `DataExtractionRulesTest` đọc tệp luật
 - [ ] `FLAG_SECURE` trên mọi Activity, Dialog, menu và tấm dưới (chỉ mở qua `security/SecureUi.kt`: detekt cấm import,
   `WindowsOnlyThroughWrappersTest` quét cả import đổi tên và gọi bằng tên đầy đủ); `setRecentsScreenshotEnabled(false)` trên API 33+ (T2)
   Ngoại lệ duy nhất, CHỈ ở bản debug (khảo sát giao diện, `docs/design/android-ui-audit.md`): khi có file cờ
@@ -1433,7 +1434,7 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
   Android. Màn **hiển thị** khoá khôi phục vẫn đọc được bằng trình đọc màn hình; có dịch vụ trợ năng của app khác đang
   bật thì màn này cảnh báo (3e-2, mục 4.15)
 - [ ] Tắt autofill cho toàn bộ app, **kể cả ô mật khẩu**: `importantForAutofill = NO_EXCLUDE_DESCENDANTS` trên view gốc, để trình quản lý mật khẩu của bên thứ ba không lưu được mật khẩu nhật ký. Thêm một lớp ở từng ô (2026-12-17): mọi ô mật khẩu, ô khoá khôi phục và ô viết bài, kể cả trong hộp thoại, không có giá trị nào cho autofill (`noValueForAutofill` trong `ui/components/Inputs.kt`; test `AutofillStructureTest`) (T3)
-- [ ] Khi copy từ app: gắn `ClipDescription.EXTRA_IS_SENSITIVE` (API 33+) và xoá clipboard sau 60 giây nếu nội dung chưa đổi (T3)
+- [ ] Khi copy từ app: gắn `ClipDescription.EXTRA_IS_SENSITIVE` (API 33+) và xoá clipboard sau 60 giây nếu nội dung chưa đổi (T3). Hiện thực (7a, `security/SensitiveClipboard.kt`): bọc `LocalClipboard` ở gốc giao diện, nên mọi ô nhập và chữ chọn được đều đi qua; clip mang một dấu ngẫu nhiên (không giữ bản sao chữ) để biết còn là của app. Xoá sau 60 giây hoặc khi khoá, cái nào đến trước. Android 10+ chỉ cho đọc clipboard khi app có focus: lúc đến hạn mà app ở nền thì không xoá mù, mà xoá khi app có focus lại (nếu clip vẫn là của app). Hộp thoại, menu, tấm dưới là cửa sổ riêng mà Compose gắn lại clipboard gốc: mọi wrapper của `security/SecureUi.kt` bọc lại nội dung (`KeepSensitiveClipboard`); detekt cấm import `LocalClipboardManager` và `ClipboardManager` ở chỗ khác. Giới hạn đã biết: (a) app ở nền tới khi hệ thống tự xoá clipboard thì clip ở lại tới lúc đó (Android 10–12 có thể giữ lâu); (b) khoá do tắt màn hình xảy ra khi app không có focus, nên thực chất là xoá khi app có focus lại; (c) process bị giết trước khi xoá thì clip được xoá ở lần app có focus kế tiếp (nhận ra bằng khoá dấu của clip)
 - [ ] Thông báo không chứa nội dung, `VISIBILITY_SECRET` (T2, T3)
 - [ ] Chỉ Activity launcher được `exported="true"`; không có ContentProvider, Service, Receiver nào được export (T3).
   Ngoại lệ (3f-2, chủ dự án duyệt 2026-12-16): `ReceivePackageActivity` nhận `VIEW`/`SEND` cho `.pdpkg` (mục 5.4). Activity này không vẽ gì
@@ -1441,12 +1442,14 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
   phải của chính app, rồi kết thúc ngay. `MainActivity` không đọc Intent của app khác. Có test khẳng định chỉ hai Activity này được export.
   Ngoại lệ (review 4b-3/4b-4 #12): `SystemJobService` của WorkManager phải `exported="true"` để JobScheduler gọi được,
   và được bảo vệ bằng quyền `BIND_JOB_SERVICE` mà chỉ hệ thống có. `DiagnosticsReceiver` của WorkManager bị gỡ khỏi
-  manifest (`tools:node="remove"`).
+  manifest (`tools:node="remove"`). `ProfileInstallReceiver` của `androidx.profileinstaller` (export, quyền `DUMP`, chỉ phục vụ adb và
+  công cụ benchmark) cũng bị gỡ (7a, chủ dự án duyệt 2026-12-17). Kiểm tự động: task `verify<Variant>Permissions` chỉ cho export đúng ba
+  component trên (kèm quyền của `SystemJobService`); bản debug có thêm `androidx.activity.ComponentActivity` của `ui-test-manifest` cho test Compose.
 - [ ] Quyền trong manifest sau khi merge khớp ĐÚNG bảng ở mục 2.4; có test CI đọc `merged manifest` và fail nếu xuất hiện quyền lạ (thư viện hay tự thêm quyền) (T3)
 - [ ] Thêm ảnh chỉ qua Photo Picker; không có `READ_MEDIA_IMAGES`; EXIF bị loại bỏ (T6)
 - [ ] Ảnh chỉ giải mã trong RAM (`ImageDecoder`, `PhotoCache`; không dùng Coil, quyết định 2026-12-15): không có
   cache đĩa, cache RAM xoá khi khoá app; không có file ảnh rõ trong `cacheDir` hay bất kỳ thư mục nào của app (T1)
-- [ ] Không dùng WebView ở bất kỳ đâu (render Markdown bằng Compose)
+- [ ] Không dùng WebView ở bất kỳ đâu (render Markdown bằng Compose). detekt cấm import `android.webkit.*` và `androidx.webkit.*` (7a)
 - [ ] Bản release: `minifyEnabled true`, `debuggable false`, R8 xoá mọi lời gọi `Log.*` (`-assumenosideeffects`), không có Timber tree nào được cài (T3). Kiểm trên APK thật (7a): `tool/verify_release_apk.ps1` (aapt2: manifest không `debuggable`, không `testOnly`, `allowBackup=false`; dexdump: không lời gọi `android.util.Log` nào), chạy trong `tool/build_apk.ps1` và job `apk` của CI
 - [ ] Không có SDK bên thứ ba gửi dữ liệu (analytics, crash, ads, Firebase); kiểm tra bằng `./gradlew :androidApp:dependencies` (T3). Kiểm tự động (7a): task `verify<Variant>Dependencies` của mọi biến thể release (trong `check`) duyệt toàn bộ dependency lúc chạy, kể cả bắc cầu, và báo lỗi nếu có group của Firebase, Play services, Crashlytics, Sentry, quảng cáo hay analytics; danh sách ở `androidApp/build/reports/dependencies/`
 - [ ] Flavor `offline` không có quyền `INTERNET` trong manifest cuối (T5)
@@ -1454,7 +1457,7 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
   màn hiện khoá khôi phục; không chặn app (T3). Hiện thực 3e-2 (mục 4.15): `security/AccessibilityServices.kt` là nơi duy nhất phát
   hiện. Manifest khai `<queries>` cho đúng intent `android.accessibilityservice.AccessibilityService` để đọc được tên các dịch vụ này;
   đó không phải quyền và app không nhìn thấy app nào khác.
-- [ ] Phát hiện máy đã root (heuristic đơn giản) → chỉ cảnh báo, ghi rõ đây không phải ranh giới bảo mật (T8)
+- [ ] Phát hiện máy đã root (heuristic đơn giản) → chỉ cảnh báo, ghi rõ đây không phải ranh giới bảo mật (T8). Hiện thực (7a, `security/RootCheck.kt`): hệ thống ký bằng `test-keys` hoặc có tệp `su` ở các chỗ thường gặp; cảnh báo nằm trong nhóm Riêng tư của Cài đặt (mục 4.15), app vẫn chạy như thường
 
 ### 9.2 Windows (app desktop)
 
@@ -1477,9 +1480,9 @@ Ghi chú hiện thực (5c): các mục trên đã có code và test trên JVM/W
 
 - [ ] Version catalog + Gradle dependency verification (`verification-metadata.xml` có checksum) (T3)
 - [ ] Công cụ tải ngoài `verification-metadata.xml`: các task đóng gói của plugin Compose (`createDistributable`, `packageMsi`) tải WiX 3.11.2 (`wix311-binaries.zip`, release `wix3112rtm` của `github.com/wixtoolset/wix3`). Task `verifyWixDownload` kiểm SHA-256 `2c1888d5d1dba377fc7fa14444cf556963747ff9a0a289a3599cf09da03b9e2e` trước khi giải nén; sai thì xoá file và build thất bại. Nguồn gốc của giá trị này: tải qua HTTPS từ release chính thức ngày 2026-12-04; GitHub không công bố checksum cho file này và các file thực thi bên trong không được ký Authenticode, nên giá trị được ghim lúc tải lần đầu (trust on first use) (T3)
-- [ ] JDK đóng gói (mục 5.6): Eclipse Temurin **25.0.5.1+2** (release `jdk-25.0.5.1+2`, 2026-11-17, build `25.0.5.1+2-LTS`), Windows x64 zip `OpenJDK25U-jdk_x64_windows_hotspot_25.0.5.1_2.zip`, SHA-256 `849d380ab0a64d9098e7d3a2de28beb73841c3b255c8284f019ccd8748c5eb5b`, khớp ở ba nguồn (API Adoptium, file `.sha256.txt` của release, digest GitHub của asset); `java.exe` và `jpackage.exe` có chữ ký Authenticode hợp lệ của Eclipse Foundation. Không nằm trong `verification-metadata.xml` (không phải dependency Gradle) (T3)
+- [ ] JDK đóng gói (mục 5.6): Eclipse Temurin **25.0.5.1+2** (release `jdk-25.0.5.1+2`, 2026-11-17, build `25.0.5.1+2-LTS`), Windows x64 zip `OpenJDK25U-jdk_x64_windows_hotspot_25.0.5.1_2.zip`, SHA-256 `849d380ab0a64d9098e7d3a2de28beb73841c3b255c8284f019ccd8748c5eb5b`, khớp ở ba nguồn (API Adoptium, file `.sha256.txt` của release, digest GitHub của asset); `tool/build_portable.ps1` từ chối JDK có file `release` không ghi đúng `IMPLEMENTOR="Eclipse Adoptium"` và `JAVA_RUNTIME_VERSION="25.0.5.1+2-LTS"` (7a; đổi cùng lúc với mục này khi cập nhật JDK); `java.exe` và `jpackage.exe` có chữ ký Authenticode hợp lệ của Eclipse Foundation. Không nằm trong `verification-metadata.xml` (không phải dependency Gradle) (T3)
 - [ ] **Cập nhật JRE theo quý:** JRE nằm trong bản phân phối (thư mục `runtime\\` của bản portable, mục 5.6), nên app đã cài giữ nguyên JRE cũ cho tới khi cài bản mới. Mỗi khi Oracle/Adoptium phát hành bản vá bảo mật theo quý (Critical Patch Update, tháng 1, 4, 7, 10), phải: tải bản Temurin 25 mới nhất, kiểm SHA-256 ở cả ba nguồn và chữ ký Authenticode như trên, thay `D:\dev\jdk-temurin-25`, ghi phiên bản chính xác và SHA-256 mới vào mục 5.6 và mục này, tăng `appVersion` trong `desktopApp/build.gradle.kts`, build lại bản portable (`tool/build_portable.ps1`) và cài bằng `install.ps1` (bản mới nằm trong thư mục riêng, shortcut trỏ sang) (T8: lỗ hổng của JVM)
-- [ ] (Giai đoạn 7) Robolectric chạy offline với file `android-all` khai báo qua Gradle để được kiểm tra checksum. Hiện Robolectric tự tải `android-all-instrumented` từ Maven lúc chạy test, ngoài `verification-metadata.xml` (T3)
+- [ ] (Giai đoạn 7) Robolectric chạy offline với file `android-all` khai báo qua Gradle để được kiểm tra checksum (T3). Đã làm (7a, 2026-12-17): mỗi SDK test dùng (32, 33, 34, 36) là một mục `robolectricSdk*` trong `libs.versions.toml`, Gradle tải và kiểm checksum (`verification-metadata.xml`; bốn checksum khớp bản Robolectric tự tải trước đó), task `robolectricJars` chép vào `androidApp/build/robolectric`, test chạy với `robolectric.offline=true`. Test dùng SDK khác thì thất bại rõ ràng: thêm mục vào catalog
 - [ ] App Android đóng gói đúng các file font dưới đây (cùng SHA-256), đổi tên sang chữ thường vì `res/font` bắt buộc
   (`androidApp/src/main/res/font/`, giấy phép ở `res/raw/ofl_bevietnampro.txt`, `res/raw/ofl_lora.txt`, giữ lại qua
   `shrinkResources` bằng `res/raw/keep.xml`); `BundledFontsTest` của Android kiểm SHA-256 (T3)
@@ -1499,9 +1502,9 @@ Ghi chú hiện thực (5c): các mục trên đã có code và test trên JVM/W
     - `OFL.txt` ở gốc repo cùng tag (lưu thành `OFL-Lora.txt`) `1d9a970809ac804b582a6ce7f0ebc4e7fefcbfd7ff6299cad35ee656a21be716`
 - [ ] Không dùng thư viện ngoài bảng mục 2.2
 - [ ] detekt + Android Lint (nhóm Security) chạy trong `./gradlew check`, không có cảnh báo bị bỏ qua không lý do
-- [ ] Tìm bằng grep toàn repo: không còn `Log.`, `println`, `printStackTrace` ở code nội dung; không còn các mục trong danh sách cấm 6.7
+- [ ] Tìm bằng grep toàn repo: không còn `Log.`, `println`, `printStackTrace` ở code nội dung; không còn các mục trong danh sách cấm 6.7. Kiểm tự động (7a): detekt cấm `android.util.Log`; `NoConsoleOutputTest` (chạy cùng unit test của androidApp) quét mã chính của cả ba module tìm `println`, `print`, `printStackTrace`, `System.out`, `System.err`. **Ngoại lệ duy nhất** (chủ dự án duyệt 2026-12-17): `DevCapture.printLine` của desktop in ra stderr **chỉ ở bản phát triển** (`gradlew run`) tên lớp lỗi, stack frame và mã HRESULT, không bao giờ in message, đường dẫn hay chữ của nhật ký. Ô nhập lại mật khẩu của desktop so bằng `sodium_memcmp` (`sameSecret`), không dùng `contentEquals`
 - [ ] Quét APK bản release bằng MobSF, xử lý mọi mục High. Không cài MobSF trên laptop (chủ dự án, 2026-12-17): workflow `.github/workflows/mobsf.yml` chạy tay, image Docker khoá theo digest, khoá API ngẫu nhiên cho mỗi lần chạy, không dùng secret, `permissions: contents: read`; log không in phát hiện nào (repo công khai), báo cáo là artifact giữ 1 ngày; chỉ đưa tóm tắt vào `docs/` sau khi đã sửa. Kết hợp kiểm bằng công cụ SDK (`tool/verify_release_apk.ps1`)
-- [ ] Khoá ký APK lưu ngoài repo, không commit `keystore.jks`, `local.properties`, `.env`
+- [ ] Khoá ký APK lưu ngoài repo, không commit `keystore.jks`, `local.properties`, `.env`. `.gitignore` chặn thêm `*.p12`, `*.pfx`, `keystore.properties`, `.env.*`; CI có bước báo lỗi nếu `git ls-files` có tệp như vậy (7a). Chọn khoá ký bản release (giữ debug key hay khoá riêng): chủ dự án chốt trước khi dùng nhật ký thật
 - [ ] Một phiên AI riêng (chưa thấy quá trình viết code) review `shared/crypto`, `shared/backup`, `shared/sync` theo mục 6–8 (prompt ở mục 11)
 
 ## 10. Kiểm thử và tiêu chí chấp nhận

@@ -4,6 +4,15 @@
 param([string]$Jdk = $(if ($env:PD_PACKAGING_JDK) { $env:PD_PACKAGING_JDK } else { 'D:\dev\jdk-temurin-25' }))
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
+
+# SPEC 9.3: only the JDK whose SHA-256 was checked (Eclipse Temurin 25.0.5.1+2); change both together.
+$release = Join-Path $Jdk 'release'
+$expected = @('IMPLEMENTOR="Eclipse Adoptium"', 'JAVA_RUNTIME_VERSION="25.0.5.1+2-LTS"')
+foreach ($line in $expected) {
+  if (-not (Test-Path $release) -or -not (Select-String -Path $release -SimpleMatch $line -Quiet)) {
+    throw "The packaging JDK in $Jdk is not the one SPEC 9.3 names (missing: $line)"
+  }
+}
 $env:JAVA_HOME = 'D:\dev\android-sdk\jbr'
 
 .\gradlew.bat :desktopApp:portableZip "-PpackagingJdk=$Jdk"

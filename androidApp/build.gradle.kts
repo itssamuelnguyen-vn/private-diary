@@ -163,10 +163,28 @@ dependencies {
 }
 
 // ---------------------------------------------------------------------------------------------
-// SPEC 9.1: the permissions of the merged manifest must match the section 2.4 table EXACTLY.
-// The allowlist is permissions-allowlist.txt; an unexpected permission (added by a library) or a missing one fails.
+// SPEC 9.1: the merged manifest. Its permissions must match the section 2.4 table EXACTLY (permissions-allowlist.txt;
+// an unexpected permission, added by a library, or a missing one fails). Only the components of [exportedComponents]
+// may be exported, each with the permission named there, and nothing of the app goes into an Android backup.
 // ---------------------------------------------------------------------------------------------
-abstract class VerifyPermissionsTask : DefaultTask() {
+abstract class VerifyManifestTask : DefaultTask() {
+    /** The exported components SPEC 9.1 allows, and the permission a caller must hold ("" for none). */
+    private val exportedComponents = mapOf(
+        "app.privatediary.MainActivity" to "",
+        "app.privatediary.ReceivePackageActivity" to "",
+        "androidx.work.impl.background.systemjob.SystemJobService" to "android.permission.BIND_JOB_SERVICE",
+    )
+
+    /** ui-test-manifest (debugImplementation, for the Compose tests) adds its host activity: debug builds only. */
+    private val debugOnlyComponents = mapOf("androidx.activity.ComponentActivity" to "")
+
+    /** Attributes of <application> (SPEC 9.1, T4): no backup by Android, in the cloud or to a new phone. */
+    private val applicationAttributes = mapOf(
+        "allowBackup" to "false",
+        "fullBackupContent" to "false",
+        "dataExtractionRules" to "@xml/data_extraction_rules",
+    )
+
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val mergedManifest: RegularFileProperty
@@ -180,6 +198,9 @@ abstract class VerifyPermissionsTask : DefaultTask() {
 
     @get:Input
     abstract val applicationId: Property<String>
+
+    @get:Input
+    abstract val buildType: Property<String>
 
     @get:OutputFile
     abstract val report: RegularFileProperty
@@ -207,12 +228,26 @@ abstract class VerifyPermissionsTask : DefaultTask() {
 
         val unexpected = actual - expected
         val missing = expected - actual
+        val exported = exportedProblems(doc, androidNs)
+        val application = doc.getElementsByTagName("application").item(0) as Element
+        val backup = applicationAttributes.filter { (name, value) -> application.getAttributeNS(androidNs, name) != value }
         val text = buildString {
             appendLine("flavor=${flavor.get()}")
             appendLine("actual=$actual")
             appendLine("expected=$expected")
+            appendLine("exportedProblems=$exported")
+            appendLine("backupAttributesWrong=${backup.keys}")
         }
         report.get().asFile.writeText(text)
+        if (exported.isNotEmpty()) {
+            throw GradleException(
+                "Merged manifest (${flavor.get()}) exports what SPEC 9.1 does not allow: $exported\n" +
+                    "  Remove it with tools:node=\"remove\" or set android:exported=\"false\".",
+            )
+        }
+        if (backup.isNotEmpty()) {
+            throw GradleException("Merged manifest (${flavor.get()}): <application> must have $backup (SPEC 9.1).")
+        }
         if (unexpected.isNotEmpty() || missing.isNotEmpty()) {
             throw GradleException(
                 "Merged manifest permissions (${flavor.get()}) do not match SPEC 2.4.\n" +
@@ -222,6 +257,56 @@ abstract class VerifyPermissionsTask : DefaultTask() {
             )
         }
     }
+
+    /**
+     * Every exported component that is not allowed, or lacks its permission. A component with an intent filter and no
+     * android:exported counts as exported, as it was before Android 12.
+     */
+    private fun exportedProblems(doc: org.w3c.dom.Document, androidNs: String): List<String> {
+        val problems = mutableListOf<String>()
+        for (tag in listOf("activity", "activity-alias", "service", "receiver", "provider")) {
+            val nodes = doc.getElementsByTagName(tag)
+            for (i in 0 until nodes.length) {
+                val node = nodes.item(i) as Element
+                val flag = node.getAttributeNS(androidNs, "exported")
+                // Anything but "false" (a resource reference too) counts as exported.
+                val exported = flag.isNotEmpty() && flag != "false" ||
+                    flag.isEmpty() && node.getElementsByTagName("intent-filter").length > 0
+                if (tag == "provider" && node.getAttributeNS(androidNs, "grantUriPermissions") == "true") {
+                    problems += "provider ${node.getAttributeNS(androidNs, "name")} grants URI permissions"
+                }
+                if (!exported) continue
+                val name = node.getAttributeNS(androidNs, "name")
+                val permission = exportedComponents[name] ?: debugOnlyComponents[name]?.takeIf { buildType.get() == "debug" }
+                when {
+                    permission == null -> problems += "$tag $name"
+                    node.getAttributeNS(androidNs, "permission") != permission -> problems += "$tag $name lacks $permission"
+                }
+            }
+        }
+        return problems
+    }
+}
+
+// SPEC 9.3: Robolectric runs offline. Its Android jars come through Gradle (libs.versions.toml, robolectricSdk*), so
+// their checksums are verified; they are copied into one folder, where Robolectric looks for them by file name.
+// One configuration per SDK: in a single one, Gradle would keep only the highest version of the module.
+val robolectricSdks = listOf(libs.robolectric.sdk32, libs.robolectric.sdk33, libs.robolectric.sdk34, libs.robolectric.sdk36)
+    .mapIndexed { i, sdk ->
+        configurations.create("robolectricSdk$i") { isTransitive = false }.also { dependencies.add(it.name, sdk) }
+    }
+val robolectricJars = tasks.register<Sync>("robolectricJars") {
+    from(robolectricSdks)
+    into(layout.buildDirectory.dir("robolectric"))
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(robolectricJars)
+    val folder = robolectricJars.map { it.destinationDir.absolutePath }
+    jvmArgumentProviders.add(
+        CommandLineArgumentProvider {
+            listOf("-Drobolectric.offline=true", "-Drobolectric.dependency.dir=${folder.get()}")
+        },
+    )
 }
 
 // SPEC 9.1: release unit tests run only the release-only checks (src/testRelease); the shared JVM UI tests need the
@@ -238,13 +323,14 @@ tasks.withType<Test>().matching { it.name.endsWith("ReleaseUnitTest") }.configur
 androidComponents {
     onVariants { variant ->
         val name = variant.name.replaceFirstChar { it.uppercase() }
-        val task = tasks.register<VerifyPermissionsTask>("verify${name}Permissions") {
+        val task = tasks.register<VerifyManifestTask>("verify${name}Permissions") {
             group = "verification"
-            description = "Checks that the merged manifest permissions of $name match SPEC 2.4."
+            description = "Checks the merged manifest of $name: permissions (SPEC 2.4), exports and backup (SPEC 9.1)."
             mergedManifest.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
             allowlist.set(layout.projectDirectory.file("permissions-allowlist.txt"))
             flavor.set(variant.flavorName.orEmpty())
             applicationId.set(variant.applicationId)
+            buildType.set(variant.buildType.orEmpty())
             report.set(layout.buildDirectory.file("reports/permissions/${variant.name}.txt"))
         }
         tasks.named("check") { dependsOn(task) }

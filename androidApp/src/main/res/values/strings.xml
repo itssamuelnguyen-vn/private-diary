@@ -533,6 +533,7 @@
     <string name="accessibility_warning">“%1$s” (%2$s) đang bật quyền trợ năng nên có thể đọc mọi thứ trên màn hình, kể cả nhật ký. Nếu bạn không tự bật nó, hãy tắt trong Cài đặt của Android, mục Hỗ trợ tiếp cận.</string>
     <string name="accessibility_trust">Tôi tin app này</string>
     <string name="accessibility_recovery_key">App khác đang đọc được màn hình này: %1$s. Nên tắt quyền trợ năng của nó trong Cài đặt của Android trước khi chép khoá khôi phục.</string>
+    <string name="root_warning">Máy này có dấu hiệu đã root. App có quyền root đọc được nhật ký khi app đang mở khoá, và ghi lại được mật khẩu khi bạn gõ. Đây chỉ là dấu hiệu, dễ bị đánh lừa, không phải lớp bảo vệ: app vẫn chạy như thường.</string>
     <string name="private_space_title">Không gian riêng tư</string>
     <string name="private_space_supporting">Giấu cả app bằng tính năng của Android</string>
     <string name="private_space_body">Android 15 trở lên có Không gian riêng tư: một chỗ riêng có khoá, app trong đó không hiện ra ngoài. Vào Cài đặt của Android, mục Bảo mật và quyền riêng tư, để bật rồi cài app này vào đó.\n\nKhi Không gian riêng tư đang khoá, nhắc viết và sao lưu tự động không chạy.\n\nApp cài trong đó là một nhật ký mới và trống. Muốn chuyển nhật ký sang, hãy sao lưu ở đây rồi khôi phục ở đó.</string>

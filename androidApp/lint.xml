@@ -10,6 +10,8 @@
     <issue id="HardcodedText" severity="error" />
     <issue id="MissingTranslation" severity="error" />
     <issue id="ExtraTranslation" severity="error" />
-    <!-- The Security category is always an error. -->
+    <!-- Every warning, the Security category included, is already an error: warningsAsErrors and abortOnError in
+         androidApp/build.gradle.kts (SPEC 9.3). No Security check is turned off or downgraded here. -->
+    <!-- Native libraries must be aligned to 16 KB pages (SPEC 1.5). -->
     <issue id="Aligned16KB" severity="fatal" />
 </lint>

@@ -165,6 +165,7 @@ class BiometricInteractor(
             step()
             null
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // Keystore and BiometricPrompt throw many unrelated types: each becomes an error code, never a crash.
             errorCodeOf(e)
         }
     }

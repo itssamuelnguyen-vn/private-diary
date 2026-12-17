@@ -13,6 +13,16 @@ style:
         reason: 'Use libsodium randombytes_buf (SPEC 6.1, 6.7).'
       - value: 'kotlin.random.Random'
         reason: 'Use libsodium randombytes_buf (SPEC 6.1, 6.7).'
+      # SPEC 9.1: no WebView anywhere; Markdown is drawn by Compose.
+      - value: 'android.webkit.*'
+        reason: 'No WebView in the app (SPEC 9.1): Markdown is drawn with Compose.'
+      - value: 'androidx.webkit.*'
+        reason: 'No WebView in the app (SPEC 9.1): Markdown is drawn with Compose.'
+      # SPEC 9.1: every copy goes through security/SensitiveClipboard.kt (marked sensitive, cleared after 60 s).
+      - value: 'androidx.compose.ui.platform.LocalClipboardManager'
+        reason: 'Copy through LocalClipboard, which security/SensitiveClipboard.kt wraps (SPEC 9.1).'
+      - value: 'android.content.ClipboardManager'
+        reason: 'Only security/SensitiveClipboard.kt touches the platform clipboard (SPEC 9.1).'
       # SPEC 9.1 (T2): every dialog/popup window needs FLAG_SECURE. Use SecureAlertDialog (security/SecureUi.kt).
       - value: 'androidx.compose.material3.AlertDialog'
         reason: 'Use SecureAlertDialog: FLAG_SECURE and no autofill on the dialog window (SPEC 9.1).'
