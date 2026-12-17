@@ -1,6 +1,8 @@
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.HostTestBuilder
 import javax.xml.parsers.DocumentBuilderFactory
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.w3c.dom.Element
 
 plugins {
@@ -244,6 +246,52 @@ androidComponents {
             flavor.set(variant.flavorName.orEmpty())
             applicationId.set(variant.applicationId)
             report.set(layout.buildDirectory.file("reports/permissions/${variant.name}.txt"))
+        }
+        tasks.named("check") { dependsOn(task) }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// SPEC 9.1, 9.3 (T3): no third-party SDK that sends data (analytics, crash reports, ads, Firebase, Play services)
+// among the release runtime dependencies, transitive ones included.
+// ---------------------------------------------------------------------------------------------
+abstract class VerifyNoTrackersTask : DefaultTask() {
+    /** group:name:version of every module the release build packages. */
+    @get:Input
+    abstract val modules: ListProperty<String>
+
+    @get:OutputFile
+    abstract val report: RegularFileProperty
+
+    @TaskAction
+    fun verify() {
+        val forbidden = listOf(
+            "com.google.firebase", "com.google.android.gms", "com.google.android.datatransport", "com.google.android.play",
+            "com.crashlytics", "io.fabric", "io.sentry", "com.bugsnag", "com.instabug", "com.microsoft.appcenter",
+            "com.appsflyer", "com.adjust", "com.facebook", "com.mixpanel", "com.amplitude", "com.segment",
+            "com.onesignal", "com.applovin", "com.unity3d.ads", "com.ironsource", "com.yandex", "com.flurry",
+        )
+        val all = modules.get().sorted()
+        report.get().asFile.writeText(all.joinToString("\n"))
+        val found = all.filter { module -> forbidden.any { module == it || module.startsWith("$it.") || module.startsWith("$it:") } }
+        if (found.isNotEmpty()) throw GradleException("Release dependencies that may send data (SPEC 9.1): $found")
+    }
+}
+
+fun ResolvedComponentResult.allModules(seen: MutableSet<ResolvedComponentResult> = mutableSetOf()): List<String> {
+    if (!seen.add(this)) return emptyList()
+    val here = listOfNotNull(moduleVersion?.let { "${it.group}:${it.name}:${it.version}" })
+    return here + dependencies.filterIsInstance<ResolvedDependencyResult>().flatMap { it.selected.allModules(seen) }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val name = variant.name.replaceFirstChar { it.uppercase() }
+        val task = tasks.register<VerifyNoTrackersTask>("verify${name}Dependencies") {
+            group = "verification"
+            description = "Checks that the release build of $name packages no SDK that sends data (SPEC 9.1)."
+            modules.set(variant.runtimeConfiguration.incoming.resolutionResult.rootComponent.map { it.allModules() })
+            report.set(layout.buildDirectory.file("reports/dependencies/${variant.name}.txt"))
         }
         tasks.named("check") { dependsOn(task) }
     }

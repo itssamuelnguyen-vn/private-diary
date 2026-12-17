@@ -127,3 +127,12 @@ jobs:
             ./tool/verify_16kb.ps1 -Apk "androidApp/build/outputs/apk/$flavor/release/androidApp-$flavor-release.apk"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+
+      # SPEC 9.1, 9.3: the APK as shipped is not debuggable, has no Android backup and calls no android.util.Log.
+      - name: Check the release APKs (aapt2 manifest, dexdump)
+        shell: pwsh
+        run: |
+          foreach ($flavor in 'full', 'offline') {
+            ./tool/verify_release_apk.ps1 -Apk "androidApp/build/outputs/apk/$flavor/release/androidApp-$flavor-release.apk"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }

@@ -1447,8 +1447,8 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
 - [ ] Ảnh chỉ giải mã trong RAM (`ImageDecoder`, `PhotoCache`; không dùng Coil, quyết định 2026-12-15): không có
   cache đĩa, cache RAM xoá khi khoá app; không có file ảnh rõ trong `cacheDir` hay bất kỳ thư mục nào của app (T1)
 - [ ] Không dùng WebView ở bất kỳ đâu (render Markdown bằng Compose)
-- [ ] Bản release: `minifyEnabled true`, `debuggable false`, R8 xoá mọi lời gọi `Log.*` (`-assumenosideeffects`), không có Timber tree nào được cài (T3)
-- [ ] Không có SDK bên thứ ba gửi dữ liệu (analytics, crash, ads, Firebase); kiểm tra bằng `./gradlew :androidApp:dependencies` (T3)
+- [ ] Bản release: `minifyEnabled true`, `debuggable false`, R8 xoá mọi lời gọi `Log.*` (`-assumenosideeffects`), không có Timber tree nào được cài (T3). Kiểm trên APK thật (7a): `tool/verify_release_apk.ps1` (aapt2: manifest không `debuggable`, không `testOnly`, `allowBackup=false`; dexdump: không lời gọi `android.util.Log` nào), chạy trong `tool/build_apk.ps1` và job `apk` của CI
+- [ ] Không có SDK bên thứ ba gửi dữ liệu (analytics, crash, ads, Firebase); kiểm tra bằng `./gradlew :androidApp:dependencies` (T3). Kiểm tự động (7a): task `verify<Variant>Dependencies` của mọi biến thể release (trong `check`) duyệt toàn bộ dependency lúc chạy, kể cả bắc cầu, và báo lỗi nếu có group của Firebase, Play services, Crashlytics, Sentry, quảng cáo hay analytics; danh sách ở `androidApp/build/reports/dependencies/`
 - [ ] Flavor `offline` không có quyền `INTERNET` trong manifest cuối (T5)
 - [ ] Phát hiện dịch vụ accessibility bên thứ ba đang bật → hiện cảnh báo trong Cài đặt tới khi người dùng nói tin dịch vụ đó, và ở các
   màn hiện khoá khôi phục; không chặn app (T3). Hiện thực 3e-2 (mục 4.15): `security/AccessibilityServices.kt` là nơi duy nhất phát
@@ -1500,7 +1500,7 @@ Ghi chú hiện thực (5c): các mục trên đã có code và test trên JVM/W
 - [ ] Không dùng thư viện ngoài bảng mục 2.2
 - [ ] detekt + Android Lint (nhóm Security) chạy trong `./gradlew check`, không có cảnh báo bị bỏ qua không lý do
 - [ ] Tìm bằng grep toàn repo: không còn `Log.`, `println`, `printStackTrace` ở code nội dung; không còn các mục trong danh sách cấm 6.7
-- [ ] Quét APK bản release bằng MobSF (chạy cục bộ), xử lý mọi mục High
+- [ ] Quét APK bản release bằng MobSF, xử lý mọi mục High. Không cài MobSF trên laptop (chủ dự án, 2026-12-17): workflow `.github/workflows/mobsf.yml` chạy tay, image Docker khoá theo digest, khoá API ngẫu nhiên cho mỗi lần chạy, không dùng secret, `permissions: contents: read`; log không in phát hiện nào (repo công khai), báo cáo là artifact giữ 1 ngày; chỉ đưa tóm tắt vào `docs/` sau khi đã sửa. Kết hợp kiểm bằng công cụ SDK (`tool/verify_release_apk.ps1`)
 - [ ] Khoá ký APK lưu ngoài repo, không commit `keystore.jks`, `local.properties`, `.env`
 - [ ] Một phiên AI riêng (chưa thấy quá trình viết code) review `shared/crypto`, `shared/backup`, `shared/sync` theo mục 6–8 (prompt ở mục 11)
 
@@ -1552,8 +1552,8 @@ Hai bên của giao thức sync được test bằng cặp socket trong bộ nh�
 - [ ] Khôi phục backup trên một máy Android khác (hoặc sau khi gỡ cài app)
 - [ ] Laptop: sau khi gửi xong, thư mục `outbox` không còn file của bài đã gửi; chụp màn hình bằng Snipping Tool ra vùng đen
 - [ ] Đồng bộ qua hotspot của điện thoại thành công; thử qua WiFi khách có AP isolation thì app hiện đúng gợi ý
-- [ ] Chạy lại toàn bộ checklist này trên máy Android 16 thật và trên emulator Android 17 (API 37)
-- [ ] Chạy app trên emulator Android 16 chế độ trang 16 KB: mở CSDL, mã hoá, backup, đồng bộ đều không crash
+- [ ] Chạy lại toàn bộ checklist này trên máy Android 16 thật và trên emulator Android 17 (API 37) của runner GitHub (workflow `.github/workflows/emulator.yml`, chạy tay; không chạy emulator trên laptop). Mục nào cần thao tác tay trên emulator thì ghi "chưa đạt — kiểm khi máy lên 17"
+- [ ] Chạy app trên emulator Android 16 chế độ trang 16 KB: mở CSDL, mã hoá, backup, đồng bộ đều không crash. Workflow `.github/workflows/emulator.yml` chạy instrumented test trên image `android-36;google_apis_ps16k` của runner GitHub; cộng với `tool/verify_16kb.ps1` và máy Android 16 thật
 - [ ] Android 16: đồng bộ LAN chạy mà không hiện hộp thoại xin quyền mạng LAN. Android 17: hộp thoại xin `ACCESS_LOCAL_NETWORK` hiện đúng lúc, và từ chối thì app chỉ đường sang `.pdpkg`
 
 ### 10.4 Tiêu chí hiệu năng
