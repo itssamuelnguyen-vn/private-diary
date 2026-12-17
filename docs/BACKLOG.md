@@ -159,7 +159,7 @@ dùng tạm trong buổi kiểm 7d rồi bật lại ngay:
 
 ## Giai đoạn 7: gia cố và phát hành
 
-- [ ] **Android: so ô nhập lại mật khẩu hằng thời gian** (review gộp 7a #2, mức Thấp, 2026-12-17). `ui/components/NewPasswordForm.kt`
+- [x] (2026-12-17, `fix/android-password-compare`) **Android: so ô nhập lại mật khẩu hằng thời gian** (review gộp 7a #2, mức Thấp, 2026-12-17). `ui/components/NewPasswordForm.kt`
   so hai ô bằng `==` (SPEC 6.7 cấm); desktop đã dùng `sodium_memcmp` (`sameSecret`). Unit test Android không nạp được libsodium,
   nên cần một chỗ tiêm phép so (fake trong test). Xong khi mục 9.3 "không còn mục cấm 6.7" tick được.
 - [ ] **Android 16: mục `cross-platform-transfer` trong `data_extraction_rules.xml`** (review gộp 7a #13, Thông tin, Nghi ngờ).

@@ -1,6 +1,7 @@
 package app.privatediary.desktop.ui
 
 import app.privatediary.desktop.security.DesktopPasswordPolicy.Verdict
+import app.privatediary.shared.crypto.sameSecret
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
