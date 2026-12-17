@@ -533,9 +533,9 @@ cho bước dọn file mồ côi lúc mở CSDL (mục 7.5), bước này bị b
 mà không có ngày xoá (chỉ có thể đến từ bản sao lưu bị sửa tay) được coi là đã quá hạn. Khôi phục (Gộp hay Thay thế) bỏ
 qua bài đã nằm thùng rác quá 30 ngày tính tới lúc khôi phục, cùng ảnh của chúng, và báo số bài bị bỏ qua; nút "Khôi phục"
 trong thùng rác cũng không đưa về bài đã quá hạn. `PRAGMA secure_delete = ON` trên mọi kết nối (chủ dự án chọn, 7b, 2026-12-17; SQLCipher đóng gói cũng bật sẵn): trang bị
-xoá được ghi đè bằng số 0. Sau mỗi lần xoá hẳn (nút "Xoá vĩnh viễn" hay lượt dọn có xoá bài): `INSERT INTO entries_fts(entries_fts)
-VALUES('optimize')` để chữ của bài đã xoá không còn trong các đoạn cũ của chỉ mục FTS5, rồi `PRAGMA wal_checkpoint(TRUNCATE)` để file WAL
-rỗng; bận thì lần xoá sau thử lại.
+xoá được ghi đè bằng số 0. Chỉ mục FTS5 bật tuỳ chọn `secure-delete` của nó (đặt lúc mở CSDL, lưu trong chỉ mục; lần bật đầu chạy một `optimize`): xoá hay sửa bài
+thì từ cũ ra khỏi chỉ mục ngay, không đợi gộp đoạn. Sau mỗi lần xoá hẳn (nút "Xoá vĩnh viễn" hay lượt dọn có xoá bài): `PRAGMA
+wal_checkpoint(TRUNCATE)` để file WAL rỗng; bận hay CSDL vừa đóng vì khoá thì lần xoá sau thử lại (review 7b #1, #2).
 
 ### 4.12 Nhắc nhở
 

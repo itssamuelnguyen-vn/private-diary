@@ -162,12 +162,13 @@ class EntryRepository(
     override suspend fun trash(): List<EntrySummary> =
         holder.withDb { it.trashDao().trash(TrashPolicy.purgeCutoff(clock())) }
 
-    /** Deletes an entry for good; only from the trash (its tags and attachments rows cascade). */
+    /**
+     * Deletes an entry for good; only from the trash (its tags and attachments rows cascade). An entry that is not in
+     * the trash, or no longer exists, is left alone.
+     */
     override suspend fun deleteForever(id: String) {
-        val deleted = holder.withDb { db ->
-            db.trashDao().deleteTrashed(id).also { if (it == 1) OpenDatabase.scrubAfterDelete(db) }
-        }
-        check(deleted == 1) { "only an entry in the trash can be deleted for good" }
+        // 0: already gone (a second tap) or not in the trash; nothing to do either way.
+        holder.withDb { db -> if (db.trashDao().deleteTrashed(id) == 1) OpenDatabase.scrubAfterDelete(db) }
     }
 
     override suspend fun search(query: SearchQuery): SearchResults = holder.withDb { it.search(query) }

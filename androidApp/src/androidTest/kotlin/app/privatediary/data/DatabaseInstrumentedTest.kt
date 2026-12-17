@@ -245,6 +245,13 @@ class DatabaseInstrumentedTest {
         println("PERF deleteForever with optimize and WAL truncate: $ms ms")
         assertEquals(0L, wal.length(), "the WAL is emptied")
         assertTrue(entries.search("rieng tu").isEmpty())
+        val secure = holder.withDb { db ->
+            db.query("SELECT v FROM entries_fts_config WHERE k = 'secure-delete'", emptyArray()).use {
+                if (it.moveToFirst()) it.getInt(0) else 0
+            }
+        }
+        assertEquals(1, secure, "FTS5 removes the words of deleted entries at once")
+        entries.deleteForever(e.id) // a second tap on the same entry does nothing
     }
 
     // --- Full-text search (SPEC 3.3) ---
