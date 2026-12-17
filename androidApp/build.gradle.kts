@@ -44,8 +44,9 @@ android {
         applicationId = "app.privatediary"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.0.1"
+        // Raised with every APK handed out, so a new one always installs over the old (1 was 0.0.1).
+        versionCode = 2
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // JNA also ships .so files for armeabi/mips/x86 (old devices): package only the ABIs still in use.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
