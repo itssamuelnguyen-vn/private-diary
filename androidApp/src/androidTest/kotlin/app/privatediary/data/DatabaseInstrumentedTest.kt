@@ -216,16 +216,15 @@ class DatabaseInstrumentedTest {
     }
 
     /**
-     * Records the SQLCipher default the app relies on today: `secure_delete` is not set by the app (SQLite's default
-     * is off). Freed pages stay encrypted with the database key either way. If this fails, the build turns it on:
-     * update SPEC 3.1 (fix/trash-purge, owner's decision pending on whether to turn it on).
+     * The bundled SQLCipher overwrites freed pages by default (found on the phone, 2026-12-17); the owner wants it on
+     * (2026-12-15). Freed pages are encrypted with the database key either way.
      */
     @Test
-    fun secureDeleteIsOffAsDocumented() = runBlocking<Unit> {
+    fun secureDeleteIsOn() = runBlocking<Unit> {
         holder.withDb { db ->
             db.query("PRAGMA secure_delete", emptyArray()).use {
                 assertTrue(it.moveToFirst())
-                assertEquals(0, it.getInt(0))
+                assertEquals(1, it.getInt(0))
             }
         }
     }

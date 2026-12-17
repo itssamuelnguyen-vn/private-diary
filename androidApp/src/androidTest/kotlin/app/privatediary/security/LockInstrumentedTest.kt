@@ -16,8 +16,10 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -77,7 +79,7 @@ class LockInstrumentedTest {
             val first = FailedAttempts(store(scope1, file), clock)
             assertIs<FailedAttempts.Gate.Proceed>(first.beforeAttempt())
             // As if the process died during Argon2id: drop this DataStore and read the file again.
-            scope1.cancel()
+            checkNotNull(scope1.coroutineContext[Job]).cancelAndJoin() // DataStore lets go of the file only then
             assertTrue(file.length() > 0)
             val scope2 = CoroutineScope(Dispatchers.IO + SupervisorJob())
             val second = FailedAttempts(store(scope2, file), clock)

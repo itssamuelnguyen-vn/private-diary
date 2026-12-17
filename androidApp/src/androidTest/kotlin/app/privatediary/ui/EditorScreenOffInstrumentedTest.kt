@@ -8,6 +8,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.paging.PagingSource
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import app.privatediary.MainActivity
 import app.privatediary.TestApp
 import app.privatediary.data.DatabaseHolder
@@ -67,6 +68,8 @@ class EditorScreenOffInstrumentedTest {
         compose.onNodeWithTag(UiTags.EDITOR_BODY).performTextInput("Đang gõ thì tắt màn hình")
         TestApp.shell("input keyevent KEYCODE_SLEEP")
         assertTrue(TestApp.waitUntil(5_000) { session.state.value == SessionState.Locked }, "not locked on screen off")
+        // "Locked" shows before lock() has queued its cleanup; lock() runs on the main thread, so wait for that first.
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         assertTrue(session.awaitCleanup(10_000))
 
         // Read back without the screen: the phone may be on its own lock screen now.

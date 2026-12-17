@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.MainActivity
+import app.privatediary.ReceivePackageActivity
 import app.privatediary.TestApp
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -68,10 +69,11 @@ class SecureWindowInstrumentedTest {
     @Test
     fun everyActivityOfTheAppIsKnownAndSecured() {
         // A new Activity must be added here, and it must set FLAG_SECURE before setContent like MainActivity.
+        // ReceivePackageActivity draws nothing: it hands a package over and finishes (SPEC 5.4).
         val pm = TestApp.context.packageManager
         val info = pm.getPackageInfo(TestApp.context.packageName, PackageManager.GET_ACTIVITIES)
         val ours = info.activities.orEmpty().map { it.name }.filter { it.startsWith("app.privatediary") }
-        assertEquals(listOf(MainActivity::class.java.name), ours)
+        assertEquals(listOf(MainActivity::class.java.name, ReceivePackageActivity::class.java.name), ours)
     }
 
     @Test

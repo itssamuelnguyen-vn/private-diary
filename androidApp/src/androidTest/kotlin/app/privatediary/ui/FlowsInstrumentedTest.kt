@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
@@ -68,6 +69,9 @@ class FlowsInstrumentedTest {
     private fun type(tag: String, text: String) = compose.onNodeWithTag(tag).performTextReplacement(text)
 
     private fun click(tag: String) = compose.onNodeWithTag(tag).performClick()
+
+    /** For a button the open keyboard covers: the screen scrolls to it, as the user would. */
+    private fun scrollAndClick(tag: String) = compose.onNodeWithTag(tag).performScrollTo().performClick()
 
     private fun unlockWith(password: String) {
         compose.waitForTag(UiTags.LOCK_SCREEN)
@@ -183,7 +187,7 @@ class FlowsInstrumentedTest {
         compose.onNodeWithTag(UiTags.RECOVERY_INPUT).performTextInput(installed.recoveryKey.lowercase())
         type(UiTags.PASSWORD, newPassword)
         type(UiTags.PASSWORD_CONFIRM, newPassword)
-        click(UiTags.RECOVERY_SUBMIT)
+        scrollAndClick(UiTags.RECOVERY_SUBMIT)
         compose.openSettings()
         session.withDek { assertContentEquals(installed.dek, it) }
 

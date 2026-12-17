@@ -117,8 +117,9 @@ class NoPlaintextImageOnDiskInstrumentedTest {
             bytes.copyOfRange(8, 12).decodeToString() == "WEBP"
         val png = bytes.size >= 4 && bytes[0] == 0x89.toByte() && bytes.copyOfRange(1, 4).decodeToString() == "PNG"
         val piece = outputs.any { out ->
-            val middle = out.size / 2
-            TestImages.contains(bytes, out.copyOfRange(middle, middle + PIECE))
+            // The most varied piece: a run of one byte (a flat colour) is also in any empty database page.
+            val start = (0..out.size - PIECE step PIECE).maxBy { i -> out.copyOfRange(i, i + PIECE).distinct().size }
+            TestImages.contains(bytes, out.copyOfRange(start, start + PIECE))
         }
         return jpeg || webp || png || piece
     }

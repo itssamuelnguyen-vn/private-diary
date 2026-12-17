@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
@@ -104,7 +105,7 @@ class SecretInputsInstrumentedTest {
         val password = TestApp.randomPassword()
         node(UiTags.PASSWORD).performTextReplacement(password)
         node(UiTags.PASSWORD_CONFIRM).performTextReplacement(password)
-        node(UiTags.RECOVERY_SUBMIT).performClick()
+        node(UiTags.RECOVERY_SUBMIT).performScrollTo().performClick()
         compose.waitForTag(UiTags.RECOVERY_ERROR)
         for (tag in listOf(UiTags.RECOVERY_INPUT, UiTags.PASSWORD, UiTags.PASSWORD_CONFIRM)) {
             node(tag).undo()
