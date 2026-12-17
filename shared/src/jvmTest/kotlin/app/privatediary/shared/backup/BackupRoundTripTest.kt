@@ -6,6 +6,9 @@ import app.privatediary.shared.crypto.Password
 import app.privatediary.shared.crypto.RecoveryKey
 import app.privatediary.shared.crypto.Sodium
 import app.privatediary.shared.crypto.fromChars
+import app.privatediary.shared.model.BackupAttachmentInfo
+import app.privatediary.shared.model.BackupEntry
+import app.privatediary.shared.model.BackupSettings
 import java.io.ByteArrayInputStream
 import java.text.Normalizer
 import kotlin.test.Test
@@ -13,6 +16,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 
@@ -95,6 +99,28 @@ class BackupRoundTripTest {
         val nfd = Normalizer.normalize(nfc, Normalizer.Form.NFD)
         val file = writeBackup(sampleSource(1_000), passwordKeys(nfc, RecoveryKey.generate()))
         verifyWith(file, nfd).key.close()
+    }
+
+    /** docs/design/backup-speed.md: photos are compressed already; text is still compressed. */
+    @Test
+    fun photosAreNotCompressedAgainAndTextStillIs() {
+        val size = 500_000
+        val id = uuid()
+        val entry = BackupEntry(id, "2026-12-17", 420, 1, 2, "Dài", "chữ ".repeat(size / 5), origin = "android")
+        val photo = ByteArray(size)
+        val info = attachment(id, photo)
+        fun source(entry: BackupEntry, photos: Map<BackupAttachmentInfo, ByteArray>) =
+            MemorySource(listOf(entry), emptyList(), emptyList(), BackupSettings(), photos)
+        val pw = randomPasswordText()
+        val keys = passwordKeys(pw, RecoveryKey.generate())
+
+        assertTrue(writeBackup(source(entry, emptyMap()), keys).size < size / 10, "the text is not compressed")
+        val whole = source(entry.copy(attachmentIds = listOf(info.id)), mapOf(info to photo))
+        val file = writeBackup(whole, keys)
+        assertTrue(file.size > size, "the photo was compressed")
+        val sink = RecordingSink()
+        verifyWith(file, pw).key.use { BackupReader().read(ByteArrayInputStream(file), it, sink) }
+        assertSameContent(whole, sink)
     }
 
     @Test

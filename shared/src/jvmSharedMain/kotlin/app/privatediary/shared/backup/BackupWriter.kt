@@ -4,6 +4,7 @@ import app.privatediary.shared.container.ContainerCodec
 import app.privatediary.shared.container.ContainerFormat
 import app.privatediary.shared.container.EncryptingOutputStream
 import app.privatediary.shared.container.hex
+import app.privatediary.shared.container.putStoredFile
 import app.privatediary.shared.container.readBounded
 import app.privatediary.shared.crypto.Sha256
 import app.privatediary.shared.crypto.Sodium
@@ -19,7 +20,8 @@ import kotlinx.serialization.json.Json
 /**
  * Writes a `.pdbak` (SPEC 7.1, 7.2) to [OutputStream] as it goes: the ZIP is built inside the encrypted stream, in
  * 64 KiB chunks; no plaintext reaches the disk at any step. Entries are taken one by one from the source, each
- * attachment is read once (at most 32 MiB) and checked against the manifest (size, SHA-256) before it is written.
+ * attachment is read once (at most 32 MiB) and checked against the manifest (size, SHA-256) before it is written, not
+ * compressed again.
  */
 class BackupWriter(
     private val sodium: SodiumPrimitives = Sodium.primitives,
@@ -67,7 +69,7 @@ class BackupWriter(
                 if (data.size.toLong() != info.size || hex(Sha256(sodium).hash(data)) != info.sha256) {
                     throw BackupException.AttachmentMismatch(info.id)
                 }
-                zip.file(ArchiveNames.attachment(info.id), data)
+                zip.putStoredFile(ArchiveNames.attachment(info.id), data)
             } finally {
                 data.wipe()
             }

@@ -10,11 +10,13 @@ import java.io.InputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 /** SPEC 5.4, 7.1: only the listed names, no unsafe path, no duplicate, zip bomb limits, attachment hashes. */
 class PackageZipTest {
@@ -42,6 +44,17 @@ class PackageZipTest {
     @Test
     fun `accepts the minimal archive`() {
         verify(zipOf(*base.toTypedArray())).key.close()
+    }
+
+    @Test
+    fun `photos are not compressed again`() {
+        val id = uuid()
+        val photo = ByteArray(500_000)
+        val info = attachmentInfo(id, photo)
+        val source = MemoryPackage(listOf(item(id, attachments = listOf(info.id))), mapOf(info to photo))
+        val file = writePackage(source, wrap)
+        assertTrue(file.size > photo.size, "the photo was compressed")
+        assertContentEquals(photo, readPackage(file, passwordSecret(pw)).second.attachments.getValue(info.id))
     }
 
     @Test

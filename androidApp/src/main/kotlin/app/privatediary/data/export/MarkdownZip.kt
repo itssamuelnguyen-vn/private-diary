@@ -6,6 +6,7 @@ import app.privatediary.domain.ExportReport
 import app.privatediary.domain.ExportSource
 import app.privatediary.domain.ExportWriter
 import app.privatediary.security.SessionLockedException
+import app.privatediary.shared.container.putStoredFile
 import app.privatediary.shared.crypto.CryptoException
 import app.privatediary.shared.crypto.wipe
 import java.io.IOException
@@ -76,9 +77,7 @@ class MarkdownZip : ExportWriter {
                 return null
             }
             try {
-                zip.putNextEntry(ZipEntry(path))
-                zip.write(bytes)
-                zip.closeEntry()
+                zip.putStoredFile(path, bytes)
             } finally {
                 bytes.wipe()
             }

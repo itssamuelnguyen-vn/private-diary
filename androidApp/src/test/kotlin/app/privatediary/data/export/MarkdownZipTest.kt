@@ -115,6 +115,15 @@ class MarkdownZipTest {
     }
 
     @Test
+    fun `photos are not compressed again, and text still is`() {
+        val source = FakeExportSource(exportEntry("Biển", body = "sóng ".repeat(20_000), photos = listOf(photo)))
+        source.photos["p1"] = ByteArray(200_000)
+        val out = ByteArrayOutputStream()
+        MarkdownZip().writeAll(out, source)
+        assertTrue(out.size() in 200_000..210_000, "${out.size()} bytes")
+    }
+
+    @Test
     fun `a lost or damaged photo is counted and named, and the rest is exported`() {
         val source = FakeExportSource(
             exportEntry("a", photos = listOf(photo, ExportPhoto("bad", "image/jpeg"), ExportPhoto("ok", "image/jpeg"))),
