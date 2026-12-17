@@ -758,6 +758,15 @@ Chủ dự án yêu cầu, 2026-12-17. Phần tự động đã đạt trên má
   cache. Không file nào bắt đầu bằng `FF D8 FF`, `RIFF....WEBP`, `‰PNG` hay có `ftypheic`; file trong `no_backup/att` đều bắt
   đầu bằng `PDAT`.
 
+## Giai đoạn 7a-1: clipboard, root, manifest (`phase-7a-1`, 2026-12-17)
+
+- [ ] Chép một đoạn từ ô viết bài: Gboard không hiện xem trước chữ đã chép (Android 13+ hiện "Đã ẩn nội dung" hoặc tương tự).
+- [ ] Chép, ở lại trong app hơn 60 giây: dán vào ô khác của app thì không còn gì.
+- [ ] Chép, sang app khác ngay, quay lại sau hơn 60 giây: clipboard trống sau khi app hiện lại. Chép trong app, sang app khác
+  chép một chữ khác, quay lại: chữ của app khác vẫn còn.
+- [ ] Chép rồi bấm khoá (hoặc chờ tự khoá khi đang mở app): clipboard trống.
+- [ ] Cài đặt → nhóm Riêng tư: máy thường không có dòng cảnh báo root.
+
 ## Autofill và tốc độ sao lưu (`chore/autofill-audit`, 2026-12-17)
 
 - [ ] `security/AutofillExposureInstrumentedTest` (4 test: màn khoá, ô viết bài, ô trong hộp thoại, và một ô thường để chứng minh dịch vụ

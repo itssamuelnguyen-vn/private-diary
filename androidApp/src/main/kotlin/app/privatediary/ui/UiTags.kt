@@ -329,6 +329,7 @@ object UiTags {
     const val ACCESSIBILITY_PREFIX = "accessibility_"
     const val ACCESSIBILITY_TRUST_PREFIX = "accessibility_trust_"
     const val ACCESSIBILITY_KEY = "accessibility_key"
+    const val ROOT_WARNING = "root_warning"
     const val SETTINGS_ABOUT = "settings_about"
     const val ABOUT_VERSION = "about_version"
     const val ABOUT_LICENSES = "about_licenses"

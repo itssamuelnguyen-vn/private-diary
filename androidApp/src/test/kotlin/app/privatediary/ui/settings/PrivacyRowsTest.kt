@@ -70,7 +70,7 @@ class PrivacyRowsTest {
     @Test
     fun onlyServicesOfOtherAppsAreNamed() {
         turnOn(helper, talkBack, updated)
-        compose.setContent { Themed { PrivacyGroup(settings) } }
+        compose.setContent { Themed { PrivacyGroup(settings, rooted = false) } }
         compose.awaitIdleUntil { count(warning(helper)) == 1 }
         compose.onNodeWithText("“Helper” (com.example.helper)", substring = true).assertExists()
         assertEquals(0, count(warning(talkBack)) + count(warning(updated)))
@@ -79,7 +79,7 @@ class PrivacyRowsTest {
     @Test
     fun aTrustedServiceIsNotNamedAgainButAnotherOneIs() {
         turnOn(helper)
-        compose.setContent { Themed { PrivacyGroup(settings) } }
+        compose.setContent { Themed { PrivacyGroup(settings, rooted = false) } }
         compose.awaitIdleUntil { count(warning(helper)) == 1 }
         compose.onNodeWithTag(UiTags.ACCESSIBILITY_TRUST_PREFIX + helper.id).performClick()
         compose.awaitIdleUntil { count(warning(helper)) == 0 }
@@ -98,7 +98,7 @@ class PrivacyRowsTest {
         val broken = object : SecureSettingsStore by settings {
             override suspend fun get(key: String): String? = throw SQLiteException("test")
         }
-        compose.setContent { Themed { PrivacyGroup(broken) } }
+        compose.setContent { Themed { PrivacyGroup(broken, rooted = false) } }
         compose.awaitIdleUntil { count(warning(helper)) == 1 }
     }
 
@@ -120,8 +120,24 @@ class PrivacyRowsTest {
     }
 
     @Test
+    @Config(sdk = [34])
+    fun aRootedPhoneIsSaidToBeOneButNothingElseChanges() {
+        compose.setContent { Themed { PrivacyGroup(settings, rooted = true) } }
+        compose.onNodeWithTag(UiTags.ROOT_WARNING).assertExists()
+    }
+
+    @Test
+    @Config(sdk = [34])
+    fun aPhoneThatDoesNotLookRootedHearsNothingOfIt() {
+        compose.setContent { Themed { PrivacyGroup(settings, rooted = false) } }
+        compose.waitForIdle()
+        assertEquals(0, count(UiTags.ROOT_WARNING))
+        assertEquals(0, count(UiTags.SETTINGS_PRIVATE_SPACE))
+    }
+
+    @Test
     fun privateSpaceIsExplained() {
-        compose.setContent { Themed { PrivacyGroup(settings) } }
+        compose.setContent { Themed { PrivacyGroup(settings, rooted = false) } }
         compose.awaitIdleUntil { count(UiTags.SETTINGS_PRIVATE_SPACE) == 1 }
         compose.onNodeWithTag(UiTags.SETTINGS_PRIVATE_SPACE).performClick()
         compose.onNodeWithText("automatic backups do not run", substring = true).assertExists()
@@ -130,7 +146,7 @@ class PrivacyRowsTest {
     @Test
     @Config(sdk = [34])
     fun beforeAndroid15ThereIsNoPrivateSpace() {
-        compose.setContent { Themed { PrivacyGroup(settings) } }
+        compose.setContent { Themed { PrivacyGroup(settings, rooted = false) } }
         compose.waitForIdle()
         assertEquals(0, count(UiTags.SETTINGS_PRIVATE_SPACE))
     }

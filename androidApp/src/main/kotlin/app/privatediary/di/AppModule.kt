@@ -1,5 +1,6 @@
 package app.privatediary.di
 
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Handler
@@ -104,6 +105,7 @@ import app.privatediary.security.DataStoreAttemptStore
 import app.privatediary.security.FailedAttempts
 import app.privatediary.security.KeystoreKeys
 import app.privatediary.security.MonotonicClock
+import app.privatediary.security.SensitiveClipboard
 import app.privatediary.security.SessionManager
 import app.privatediary.shared.crypto.keyfile.KeyfileStore
 import java.io.File
@@ -157,6 +159,12 @@ const val BACKGROUND_SCOPE = "background"
 
 val appModule = module {
     single { SessionManager() }
+    // SPEC 9.1: what the app copies is marked sensitive and cleared after 60 s or at the lock.
+    single {
+        val manager = checkNotNull(androidContext().getSystemService(ClipboardManager::class.java))
+        SensitiveClipboard(manager, get(named(BACKGROUND_SCOPE)), SystemClock::elapsedRealtime)
+            .also { clipboard -> get<SessionManager>().addLockListener(clipboard::onLock) }
+    }
     // Phase 2a data layer: autosave flush, then close the database, before the DEK is wiped (SPEC 6.6).
     single { AutosaveRegistry() }
     single {

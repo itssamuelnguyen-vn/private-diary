@@ -38,15 +38,20 @@ import java.io.File
  * FLAG_SECURE is left off so `adb exec-out screencap` works, and [MainActivity][app.privatediary.MainActivity] shows a
  * red banner on every screen. The recents thumbnail stays blank either way.
  *
+ * @param recentsScreenshot turns the recents thumbnail on or off; a test gives its own.
  * @return true when FLAG_SECURE was left off (debug build with the marker only); pass it to
  *   [LocalScreenCaptureAllowed] and show the debug banner.
  */
-fun Activity.secureWindow(): Boolean {
+fun Activity.secureWindow(
+    recentsScreenshot: (Boolean) -> Unit = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(it)
+    },
+): Boolean {
     val captureAllowed = debugScreenCaptureAllowed()
     if (!captureAllowed) {
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
     }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) recentsScreenshot(false)
     return captureAllowed
 }
 
