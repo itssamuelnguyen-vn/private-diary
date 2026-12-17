@@ -64,10 +64,11 @@ fails. CI builds release APKs unsigned on purpose (`-PunsignedRelease`) and neve
    ```properties
    storeFile=D:/keys/nhatky-release.p12
    keyAlias=nhatky
-   certSha256=<the "SHA256:" line of keytool -list -v -keystore D:\keys\nhatky-release.p12>
    ```
 
-   `certSha256` is public (it is in every APK); `tool/verify_release_apk.ps1` refuses an APK signed by any other key.
+   The first build adds `certSha256=…` (the SHA-256 of the certificate, read with the password typed then; a public
+   value, it is in every APK): compare it with `keytool -list -v` once. From then on `tool/verify_release_apk.ps1`
+   refuses an APK signed by any other key.
 
 3. **Build** with Ctrl+Shift+B: `tool/build_apk.ps1` asks for the password (`Read-Host -AsSecureString`), gives it to
    that one Gradle run only (`PD_RELEASE_KEY_PASSWORD`, Kotlin compiled inside Gradle), removes it and stops the Gradle
