@@ -200,6 +200,7 @@ enum class S {
     LANGUAGE_VI,
     LANGUAGE_EN,
     LANGUAGE_RESTART,
+    NATIVE_MISSING,
     ;
 
     val key: String get() = name.lowercase(Locale.ROOT)
