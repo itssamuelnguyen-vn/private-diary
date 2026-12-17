@@ -2,6 +2,7 @@ package app.privatediary.security
 
 import app.privatediary.shared.crypto.wipe
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
@@ -89,17 +90,27 @@ class SessionManager(private val saveTimeoutMs: Long = DEFAULT_SAVE_TIMEOUT_MS) 
      * sees Locked never waits on the cleanup of an earlier lock instead.
      */
     fun lock() {
-        val (task, toNotify) = synchronized(guard) {
+        val listenersDone = CountDownLatch(1)
+        val toNotify = synchronized(guard) {
             generation++
             val current = dek
             dek = null
-            val cleanup = FutureTask { cleanUp(current) }
+            // Queued here, under the guard: cleanups run in the order of the locks. It starts once the listeners
+            // have run, even if one of them threw, so the DEK is always wiped.
+            val cleanup = FutureTask {
+                listenersDone.await()
+                cleanUp(current)
+            }
             lastCleanup = cleanup
+            cleanupThread.execute(cleanup)
             mutableState.value = SessionState.Locked
-            cleanup to listeners.toList()
+            listeners.toList()
         }
-        toNotify.forEach { it() }
-        cleanupThread.execute(task)
+        try {
+            toNotify.forEach { it() }
+        } finally {
+            listenersDone.countDown()
+        }
     }
 
     private fun cleanUp(oldDek: ByteArray?) {
@@ -120,7 +131,10 @@ class SessionManager(private val saveTimeoutMs: Long = DEFAULT_SAVE_TIMEOUT_MS) 
         }
     }
 
-    /** Waits for the cleanup of the last [lock], queued or running; true when it has finished. */
+    /**
+     * Waits for the cleanup of the last [lock], queued or running; true when it has finished. Never from a lock
+     * listener: that cleanup starts only after the listeners, so the call would wait its whole time and say false.
+     */
     fun awaitCleanup(timeoutMs: Long): Boolean {
         val pending = synchronized(guard) { lastCleanup } ?: return true
         return try {

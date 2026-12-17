@@ -36,6 +36,16 @@ class SessionManagerTest {
     }
 
     @Test
+    fun aListenerThatThrowsStillLetsTheCleanupRunAndWipeTheDek() {
+        val dek = dek()
+        session.addLockListener { error("a broken listener") }
+        session.open(dek, session.lockGeneration())
+        assertFailsWith<IllegalStateException> { session.lock() }
+        assertTrue(session.awaitCleanup(5_000))
+        assertTrue(dek.all { it == 0.toByte() })
+    }
+
+    @Test
     fun startsLockedAndOpensWithTheDek() {
         assertEquals(SessionState.Locked, session.state.value)
         val dek = dek()
