@@ -29,6 +29,31 @@ Reports: `androidApp\build\reports\androidTests\connected\`. The performance lin
 The tests use their own test database (`test-<uuid>.db`) and delete it; `TestApp.reset()` deletes the app's
 keyfile, so do not run them on a phone that holds a real diary.
 
+## Kịch bản buổi kiểm 7d (Giai đoạn 7, soạn 2026-12-17)
+
+Mục tiêu: làm hết phần cần điện thoại và laptop trong một buổi (SPEC 11.1, Giai đoạn 7, bước 7d). Không dùng máy đang
+giữ nhật ký thật (`TestApp.reset()` xoá keyfile). Mục tắt màn hình dồn cuối và **báo trước** cho chủ dự án.
+Bảng trạng thái từng mục SPEC 9: `docs/design/phase-7-audit.md`.
+
+1. **Chuẩn bị (5 phút).** Cài bản `fullDebug` và APK test; dữ liệu thử và mật khẩu thử ở `build/phone-session/`.
+2. **Instrumented test tự động, trừ test tắt màn hình (khoảng 20 phút, không cần thao tác).** Lệnh ở "How to run",
+   gồm cả `AutofillExposureInstrumentedTest`.
+3. **BẮT BUỘC trước khi dùng ảnh thật** (mục cùng tên bên dưới): ảnh chụp thật, `run-as`.
+4. **Đo hiệu năng (SPEC 10.4)** trên bản `benchmark`: sao lưu 1.000 bài + 500 ảnh, trang danh sách, tìm kiếm.
+5. **Kiểm tay, không tắt màn hình**, theo cụm màn hình để đỡ chuyển qua lại:
+   - Cài đặt, Riêng tư: Giai đoạn 7a-1 (root), 3e-1, 3e-2, "Ô bí mật và trợ năng".
+   - Viết bài, clipboard, ảnh: Giai đoạn 7a-1 (clipboard), 3a, "Không mất chữ khi khoá" (phần không tắt màn hình).
+   - Tìm, lịch, thống kê: 3b, 3c. Nhắc nhở, mẫu bài: 3d, "Sửa review gộp 3d".
+   - Sao lưu, khôi phục: 4b-2, 4b-3, 4b-4, "Sửa review 4b-3/4b-4". Gói chuyển: 5d, 3f-2. Autofill: "Autofill và tốc độ sao lưu".
+6. **SPEC 10.3 thủ công:** chế độ máy bay; `adb logcat` khi viết và sao lưu; `adb shell bmgr backupnow app.privatediary`;
+   `strings` trên APK và trên thư mục dữ liệu qua `run-as` (bản debug, dữ liệu thử); thêm vân tay mới; khôi phục sau khi
+   gỡ cài; PCAPdroid một ngày (chủ dự án cài app PCAPdroid).
+7. **Cuối cùng, báo trước khi bắt đầu: các mục tắt màn hình.** `ScreenOffInstrumentedTest`, `EditorScreenOffInstrumentedTest`
+   (khoảng 10 lần), khoá giữa chừng ở 5d, 3a, 3b, 3c, nhắc nhở khi máy khoá (3d), khoá khi đang hiện 14 nhóm (3e-2).
+8. **Laptop.** Trước khi tắt tạm Smart App Control: đọc lại nguồn Microsoft về việc bật lại trên đúng bản Windows của máy
+   (SPEC 11.1). Chạy phần "Desktop — cần ngồi trước laptop" (DLL 0.5.4, K20 đến K25, Narrator, tỉ lệ 200 %,
+   `jaccessinspector`), trên bản MSIX nếu 7c đã xong; rồi bật lại Smart App Control ngay.
+
 ## Phase 2a: data layer (`data/DatabaseInstrumentedTest`, 18 tests)
 
 - [x] `fileOnDiskIsNotPlainSqliteAndOpensWithNoOtherKey`: header is not `SQLite format 3`; plain SQLite and another DEK cannot open it; the right DEK can (SPEC 10.2). — đạt 2026-12-04, Xiaomi 23078PND5G, Android 16 (API 36).
