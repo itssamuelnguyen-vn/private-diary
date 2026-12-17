@@ -9,7 +9,15 @@ build/
 local.properties
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.pk8
+*.bks
+keystore.properties
 .env
+.env.*
 
 # IDE
 .idea/

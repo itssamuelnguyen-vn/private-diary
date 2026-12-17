@@ -101,6 +101,7 @@ class RestoreViewModel(private val restore: Restore) : ViewModel() {
         } catch (e: CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") expected: Exception) {
+            // Boundary of the screen: any other failure shows the failed step, never a crash.
             restore.discard()
             step = RestoreStep.Failed(null)
         }
