@@ -4,6 +4,46 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 định) và cách biết là xong. Khi làm xong: đánh dấu `[x]`, ghi ngày và commit/PR. Việc kiểm trên máy thật vẫn ghi ở
 `docs/PENDING-DEVICE.md`; ở đây chỉ ghi việc đã dời khỏi đó hoặc việc không thuộc giai đoạn nào.
 
+## Việc tiếp theo (cập nhật cuối ngày 2026-12-17)
+
+**Đã làm hôm nay** (chi tiết ở các PR, SPEC 11.1 và `docs/PENDING-DEVICE.md`):
+- Phần điện thoại đầu tiên của buổi kiểm 7d (#119); test force-stop, sao lưu tự động lớn và sửa phần khởi động của test tắt
+  màn hình (#120, chưa chạy trên máy).
+- Phân tích tìm kiếm chậm và quyết định cách sửa (#122, mục "Tìm 10.000 bài" bên dưới).
+- Bước 7c xong: tìm hiểu Store (#121), các quyết định (#123), chỉ phát hành bản `offline` kèm `.sha256` (#124), 1.0.0 (#125), hồ
+  sơ Store (#126), README và hướng dẫn sử dụng (#127), MSIX trên CI (#128, `makeappx` đạt trên runner), SPEC (#129).
+- Tách bản 1.0: Android trước, desktop sau (#130); brief cho review 7e-A (#131); khoá ký release đã xác nhận sao lưu.
+
+**Chủ dự án làm** (không cần Claude):
+1. **Build APK release lần đầu bằng `build_apk.ps1` mới** (Ctrl+Shift+B, gõ mật khẩu khoá): phải ra
+   `build\apk\privatediary-1.0.0-<thời điểm>.apk` và file `.sha256` cạnh nó. Lỗi thì gửi ảnh chụp cho Claude.
+2. **Partner Center, bước 1–2** của `docs/store/partner-center.md` (tài khoản cá nhân miễn phí, đặt tên app), rồi gửi Claude ba
+   giá trị Product identity.
+3. Chọn ngày cho **buổi cắm điện thoại 7d-A** (bật Gỡ lỗi USB; máy chỉ có dữ liệu thử).
+
+**Buổi 7d-A** (theo kịch bản 7d-A của `docs/PENDING-DEVICE.md`; khoảng 4–5 giờ, chia được hai buổi):
+1. Chuẩn bị: ghi và tắt hiệu ứng; cài `offlineDebug` và APK test.
+2. Đo tìm kiếm trước khi sửa (10 phút, bản `benchmark`, máy mát): bản hiện tại, tắt `secure-delete`, bỏ `snippet`, `cache_size`.
+3. `tool/process_death.ps1` (khoảng 10 phút, 12 lượt).
+4. `LargeAutoBackupInstrumentedTest` (khoảng 15 phút, bản `benchmark`, cần khoảng 2 GB trống); ghi dòng `PERF autobackup`.
+5. Các mục SPEC 10.3 phần điện thoại (khoảng 75 phút) và 10.4 (10 phút); kiểm tay theo kịch bản (khoảng 2 giờ).
+6. Cuối buổi, báo trước: `EditorScreenOffInstrumentedTest` 20 lần liền, rồi `ScreenOffInstrumentedTest`.
+7. Cài bản 1.0.0 ký khoá release đè lên bản 0.0.1 đang có trên máy: dữ liệu còn; `apksigner verify --print-certs` (đóng mục
+   chứng chỉ debug của MobSF).
+8. Ghi kết quả và **commit đã kiểm** vào PENDING-DEVICE; trả cài đặt máy; nhắc tắt Gỡ lỗi USB.
+
+**Sau 7d-A** (Claude, mỗi việc liệt kê file và chờ duyệt):
+1. Sửa tìm kiếm theo kết quả đo: B (đoạn trích chỉ cho kết quả đang hiện) và C (`cache_size` 8–16 MB, SPEC 6.6).
+2. Sửa những gì 7d-A phát hiện.
+3. Chủ dự án chạy **7e-A** theo `docs/reviews/7e-android-brief.md` (phiên mới, worktree ở commit đã kiểm); Claude sửa lỗi
+   mức Cao và Trung bình, mỗi lỗi một PR; báo cáo vào `docs/reviews/phase-7e-android.md` sau khi merge.
+4. Phát hành **Android 1.0**.
+
+**Desktop 1.0** (khi có Product identity): Claude điền `desktopApp/msix/identity.properties`, chạy `msix.yml` với `store`; chủ
+dự án nộp bài Private audience; buổi 7d-D trên laptop với Smart App Control bật; rồi 7e-D.
+
+**Việc nhỏ còn tồn** (không chặn bản nào): `AtomicFiles.readBounded` thử lại khi gặp `AccessDeniedException` (mục bên dưới).
+
 ## Sau buổi cắm máy kế tiếp
 
 - [ ] **Tìm 10.000 bài dưới 300 ms (SPEC 10.4).** Chủ dự án quyết 2026-12-17: giữ `secure-delete` của FTS5; không làm A
