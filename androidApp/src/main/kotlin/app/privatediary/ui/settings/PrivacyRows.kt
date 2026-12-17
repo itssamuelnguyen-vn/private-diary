@@ -23,6 +23,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.privatediary.R
 import app.privatediary.domain.SecureSettingsStore
 import app.privatediary.security.AccessibilityServices
+import app.privatediary.security.RootCheck
 import app.privatediary.security.SecureAlertDialog
 import app.privatediary.security.SessionLockedException
 import app.privatediary.ui.UiTags
@@ -50,9 +51,12 @@ internal fun rememberOtherAccessibilityServices(): List<AccessibilityServices.Ru
     return running
 }
 
-/** SPEC 4.15 "Privacy": who can read the screen, and Private Space. Nothing to say, no group. */
+/**
+ * SPEC 4.15 "Privacy": who can read the screen, a phone that looks rooted ([RootCheck], SPEC 9.1), and Private Space.
+ * Nothing to say, no group.
+ */
 @Composable
-internal fun PrivacyGroup(settings: SecureSettingsStore) {
+internal fun PrivacyGroup(settings: SecureSettingsStore, rooted: Boolean) {
     val running = rememberOtherAccessibilityServices()
     var trusted by remember { mutableStateOf<Set<String>?>(null) }
     val scope = rememberCoroutineScope()
@@ -68,8 +72,9 @@ internal fun PrivacyGroup(settings: SecureSettingsStore) {
     val known = trusted ?: return
     val warned = running.filterNot { it.id in known }
     val privateSpace = Build.VERSION.SDK_INT >= PRIVATE_SPACE_SDK
-    if (warned.isEmpty() && !privateSpace) return
+    if (warned.isEmpty() && !privateSpace && !rooted) return
     SettingsGroup(stringResource(R.string.settings_group_privacy)) {
+        if (rooted) NoticeBox(stringResource(R.string.root_warning), NoticeKind.WARNING, tag = UiTags.ROOT_WARNING)
         warned.forEach { service ->
             ServiceWarning(service) {
                 val next = known + service.id

@@ -1409,7 +1409,7 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
 
 ### 9.1 Android
 
-- [ ] `android:allowBackup="false"`, `android:fullBackupContent="false"`, và `dataExtractionRules` loại trừ mọi thứ cho cả `cloud-backup` lẫn `device-transfer` (T4)
+- [ ] `android:allowBackup="false"`, `android:fullBackupContent="false"`, và `dataExtractionRules` loại trừ mọi thứ cho cả `cloud-backup` lẫn `device-transfer` (T4). Kiểm tự động (7a): task `verify<Variant>Permissions` đọc merged manifest của mọi biến thể, `DataExtractionRulesTest` đọc tệp luật
 - [ ] `FLAG_SECURE` trên mọi Activity, Dialog, menu và tấm dưới (chỉ mở qua `security/SecureUi.kt`: detekt cấm import,
   `WindowsOnlyThroughWrappersTest` quét cả import đổi tên và gọi bằng tên đầy đủ); `setRecentsScreenshotEnabled(false)` trên API 33+ (T2)
   Ngoại lệ duy nhất, CHỈ ở bản debug (khảo sát giao diện, `docs/design/android-ui-audit.md`): khi có file cờ
@@ -1434,7 +1434,7 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
   Android. Màn **hiển thị** khoá khôi phục vẫn đọc được bằng trình đọc màn hình; có dịch vụ trợ năng của app khác đang
   bật thì màn này cảnh báo (3e-2, mục 4.15)
 - [ ] Tắt autofill cho toàn bộ app, **kể cả ô mật khẩu**: `importantForAutofill = NO_EXCLUDE_DESCENDANTS` trên view gốc, để trình quản lý mật khẩu của bên thứ ba không lưu được mật khẩu nhật ký. Thêm một lớp ở từng ô (2026-12-17): mọi ô mật khẩu, ô khoá khôi phục và ô viết bài, kể cả trong hộp thoại, không có giá trị nào cho autofill (`noValueForAutofill` trong `ui/components/Inputs.kt`; test `AutofillStructureTest`) (T3)
-- [ ] Khi copy từ app: gắn `ClipDescription.EXTRA_IS_SENSITIVE` (API 33+) và xoá clipboard sau 60 giây nếu nội dung chưa đổi (T3)
+- [ ] Khi copy từ app: gắn `ClipDescription.EXTRA_IS_SENSITIVE` (API 33+) và xoá clipboard sau 60 giây nếu nội dung chưa đổi (T3). Hiện thực (7a, `security/SensitiveClipboard.kt`): bọc `LocalClipboard` ở gốc giao diện, nên mọi ô nhập và chữ chọn được đều đi qua; clip mang một dấu ngẫu nhiên (không giữ bản sao chữ) để biết còn là của app. Xoá sau 60 giây hoặc khi khoá, cái nào đến trước. Android 10+ chỉ cho đọc clipboard khi app có focus: lúc đến hạn mà app ở nền thì không xoá mù, mà xoá khi app có focus lại (nếu clip vẫn là của app). Hộp thoại, menu, tấm dưới là cửa sổ riêng mà Compose gắn lại clipboard gốc: mọi wrapper của `security/SecureUi.kt` bọc lại nội dung (`KeepSensitiveClipboard`); detekt cấm import `LocalClipboardManager` và `ClipboardManager` ở chỗ khác. Giới hạn đã biết: (a) app ở nền tới khi hệ thống tự xoá clipboard thì clip ở lại tới lúc đó (Android 10–12 có thể giữ lâu); (b) khoá do tắt màn hình xảy ra khi app không có focus, nên thực chất là xoá khi app có focus lại; (c) process bị giết trước khi xoá thì clip được xoá ở lần app có focus kế tiếp (nhận ra bằng khoá dấu của clip)
 - [ ] Thông báo không chứa nội dung, `VISIBILITY_SECRET` (T2, T3)
 - [ ] Chỉ Activity launcher được `exported="true"`; không có ContentProvider, Service, Receiver nào được export (T3).
   Ngoại lệ (3f-2, chủ dự án duyệt 2026-12-16): `ReceivePackageActivity` nhận `VIEW`/`SEND` cho `.pdpkg` (mục 5.4). Activity này không vẽ gì
@@ -1442,12 +1442,14 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
   phải của chính app, rồi kết thúc ngay. `MainActivity` không đọc Intent của app khác. Có test khẳng định chỉ hai Activity này được export.
   Ngoại lệ (review 4b-3/4b-4 #12): `SystemJobService` của WorkManager phải `exported="true"` để JobScheduler gọi được,
   và được bảo vệ bằng quyền `BIND_JOB_SERVICE` mà chỉ hệ thống có. `DiagnosticsReceiver` của WorkManager bị gỡ khỏi
-  manifest (`tools:node="remove"`).
+  manifest (`tools:node="remove"`). `ProfileInstallReceiver` của `androidx.profileinstaller` (export, quyền `DUMP`, chỉ phục vụ adb và
+  công cụ benchmark) cũng bị gỡ (7a, chủ dự án duyệt 2026-12-17). Kiểm tự động: task `verify<Variant>Permissions` chỉ cho export đúng ba
+  component trên (kèm quyền của `SystemJobService`); bản debug có thêm `androidx.activity.ComponentActivity` của `ui-test-manifest` cho test Compose.
 - [ ] Quyền trong manifest sau khi merge khớp ĐÚNG bảng ở mục 2.4; có test CI đọc `merged manifest` và fail nếu xuất hiện quyền lạ (thư viện hay tự thêm quyền) (T3)
 - [ ] Thêm ảnh chỉ qua Photo Picker; không có `READ_MEDIA_IMAGES`; EXIF bị loại bỏ (T6)
 - [ ] Ảnh chỉ giải mã trong RAM (`ImageDecoder`, `PhotoCache`; không dùng Coil, quyết định 2026-12-15): không có
   cache đĩa, cache RAM xoá khi khoá app; không có file ảnh rõ trong `cacheDir` hay bất kỳ thư mục nào của app (T1)
-- [ ] Không dùng WebView ở bất kỳ đâu (render Markdown bằng Compose)
+- [ ] Không dùng WebView ở bất kỳ đâu (render Markdown bằng Compose). detekt cấm import `android.webkit.*` và `androidx.webkit.*` (7a)
 - [ ] Bản release: `minifyEnabled true`, `debuggable false`, R8 xoá mọi lời gọi `Log.*` (`-assumenosideeffects`), không có Timber tree nào được cài (T3)
 - [ ] Không có SDK bên thứ ba gửi dữ liệu (analytics, crash, ads, Firebase); kiểm tra bằng `./gradlew :androidApp:dependencies` (T3)
 - [ ] Flavor `offline` không có quyền `INTERNET` trong manifest cuối (T5)
@@ -1455,7 +1457,7 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
   màn hiện khoá khôi phục; không chặn app (T3). Hiện thực 3e-2 (mục 4.15): `security/AccessibilityServices.kt` là nơi duy nhất phát
   hiện. Manifest khai `<queries>` cho đúng intent `android.accessibilityservice.AccessibilityService` để đọc được tên các dịch vụ này;
   đó không phải quyền và app không nhìn thấy app nào khác.
-- [ ] Phát hiện máy đã root (heuristic đơn giản) → chỉ cảnh báo, ghi rõ đây không phải ranh giới bảo mật (T8)
+- [ ] Phát hiện máy đã root (heuristic đơn giản) → chỉ cảnh báo, ghi rõ đây không phải ranh giới bảo mật (T8). Hiện thực (7a, `security/RootCheck.kt`): hệ thống ký bằng `test-keys` hoặc có tệp `su` ở các chỗ thường gặp; cảnh báo nằm trong nhóm Riêng tư của Cài đặt (mục 4.15), app vẫn chạy như thường
 
 ### 9.2 Windows (app desktop)
 
