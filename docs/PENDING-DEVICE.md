@@ -786,6 +786,13 @@ Thiết bị: Xiaomi 23078PND5G, Android 16 (API 36). Code: `phase-3a` `4a118fd`
 Lần sau: cài APK và chạy bằng `adb shell am instrument` (6 phút cả bộ, chỉ hỏi cho phép mỗi lần cài), không dùng
 `connectedFullDebugAndroidTest`. Test tắt màn hình để cuối, báo trước cho chủ dự án.
 
+## Sao lưu của Android trên máy Android 16 QPR2 (`fix/cross-platform-transfer`, 2026-12-17)
+
+- [ ] Bản release: `adb logcat -s BackupManagerService FullBackup BackupScheme` trong lúc `adb shell bmgr backupnow app.privatediary`:
+  không có "Failed to interpret the backup scheme", bản sao lưu rỗng. Thử chuyển máy (D2D) bằng local transport:
+  `adb shell settings put secure backup_local_transport_parameters is_device_transfer=true`, rồi backupnow: cũng rỗng; xong
+  thì `settings delete secure backup_local_transport_parameters`.
+
 ## BẮT BUỘC trước khi dùng nhật ký thật: đổi sang khoá ký release (2026-12-17)
 
 - [ ] Gỡ bản đang cài (ký bằng debug key; Android không cho bản ký khoá khác cài đè). Việc gỡ xoá dữ liệu trên máy: hiện chỉ

@@ -1409,7 +1409,7 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
 
 ### 9.1 Android
 
-- [x] `android:allowBackup="false"`, `android:fullBackupContent="false"`, và `dataExtractionRules` loại trừ mọi thứ cho cả `cloud-backup` lẫn `device-transfer` (T4). Kiểm tự động (7a): task `verify<Variant>Permissions` đọc merged manifest của mọi biến thể, `DataExtractionRulesTest` đọc tệp luật
+- [x] `android:allowBackup="false"`, `android:fullBackupContent="false"`, và `dataExtractionRules` loại trừ mọi thứ cho cả `cloud-backup` lẫn `device-transfer` (T4). Kiểm tự động (7a): task `verify<Variant>Permissions` đọc merged manifest của mọi biến thể, `DataExtractionRulesTest` đọc tệp luật. Từ Android 16 QPR2 còn có chuyển sang iPhone (`cross-platform-transfer`): theo tài liệu cần tham số của một app iOS nhận dữ liệu (app này không có), nên không có gì được chuyển; tệp luật vẫn loại trừ mọi domain cho mục đó (7b, 2026-12-17), và dữ liệu nào lọt ra cũng mã hoá bằng khoá không rời máy
 - [ ] `FLAG_SECURE` trên mọi Activity, Dialog, menu và tấm dưới (chỉ mở qua `security/SecureUi.kt`: detekt cấm import,
   `WindowsOnlyThroughWrappersTest` quét cả import đổi tên và gọi bằng tên đầy đủ); `setRecentsScreenshotEnabled(false)` trên API 33+ (T2)
   Ngoại lệ duy nhất, CHỈ ở bản debug (khảo sát giao diện, `docs/design/android-ui-audit.md`): khi có file cờ

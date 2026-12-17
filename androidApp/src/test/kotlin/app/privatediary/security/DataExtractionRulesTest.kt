@@ -9,7 +9,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.xmlpull.v1.XmlPullParser
 
-/** SPEC 9.1 (T4): neither a cloud backup nor a transfer to a new phone takes anything of the app. */
+/** SPEC 9.1 (T4): neither a cloud backup, nor a transfer to a new phone or to an iPhone takes anything of the app. */
 @RunWith(AndroidJUnit4::class)
 class DataExtractionRulesTest {
     private val everyDomain = setOf(
@@ -27,6 +27,11 @@ class DataExtractionRulesTest {
             if (parser.eventType != XmlPullParser.START_TAG) continue
             when (parser.name) {
                 "cloud-backup", "device-transfer" -> section = parser.name
+                "cross-platform-transfer" -> {
+                    // Any other platform would make Android skip the section.
+                    assertEquals("ios", parser.getAttributeValue(null, "platform"))
+                    section = parser.name
+                }
                 "exclude" -> {
                     assertEquals(".", parser.getAttributeValue(null, "path"))
                     excluded.getOrPut(section) { mutableSetOf() } += parser.getAttributeValue(null, "domain")
@@ -34,7 +39,10 @@ class DataExtractionRulesTest {
                 "include" -> included += section
             }
         }
-        assertEquals(mapOf("cloud-backup" to everyDomain, "device-transfer" to everyDomain), excluded)
+        assertEquals(
+            listOf("cloud-backup", "device-transfer", "cross-platform-transfer").associateWith { everyDomain },
+            excluded,
+        )
         assertEquals(emptyList(), included)
     }
 }
