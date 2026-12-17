@@ -66,9 +66,12 @@ Bảng trạng thái từng mục SPEC 9: `docs/design/phase-7-audit.md`.
    gỡ cài; PCAPdroid một ngày (chủ dự án cài app PCAPdroid).
 7. **Cuối cùng, báo trước khi bắt đầu: các mục tắt màn hình.** `ScreenOffInstrumentedTest`, `EditorScreenOffInstrumentedTest`
    (khoảng 10 lần), khoá giữa chừng ở 5d, 3a, 3b, 3c, nhắc nhở khi máy khoá (3d), khoá khi đang hiện 14 nhóm (3e-2).
-8. **Laptop.** Trước khi tắt tạm Smart App Control: đọc lại nguồn Microsoft về việc bật lại trên đúng bản Windows của máy
-   (SPEC 11.1). Chạy phần "Desktop — cần ngồi trước laptop" (DLL 0.5.4, K20 đến K25, Narrator, tỉ lệ 200 %,
-   `jaccessinspector`), trên bản MSIX nếu 7c đã xong; rồi bật lại Smart App Control ngay.
+8. **Laptop, Smart App Control giữ nguyên bật** (chủ dự án, 2026-12-17; SPEC 11.1). Cài bản 1.0.0 do Store ký từ liên kết
+   Private audience (`docs/store/partner-center.md`). Kiểm trước: app mở được, Event Viewer → CodeIntegrity → Operational
+   không có sự kiện 3077/3033 nào cho `jnidispatch.dll`, `libsodium.dll`, DLL của Skiko hay launcher. Bị chặn thì dừng phần
+   desktop, ghi lại tên tệp và sự kiện, chủ dự án quyết theo `docs/design/desktop-store.md` mục 9. Không bị chặn thì chạy
+   phần "Desktop — cần ngồi trước laptop" (K20 đến K25, Narrator, tỉ lệ 200 %, `jaccessinspector`) trên bản Store, cộng
+   phần kiểm MSIX: thư mục dữ liệu, cảnh báo OneDrive, DPAPI, chặn chụp màn hình.
 
 ## Buổi kiểm 7d, phần điện thoại (2026-12-17)
 
