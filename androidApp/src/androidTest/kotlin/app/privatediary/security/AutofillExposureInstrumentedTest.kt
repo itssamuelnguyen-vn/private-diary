@@ -2,11 +2,14 @@ package app.privatediary.security
 
 import android.graphics.Rect
 import android.os.ParcelFileDescriptor
-import android.view.View
-import android.view.ViewGroup
 import android.view.autofill.AutofillManager
 import android.widget.EditText
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -17,8 +20,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.privatediary.MainActivity
 import app.privatediary.TestApp
 import app.privatediary.ui.UiTags
+import app.privatediary.ui.components.ContentTextField
 import app.privatediary.waitForTag
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import org.junit.After
 import org.junit.Before
@@ -43,6 +46,8 @@ class AutofillExposureInstrumentedTest {
     fun chooseTheProbe() {
         TestApp.reset()
         chosenBefore = shell("settings get secure $SETTING").trim()
+        // Left by a run that was cut short: the service of the owner is not known any more.
+        check(chosenBefore != PROBE) { "Choose the autofill service of the phone again (docs/PENDING-DEVICE.md)" }
         shell("settings put secure $SETTING $PROBE")
     }
 
@@ -70,13 +75,28 @@ class AutofillExposureInstrumentedTest {
         shell("logcat -c")
     }
 
+    /** No value of any field. (The label of a field may be there as text.) */
     private fun assertReceivedNothing(lines: List<String>) =
-        assertTrue(lines.all { "values=0 texts=0" in it }, "an autofill service received typed text: $lines")
+        assertTrue(lines.all { "values=0 " in it }, "an autofill service received typed text: $lines")
 
-    private fun composeView(root: View): View? = when {
-        root.javaClass.name.endsWith("AndroidComposeView") -> root
-        root is ViewGroup -> (0 until root.childCount).firstNotNullOfOrNull { composeView(root.getChildAt(it)) }
-        else -> null
+    /** Types into [tag], then asks for autofill by hand, as the menu of a field does. */
+    private fun assertNeverSent(tag: String) {
+        forget()
+        compose.onNodeWithTag(tag).performClick()
+        compose.onNodeWithTag(tag).performTextInput(TYPED)
+        compose.waitForIdle()
+        Thread.sleep(SETTLE_MS)
+        assertReceivedNothing(noted())
+
+        forget()
+        val node = compose.onNodeWithTag(tag).fetchSemanticsNode()
+        val view = (node.root as ViewRootForTest).view
+        TestApp.onMain {
+            val manager = view.context.getSystemService(AutofillManager::class.java)
+            manager.requestAutofill(view, node.id, Rect(0, 0, 1, 1))
+        }
+        assertTrue(TestApp.waitUntil(WAIT_MS) { noted().isNotEmpty() }, "the request never reached the probe")
+        assertReceivedNothing(noted())
     }
 
     /** The probe works at all: it sees an ordinary field. Without this the other test proves nothing. */
@@ -97,25 +117,35 @@ class AutofillExposureInstrumentedTest {
     @Test
     fun theLockScreenPasswordIsNeverSent() {
         TestApp.installKeyfile()
-        val launched = ActivityScenario.launch(MainActivity::class.java)
-        scenario = launched
+        scenario = ActivityScenario.launch(MainActivity::class.java)
         compose.waitForTag(UiTags.LOCK_PASSWORD)
-        forget()
-        compose.onNodeWithTag(UiTags.LOCK_PASSWORD).performClick()
-        compose.onNodeWithTag(UiTags.LOCK_PASSWORD).performTextInput(TYPED)
-        compose.waitForIdle()
-        Thread.sleep(SETTLE_MS)
-        assertReceivedNothing(noted())
+        assertNeverSent(UiTags.LOCK_PASSWORD)
+    }
 
-        // "Autofill" in the menu of the field does this.
-        forget()
-        val id = compose.onNodeWithTag(UiTags.LOCK_PASSWORD).fetchSemanticsNode().id
-        launched.onActivity {
-            val view = assertNotNull(composeView(it.window.decorView))
-            it.getSystemService(AutofillManager::class.java).requestAutofill(view, id, Rect(0, 0, 1, 1))
+    /** Diary text is no password: Android itself would send its value. */
+    @Test
+    fun diaryTextIsNeverSent() {
+        showInWindow { ContentTextField(remember { TextFieldState() }, "field") }
+        assertNeverSent("field")
+    }
+
+    @Test
+    fun aFieldInADialogIsNeverSent() {
+        showInWindow {
+            SecureAlertDialog({}, {}, text = { ContentTextField(remember { TextFieldState() }, "field") })
         }
-        assertTrue(TestApp.waitUntil(WAIT_MS) { noted().isNotEmpty() }, "the request never reached the probe")
-        assertReceivedNothing(noted())
+        assertNeverSent("field")
+    }
+
+    /** A window set up like MainActivity's. */
+    private fun showInWindow(content: @Composable () -> Unit) {
+        val launched = ActivityScenario.launch(ComponentActivity::class.java)
+        scenario = launched
+        launched.onActivity {
+            it.excludeFromAutofill()
+            it.setContent(content = content)
+        }
+        compose.waitForTag("field")
     }
 
     private companion object {

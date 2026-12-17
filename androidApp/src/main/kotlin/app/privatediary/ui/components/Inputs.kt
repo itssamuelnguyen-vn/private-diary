@@ -227,12 +227,15 @@ private fun Modifier.secretForAccessibility(state: TextFieldState): Modifier = s
     isSensitiveData = true
     // Compose's own autofill reads the unmasked input: this field is never offered to an autofill service, whatever
     // the window flags do for Compose's virtual nodes (review #4; the window also excludes autofill, SPEC 9.1).
-    contentDataType = ContentDataType.None
     noValueForAutofill()
 }
 
-/** SPEC 9.1 (T3): no field of the app has a value for an autofill service, in any window and for any request. */
+/**
+ * SPEC 9.1 (T3): the fields of this file are no autofill fields and have no value for one, in any window and for any
+ * request. (What Material draws itself, the typed date of a date picker, does not come through here.)
+ */
 private fun SemanticsPropertyReceiver.noValueForAutofill() {
+    contentDataType = ContentDataType.None
     FillableData.createFromText("")?.let { fillableData = it }
 }
 

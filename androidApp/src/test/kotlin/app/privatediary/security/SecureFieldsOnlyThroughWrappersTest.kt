@@ -34,13 +34,13 @@ class SecureFieldsOnlyThroughWrappersTest {
         assertEquals(emptyList(), outside, "use PasswordField or RecoveryKeyField")
     }
 
-    /** The two others take a fixed word (XOÁ, THAY THẾ), never a secret or diary text. */
+    /** The two others take a fixed word (XOÁ, THAY THẾ), never a secret or diary text: one field each. */
     @Test
     fun `text inputs appear only inside the wrappers`() {
-        val plain = Regex("""\b(?:Basic|Outlined)?TextField\(""")
+        val input = Regex("""\b(?:Basic|Outlined)?TextField\(|\bTextField as\b|\bEditText\b|\bAndroidView\(""")
         val outside = productionSources().filterNot { it.invariantSeparatorsPath.endsWith(wrappers) }
-            .filter { file -> file.readLines().any { plain.containsMatchIn(it) } }.map { it.name }.sorted()
-        assertEquals(listOf("KeyMissingScreen.kt", "RestoreScreen.kt"), outside, "use ContentTextField")
+            .associate { it.name to input.findAll(it.readText()).count() }.filterValues { it > 0 }
+        assertEquals(mapOf("KeyMissingScreen.kt" to 1, "RestoreScreen.kt" to 1), outside, "use ContentTextField")
     }
 
     @Test

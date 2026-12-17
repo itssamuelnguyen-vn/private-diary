@@ -760,8 +760,9 @@ Chủ dự án yêu cầu, 2026-12-17. Phần tự động đã đạt trên má
 
 ## Autofill và tốc độ sao lưu (`chore/autofill-audit`, 2026-12-17)
 
-- [ ] `security/AutofillExposureInstrumentedTest` (2 test): một dịch vụ autofill giả trong APK test chỉ ghi số ô, số ô có giá trị, số ô có
-  chữ; không ghi nội dung. `theProbeSeesAnOrdinaryField` phải đạt thì test kia mới có nghĩa.
+- [ ] `security/AutofillExposureInstrumentedTest` (4 test: màn khoá, ô viết bài, ô trong hộp thoại, và một ô thường để chứng minh dịch vụ
+  giả có nhận được): dịch vụ autofill giả trong APK test chỉ ghi số lượng; không ghi nội dung. `theProbeSeesAnOrdinaryField`
+  phải đạt thì ba test kia mới có nghĩa.
   `adb shell am instrument -w -e class app.privatediary.security.AutofillExposureInstrumentedTest app.privatediary.test/androidx.test.runner.AndroidJUnitRunner`
 - [ ] Ngay sau test trên: `adb shell settings get secure autofill_service` phải là dịch vụ chủ dự án đang dùng (ghi lại **trước** khi
   chạy). Nếu test bị ngắt giữa chừng thì đặt lại bằng `settings put secure autofill_service <giá trị cũ>`.

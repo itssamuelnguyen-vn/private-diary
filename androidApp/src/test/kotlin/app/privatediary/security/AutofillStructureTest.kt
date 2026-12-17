@@ -3,7 +3,9 @@ package app.privatediary.security
 import android.app.Activity
 import android.app.assist.AssistStructure
 import android.service.autofill.FillRequest
+import android.view.View
 import android.view.autofill.AutofillManager
+import android.widget.EditText
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.input.TextFieldState
@@ -52,33 +54,45 @@ class AutofillStructureTest {
         compose.waitForIdle()
     }
 
-    /** Every value and text in what the service would be sent for a request with [flags]. */
-    private fun sent(flags: Int): List<String> = compose.runOnUiThread {
+    /** Every node of what the service would be sent for a request with [flags]. */
+    private fun sent(flags: Int): List<AssistStructure.ViewNode> = compose.runOnUiThread {
         val constructor = AssistStructure::class.java.getDeclaredConstructor(
             Activity::class.java, Boolean::class.java, Int::class.java,
         )
         constructor.isAccessible = true
         val structure = constructor.newInstance(compose.activity, true, flags)
-        (0 until structure.windowNodeCount).flatMap { texts(structure.getWindowNodeAt(it).rootViewNode) }
+        (0 until structure.windowNodeCount).flatMap { nodes(structure.getWindowNodeAt(it).rootViewNode) }
     }
 
-    private fun texts(node: AssistStructure.ViewNode): List<String> {
-        val value = node.autofillValue?.takeIf { it.isText }?.textValue
-        val own = listOfNotNull(value, node.text, node.hint, node.contentDescription).map { it.toString() }
-        return own + (0 until node.childCount).flatMap { texts(node.getChildAt(it)) }
+    private fun nodes(node: AssistStructure.ViewNode): List<AssistStructure.ViewNode> =
+        listOf(node) + (0 until node.childCount).flatMap { nodes(node.getChildAt(it)) }
+
+    private fun assertNothingTyped(sent: List<AssistStructure.ViewNode>) {
+        val texts = sent.flatMap { node ->
+            val value = node.autofillValue?.takeIf { it.isText }?.textValue
+            listOfNotNull(value, node.text, node.hint, node.contentDescription).map { it.toString() }
+        }
+        assertEquals(emptyList(), texts.filter { TYPED in it })
     }
 
-    private fun assertNothingTyped(flags: Int) = assertEquals(emptyList(), sent(flags).filter { TYPED in it })
+    /** Every field is in there, and empty: without the first the second would prove nothing. */
+    private fun assertEveryFieldIsEmpty(sent: List<AssistStructure.ViewNode>) {
+        val fields = sent.filter { it.className == EditText::class.java.name }
+        assertEquals(FIELDS.size, fields.size, "the fields are not in the structure: this test shows nothing")
+        assertEquals(List(FIELDS.size) { "" }, fields.map { it.autofillValue?.textValue?.toString().orEmpty() })
+        assertTrue(fields.all { it.autofillType == View.AUTOFILL_TYPE_NONE }, "a field offers itself to autofill")
+        assertNothingTyped(sent)
+    }
 
     @Test
     fun focusingAFieldSendsNothing() {
-        assertNothingTyped(flags = 0)
-        assertNothingTyped(FLAG_PASSWORD_INPUT_TYPE)
+        assertNothingTyped(sent(flags = 0))
+        assertNothingTyped(sent(FLAG_PASSWORD_INPUT_TYPE))
     }
 
     /** "Autofill" in the menu of a text field. */
     @Test
-    fun askingForAutofillByHandSendsNothing() = assertNothingTyped(FillRequest.FLAG_MANUAL_REQUEST)
+    fun askingForAutofillByHandSendsNothing() = assertEveryFieldIsEmpty(sent(FillRequest.FLAG_MANUAL_REQUEST))
 
     /** The same when the platform is set up to include every view. */
     @Test
@@ -90,7 +104,7 @@ class AutofillStructureTest {
             field.isAccessible = true
             field.setBoolean(manager, true)
         }
-        assertNothingTyped(flags = 0)
+        assertEveryFieldIsEmpty(sent(flags = 0))
     }
 
     private companion object {

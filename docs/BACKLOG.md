@@ -52,7 +52,8 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 - [ ] **Gia cố ô nhập trước autofill (SPEC 9.1, T3).** Đã sửa 2026-12-17 (`chore/autofill-audit`), có test JVM (`AutofillStructureTest`).
   Xong khi `AutofillExposureInstrumentedTest` đạt trên máy.
 - [ ] **Sao lưu nhật ký lớn vượt 60 giây (SPEC 10.4).** 110 giây trên máy; 60 % là nén lại ảnh đã nén. Số đo và hai phương án:
-  `docs/design/backup-speed.md`. **Chờ chủ dự án duyệt.** Xong khi đo lại trên máy dưới 60 giây.
+  `docs/design/backup-speed.md`. Phương án 1 được duyệt và làm 2026-12-17 (`perf/store-photos`). Xong khi đo lại trên máy dưới 60
+  giây; chỉ làm phương án 2 nếu vẫn quá 45 giây.
 
 ## Làm trước khi dùng desktop với nhật ký thật
 

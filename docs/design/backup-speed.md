@@ -1,6 +1,7 @@
 # Sao lưu chậm: số đo và phương án (2026-12-17)
 
-Trạng thái: **chờ chủ dự án duyệt**. Chưa sửa code.
+Trạng thái: chủ dự án duyệt đề xuất 1 ngày 2026-12-17 (làm bằng ZIP `STORED`, cùng tốc độ với mức nén 0). Đề xuất 2 chỉ làm nếu đo
+lại trên điện thoại vẫn quá 45 giây.
 
 ## Vấn đề
 
