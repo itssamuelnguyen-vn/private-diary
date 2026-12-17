@@ -8,21 +8,26 @@ import app.privatediary.data.EntryStore
 import app.privatediary.data.TagStore
 import app.privatediary.data.db.EntryEntity
 import app.privatediary.data.db.TagEntity
+import app.privatediary.domain.PhotoActions
+import app.privatediary.domain.PhotoInfo
 import app.privatediary.ui.components.launchUnlocked
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** One entry, read from the database each time the screen is shown (after an edit too). */
+/** One entry, read from the database each time the screen is shown (after an edit too), with its photo ids. */
 class EntryViewModel(
     private val id: String,
     private val entries: EntryStore,
     private val tagStore: TagStore,
+    private val photoActions: PhotoActions,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     var entry: EntryEntity? by mutableStateOf(null)
         private set
     var tags: List<TagEntity> by mutableStateOf(emptyList())
+        private set
+    var photos: List<PhotoInfo> by mutableStateOf(emptyList())
         private set
 
     /** The last thing asked for failed; nothing else changed. */
@@ -34,6 +39,7 @@ class EntryViewModel(
         launchUnlocked({ failed = true }) {
             entry = withContext(io) { entries.get(id) }
             tags = withContext(io) { tagStore.tagsOf(id) }
+            photos = withContext(io) { photoActions.photos(id) }
         }
     }
 
@@ -61,5 +67,6 @@ class EntryViewModel(
     override fun onCleared() {
         entry = null
         tags = emptyList()
+        photos = emptyList()
     }
 }

@@ -7,7 +7,14 @@ import app.privatediary.shared.attachment.AttachmentCipher
 import app.privatediary.shared.crypto.Sodium
 import app.privatediary.shared.crypto.wipe
 import java.io.File
+import java.io.FileDescriptor
+import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.channels.FileChannel
+import java.nio.file.StandardOpenOption
+
+/** The file can never be read: it is missing, too large to be one of the app's, or has a name the app never gives. */
+class AttachmentLostException(message: String) : IOException(message)
 
 /**
  * The encrypted attachment files of SPEC 3.4 (`noBackupFilesDir/att/<file_name>.bin`, format 6.4). Plaintext only
@@ -17,15 +24,19 @@ class AttachmentFiles(
     private val dir: File,
     private val cipher: AttachmentCipher = AttachmentCipher(),
     private val randomBytes: (Int) -> ByteArray = Sodium.primitives::randomBytes,
+    private val newName: () -> String = { Uuid7.generate().replace("-", "") },
+    private val sync: (FileDescriptor) -> Unit = FileDescriptor::sync,
 ) : AttachmentStore {
     /**
      * The image of attachment [attachmentId], stored as [fileName] and encrypted with [fileKey] (not wiped here).
-     * Throws `IOException` for a missing, unreadable or oversized file (checked before it is read), and the
-     * `CryptoException` of [AttachmentCipher.decrypt] for a damaged one.
+     * Throws [AttachmentLostException] for a missing or oversized file (checked before it is read), another
+     * `IOException` when it cannot be read this time, and the `CryptoException` of [AttachmentCipher.decrypt] for a
+     * damaged one.
      */
     fun read(fileName: String, attachmentId: String, fileKey: ByteArray): ByteArray {
         val file = fileOf(fileName)
-        if (file.length() > AttachmentCipher.maxFileBytes()) throw IOException("Attachment file too large")
+        if (!file.exists()) throw AttachmentLostException("Attachment file missing")
+        if (file.length() > AttachmentCipher.maxFileBytes()) throw AttachmentLostException("Attachment file too large")
         return cipher.decrypt(fileKey, attachmentId, file.readBytes())
     }
 
@@ -36,7 +47,7 @@ class AttachmentFiles(
     override fun write(attachmentId: String, plaintext: ByteArray): StoredAttachment {
         val key = randomBytes(AttachmentCipher.KEY_BYTES)
         try {
-            val name = Uuid7.generate().replace("-", "")
+            val name = newName()
             writeFile(fileOf(name), cipher.encrypt(key, attachmentId, plaintext))
             return StoredAttachment(name, key)
         } catch (@Suppress("TooGenericExceptionCaught") t: Throwable) { // rethrown: wipe only
@@ -47,12 +58,7 @@ class AttachmentFiles(
 
     private fun writeFile(file: File, encrypted: ByteArray) {
         if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Attachment folder not created")
-        try {
-            file.writeBytes(encrypted)
-        } catch (e: IOException) {
-            file.delete()
-            throw e
-        }
+        writeDurably(file, encrypted, sync)
     }
 
     override fun delete(fileName: String): Boolean = try {
@@ -66,8 +72,32 @@ class AttachmentFiles(
 
     private fun fileOf(fileName: String): File {
         // file_name is a random name chosen by the app (SPEC 3.2); anything else never leaves the folder.
-        if (!AttachmentSweep.SAFE_NAME.matches(fileName)) throw IOException("Unexpected attachment file name")
+        if (!AttachmentSweep.SAFE_NAME.matches(fileName)) {
+            throw AttachmentLostException("Unexpected attachment file name")
+        }
         return File(dir, "$fileName.bin")
+    }
+}
+
+/**
+ * Writes [bytes] into the new [file] and forces them to the disk ([sync], then the folder), so a row committed after
+ * this never outlives its file, even if the phone loses power (SPEC 3.4; review phase-3a #5). Throws `IOException`;
+ * an incomplete file is deleted first.
+ */
+internal fun writeDurably(file: File, bytes: ByteArray, sync: (FileDescriptor) -> Unit = FileDescriptor::sync) {
+    try {
+        FileOutputStream(file).use {
+            it.write(bytes)
+            sync(it.fd)
+        }
+    } catch (e: IOException) {
+        file.delete()
+        throw e
+    }
+    try {
+        FileChannel.open(checkNotNull(file.parentFile).toPath(), StandardOpenOption.READ).use { it.force(true) }
+    } catch (expected: IOException) {
+        // No folder fsync on this file system (Windows, where the JVM tests run); the file itself is on the disk.
     }
 }
 

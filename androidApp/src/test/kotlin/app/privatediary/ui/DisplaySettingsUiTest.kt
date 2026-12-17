@@ -23,6 +23,7 @@ import app.privatediary.ui.calendar.CalendarScreen
 import app.privatediary.ui.calendar.CalendarViewModel
 import app.privatediary.ui.editor.EditorScreen
 import app.privatediary.ui.editor.EditorViewModel
+import app.privatediary.ui.entry.EntryNav
 import app.privatediary.ui.entry.EntryScreen
 import app.privatediary.ui.entry.EntryViewModel
 import app.privatediary.ui.search.SearchScreen
@@ -34,6 +35,7 @@ import app.privatediary.ui.theme.LocalDisplaySettings
 import app.privatediary.ui.timeline.TimelineContent
 import app.privatediary.ui.timeline.TimelineItem
 import app.privatediary.ui.timeline.TimelineNav
+import app.privatediary.ui.timeline.TimelinePhotos
 import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlin.test.assertEquals
@@ -111,13 +113,13 @@ class DisplaySettingsUiTest {
     fun withoutMoodsTheEntryViewAndTheSearchDoNotShowThem() {
         val entries = FakeEntryStore()
         val e = runBlocking { entries.create(title = "Tên bài", body = "b", mood = 5) }
-        val entryVm = EntryViewModel(e.id, entries, FakeTagStore(), io = Dispatchers.Unconfined)
+        val entryVm = EntryViewModel(e.id, entries, FakeTagStore(), FakePhotoActions(), Dispatchers.Unconfined)
         val searchVm = SearchViewModel(entries, FakeTagStore(), Dispatchers.Unconfined)
         searchVm.setMood(5)
         show(DisplaySettings(moodEnabled = false)) {
             Column {
-                Box(Modifier.weight(1f)) { EntryScreen(entryVm, {}, {}) }
-                Box(Modifier.weight(1f)) { SearchScreen(searchVm, onOpen = {}) }
+                Box(Modifier.weight(1f)) { EntryScreen(entryVm, NoPhotoLoader, EntryNav({}, {}, {})) }
+                Box(Modifier.weight(1f)) { SearchScreen(searchVm, NoPhotoLoader, onOpen = {}) }
             }
         }
         compose.awaitIdleUntil { entryVm.entry != null && searchVm.query.mood == null }
@@ -130,7 +132,7 @@ class DisplaySettingsUiTest {
     fun withoutMoodsTheCalendarDoesNotSayThem() {
         store.byDay[today] = listOf(FakeInsightsStore.entry("a", "2026-12-16", "A", mood = 4))
         val vm = CalendarViewModel(store, { today }, Dispatchers.Unconfined)
-        show(DisplaySettings(moodEnabled = false)) { CalendarScreen(vm, CalendarNav({}, {})) }
+        show(DisplaySettings(moodEnabled = false)) { CalendarScreen(vm, NoPhotoLoader, CalendarNav({}, {})) }
         val day = compose.onNodeWithTag(UiTags.CALENDAR_DAY_PREFIX + "2026-12-16").fetchSemanticsNode()
         assertEquals(false, "Vui" in day.config.toString(), day.config.toString())
     }
@@ -138,7 +140,7 @@ class DisplaySettingsUiTest {
     @Test
     fun theCalendarStartsOnTheChosenDay() {
         val vm = CalendarViewModel(store, { today }, Dispatchers.Unconfined)
-        show(DisplaySettings(weekStart = DayOfWeek.SUNDAY)) { CalendarScreen(vm, CalendarNav({}, {})) }
+        show(DisplaySettings(weekStart = DayOfWeek.SUNDAY)) { CalendarScreen(vm, NoPhotoLoader, CalendarNav({}, {})) }
         fun left(date: String) = compose.onNodeWithTag(UiTags.CALENDAR_DAY_PREFIX + date).fetchSemanticsNode()
             .boundsInRoot.left
         // December 6, 2026 is a Sunday: the first column, left of Monday the 7th.
@@ -156,10 +158,11 @@ class DisplaySettingsUiTest {
     @Test
     fun withoutMoodsTheEditorAsksForNone() {
         val vm = EditorViewModel(
-            null, FakeEntryStore(), FakeTagStore(), AutosaveRegistry(), SavedStateHandle(), io = Dispatchers.Unconfined,
+            null, FakeEntryStore(), FakeTagStore(), AutosaveRegistry(), SavedStateHandle(), FakePhotoActions(),
+            io = Dispatchers.Unconfined,
             recoveredTitle = ::testRecoveredTitle,
         )
-        show(DisplaySettings(moodEnabled = false)) { EditorScreen(vm, onDone = {}) }
+        show(DisplaySettings(moodEnabled = false)) { EditorScreen(vm, NoPhotoLoader, onDone = {}) }
         compose.onNodeWithTag(UiTags.EDITOR_BODY).assertExists()
         assertEquals(0, compose.onAllNodes(hasTagPrefix(UiTags.EDITOR_MOOD_PREFIX)).fetchSemanticsNodes().size)
     }
@@ -169,7 +172,8 @@ class DisplaySettingsUiTest {
         val card = TimelineItem.Card(FakeInsightsStore.entry("a", "2026-12-16", "Tên bài", mood = 5).entry, emptyList())
         show(DisplaySettings(moodEnabled = false)) {
             TimelineContent(
-                TimelineFilter(), emptyList(), 1, true, { card }, {}, {}, TimelineNav({}, {}, {}, {}), emptyList(),
+                TimelineFilter(), emptyList(), 1, true, { card }, {}, {}, TimelineNav({}, {}, {}, {}),
+                TimelinePhotos(NoPhotoLoader, {}), emptyList(),
             )
         }
         compose.onNodeWithText("Tên bài").assertExists()

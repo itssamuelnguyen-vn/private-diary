@@ -124,6 +124,32 @@ class PurgeTrashTest {
         assertTrue(file.exists(), "a file was deleted although its row stayed")
     }
 
+    /** An unreferenced file old enough for the sweep (past its grace time). */
+    private fun stranger() = File(dir, "stranger.bin").apply {
+        writeBytes(byteArrayOf(1))
+        setLastModified(now - AttachmentSweep.GRACE_MS - 60_000)
+    }
+
+    @Test
+    fun `the open-time sweep is skipped when the purge reports the database busy`() {
+        // BACKLOG (review fix-trash-purge-and-picker #5): a busy database means another writer may have a photo file
+        // on disk before its row; only the 10-minute grace time would protect it.
+        entry("expired", "a", now - 31 * DAY_MS)
+        photo("p1", "expired")
+        val orphan = stranger()
+        sql.execSQL("CREATE TRIGGER fail_purge BEFORE DELETE ON entries BEGIN SELECT RAISE(ABORT, 'test'); END")
+        assertFalse(OpenDatabase.cleanUpAtOpen(db, TrashPolicy.purgeCutoff(now), dir, now))
+        assertTrue(orphan.exists(), "the sweep ran although the purge was busy")
+    }
+
+    @Test
+    fun `the open-time sweep runs after a purge that succeeded`() {
+        entry("live", "a", null)
+        val orphan = stranger()
+        assertTrue(OpenDatabase.cleanUpAtOpen(db, TrashPolicy.purgeCutoff(now), dir, now))
+        assertFalse(orphan.exists(), "an orphan file older than the grace time stayed")
+    }
+
     private companion object {
         const val DAY_MS = 24L * 60 * 60 * 1000
     }

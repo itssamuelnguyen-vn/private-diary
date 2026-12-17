@@ -40,7 +40,8 @@ class DatabaseMissingException : IllegalStateException("The diary database is mi
  *   ([SessionManager.cleanupAccess]: the autosave flush). [close] is a close step of the lock: it waits (bounded) for
  *   the queries still running, then closes the database before the DEK is wiped.
  * - At every open, image files no attachment row refers to are swept ([OpenDatabase.sweepOrphans]), before the
- *   session writes anything (4b plan, safety addition 2).
+ *   session writes anything (4b plan, safety addition 2), unless the trash purge found the database busy
+ *   ([OpenDatabase.cleanUpAtOpen]).
  * - The trash is purged on every open and then hourly while open; never while closed (SPEC 3.1). A purge that
  *   cannot run (database busy) never fails the unlock; it is tried again a minute later.
  * - A missing database file is never created implicitly (SPEC 4.1, 6.2): queries throw [DatabaseMissingException].
@@ -57,13 +58,13 @@ class DatabaseHolder(
     private val purgeRetryMs: Long = PURGE_RETRY_MS,
     private val closeWaitMs: Long = CLOSE_WAIT_MS,
     private val attachmentsDir: File? = null,
-) : DiaryDatabaseFile {
+) : DiaryDatabaseFile, DatabaseAccess {
     private val guard = Any()
     private var current: OpenDatabase? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Runs [block] on an IO thread with the open database. Throws [SessionLockedException] while locked. */
-    suspend fun <T> withDb(block: suspend (DiaryDatabase) -> T): T =
+    override suspend fun <T> withDb(block: suspend (DiaryDatabase) -> T): T =
         withContext(Dispatchers.IO) {
             val open = acquire()
             try {
@@ -146,10 +147,8 @@ class DatabaseHolder(
             // SPEC 6.3: a wrong key fails here, not at the first real query.
             database.query("SELECT count(*) FROM sqlite_master", emptyArray()).use { it.moveToFirst() }
             // The trash purge runs before the first query of the session sees the data; then the full orphan sweep,
-            // even when the purge was busy (review #12), before the session writes anything.
-            OpenDatabase.purgeTrash(database, TrashPolicy.purgeCutoff(clock()), attachmentsDir).also {
-                if (attachmentsDir != null) OpenDatabase.sweepOrphans(database, attachmentsDir, clock())
-            }
+            // before the session writes anything, and only when the purge was not busy (BACKLOG, review #5).
+            OpenDatabase.cleanUpAtOpen(database, TrashPolicy.purgeCutoff(clock()), attachmentsDir, clock())
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) { // rethrown: cleanup only
             database.close()
             pass.wipe()

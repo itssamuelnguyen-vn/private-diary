@@ -15,12 +15,17 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import android.graphics.Bitmap
+import androidx.compose.ui.test.assertIsSelected
 import app.privatediary.data.TaggedEntry
 import app.privatediary.data.TimelineFilter
+import app.privatediary.data.photo.PhotoImage
 import app.privatediary.data.db.EntrySummary
 import app.privatediary.data.db.TagEntity
+import app.privatediary.ui.NoPhotoLoader
 import app.privatediary.ui.FakeInsightsStore
 import app.privatediary.ui.Themed
+import app.privatediary.ui.photos.PhotoLoader
 import app.privatediary.ui.UiTags
 import app.privatediary.ui.hasTagPrefix
 import app.privatediary.ui.isOnScreen
@@ -56,6 +61,8 @@ class TimelineScreenTest {
     )
 
     private val opened = mutableListOf<String>()
+    private var loader: PhotoLoader = NoPhotoLoader
+    private var shownFilter = TimelineFilter()
     private var earlier: List<TaggedEntry> = emptyList()
 
     private fun nav() = TimelineNav(
@@ -70,6 +77,7 @@ class TimelineScreenTest {
     private fun show(list: List<TimelineItem>, fontScale: Float = 1f, initial: TimelineFilter = TimelineFilter()) {
         var filter by mutableStateOf(initial)
         compose.setContent {
+            shownFilter = filter
             Themed(fontScale) {
                 TimelineContent(
                     filter = filter,
@@ -80,6 +88,7 @@ class TimelineScreenTest {
                     onFavorites = { filter = filter.copy(favoritesOnly = !filter.favoritesOnly) },
                     onTag = { filter = filter.copy(tagId = it) },
                     nav = nav(),
+                    photos = TimelinePhotos(loader, { filter = filter.copy(withPhotos = !filter.withPhotos) }),
                     onThisDay = earlier,
                 )
             }
@@ -165,5 +174,28 @@ class TimelineScreenTest {
         show(items, fontScale = 2f)
         assertTrue(compose.isOnScreen(UiTags.TOP_BAR_MORE), "menu off screen")
         assertTrue(compose.isOnScreen(UiTags.TIMELINE_FAB), "FAB off screen")
+    }
+
+    @Test
+    fun `a card with photos shows its first photo as a thumbnail`() {
+        val asked = mutableListOf<String>()
+        loader = PhotoLoader { id, _ ->
+            asked += id
+            PhotoImage.Ready(Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888))
+        }
+        val withPhoto = TimelineItem.Card(e("a", "2026-12-13", "Ảnh").copy(firstPhotoId = "ph1"), emptyList())
+        val without = TimelineItem.Card(e("b", "2026-12-12", "Không ảnh"), emptyList())
+        show(listOf(withPhoto, without))
+        compose.onNodeWithTag(UiTags.TIMELINE_THUMB_PREFIX + "a", useUnmergedTree = true).assertIsDisplayed()
+        assertEquals(0, count(UiTags.TIMELINE_THUMB_PREFIX + "b"))
+        compose.runOnIdle { assertEquals(listOf("ph1"), asked) }
+    }
+
+    @Test
+    fun `the with-photos chip switches the filter`() {
+        show(items)
+        compose.onNodeWithTag(UiTags.FILTER_PHOTOS).performClick()
+        compose.onNodeWithTag(UiTags.FILTER_PHOTOS).assertIsSelected()
+        compose.runOnIdle { assertTrue(shownFilter.withPhotos) }
     }
 }

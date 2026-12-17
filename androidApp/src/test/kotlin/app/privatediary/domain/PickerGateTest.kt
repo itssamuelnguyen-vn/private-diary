@@ -143,4 +143,27 @@ class PickerGateTest {
         assertEquals(PickerGate.Notice.PickerCancelled, gate.takeNotice())
         assertNull(gate.takeNotice())
     }
+
+    @Test
+    fun `an open picker answered in the same session may be used`() {
+        unlock()
+        gate.expect(PickerGate.Kind.OPEN) {}
+        assertTrue(gate.delivered())
+    }
+
+    @Test
+    fun `a photo picked across a lock and an unlock is dropped`() {
+        // Phase 3a: the picked photos belong to the screen of the earlier session; never added to the new one.
+        unlock()
+        gate.expect(PickerGate.Kind.OPEN) {}
+        session.lock()
+        unlock()
+        assertFalse(gate.delivered())
+    }
+
+    @Test
+    fun `a result nobody asked for is not used`() {
+        unlock()
+        assertFalse(gate.delivered())
+    }
 }

@@ -27,6 +27,7 @@ import app.privatediary.ui.calendar.CalendarScreen
 import app.privatediary.ui.calendar.CalendarViewModel
 import app.privatediary.ui.editor.EditorScreen
 import app.privatediary.ui.editor.EditorViewModel
+import app.privatediary.ui.entry.EntryNav
 import app.privatediary.ui.entry.EntryScreen
 import app.privatediary.ui.entry.EntryViewModel
 import app.privatediary.ui.search.SearchScreen
@@ -35,6 +36,7 @@ import app.privatediary.ui.stats.StatsScreen
 import app.privatediary.ui.stats.StatsViewModel
 import app.privatediary.ui.timeline.MonthKey
 import app.privatediary.ui.timeline.TimelineContent
+import app.privatediary.ui.timeline.TimelinePhotos
 import app.privatediary.ui.timeline.TimelineItem
 import app.privatediary.ui.timeline.TimelineNav
 import java.time.LocalDate
@@ -102,12 +104,12 @@ class LanguageSwitchTest {
         val nav = TimelineNav({}, {}, {}, {})
         val card = TimelineItem.Card(EntrySummary(e.id, "2026-12-13", 0, "t", "b", 4, true, 1, "desktop"), emptyList())
         val list = listOf(TimelineItem.Month(MonthKey(2026, 12)), card)
-        val entryVm = EntryViewModel(e.id, entries, tags, Dispatchers.Unconfined)
-        val editorVm =
-            EditorViewModel(
-                e.id, entries, tags, AutosaveRegistry(), SavedStateHandle(), io = Dispatchers.Unconfined,
-                recoveredTitle = ::testRecoveredTitle,
-            )
+        val photos = FakePhotoActions()
+        val entryVm = EntryViewModel(e.id, entries, tags, photos, Dispatchers.Unconfined)
+        val editorVm = EditorViewModel(
+            e.id, entries, tags, AutosaveRegistry(), SavedStateHandle(), photos, io = Dispatchers.Unconfined,
+            recoveredTitle = ::testRecoveredTitle,
+        )
         val searchVm = SearchViewModel(entries, tags, Dispatchers.Unconfined)
         val insights = FakeInsightsStore()
         insights.stats = DiaryStats(2, 3, Streaks(1, 1), listOf(TagUse("x", "x", 1)))
@@ -119,11 +121,12 @@ class LanguageSwitchTest {
                 when (step) {
                     0 -> TimelineContent(
                         TimelineFilter(), listOf(TagEntity("x", "x")), 2, true, { list[it] }, {}, {}, nav,
+                        TimelinePhotos(NoPhotoLoader, {}),
                     )
-                    1 -> EntryScreen(entryVm, {}, {})
-                    2 -> EditorScreen(editorVm, onDone = {})
-                    3 -> TabFrame(MainTab.SEARCH, {}) { SearchScreen(searchVm, {}) }
-                    4 -> CalendarScreen(calendarVm, CalendarNav({}, {}))
+                    1 -> EntryScreen(entryVm, NoPhotoLoader, EntryNav({}, {}, {}))
+                    2 -> EditorScreen(editorVm, NoPhotoLoader, onDone = {})
+                    3 -> TabFrame(MainTab.SEARCH, {}) { SearchScreen(searchVm, NoPhotoLoader, {}) }
+                    4 -> CalendarScreen(calendarVm, NoPhotoLoader, CalendarNav({}, {}))
                     else -> StatsScreen(statsVm)
                 }
             }

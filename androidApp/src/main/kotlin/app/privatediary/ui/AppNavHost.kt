@@ -17,7 +17,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.toRoute
 import app.privatediary.data.EntryStore
@@ -39,6 +38,7 @@ import app.privatediary.domain.VerifyBackup
 import app.privatediary.domain.OnboardingInteractor
 import app.privatediary.domain.AutoBackupSetup
 import app.privatediary.domain.ImportPackage
+import app.privatediary.domain.PhotoActions
 import app.privatediary.domain.Restore
 import app.privatediary.domain.PasswordPolicy
 import app.privatediary.domain.UnlockInteractor
@@ -46,13 +46,8 @@ import app.privatediary.security.BiometricUnlock
 import app.privatediary.security.MonotonicClock
 import app.privatediary.security.SessionManager
 import app.privatediary.security.SessionState
-import app.privatediary.ui.components.DateLabels
-import app.privatediary.ui.editor.EditorScreen
-import app.privatediary.ui.editor.EditorViewModel
+import app.privatediary.ui.photos.PhotoLoader
 import app.privatediary.ui.editor.RecoveredTextNotice
-import app.privatediary.ui.editor.recoveredTitle
-import app.privatediary.ui.entry.EntryScreen
-import app.privatediary.ui.entry.EntryViewModel
 import app.privatediary.ui.theme.ThemePreferenceStore
 import app.privatediary.ui.tags.TagsScreen
 import app.privatediary.ui.tags.TagsViewModel
@@ -110,6 +105,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 @Serializable internal data object EnableBiometricSettings
 @Serializable internal data class EntryView(val id: String)
 
+/** The photos of entry [entryId], full screen, starting at [index] (SPEC 4.5): ids only, never image data. */
+@Serializable internal data class PhotoViewer(val entryId: String, val index: Int)
+
 /**
  * [id] null: a new entry, about [date] (`YYYY-MM-DD`, from the calendar) or today. [unsaved]: shows the text the last
  * lock could not save, which waits in RAM. Only these are ever in a route or saved state, never content (SPEC 4.4).
@@ -162,6 +160,8 @@ internal class Deps(
     val importPackage: ImportPackage,
     val autoBackup: AutoBackupSetup,
     val themes: ThemePreferenceStore,
+    val photos: PhotoActions,
+    val photoLoader: PhotoLoader,
     val lockSettings: LockSettings,
     val newRecoveryKey: NewRecoveryKey,
     val wipe: WipeDiary,
@@ -178,7 +178,7 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
         koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
-        koinInject(), koinInject(), koinInject(), koinInject(),
+        koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
     )
     // Not lifecycle-aware on purpose (finding 6): the state must be current even while the app is in the background.
     val state by deps.session.state.collectAsState()
@@ -193,11 +193,13 @@ fun AppNavHost(nav: NavHostController = rememberNavController()) {
     // After an unlock, once the diary is there and text the lock could not save is back on the screen.
     val settled = remember { MutableStateFlow(false) }
     FollowSession(nav, state, deps, settled)
-    FollowWipe(nav, deps.wipe, deps.startup, onFinished = {
+    FollowWipe(nav, deps.wipe, deps.startup) {
+        // Notices about the diary that is gone are not for the next one, nor is a package that waits.
         deps.newRecoveryKey.forgetDropped()
+        deps.photos.takeStoppedNotice()
         deps.export.forgetInterrupted()
         deps.incoming.forget()
-    })
+    }
     FollowIncomingPackage(nav, deps.incoming, deps.session, settled)
     val display by deps.display.current.collectAsState()
     LaunchedEffect(state) { if (state == SessionState.Unlocked && deps.database.exists()) deps.display.load() }
@@ -343,37 +345,7 @@ private fun NavGraphBuilder.lockGraph(nav: NavHostController, deps: Deps) {
 private fun NavGraphBuilder.unlockedGraph(nav: NavHostController, deps: Deps, state: SessionState) {
     databaseMissingGraph(nav, deps, state)
     tabsGraph(nav, deps, state)
-    composable<EntryView> { entry ->
-        Protected(state) {
-            val id = entry.toRoute<EntryView>().id
-            val vm = viewModel { EntryViewModel(id, deps.entries, deps.tags) }
-            EntryScreen(
-                vm,
-                onEdit = { nav.navigate(Editor(id)) },
-                onBack = { nav.back(entry) },
-                onExport = { nav.navigate(Export(id)) },
-            )
-        }
-    }
-    composable<Editor> { entry ->
-        Protected(state) {
-            val route = entry.toRoute<Editor>()
-            val vm = viewModel {
-                EditorViewModel(
-                    route.id,
-                    deps.entries,
-                    deps.tags,
-                    deps.autosave,
-                    createSavedStateHandle(),
-                    initialDate = route.date?.let(DateLabels::parse),
-                    resumeUnsaved = route.unsaved,
-                    recoveredTitle = recoveredTitle(nav.context),
-                    templateStore = deps.templates,
-                )
-            }
-            EditorScreen(vm, onDone = { nav.back(entry) })
-        }
-    }
+    entryGraph(nav, deps, state)
     composable<Tags> { entry ->
         Protected(state) {
             val vm = viewModel { TagsViewModel(deps.tags) }

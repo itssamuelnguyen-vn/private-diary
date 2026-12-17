@@ -6,7 +6,16 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 
 ## Sau buổi cắm máy kế tiếp
 
-- [ ] **Bật `PRAGMA secure_delete = ON` (Android).** Chủ dự án chọn ON (2026-12-15). Làm ở nhánh riêng, SAU khi
+- [ ] **Sao lưu nhật ký lớn vượt 60 giây (SPEC 10.4).** Đo 2026-12-17, bản `benchmark`: 1.000 bài, 500 ảnh, 877 MB mất khoảng 110
+  giây, gồm ghi rồi đọc kiểm lại toàn bộ. Sao lưu tự động bị dừng sau 60 giây, nên nhật ký cỡ này có thể không bao giờ tự
+  sao lưu xong. Việc cần làm: đo riêng bước ghi và bước kiểm, rồi chủ dự án chọn cách sửa hoặc đổi mục tiêu.
+- [ ] **Xem yêu cầu autofill từ ô nhập của app (SPEC 9.1).** 2026-12-17: `dumpsys autofill` không có phiên hay giá trị nào còn lại,
+  nhưng lịch sử có yêu cầu điền được tạo khi chạm ô mật khẩu và ô soạn thảo. Cần xác minh dịch vụ autofill có nhận được cấu
+  trúc hay nội dung nào không.
+- [ ] **`SessionManager.awaitCleanup` có thể trả lời cho lượt dọn cũ.** `lock()` đặt trạng thái Locked trước khi xếp lượt dọn mới; ai hỏi
+  đúng lúc đó nhận kết quả của lượt trước. Test trên máy gặp thật; cần xem đường mở khoá có thể gặp không, và sửa cho chắc.
+- [ ] **Bật `PRAGMA secure_delete = ON` (Android).** (2026-12-17: trên máy thật đã là 1 theo mặc định của SQLCipher đóng gói; còn lại
+  phần đặt tường minh, `optimize` và cắt WAL.) Chủ dự án chọn ON (2026-12-15). Làm ở nhánh riêng, SAU khi
   `DatabaseInstrumentedTest.secureDeleteIsOffAsDocumented` đã xác nhận trạng thái hiện tại trên máy. Việc cần làm:
   `PRAGMA secure_delete = ON` mỗi lần mở CSDL (cùng chỗ `cipher_memory_security`), có test; sau mỗi lượt dọn thùng
   rác có xoá bài: `INSERT INTO entries_fts(entries_fts) VALUES('optimize')` rồi `PRAGMA wal_checkpoint(TRUNCATE)`, để
@@ -23,8 +32,9 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   khi mở được (khi đó nội dung cũ đã bị cắt), và ghi rõ trường hợp tiến trình chết giữa hai bước (file rỗng còn lại,
   báo "không dùng được"). Xong khi: có test cho `openOutput` ném lỗi (file cũ giữ nguyên) và test tiến trình chết sau
   khi mở.
-- [ ] **Bước quét file ảnh mồ côi lúc mở CSDL chạy cả khi lượt dọn thùng rác báo bận** (kiểm lại review #5,
-  2026-12-15). Hôm nay vô hại: lúc mở CSDL chưa có gì ghi file ảnh song song. Nếu sau này có (ảnh trong trình soạn,
+- [x] **Bước quét file ảnh mồ côi lúc mở CSDL chạy cả khi lượt dọn thùng rác báo bận** (kiểm lại review #5,
+  2026-12-15). **Đã sửa 2026-12-15, nhánh `phase-3a`:** chỉ quét khi lượt dọn lúc mở không bận
+  (`OpenDatabase.cleanUpAtOpen`); test `PurgeTrashTest` (bận thì không quét, xong thì quét). Hôm nay vô hại: lúc mở CSDL chưa có gì ghi file ảnh song song. Nếu sau này có (ảnh trong trình soạn,
   đồng bộ), chỉ còn 10 phút ân hạn che. Hướng sửa: chỉ quét khi mở CSDL không bận, hoặc khoá ghi file ảnh trong lúc
   quét. Xong khi: có test cho trường hợp lượt dọn bận thì không quét (hoặc quét an toàn).
 
@@ -94,6 +104,17 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   lượt 2 (transaction rollback, không mất dữ liệu). Hướng sửa: thêm giới hạn vào `PackageLimits` (ví dụ 50 tag/bài,
   10 000 tag/gói), kiểm ở cả writer lẫn reader; đổi luật định dạng nên cần review riêng. Xong khi: test cả hai phía.
 
+- [ ] **Sao lưu nói rõ ảnh nào hỏng** (review phase-3a #1, 2026-12-16): một file ảnh mất hay hỏng làm mọi bản sao lưu thất
+  bại với thông báo chung, có từ 4b. Từ 3a ảnh hỏng đã hiện rõ trong bài, nhưng màn Sao lưu chưa chỉ ra bài nào. Hướng sửa:
+  báo ngày và tiêu đề bài có ảnh hỏng (chỉ trên màn hình, không log) để người dùng bỏ ảnh đó. Đụng tới `.pdbak`: cần review.
+  Xong khi: test với một file hỏng và một file mất, thông báo chỉ đúng bài.
+- [ ] **Các mục Thông tin của review phase-3a chưa sửa** (`docs/reviews/phase-3a.md` #11, #12, #13, #14, #16, #17;
+  2026-12-16): đọc ảnh từ nhà cung cấp bị treo không huỷ được; bỏ ảnh rồi rời màn ngay; bài trống còn lại khi mọi ảnh bị từ
+  chối, dải ảnh chỉ cập nhật khi thêm xong tất cả, kéo ảnh phóng to không có biên; sao lưu tự động đọc danh sách ảnh hai
+  lần; các khoảng trống test; đường xoá tay trong thùng rác. Xong khi từng mục được sửa hoặc ghi rõ là chấp nhận.
+- [ ] **Hộp chọn khoảng ngày của màn Tìm kiếm ở cỡ chữ lớn nhất** (2026-12-16): hộp chọn ngày của trình soạn đã giới hạn cỡ
+  chữ trong hộp (UI review 2026-12-15), hộp khoảng ngày của 3b thì chưa. Xem lại ở buổi cắm máy rồi áp dụng cùng cách. Xong
+  khi mọi nút của hộp còn trên màn hình ở cỡ chữ 200 %.
 - [x] (2026-12-16, `docs/reviews/phase-3e-1.md`) **Review 3e-1 phải gồm bản sửa mất chữ khi khoá lúc đang soạn** (chủ dự án, 2026-12-16): `domain/Autosaver.kt` (`Autosaver`,
   `AutosaveRegistry`), `ui/editor/EntryAutosave.kt`, `EditorViewModel.kt`, `resumeUnsavedText` trong `ui/LockNavigation.kt`, test
   `EditorLockTest`, `AutosaverTest`; SPEC 4.4, 6.6. Câu hỏi cho người review: còn đường nào làm mất chữ hay tạo bài trùng; chữ

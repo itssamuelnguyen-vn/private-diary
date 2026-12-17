@@ -26,10 +26,12 @@ import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.security.SessionManager
 import app.privatediary.ui.Calendar
 import app.privatediary.ui.FakeEntryStore
+import app.privatediary.ui.FakePhotoActions
 import app.privatediary.ui.FakeTagStore
 import app.privatediary.ui.FakeTemplateStore
 import app.privatediary.ui.Home
 import app.privatediary.ui.LeaveProtectedScreensOnLock
+import app.privatediary.ui.NoPhotoLoader
 import app.privatediary.ui.Lock
 import app.privatediary.ui.Search
 import app.privatediary.ui.Settings
@@ -187,10 +189,11 @@ class TemplatesTest {
     private fun editor(id: String?, entries: FakeEntryStore = FakeEntryStore()): EditorViewModel {
         store.list = listOf(TemplateEntity("a", "Sáng", "MẪU", 0))
         val editor = EditorViewModel(
-            id, entries, FakeTagStore(), AutosaveRegistry(), SavedStateHandle(), io = Dispatchers.Unconfined,
-            templateStore = store, recoveredTitle = ::testRecoveredTitle,
+            id, entries, FakeTagStore(), AutosaveRegistry(), SavedStateHandle(), FakePhotoActions(),
+            io = Dispatchers.Unconfined, templateStore = store,
+            recoveredTitle = ::testRecoveredTitle,
         )
-        compose.setContent { Themed { EditorScreen(editor, onDone = {}) } }
+        compose.setContent { Themed { EditorScreen(editor, NoPhotoLoader, onDone = {}) } }
         compose.awaitIdleUntil { editor.loaded }
         compose.onNodeWithTag(UiTags.TOP_BAR_MORE).performClick()
         return editor

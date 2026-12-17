@@ -23,10 +23,12 @@ import app.privatediary.security.SessionManager
 import app.privatediary.ui.Calendar
 import app.privatediary.ui.Editor
 import app.privatediary.ui.FakeEntryStore
+import app.privatediary.ui.FakePhotoActions
 import app.privatediary.ui.FakeTagStore
 import app.privatediary.ui.Home
 import app.privatediary.ui.LeaveProtectedScreensOnLock
 import app.privatediary.ui.Lock
+import app.privatediary.ui.NoPhotoLoader
 import app.privatediary.ui.Search
 import app.privatediary.ui.Settings
 import app.privatediary.ui.Stats
@@ -61,6 +63,7 @@ class EditorLockTest {
 
     private val entries = FakeEntryStore()
     private val registry = AutosaveRegistry()
+    private val photos = FakePhotoActions()
     private val session = SessionManager(saveTimeoutMs = 300).apply { addSaveStep { registry.flushAll() } }
     private lateinit var nav: NavHostController
     private lateinit var vm: EditorViewModel
@@ -80,12 +83,12 @@ class EditorLockTest {
                     val route = entry.toRoute<Editor>()
                     vm = viewModel {
                         EditorViewModel(
-                            route.id, entries, FakeTagStore(), registry, createSavedStateHandle(),
+                            route.id, entries, FakeTagStore(), registry, createSavedStateHandle(), photos,
                             Dispatchers.Unconfined, resumeUnsaved = route.unsaved,
                             recoveredTitle = ::testRecoveredTitle,
                         )
                     }
-                    Themed { EditorScreen(vm, onDone = { nav.popBackStack() }) }
+                    Themed { EditorScreen(vm, NoPhotoLoader, onDone = { nav.popBackStack() }) }
                 }
                 composable<Lock> { Text("lock") }
                 composable<Calendar> { Text("calendar") }
@@ -319,6 +322,7 @@ class EditorLockTest {
         val id = changedInTheOpenEditor()
         val copy = entries.rows.values.single { it.id != id }
         assertEquals("Bản khôi phục: Đi chợ", vm.title.text.toString())
+        assertEquals(emptyList(), vm.photos.list, "the photos of the old entry could be removed from here")
         compose.runOnIdle { vm.body.setTextAndPlaceCursorAtEnd("đang gõ thêm") }
         compose.onNodeWithTag(UiTags.EDITOR_BACK).performClick()
         compose.waitForIdle()
@@ -330,7 +334,9 @@ class EditorLockTest {
 
     private fun changedInTheOpenEditor(): String {
         val id = runBlocking { entries.create(title = "Đi chợ", body = "cũ") }.id
+        photos.fill(id, 2)
         edit(id)
+        compose.awaitIdleUntil { vm.photos.list.size == 2 }
         runBlocking {
             entries.save(entries.rows.getValue(id).toDraft().copy(body = "nơi khác sửa"))
         }

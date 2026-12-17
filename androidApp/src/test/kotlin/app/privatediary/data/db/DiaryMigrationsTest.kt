@@ -117,8 +117,9 @@ class DiaryMigrationsTest {
     private class Query(val sql: String, val args: Array<Any?>)
 
     private fun timelineQueries() = listOf(
-        "timeline" to Query(EntryQueries.TIMELINE, arrayOf(0, null)),
-        "timeline, favourites" to Query(EntryQueries.TIMELINE, arrayOf(1, null)),
+        "timeline" to Query(EntryQueries.TIMELINE, arrayOf(0, null, 0)),
+        "timeline, favourites" to Query(EntryQueries.TIMELINE, arrayOf(1, null, 0)),
+        "timeline, with photos" to Query(EntryQueries.TIMELINE, arrayOf(0, null, 1)),
         "page" to Query(EntryQueries.PAGE, arrayOf(50)),
         "pageAfter" to Query(EntryQueries.PAGE_AFTER, arrayOf("2026-01-01", 1L, "a", 50)),
     )

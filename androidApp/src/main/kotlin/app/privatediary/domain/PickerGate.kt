@@ -74,9 +74,15 @@ class PickerGate(
         }
     }
 
-    /** An [Kind.OPEN] picker answered (the screen got its result through its own launcher). */
-    fun delivered() {
-        pendingOpen.set(null)
+    /**
+     * An [Kind.OPEN] picker answered (the screen got its result through its own launcher). True when the result may
+     * be used: the picker was opened in the current session and the app is unlocked (phase 3a: a photo picked across
+     * a lock and an unlock is dropped, never added to an entry of the new session).
+     */
+    fun delivered(): Boolean {
+        val asked = pendingOpen.getAndSet(null)
+        return asked != null && asked.generation == session.lockGeneration() &&
+            session.state.value == SessionState.Unlocked
     }
 
     /** The Activity-level result of "choose where to save": [uri] null when the user cancelled. */

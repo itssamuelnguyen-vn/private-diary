@@ -69,7 +69,7 @@ class SearchViewModelTest {
         val both = entries.create(title = "both", entryDate = day, mood = 4, isFavorite = true)
         val plain = entries.create(title = "plain", entryDate = day.minusDays(1), mood = 4)
         tags.attach(both.id, work.id)
-        entries.photoEntries += plain.id
+        entries.firstPhotos[plain.id] = "p1"
         val vm = vm()
         vm.setMood(4)
         advanceUntilIdle()

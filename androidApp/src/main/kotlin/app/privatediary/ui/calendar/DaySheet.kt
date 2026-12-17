@@ -21,6 +21,7 @@ import app.privatediary.data.TaggedEntry
 import app.privatediary.security.SecureBottomSheet
 import app.privatediary.ui.UiTags
 import app.privatediary.ui.components.DateLabels
+import app.privatediary.ui.photos.PhotoLoader
 import app.privatediary.ui.theme.Diary
 import app.privatediary.ui.timeline.EntryCard
 import app.privatediary.ui.timeline.TimelineItem
@@ -31,6 +32,7 @@ internal fun DaySheet(
     title: String,
     entries: List<TaggedEntry>?,
     dates: DateLabels,
+    loader: PhotoLoader,
     onClose: () -> Unit,
     onOpen: (String) -> Unit,
     onWrite: () -> Unit,
@@ -47,7 +49,7 @@ internal fun DaySheet(
             // Takes what is left above the button, which always stays in view.
             LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(entries.orEmpty(), key = { it.entry.id }) { item ->
-                    EntryCard(TimelineItem.Card(item.entry, item.tags), dates, onOpen)
+                    EntryCard(TimelineItem.Card(item.entry, item.tags), dates, onOpen, loader)
                 }
             }
             Button(onWrite, Modifier.fillMaxWidth().testTag(UiTags.CALENDAR_WRITE)) {

@@ -14,6 +14,7 @@ import app.privatediary.data.LockSettings
 import app.privatediary.data.reminder.ReminderScheduler
 import app.privatediary.domain.Reauthenticated
 import app.privatediary.domain.Reminders
+import app.privatediary.domain.StartupCheck
 import app.privatediary.domain.WipeMarker
 import app.privatediary.openSettings
 import app.privatediary.security.AttemptRecord
@@ -161,6 +162,7 @@ class WipeInstrumentedTest {
         val installed = TestApp.installKeyfile()
         photoFile()
         marker.set()
+        TestApp.get<StartupCheck>().forgetStaleWipe() // what a new process does (WipeDiary); this one keeps running
         launch()
         compose.waitForTag(UiTags.LOCK_SCREEN)
         assertFalse(marker.exists())

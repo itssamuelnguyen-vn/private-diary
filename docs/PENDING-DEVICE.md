@@ -91,6 +91,7 @@ What still needs the phone:
   presenter is not reliable under Robolectric, so the JVM test renders a plain list.
 - [ ] Manual, keyboard (SPEC 1.5, 4.4): in the editor, type past the bottom of the screen with Gboard open; the line
   being typed stays visible above the keyboard (imePadding), also in focus mode and in landscape.
+  **2026-12-17, một phần:** đạt khi cầm dọc. Còn lại: chế độ tập trung, màn hình ngang.
 - [ ] Manual, predictive back gesture (Android 16): swipe back from the editor saves (reopen the entry: text there).
 - [ ] Manual, Gboard incognito icon in every editor field: title, body, tag input, tag rename dialog (SPEC 9.1).
 - [ ] Manual, no password manager / autofill prompt in the editor fields (SPEC 9.1).
@@ -241,15 +242,15 @@ DiaryMigration 2/2, BackupSource 2/2, Restore 6/6, AutoBackupEnvironment 2/2, Ke
 Lock 4/4, RecoveryInput 4/4, SecureWindow 3/3, BiometricFailure 2/2, DiaryFlow 2/2, ImeFlags 2/2, NavLock 2/2,
 OnboardingKey 1/1, ScreenOff 2/2, **Flows 5/6**, **StartupCases 7/8**. Hai test fail, đều do test (chưa sửa):
 
-- [ ] `FlowsInstrumentedTest.fiveWrongPasswordsLockTheScreenWithACountdown`: "Failed to perform text input… (is
+- [x] `FlowsInstrumentedTest.fiveWrongPasswordsLockTheScreenWithACountdown`: "Failed to perform text input… (is
   enabled)" ở lần gõ sai kế tiếp. Dự đoán: test chỉ chờ bộ đếm tăng, mà bộ đếm tăng **trước** Argon2id (review 1b
   #3) trong khi ô nhập bị tắt suốt lúc Argon2id chạy; test gõ quá sớm (phụ thuộc tốc độ máy; 2026-12-05 đạt). Sửa: chờ
   ô mật khẩu bật lại trước khi gõ. **Đã sửa test** (`fix/instrumented-tests`, 2026-12-15): sau mỗi lần sai, chờ ô
-  `LOCK_PASSWORD` bật lại rồi mới gõ. Chạy lại ở buổi cắm máy sau.
-- [ ] `StartupCasesInstrumentedTest.databaseWithoutKeyfileExplainsAndDeletesOnlyAfterTheWordIsTyped`: test còn khẳng
+  `LOCK_PASSWORD` bật lại rồi mới gõ. Chạy lại ở buổi cắm máy sau. — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
+- [x] `StartupCasesInstrumentedTest.databaseWithoutKeyfileExplainsAndDeletesOnlyAfterTheWordIsTyped`: test còn khẳng
   định "backup restore is hidden until phase 4b", nhưng 4b-3 đã thêm nút "Khôi phục từ backup" ở màn mất khoá (quyết
   định F). Sửa: test kiểm nút có mặt và chỉ bật sau khi gõ `XOÁ`. **Đã sửa test** (`fix/instrumented-tests`,
-  2026-12-15): nút "Khôi phục từ backup" tắt trước khi gõ, vẫn tắt với `XOA`, bật với `XOÁ`. Chạy lại ở buổi cắm máy sau.
+  2026-12-15): nút "Khôi phục từ backup" tắt trước khi gõ, vẫn tắt với `XOA`, bật với `XOÁ`. Chạy lại ở buổi cắm máy sau. — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
 
 **Kiểm bằng lệnh, đạt:**
 
@@ -357,6 +358,7 @@ backup 60 MB): xoá cả thư mục khi xong. "Không làm phiền" đang bật.
 - [ ] Máy mới (gỡ app, cài lại): màn hình đầu → "Khôi phục từ backup" → tạo mật khẩu, recovery key, xác nhận (và vân
   tay nếu có) → màn khôi phục có dòng "recovery key mới thay cho recovery key cũ…" → chọn file, khôi phục → vào nhật ký
   đủ bài và ảnh. Thử cả "Bỏ qua, dùng nhật ký trống".
+  **2026-12-17, một phần:** đạt với mật khẩu, khoá khôi phục mới, rồi khôi phục 1.000 bài và 500 ảnh. Còn lại: vân tay, "Bỏ qua, dùng nhật ký trống".
 - [ ] Màn mất khoá (xoá `keyfile.json` và `.prev` bằng `adb shell run-as app.privatediary`, giữ CSDL): nút "Khôi phục
   từ backup" chỉ bật sau khi gõ `XOÁ`; bấm → dữ liệu cũ bị xoá → tạo mật khẩu mới → khôi phục được.
 - [x] `adb logcat` trong lúc khôi phục: không có nội dung, tiêu đề, tag, mật khẩu hay recovery key nào (SPEC 10.3). — đạt 2026-12-14, Xiaomi 23078PND5G, Android 16 (API 36), `main` `166c754` (cùng lần ghi logcat ở 4b-2).
@@ -414,19 +416,19 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
 
 ## Giao diện Android (`phase-android-ui`, `docs/design/android-ui.md`)
 
-- [ ] `security/SecureWindowInstrumentedTest.dropdownMenusAreSecure`: menu ⋮ (`SecureDropdownMenu`) là cửa sổ riêng có
+- [x] `security/SecureWindowInstrumentedTest.dropdownMenusAreSecure`: menu ⋮ (`SecureDropdownMenu`) là cửa sổ riêng có
   `FLAG_SECURE`.
-  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.security.SecureWindowInstrumentedTest"`
-- [ ] Các instrumented test mở Cài đặt bằng icon trên thanh tiêu đề của dòng thời gian (`UiTags.TIMELINE_SETTINGS`)
-  thay cho tab dưới: `FlowsInstrumentedTest`, `StartupCasesInstrumentedTest` (chạy cả class như mục "How to run").
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.security.SecureWindowInstrumentedTest"` — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
+- [x] Các instrumented test mở Cài đặt bằng icon trên thanh tiêu đề của dòng thời gian (`UiTags.TIMELINE_SETTINGS`)
+  thay cho tab dưới: `FlowsInstrumentedTest`, `StartupCasesInstrumentedTest` (chạy cả class như mục "How to run"). — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
 
 ## Dọn thùng rác (`fix/trash-purge`, 2026-12-15)
 
-- [ ] `data/DatabaseInstrumentedTest.purgedEntriesLeaveTheSearchIndexAndTheTrash` (SQLCipher thật, FTS5): bài quá hạn
-  biến khỏi thùng rác trước cả khi dọn; sau khi dọn, dòng FTS5 mất và tìm kiếm không còn ra bài đó.
-- [ ] `data/DatabaseInstrumentedTest.secureDeleteIsOffAsDocumented`: ghi nhận `PRAGMA secure_delete` của bản SQLCipher
+- [x] `data/DatabaseInstrumentedTest.purgedEntriesLeaveTheSearchIndexAndTheTrash` (SQLCipher thật, FTS5): bài quá hạn
+  biến khỏi thùng rác trước cả khi dọn; sau khi dọn, dòng FTS5 mất và tìm kiếm không còn ra bài đó. — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
+- [x] `data/DatabaseInstrumentedTest.secureDeleteIsOffAsDocumented`: ghi nhận `PRAGMA secure_delete` của bản SQLCipher
   đóng gói (dự kiến 0). Nếu fail tức là đang bật: ghi lại và báo chủ dự án.
-  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.DatabaseInstrumentedTest"`
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.DatabaseInstrumentedTest"` — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17". Kết quả: `secure_delete` = **1**, SQLCipher đóng gói đã bật sẵn; test đổi thành `secureDeleteIsOn`.
 - [ ] Kiểm tay: khôi phục một bản sao lưu thử có bài nằm thùng rác quá 30 ngày (kèm ảnh): màn kết quả báo "Bỏ qua 1 bài…",
   thùng rác không có bài đó, `run-as` thấy không có file `.bin` mới nào của ảnh đó.
 ## Ô bí mật và trợ năng (`fix/password-a11y-exposure`, 2026-12-15)
@@ -434,11 +436,13 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
 - [ ] Điện thoại, bản debug: gõ mật khẩu thử ở màn khoá, chạy `adb exec-out uiautomator dump /dev/tty`: nút của ô có
   `password="true"` và `text` chỉ là các dấu "•" (đúng số ký tự), không có nguyên văn. Lặp lại ở ô nhập khoá khôi phục
   (màn "Mở bằng khoá khôi phục"), ô đổi mật khẩu, ô mật khẩu sao lưu riêng.
+  **2026-12-17, một phần:** đạt ở màn tạo mật khẩu, màn khoá và màn khoá khôi phục (chỉ thấy dấu "•"). Còn lại: đổi mật khẩu, mật khẩu sao lưu riêng.
 - [ ] Điện thoại, TalkBack bật: chạm vào ô mật khẩu đã gõ, TalkBack đọc là ô mật khẩu và số ký tự, không đọc chữ; vẫn
   gõ và xoá được bằng bàn phím khi TalkBack bật.
 - [ ] Điện thoại, một dịch vụ autofill bên thứ ba bật (ví dụ trình quản lý mật khẩu): gõ mật khẩu ở màn khoá rồi
   `adb shell dumpsys autofill`: không có phiên hay giá trị nào của `app.privatediary`; trình quản lý mật khẩu không đề
   nghị lưu mật khẩu.
+  **2026-12-17, một phần:** `dumpsys autofill` ghi "No sessions" và không có giá trị nào; nhưng lịch sử cho thấy có yêu cầu điền được tạo khi chạm ô nhập. Cần xem dịch vụ nhận được gì (BACKLOG).
 - [ ] Laptop: Compose Desktop đưa trợ năng ra Windows qua Java Access Bridge (Narrator dùng UI Automation, có thể không
   thấy gì nên không chứng minh được). Bật bằng `D:\dev\android-sdk\jbr\bin\jabswitch.exe -enable`, mở app, rồi dùng
   `jaccessinspector.exe` (cùng thư mục): nút của ô mật khẩu màn khoá và ô mật khẩu chuyển giao (xuất gói) có vai trò
@@ -452,7 +456,7 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
   bạn còn ở hộp chọn nơi lưu… file rỗng “…” đã được xoá" hiện một lần; vào lại thì không còn.
 - [ ] Khôi phục → "Chọn bản sao lưu…", đứng ở hộp chọn quá 30 giây rồi chọn file: sau khi mở khoá có thông báo "việc đang
   làm bị huỷ", không có gì bị ghi.
-- [ ] Sao lưu thủ công bình thường (dưới 30 giây ở hộp chọn) vẫn chạy như trước.
+- [x] Sao lưu thủ công bình thường (dưới 30 giây ở hộp chọn) vẫn chạy như trước. — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
 - [ ] Ghi đè file có sẵn: "Chọn nơi lưu…", chạm vào một file `.pdbak` đã có, chọn "Ghi đè" sau hơn 30 giây (app đã
   khoá). Mở khoá: thông báo "File … bạn chọn để ghi đè vẫn giữ nguyên"; file cũ còn nguyên (`Kiểm tra file backup`
   vẫn mở được). Lặp lại với "Mật khẩu sao lưu riêng" rồi bấm Huỷ: file cũ vẫn còn nguyên.
@@ -461,13 +465,14 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
 
 ## Giai đoạn 5d: nhập gói chuyển (`phase-5d`, 2026-12-15)
 
-- [ ] `data/PackageImportInstrumentedTest` (SQLCipher, libsodium, FTS5 thật): nhập gói do `PackageWriter` viết, tìm
+- [x] `data/PackageImportInstrumentedTest` (SQLCipher, libsodium, FTS5 thật): nhập gói do `PackageWriter` viết, tìm
   "quy nhon" ra bài, ảnh đọc lại đúng từng byte; nhập lại không thêm gì; gói `device` bị từ chối; khoá giữa lượt 2 thì
   CSDL và thư mục ảnh như cũ, báo sau khi mở khoá.
-  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.PackageImportInstrumentedTest"`
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.PackageImportInstrumentedTest"` — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
 - [ ] Kiểm tay, gói thật: xuất trên laptop (mật khẩu chuyển giao thật, tham số desktop 256 MiB/ops 3), chép sang điện
   thoại qua USB (Downloads), Google Drive và Telegram; nhập từng cách. Ghi thời gian mở gói (Argon2id 256 MiB) và thời
   gian lưu.
+  **2026-12-17, một phần:** gói tạo bằng `PackageWriter` với tham số desktop (256 MiB, ops 3), chép qua USB: mở, xem trước, lưu, "Xoá file gói" đều đạt. Còn lại: Drive, Telegram.
 - [ ] Xem trước: danh sách đúng bài, bài đã có được đánh dấu, không hiện tên/mã máy laptop; TalkBack đọc được danh sách.
 - [ ] Sau khi nhập: câu hỏi "Xoá file gói?"; "Giữ lại" thì file còn; "Xoá" thì file mất (Downloads); với một
   nơi không cho xoá (ví dụ Drive chỉ đọc) thì hiện hướng dẫn kèm tên file.
@@ -483,17 +488,83 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
 - [ ] `logcat` trong lúc nhập không có tiêu đề, nội dung hay mật khẩu; `grep -r` trên thư mục dữ liệu không thấy chữ
   của bài đã nhập.
 
+## Giai đoạn 3a: ảnh trong bài (`phase-3a`, 2026-12-15)
+
+- [x] `data/photo/PhotoPipelineInstrumentedTest` (ImageDecoder và bộ nén của máy): JPEG tạo trong code có EXIF hướng 6
+  và GPS ra ảnh đã xoay đứng (đỏ trên, xanh dưới), cạnh dài 2560, không còn khối `Exif`; PNG có vùng trong suốt ra WebP
+  giữ trong suốt, không phóng to ảnh nhỏ; PNG đục ra JPEG; ảnh quá 16384 px bị từ chối từ header; file cắt cụt bị từ
+  chối; giải mã để hiển thị đúng kích thước và bitmap xoá được.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.photo.PhotoPipelineInstrumentedTest"` — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
+- [x] `data/photo/NoPlaintextImageOnDiskInstrumentedTest`: sau khi thêm 3 ảnh (JPEG có EXIF, PNG trong suốt, PNG đục)
+  và giải mã cả ba để hiển thị, không file nào trong `cacheDir`, `codeCacheDir`, `filesDir`, `noBackupFilesDir`, thư
+  mục CSDL, cache ngoài bắt đầu bằng `FF D8 FF`, `RIFF....WEBP`, `‰PNG`, hay chứa một đoạn của ảnh đã nén lại.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.photo.NoPlaintextImageOnDiskInstrumentedTest"` — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17". Lần đầu báo nhầm (so một đoạn toàn byte giống nhau với trang CSDL trống), đã sửa test.
+- [x] `data/AttachmentDbInstrumentedTest` (SQLCipher thật): dòng ảnh và khoá còn nguyên sau khi khoá/mở; ảnh thứ 21 bị
+  từ chối trong transaction; không thêm ảnh vào bài trong thùng rác; xoá hẳn bài thì dòng ảnh đi theo; dòng thời gian
+  có ảnh đầu tiên, lọc "Có ảnh", kế hoạch truy vấn không có `TEMP B-TREE` với SQLite của SQLCipher.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.AttachmentDbInstrumentedTest"` — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
+- [x] Hiệu năng (mục 10.4), bản `benchmark`: `AttachmentDbInstrumentedTest#fiveThousandEntriesWithPhotosListQuickly`
+  (trang 50 bài trong 5 000 bài, một phần ba có 3 ảnh, qua đúng nguồn Paging của dòng thời gian, trang đầu và trang sâu,
+  có và không có bộ lọc "Có ảnh") trung vị < 100 ms; chạy lại cả
+  `DatabaseInstrumentedTest#fiveThousandEntriesListQuickly` (cột ảnh đầu tiên mới thêm vào mọi truy vấn của dòng thời
+  gian). Ghi số đo vào đây.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullBenchmarkAndroidTest -PtestBuildType=benchmark -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.AttachmentDbInstrumentedTest#fiveThousandEntriesWithPhotosListQuickly"` — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
+- [ ] Kiểm tay, cuộn dòng thời gian có ảnh thu nhỏ (khoảng 50 bài có ảnh, bản release): cuộn mượt, ảnh thu nhỏ hiện dần,
+  không giật; `adb shell dumpsys meminfo app.privatediary` khi đang xem ảnh toàn màn hình rồi sau khi khoá (bộ nhớ đồ
+  hoạ giảm lại).
+- [ ] Hiệu năng sao lưu (mục 10.4): 1 000 bài + 500 ảnh thật (thêm qua trình soạn, khoảng 1–2 MB mỗi ảnh) → "Sao lưu
+  ngay" < 60 giây. Ghi thời gian và kích thước file.
+  **2026-12-17, một phần:** **KHÔNG ĐẠT**: bản `benchmark`, 1.000 bài và 500 ảnh (877 MB, khoảng 1,75 MB mỗi ảnh), gồm cả bước kiểm lại: khoảng 110 giây, mục tiêu dưới 60 giây. Xem BACKLOG.
+- [ ] Photo Picker (Android 16): nút ảnh ở thanh định dạng mở hộp chọn ảnh hệ thống, không có hộp thoại xin quyền đọc
+  thư viện ảnh; chọn nhiều ảnh được tới số chỗ còn lại (ví dụ bài có 18 ảnh thì chỉ chọn được 2); còn 1 chỗ thì hộp chọn
+  một ảnh; đủ 20 ảnh thì nút mờ.
+  **2026-12-17, một phần:** không hỏi quyền, chọn nhiều ảnh được, bài có 5 ảnh thì hộp chọn ghi "Chọn tối đa 15 mục". Còn lại: còn 1 chỗ, đủ 20 ảnh thì nút mờ.
+- [ ] Photo Picker và tự khoá: mở hộp chọn, đứng quá 30 giây rồi chọn ảnh. App đã khoá, ảnh **không** được thêm; mở
+  khoá: dòng thời gian báo "App đã tự khoá khi bạn còn ở hộp chọn file…" một lần. Tự khoá không bị kéo dài khi hộp chọn
+  đang mở.
+- [ ] Khoá giữa lúc thêm ảnh: chọn 10 ảnh lớn rồi tắt màn hình ngay khi "Đang thêm ảnh…" hiện. Mở khoá: dòng thời gian
+  báo "Đã dừng thêm ảnh vì app khoá…" một lần; bài có đúng số ảnh đã thêm xong, mỗi ảnh mở được; `run-as
+  app.privatediary ls -l no_backup/att` không có file nào thừa sau lần mở khoá kế tiếp quá 10 phút (dọn file mồ côi).
+- [ ] `adb shell am force-stop app.privatediary` giữa lúc thêm ảnh: mở lại, ảnh đã thêm xong còn; file mồ côi được dọn
+  ở lần mở khoá sau 10 phút.
+- [ ] HEIC (ảnh chụp từ camera của máy, nếu máy lưu HEIF): thêm được, lưu thành JPEG, xoay đúng; ảnh chụp dọc (EXIF hướng
+  6) hiện đứng ở dòng thời gian, lưới ảnh và màn xem ảnh. Ảnh PNG chụp màn hình ra JPEG; ảnh PNG có nền trong suốt ra
+  WebP.
+- [x] Ảnh lớn: ảnh panorama hoặc ảnh 50–200 MP (nếu có): ảnh vượt 100 MP hay 16384 px bị báo "quá lớn", app không
+  crash, không hết bộ nhớ. — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
+- [x] Xoá ảnh: "×" trên ảnh trong trình soạn → hộp hỏi → "Bỏ ảnh": ảnh biến mất, file `.bin` của nó không còn trong
+  `no_backup/att` (`run-as`). — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17". Số file trong `att` giảm từ 6 còn 5.
+- [ ] Màn xem ảnh: bấm ảnh trong lưới mở đúng ảnh đó, vuốt sang ảnh kế, chụm hai ngón phóng to, kéo khi đã phóng to;
+  khi chưa phóng to thì vuốt ngang chuyển ảnh. Khoá app khi đang xem ảnh (tắt màn hình): mở khoá về dòng thời gian,
+  không crash (bitmap đã bị xoá và thu hồi).
+- [ ] Bộ lọc "Có ảnh" ở dòng thời gian chỉ còn bài có ảnh; ảnh thu nhỏ 56 dp ở góc phải thẻ bài.
+- [ ] TalkBack: nút "Thêm ảnh", "Bỏ ảnh 1", ô ảnh trong lưới ("Ảnh 1", "Xem ảnh lớn") đọc đúng.
+- [ ] Sao lưu rồi khôi phục (Thay thế) một nhật ký có ảnh thêm từ trình soạn: ảnh mở được, đúng thứ tự.
+- [ ] `adb logcat` khi thêm, xem, xoá ảnh: không có tiêu đề, nội dung hay đường dẫn ảnh.
+- [ ] Ultra HDR (review phase-3a #4): chụp một ảnh Ultra HDR bằng máy rồi thêm vào bài: ảnh hiện đúng màu;
+  `PhotoPipelineInstrumentedTest#theGainMapOfAnUltraHdrPhotoAndItsXmpAreDropped` đạt (Android 14 trở lên).
+- [ ] Nhiều ảnh (review phase-3a #2): bài có 20 ảnh lớn, và một bài nhập từ gói `.pdpkg` có khoảng 100 ảnh: mở bài, cuộn,
+  mở trình soạn, bỏ một ảnh; app không crash, ảnh hiện dần khi cuộn tới. Ghi `adb shell dumpsys meminfo app.privatediary`.
+  **2026-12-17, một phần:** gói có bài 100 ảnh nhập được. Còn lại: mở bài, cuộn, bỏ ảnh, bộ nhớ.
+- [ ] Ảnh hỏng (review phase-3a #1): trên nhật ký thử, bản debug, dùng `run-as` cắt cụt một file trong `no_backup/att` và
+  xoá một file khác: lưới ảnh, dải ảnh, màn xem và dòng thời gian báo "Không mở được ảnh này" hoặc biểu tượng cảnh báo;
+  bỏ ảnh đó khỏi bài được; sau đó sao lưu chạy lại được.
+- [ ] TalkBack ở màn xem ảnh với một ảnh hỏng (review phase-3a N2): câu "Không mở được ảnh này" được đọc đúng một lần.
+- [ ] Bấm nhanh hai lần nút ảnh (review phase-3a #10): chỉ một hộp chọn mở ra; đóng hộp không chọn gì thì nút sáng lại;
+  xoay máy khi hộp đang mở rồi chọn ảnh: ảnh vẫn được thêm.
+- [x] Khôi phục và nhập gói nhiều ảnh nay có `fsync` từng file (review phase-3a #5): ghi lại thời gian khôi phục 500 ảnh. — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17". 1.000 bài, 500 ảnh, 877 MB: 61 giây.
+
 ## Giai đoạn 3b: tìm kiếm (`phase-3b`, 2026-12-16)
 
-- [ ] `data/SearchInstrumentedTest` (FTS5 thật của SQLCipher, 6 test): từ cuối khớp khi đang gõ dở; từ khớp được đánh dấu
+- [x] `data/SearchInstrumentedTest` (FTS5 thật của SQLCipher, 6 test): từ cuối khớp khi đang gõ dở; từ khớp được đánh dấu
   trong tiêu đề và đoạn trích; chữ cùng mọi bộ lọc; bài khớp nhất trước, kế hoạch truy vấn không có `TEMP B-TREE`; khoá
   thì bị từ chối; 10.000 bài dưới 300 ms.
-  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.SearchInstrumentedTest"`
-- [ ] Hiệu năng (mục 10.4), bản `benchmark`: tìm trong 10.000 bài, trung vị < 300 ms cho cả 7 truy vấn (kể cả gõ một chữ
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.SearchInstrumentedTest"` — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17". Riêng 10.000 bài: bản debug 329–479 ms, vượt; bản `benchmark` đạt.
+- [x] Hiệu năng (mục 10.4), bản `benchmark`: tìm trong 10.000 bài, trung vị < 300 ms cho cả 7 truy vấn (kể cả gõ một chữ
   cái "n"). Ghi các dòng `PERF search` vào đây.
-  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullBenchmarkAndroidTest -PtestBuildType=benchmark -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.SearchInstrumentedTest#tenThousandEntriesAreSearchedQuickly"`
-- [ ] Chạy lại `data/DatabaseInstrumentedTest` và `data/DiaryMigrationInstrumentedTest`: các test tìm kiếm cũ nay đi qua truy
-  vấn mới.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullBenchmarkAndroidTest -PtestBuildType=benchmark -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.SearchInstrumentedTest#tenThousandEntriesAreSearchedQuickly"` — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
+- [x] Chạy lại `data/DatabaseInstrumentedTest` và `data/DiaryMigrationInstrumentedTest`: các test tìm kiếm cũ nay đi qua truy
+  vấn mới. — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
 - [ ] Kiểm tay: icon kính lúp trên dòng thời gian mở màn tìm, bàn phím hiện sẵn (Gboard có biểu tượng ẩn danh). Gõ tiếng
   Việt bằng Telex/VNI: kết quả hiện dần, không nháy, không mất chữ đang gõ. Từ khớp được tô nền vàng nhạt, đọc rõ ở cả
   giao diện sáng và tối.
@@ -508,17 +579,17 @@ bằng unit test với đồng hồ giả lập có ngủ sâu; trên máy chỉ
 
 ## Giai đoạn 3c: thanh tab, lịch, ngày này năm xưa, thống kê (`phase-3c`, 2026-12-16)
 
-- [ ] `ui/NavLockInstrumentedTest` (4 test): khoá xoá mọi tab, kể cả tab không hiện, khi app ở trước **và** khi app ở nền
+- [x] `ui/NavLockInstrumentedTest` (4 test): khoá xoá mọi tab, kể cả tab không hiện, khi app ở trước **và** khi app ở nền
   (không chờ app quay lại). **Cần cho review 3e-1.**
-  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.ui.NavLockInstrumentedTest"`
-- [ ] `security/SecureWindowInstrumentedTest` (thêm `bottomSheetsAreSecureAndExcludedFromAutofill`): tấm dưới là cửa sổ riêng
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.ui.NavLockInstrumentedTest"` — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
+- [x] `security/SecureWindowInstrumentedTest` (thêm `bottomSheetsAreSecureAndExcludedFromAutofill`): tấm dưới là cửa sổ riêng
   có FLAG_SECURE, không autofill.
-  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.security.SecureWindowInstrumentedTest"`
-- [ ] `data/InsightsInstrumentedTest` (3 test, SQLCipher thật): số liệu khớp, khoá thì bị từ chối, 10.000 bài; ghi các dòng
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.security.SecureWindowInstrumentedTest"` — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
+- [x] `data/InsightsInstrumentedTest` (3 test, SQLCipher thật): số liệu khớp, khoá thì bị từ chối, 10.000 bài; ghi các dòng
   `PERF` (lịch, ngày này năm xưa, thống kê, tâm trạng) vào đây.
-  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.InsightsInstrumentedTest"`
-- [ ] Chạy lại `ui/FlowsInstrumentedTest`, `ui/StartupCasesInstrumentedTest`, `ui/DiaryFlowInstrumentedTest`,
-  `security/BiometricFailureInstrumentedTest`: các test này nay mở Cài đặt bằng tab (`UiTags.TAB_SETTINGS`).
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.InsightsInstrumentedTest"` — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
+- [x] Chạy lại `ui/FlowsInstrumentedTest`, `ui/StartupCasesInstrumentedTest`, `ui/DiaryFlowInstrumentedTest`,
+  `security/BiometricFailureInstrumentedTest`: các test này nay mở Cài đặt bằng tab (`UiTags.TAB_SETTINGS`). — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
 - [ ] Kiểm tay thanh tab: 5 tab, cỡ chữ lớn nhất nhãn vẫn một dòng; Back từ mọi tab về "Nhật ký"; chuyển tab giữ vị trí cuộn và
   chữ đang tìm; mở bàn phím ở tab Tìm thì thanh tab ẩn, ô và kết quả không bị che. Xoay ngang / chia đôi màn hình (từ 600
   dp): dải tab bên trái, tiêu đề không nằm dưới thanh trạng thái.
@@ -537,6 +608,7 @@ Lỗi mất dữ liệu có từ Giai đoạn 2b: tắt màn hình khi đang gõ
 
 - [ ] `ui/EditorScreenOffInstrumentedTest` (tắt màn hình thật: chạy riêng, sau cùng): chữ vừa gõ có trong CSDL sau khi khoá.
   `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.ui.EditorScreenOffInstrumentedTest"`
+  **2026-12-17, một phần:** lúc đạt lúc lỗi. Theo code thì lỗi ở test: nó hỏi `awaitCleanup` trước khi `lock()` kịp xếp lượt dọn. Sau khi sửa test: đạt 3/3 rồi dừng (chủ dự án yêu cầu thôi tắt màn hình). Cần chạy lại khoảng 10 lần để chắc.
 - [ ] Kiểm tay: gõ liên tục trong trình soạn (bài mới và bài cũ) rồi bấm nút nguồn ngay khi còn đang gõ; mở khoá: đủ chữ, kể cả
   phím cuối, không có bài trùng. Làm với Gboard Telex khi từ cuối còn gạch chân.
 - [ ] Kiểm tay: gõ liên tục khoảng 30 giây không nghỉ rồi `adb shell am force-stop app.privatediary`: mất nhiều nhất khoảng 10
@@ -546,12 +618,12 @@ Lỗi mất dữ liệu có từ Giai đoạn 2b: tắt màn hình khi đang gõ
 
 ## Giai đoạn 3d: nhắc nhở, mẫu bài, cài đặt hiển thị (`phase-3d`, 2026-12-16)
 
-- [ ] `data/reminder/ReminderInstrumentedTest` (3 test): lịch nằm trong WorkManager thật của app; chỉ receiver của app nghe sự kiện
+- [x] `data/reminder/ReminderInstrumentedTest` (3 test): lịch nằm trong WorkManager thật của app; chỉ receiver của app nghe sự kiện
   khởi động máy; thông báo đúng chữ, `VISIBILITY_SECRET`.
-  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.reminder.ReminderInstrumentedTest"`
-- [ ] `data/TemplatesInstrumentedTest` (2 test, SQLCipher thật): tạo, sửa, xếp, xoá mẫu; cài đặt hiển thị đọc lại sau khi khoá và mở.
-  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.TemplatesInstrumentedTest"`
-- [ ] Chạy lại `security/SecureWindowInstrumentedTest` (thêm hộp chọn giờ).
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.reminder.ReminderInstrumentedTest"` — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
+- [x] `data/TemplatesInstrumentedTest` (2 test, SQLCipher thật): tạo, sửa, xếp, xoá mẫu; cài đặt hiển thị đọc lại sau khi khoá và mở.
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.TemplatesInstrumentedTest"` — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
+- [x] Chạy lại `security/SecureWindowInstrumentedTest` (thêm hộp chọn giờ). — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
 - [ ] Nhắc nhở: bật → Android hỏi quyền; đặt giờ sau 5 phút, khoá app, tắt màn hình: thông báo đến (ghi trễ bao nhiêu phút). Lặp lại với
   máy để yên qua đêm (Doze) và khi bật Tiết kiệm pin.
 - [ ] Từ chối quyền: công tắc vẫn tắt, có khung cảnh báo; nút mở đúng trang thông báo của app. Tắt thông báo trong cài đặt Android khi nhắc
@@ -572,11 +644,11 @@ Lỗi mất dữ liệu có từ Giai đoạn 2b: tắt màn hình khi đang gõ
 
 **Chỉ làm trên nhật ký thử.** Các mục này xoá dữ liệu thật trên máy.
 
-- [ ] `ui/WipeInstrumentedTest` (4 test): xoá từ Cài đặt; lần sai thứ 20 (tắt thì không xoá, bật thì xoá); bị cắt ngang sau khi mất tệp
+- [x] `ui/WipeInstrumentedTest` (4 test): xoá từ Cài đặt; lần sai thứ 20 (tắt thì không xoá, bật thì xoá); bị cắt ngang sau khi mất tệp
   khoá thì xoá nốt; bị cắt ngang trước đó thì không xoá gì.
-  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.ui.WipeInstrumentedTest"`
-- [ ] Chạy lại `ui/OnboardingKeyInstrumentedTest`, `ui/FlowsInstrumentedTest`, `security/LockInstrumentedTest` (màn khoá khôi phục và
-  `AppLock` đã sửa).
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.ui.WipeInstrumentedTest"` — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17". Test "bị cắt ngang trước đó" được sửa; hành vi thật (dấu + tệp khoá, khởi động lại) đã thử bằng `run-as`: không xoá gì.
+- [x] Chạy lại `ui/OnboardingKeyInstrumentedTest`, `ui/FlowsInstrumentedTest`, `security/LockInstrumentedTest` (màn khoá khôi phục và
+  `AppLock` đã sửa). — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
 - [ ] Sau "Xoá tất cả": Cài đặt Android → Ứng dụng → Nhật Ký → Bộ nhớ: dữ liệu gần bằng lúc mới cài; làm lại thiết lập, bật vân tay, viết một
   bài, khoá, mở: bình thường. File sao lưu cũ ở thư mục ngoài còn nguyên và khôi phục được.
 - [ ] Xoá khi đang bật nhắc nhở và sao lưu tự động: tới giờ không có thông báo; khoá app không sinh file sao lưu mới.
@@ -597,6 +669,7 @@ Lỗi mất dữ liệu có từ Giai đoạn 2b: tắt màn hình khi đang gõ
 
 - [ ] Chạy lại `data/DatabaseInstrumentedTest`, `data/TemplatesInstrumentedTest`, `ui/NavLockInstrumentedTest`,
   `ui/EditorScreenOffInstrumentedTest`, `ui/DiaryFlowInstrumentedTest` (cách lưu bài và cách xoá màn khi khoá đã đổi).
+  **2026-12-17, một phần:** đạt, trừ `EditorScreenOffInstrumentedTest` (xem mục của nó).
 - [ ] Bài mới: gõ vài chữ rồi bấm nút nguồn ngay, lặp 10 lần: mỗi lần đúng một bài, đủ chữ.
 - [ ] Trình soạn: gõ tên tag, Enter rồi bấm nút nguồn ngay, lặp 10 lần: app không crash, chữ còn đủ.
 - [ ] Đọc một bài, bấm Back rồi bấm nút nguồn ngay: mở khoá về dòng thời gian, không nháy nội dung bài.
@@ -614,11 +687,11 @@ Lỗi mất dữ liệu có từ Giai đoạn 2b: tắt màn hình khi đang gõ
 
 ## Giai đoạn 3e-2: xuất Markdown, cài đặt trong backup, Riêng tư, Giới thiệu (`phase-3e-2`, 2026-12-16)
 
-- [ ] `data/ExportInstrumentedTest` (4 test): xuất từ SQLCipher thật có ảnh mã hoá, không gồm thùng rác, thư mục app không có tệp mới; app
+- [x] `data/ExportInstrumentedTest` (4 test): xuất từ SQLCipher thật có ảnh mã hoá, không gồm thùng rác, thư mục app không có tệp mới; app
   khoá thì dừng và xoá tài liệu.
-  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.ExportInstrumentedTest"`
-- [ ] Chạy lại `data/RestoreInstrumentedTest`, `data/BackupSourceInstrumentedTest`, `data/AutoBackupEnvironmentInstrumentedTest` (backup nay có
-  cài đặt hiển thị).
+  `cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:connectedFullDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.privatediary.data.ExportInstrumentedTest"` — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
+- [x] Chạy lại `data/RestoreInstrumentedTest`, `data/BackupSourceInstrumentedTest`, `data/AutoBackupEnvironmentInstrumentedTest` (backup nay có
+  cài đặt hiển thị). — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), xem "Lần kiểm 2026-12-17".
 - [ ] Xuất cả nhật ký vào Tải xuống: cảnh báo, mật khẩu, hỏi lại, chọn nơi lưu. Mở ZIP trên máy tính: tiếng Việt đúng, ảnh mở được, tag và tâm
   trạng ở đầu file. Thử cả với Google Drive làm nơi lưu.
 - [ ] Đang xuất (nhật ký nhiều ảnh) thì bấm nút nguồn: không còn file dở ở thư mục; mở khoá có báo một lần.
@@ -642,6 +715,7 @@ Cần một gói `.pdpkg` thật xuất từ laptop. **Mục đầu tiên quyế
 
 - [ ] Gửi gói cho mình qua Telegram, bấm vào file → "Mở bằng" → Nhật Ký, app đang mở khoá: vào thẳng bước mật khẩu, gõ mật khẩu, nhập được
   (quyền đọc đi qua được Activity trung chuyển). Lặp lại với Google Drive và ứng dụng Tệp; với cả "Chia sẻ".
+  **2026-12-17, một phần:** ứng dụng Tệp → "Mở bằng" → "Nhập gói chuyển", app đang mở khoá: vào thẳng bước mật khẩu và nhập được 100 ảnh, tức quyền đọc đi qua được Activity trung chuyển. Còn lại: Telegram, Google Drive, "Chia sẻ".
 - [ ] Như trên khi app đang khoá, và khi app đã bị vuốt tắt: mở khoá xong vào thẳng bước mật khẩu.
 - [ ] App mở khoá nhưng để nền quá thời gian tự khoá, rồi mở gói từ Telegram: hiện màn hình khoá, mở khoá xong vào bước mật khẩu.
 - [ ] App đang khoá, mở gói, tắt màn hình, bật lại, mở khoá: vào nhật ký, không có màn nhập.
@@ -649,9 +723,27 @@ Cần một gói `.pdpkg` thật xuất từ laptop. **Mục đầu tiên quyế
 - [ ] Sau khi mở gói, bấm icon app từ màn hình chính và mở từ Gần đây: chỉ có một app, không quay lại màn nhập, Back không ra bản thứ hai.
 - [ ] App đã vuốt tắt, mở gói từ Telegram, nhập xong, bấm Back tới khi thoát, chạm thẻ app trong Gần đây: app mở bình thường (review 3f-2 #1).
 - [ ] Chia đôi màn hình với Telegram, mở gói: màn nhập hiện ở nửa của app, cả khi đang khoá lẫn đang mở.
-- [ ] Chia sẻ hai file cùng lúc: báo không nhận được file.
+- [ ] Chia sẻ hai file cùng lúc: Nhật Ký không có trong danh sách chia sẻ (chỉ nhận từng file).
 - [ ] Đang ở hộp chọn nơi lưu bản sao lưu, bấm icon app: hộp chọn vẫn còn. Mở gói từ Telegram lúc đó: hộp chọn đóng, không có file rỗng sót lại.
 - [ ] Mở một file lạ khác (`.bin`) bằng Nhật Ký: báo không phải gói chuyển.
+
+## Lần kiểm 2026-12-17
+
+Thiết bị: Xiaomi 23078PND5G, Android 16 (API 36). Code: `phase-3a` `4a118fd`. Chỉ dữ liệu thử. Khoảng 45 phút.
+
+- **Instrumented test** (bản `fullDebug`, trừ hai class tắt màn hình): 129/137 đạt ngay. 7 trong 8 lỗi là của test, đã sửa và
+  đạt lại trên máy; lỗi thứ 8 (tìm trong 10.000 bài) chỉ vượt ngưỡng trên bản debug. `ScreenOffInstrumentedTest` 2/2.
+- **Số đo trên bản `benchmark`** (trung vị): trang dòng thời gian 5.000 bài 6–7 ms, lọc "Có ảnh" 13–14 ms, danh sách 11 ms;
+  tìm trong 10.000 bài: 149, 230, 155, 18, 297, 97, 14 ms (ngưỡng 300; truy vấn 297 ms sát ngưỡng); lịch 4 ms, ngày này năm
+  xưa 11 ms, thống kê 228 ms, tâm trạng 20 ms.
+- **Qua app thật, đạt:** thiết lập lần đầu; mở bằng khoá khôi phục và đặt mật khẩu mới; viết bài, Back thì lưu; thêm ảnh (ảnh cụt,
+  ảnh 17.000 px và 108 MP bị từ chối đúng lý do); màn xem ảnh; về màn hình chính hơn 30 giây thì khoá; sao lưu 19 ảnh (5 giây);
+  nhập gói; khôi phục 877 MB (kiểm 31 giây, khôi phục 61 giây).
+- **Không đạt:** sao lưu 1.000 bài và 500 ảnh mất 110 giây (mục tiêu 60).
+- **Chưa làm:** mọi mục còn `[ ]` ở trên, nhất là khoá hoặc tắt app giữa lúc sao lưu, khôi phục, thêm ảnh; sao lưu tự động.
+
+Lần sau: cài APK và chạy bằng `adb shell am instrument` (6 phút cả bộ, chỉ hỏi cho phép mỗi lần cài), không dùng
+`connectedFullDebugAndroidTest`. Test tắt màn hình để cuối, báo trước cho chủ dự án.
 
 ## Desktop — cần ngồi trước laptop
 

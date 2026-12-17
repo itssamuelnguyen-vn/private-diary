@@ -28,6 +28,7 @@ import app.privatediary.ui.components.IconAction
 import app.privatediary.ui.components.NoticeBox
 import app.privatediary.ui.components.NoticeKind
 import app.privatediary.ui.components.rememberDateLabels
+import app.privatediary.ui.photos.PhotoLoader
 import app.privatediary.ui.theme.DiaryIcons
 import app.privatediary.ui.theme.LocalDisplaySettings
 import java.time.LocalDate
@@ -43,7 +44,7 @@ class CalendarNav(val onOpen: (String) -> Unit, val onWrite: (LocalDate) -> Unit
  * with its entries and "write for this day". Scrolls when the month does not fit (landscape, large fonts).
  */
 @Composable
-fun CalendarScreen(vm: CalendarViewModel, nav: CalendarNav) {
+fun CalendarScreen(vm: CalendarViewModel, loader: PhotoLoader, nav: CalendarNav) {
     LaunchedEffect(vm) { vm.refresh() }
     val dates = rememberDateLabels()
     val today = vm.today()
@@ -75,7 +76,7 @@ fun CalendarScreen(vm: CalendarViewModel, nav: CalendarNav) {
         }
     }
     vm.day?.let { day ->
-        DaySheet(dates.long(day), vm.dayEntries, dates, vm::closeDay, nav.onOpen, onWrite = { nav.onWrite(day) })
+        DaySheet(dates.long(day), vm.dayEntries, dates, loader, vm::closeDay, nav.onOpen) { nav.onWrite(day) }
     }
 }
 

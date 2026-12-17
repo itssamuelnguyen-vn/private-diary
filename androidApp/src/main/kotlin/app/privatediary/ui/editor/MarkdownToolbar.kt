@@ -51,13 +51,16 @@ private val BLOCKS = listOf(
     Tool(UiTags.TOOL_RULE, DiaryIcons.Rule, R.string.tool_rule) { t, s -> MarkdownFormat.rule(t, s) },
 )
 
+/** The photo button at the end of the format bar (phase 3a): disabled when the entry has 20 photos or is adding. */
+class PhotoTool(val enabled: Boolean, val onClick: () -> Unit)
+
 /**
- * Bold, italic, heading | list, checklist, quote, rule (SPEC 4.4), docked at the bottom right above the keyboard
- * (docs/design/android-ui.md section 5.5). Icon buttons of 48 dp, each named for TalkBack; the row scrolls when it
- * does not fit, so no button is ever cut off. Each action is one undoable edit.
+ * Bold, italic, heading | list, checklist, quote, rule | photo (SPEC 4.4), docked at the bottom right above the
+ * keyboard (docs/design/android-ui.md section 5.5). Icon buttons of 48 dp, each named for TalkBack; the row scrolls
+ * when it does not fit, so no button is ever cut off. Each format action is one undoable edit.
  */
 @Composable
-fun MarkdownToolbar(body: TextFieldState, modifier: Modifier = Modifier) {
+fun MarkdownToolbar(body: TextFieldState, modifier: Modifier = Modifier, photo: PhotoTool? = null) {
     Surface(color = Diary.colors.surface, modifier = modifier.fillMaxWidth()) {
         Box {
             HorizontalDivider(color = Diary.colors.border)
@@ -73,6 +76,19 @@ fun MarkdownToolbar(body: TextFieldState, modifier: Modifier = Modifier) {
                     color = Diary.colors.border,
                 )
                 BLOCKS.forEach { ToolButton(it, body) }
+                if (photo != null) {
+                    VerticalDivider(
+                        Modifier.height(24.dp).padding(horizontal = 4.dp).width(1.dp),
+                        color = Diary.colors.border,
+                    )
+                    IconAction(
+                        DiaryIcons.Image,
+                        stringResource(R.string.editor_add_photo),
+                        photo.onClick,
+                        UiTags.TOOL_PHOTO,
+                        enabled = photo.enabled,
+                    )
+                }
             }
         }
     }

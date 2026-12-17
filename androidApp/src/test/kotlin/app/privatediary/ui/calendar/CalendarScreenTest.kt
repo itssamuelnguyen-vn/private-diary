@@ -13,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.security.SessionLockedException
 import app.privatediary.ui.FakeInsightsStore
 import app.privatediary.ui.FakeInsightsStore.Companion.entry
+import app.privatediary.ui.NoPhotoLoader
 import app.privatediary.ui.Themed
 import app.privatediary.ui.UiTags
 import app.privatediary.ui.awaitIdleUntil
@@ -41,7 +42,8 @@ class CalendarScreenTest {
     private val calls = mutableListOf<String>()
 
     private fun show(fontScale: Float = 1f) = compose.setContent {
-        Themed(fontScale) { CalendarScreen(vm, CalendarNav({ calls += "open:$it" }, { calls += "write:$it" })) }
+        val nav = CalendarNav({ calls += "open:$it" }, { calls += "write:$it" })
+        Themed(fontScale) { CalendarScreen(vm, NoPhotoLoader, nav) }
     }
 
     private fun day(date: String) = compose.onNodeWithTag(UiTags.CALENDAR_DAY_PREFIX + date)

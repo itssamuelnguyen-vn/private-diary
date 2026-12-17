@@ -1,6 +1,9 @@
 package app.privatediary.di
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -11,6 +14,20 @@ import app.privatediary.data.AndroidWipe
 import app.privatediary.data.DatabaseHolder
 import app.privatediary.data.EntryRepository
 import app.privatediary.data.EntryStore
+import app.privatediary.data.PhotoRepository
+import app.privatediary.data.Uuid7
+import app.privatediary.data.photo.AndroidPhotoCodec
+import app.privatediary.data.photo.ContentPhotoSource
+import app.privatediary.data.photo.PhotoCache
+import app.privatediary.data.photo.PhotoImages
+import app.privatediary.data.photo.drop
+import app.privatediary.domain.AddPhotos
+import app.privatediary.domain.EntryPhotos
+import app.privatediary.domain.PhotoActions
+import app.privatediary.domain.PhotoStore
+import app.privatediary.domain.RemovePhoto
+import app.privatediary.shared.crypto.Sha256
+import app.privatediary.ui.photos.PhotoLoader
 import app.privatediary.data.InsightsRepository
 import app.privatediary.data.InsightsStore
 import app.privatediary.data.LockSettings
@@ -262,6 +279,7 @@ val appModule = module {
     single { BiometricInteractor(get(), get(), get(), get(), get()) }
     single { LockSettings(androidContext().lockSettings) }
     single { AppLock(get(), get(), get(), get<LockSettings>().timeoutSec) }
+    photoModule()
 }
 
 /** SPEC 7.5: the settings a restore brought apply at once. */
@@ -284,6 +302,54 @@ private fun Module.wipeModule() {
         FailureWipe({ settings.wipeAfterFailures.first() }, attempts::failures, wipe::afterTooManyFailures)
     }
 }
+
+/** Phase 3a: photos in entries (SPEC 4.4, 4.5, 6.6). Decoded images live only in the RAM cache, cleared on lock. */
+private fun Module.photoModule() {
+    single { PhotoRepository(get<DatabaseHolder>()) } bind PhotoStore::class
+    single { AndroidPhotoCodec() }
+    single {
+        val session: SessionManager = get()
+        val main = Handler(Looper.getMainLooper())
+        // Released bitmaps are erased and recycled on the main thread, where the screens draw them.
+        PhotoCache<Bitmap>(session, photoCacheBytes(), { it.allocationByteCount.toLong() }) { dropped ->
+            main.post { dropped.forEach(Bitmap::drop) }
+        }.also { cache ->
+            session.addLockListener(cache::clear)
+            session.addCloseStep(cache::clear)
+        }
+    }
+    single {
+        val files: AttachmentFiles = get()
+        val codec: AndroidPhotoCodec = get()
+        PhotoImages<Bitmap>(get(), files::read, codec::decode, get(), Dispatchers.IO)
+    }
+    single<PhotoLoader> {
+        val images: PhotoImages<Bitmap> = get()
+        PhotoLoader { id, maxEdge -> images.load(id, maxEdge) }
+    }
+    single {
+        val sha256 = Sha256()
+        AddPhotos(
+            get(),
+            get(),
+            get<AttachmentFiles>(),
+            get<AndroidPhotoCodec>(),
+            ContentPhotoSource(androidContext().contentResolver),
+            sha256Hex = { bytes -> sha256.hash(bytes).joinToString("") { "%02x".format(it) } },
+            newId = { Uuid7.generate() },
+            clock = System::currentTimeMillis,
+            io = Dispatchers.IO,
+        )
+    }
+    single { RemovePhoto(get(), get<AttachmentFiles>(), get<PhotoImages<Bitmap>>()::forget) }
+    single<PhotoActions> { EntryPhotos(get(), get(), get()) }
+}
+
+/** The RAM cache of decoded photos: an eighth of the heap, at most 64 MiB (a 2560 px photo is about 20 MB). */
+private fun photoCacheBytes(): Long = minOf(Runtime.getRuntime().maxMemory() / HEAP_SHARE, MAX_PHOTO_CACHE_BYTES)
+
+private const val HEAP_SHARE = 8
+private const val MAX_PHOTO_CACHE_BYTES = 64L * 1024 * 1024
 
 /**
  * The daily reminder (SPEC 4.12). On its own, and needing nothing of the rest of the app: it runs while the app is

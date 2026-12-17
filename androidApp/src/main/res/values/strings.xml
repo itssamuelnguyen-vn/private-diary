@@ -339,6 +339,38 @@
     <string name="import_failed_storage">Không lưu được vào nhật ký. Nhật ký giữ nguyên.</string>
     <string name="import_interrupted">App đã khoá nên việc nhập bị dừng. Nhật ký giữ nguyên; hãy nhập lại.</string>
     <string name="import_again">Chọn lại gói</string>
+    <!-- Photos in entries (phase 3a, SPEC 4.3-4.5) -->
+    <string name="editor_add_photo">Thêm ảnh</string>
+    <plurals name="editor_photos_count">
+        <item quantity="other">%1$d/%2$d ảnh</item>
+    </plurals>
+    <string name="editor_photos_adding">Đang thêm ảnh…</string>
+    <string name="editor_photo_remove">Bỏ ảnh %1$d</string>
+    <string name="editor_photo_remove_action">Bỏ ảnh</string>
+    <string name="editor_photo_remove_confirm">Bỏ ảnh %1$d khỏi bài? Ảnh bị xoá khỏi nhật ký, không lấy lại được.</string>
+    <string name="editor_photo_remove_failed">Chưa bỏ được ảnh. Ảnh vẫn còn trong bài; hãy thử lại.</string>
+    <plurals name="editor_photos_not_images">
+        <item quantity="other">%1$d ảnh không đọc được nên không thêm.</item>
+    </plurals>
+    <plurals name="editor_photos_too_large">
+        <item quantity="other">%1$d ảnh quá lớn (tối đa 64 MB, 16384 px mỗi cạnh, 100 megapixel) nên không thêm.</item>
+    </plurals>
+    <plurals name="editor_photos_over_limit">
+        <item quantity="other">%1$d ảnh không thêm vì mỗi bài có tối đa 20 ảnh.</item>
+    </plurals>
+    <string name="editor_photos_entry_gone">Bài đã bị xoá nên không thêm ảnh được.</string>
+    <string name="action_understood">Đã hiểu</string>
+    <string name="photo_description">Ảnh %1$d</string>
+    <string name="photo_damaged">Không mở được ảnh này</string>
+    <string name="photo_not_loaded">Chưa tải được ảnh</string>
+    <string name="photo_retry">Thử lại</string>
+    <string name="editor_photos_list_failed">Không đọc được danh sách ảnh của bài này.</string>
+    <string name="view_photo_open">Xem ảnh lớn</string>
+    <string name="viewer_title">Ảnh</string>
+    <string name="viewer_counter">%1$d/%2$d</string>
+    <string name="timeline_filter_photos">Có ảnh</string>
+    <string name="photos_stopped_by_lock">Đã dừng thêm ảnh vì app khoá. Ảnh đã thêm xong vẫn ở trong bài; hãy thêm lại những ảnh còn thiếu.</string>
+    <string name="editor_photos_failed">Không lưu được ảnh vào nhật ký (máy hết chỗ hoặc lỗi ghi). Ảnh đã thêm xong vẫn còn trong bài.</string>
     <!-- Search (phase 3b, SPEC 4.7) -->
     <string name="search_title">Tìm kiếm</string>
     <string name="search_hint">Tìm trong nhật ký</string>
@@ -350,7 +382,6 @@
         <item quantity="other">Chỉ hiện %1$d bài đầu. Hãy lọc thêm.</item>
     </plurals>
     <string name="search_filter_date">Ngày</string>
-    <string name="search_filter_photos">Có ảnh</string>
     <string name="search_filter_mood">Tâm trạng</string>
     <string name="search_mood_any">Mọi tâm trạng</string>
     <string name="search_date_from">Từ %1$s</string>
@@ -463,7 +494,6 @@
     <string name="new_key_backup_hint">Nên sao lưu ngay, để có một bản sao lưu mở được bằng khoá mới.</string>
     <string name="new_key_backup_now">Sao lưu ngay</string>
     <string name="new_key_later">Để sau</string>
-    <string name="action_understood">Đã hiểu</string>
     <string name="settings_not_saved">Không lưu được cài đặt. Hãy thử lại.</string>
     <string name="new_key_dropped_title">Khoá khôi phục mới chưa có hiệu lực</string>
     <string name="new_key_dropped">Bạn chưa gõ lại xong khoá mới nên app đã bỏ nó. Tờ giấy vừa chép (nếu có) không dùng được, hãy huỷ đi. Khoá khôi phục cũ vẫn dùng được như trước.</string>

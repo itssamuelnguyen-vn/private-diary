@@ -158,7 +158,9 @@ chính và nút phụ ở thanh đáy cố định (§4).
 
 - **Top app bar:** lớn dần khi cuộn (`LargeTopAppBar` thu thành `TopAppBar`). Tiêu đề "Nhật ký"; phải: menu ⋮ (Quản lý
   tag, Thùng rác). Tìm kiếm và Cài đặt là tab (Giai đoạn 3c).
-- **Hàng bộ lọc** cuộn ngang, ngay dưới app bar: `FilterChip` "Yêu thích", "Có ảnh", rồi các tag.
+- **Hàng bộ lọc** cuộn ngang, ngay dưới app bar: `FilterChip` "Yêu thích", "Có ảnh" (icon ảnh), rồi các tag.
+- **Thông báo một lần sau khi mở khoá** (Giai đoạn 3a), ngay dưới app bar, khung cảnh báo (§4): hộp chọn bị bỏ dở vì
+  app khoá; "Đã dừng thêm ảnh vì app khoá…".
 - **Danh sách:** nhãn nhóm tháng (`labelMedium` viết hoa, `muted`, dính đầu khi cuộn). Mỗi thẻ (nền `surface`, viền
   `border`, bo 16, đệm 16/14, cách nhau 8):
   - Cột trái rộng 44 dp: số ngày (Lora 26) + thứ viết tắt (`labelSmall`, `muted`).
@@ -168,7 +170,8 @@ chính và nút phụ ở thanh đáy cố định (§4).
     - Hàng 2: trích đoạn đã bỏ Markdown (`bodyMedium`, `muted`, tối đa 2 dòng).
     - Hàng 3: tag dạng viên nhỏ (`accentSoft`/`accentInk`, tối đa 2, rồi "+N"), "từ laptop" (icon laptop + chữ
       `labelSmall`).
-    - Ảnh thu nhỏ đầu tiên (56 dp, bo 12) ở góc phải khi có (Giai đoạn 3).
+    - Ảnh thu nhỏ đầu tiên (56 dp, bo 12) ở góc phải khi có (Giai đoạn 3a): nền `row` trong lúc giải mã; ảnh hỏng
+      hiện biểu tượng cảnh báo. Không có mô tả TalkBack riêng (thẻ đã đọc tiêu đề), trừ khi ảnh hỏng.
 - **Thẻ "Ngày này năm xưa"** (Giai đoạn 3c) ở đầu danh sách khi không có bộ lọc, nền `goldSoft`, chữ `goldInk`: mỗi bài một
   dòng (ngày + tiêu đề hoặc trích đoạn), 3 dòng rồi nút chữ "Xem thêm N bài".
 - **FAB mở rộng** "Viết bài" có icon bút, góc phải dưới; thu thành FAB tròn khi cuộn xuống. Danh sách có đệm dưới 88 dp.
@@ -187,9 +190,18 @@ chính và nút phụ ở thanh đáy cố định (§4).
   3. Tag (viên).
   4. Nội dung Markdown Lora 18/30. Checklist hiển thị bằng ô tick (chỉ xem); trích dẫn có vạch trái `accent`; tiêu đề
      `##` bằng Lora 600.
-  5. Lưới ảnh (Giai đoạn 3).
+  5. Lưới ảnh (Giai đoạn 3a): 3 cột, ô vuông, cách nhau 4 dp, bo 8; mô tả "Ảnh 1", hành động "Xem ảnh lớn". Bấm mở màn
+     xem ảnh (§5.4a). Ảnh hỏng: biểu tượng cảnh báo và "Không mở được ảnh này" (`labelSmall`, `muted`) giữa ô, ở cả dải
+     ảnh và màn xem ảnh; ô hẹp hơn 96 dp (nhân với cỡ chữ) chỉ có biểu tượng. Lỗi tạm thời: "Chưa tải
+     được ảnh" và nút chữ "Thử lại"; ô hẹp chỉ có nút biểu tượng thử lại ở góc dưới trái.
   6. Chân: "248 từ · Viết từ laptop" (`muted`).
 - Xoá → hộp xác nhận (như hiện nay) → về dòng thời gian.
+
+### 5.4a Xem ảnh (Giai đoạn 3a)
+
+Toàn màn hình trong cùng cửa sổ (FLAG_SECURE như mọi màn): top app bar "Ảnh" + back; ảnh vừa khung (`Fit`) trên nền
+`row` khi đang giải mã; vuốt ngang chuyển ảnh (`HorizontalPager`), chụm hai ngón phóng to tới 5×, kéo khi đã phóng to;
+số thứ tự "2/5" (`labelLarge`, `muted`) ở đáy. Route chỉ mang id bài và vị trí ảnh.
 
 ### 5.5 Viết bài
 
@@ -204,7 +216,11 @@ chính và nút phụ ở thanh đáy cố định (§4).
   4. Nội dung: ô **không viền**, Lora 18/30, gợi ý "Hôm nay thế nào?", chiếm phần còn lại.
 - **Thanh định dạng:** dính đáy, ngay trên bàn phím (`imePadding`); nền `surface`, viền trên `border`; cuộn ngang khi
   không đủ chỗ (không bao giờ bị cắt). Nút icon 48 dp: Đậm · Nghiêng · Tiêu đề | Danh sách · Checklist · Trích dẫn ·
-  Đường kẻ | Ảnh (Giai đoạn 3). Mỗi nút có mô tả.
+  Đường kẻ | Ảnh (Giai đoạn 3a: mở Photo Picker, mờ khi bài đủ 20 ảnh hoặc đang thêm). Mỗi nút có mô tả.
+- **Dải ảnh** (Giai đoạn 3a), giữa tag và nội dung, chỉ khi bài có ảnh hoặc đang thêm: dòng "3/20 ảnh" (`labelSmall`,
+  `muted`) kèm vòng xoay nhỏ "Đang thêm ảnh…"; hàng ảnh thu nhỏ 88 dp bo 12 cuộn ngang, mỗi ảnh có nút "×" 48 dp ở góc
+  trên phải (nền `surface` mờ, mô tả "Bỏ ảnh 1") → hộp hỏi lại (nút `danger` "Bỏ ảnh"); lý do không thêm được trong
+  khung cảnh báo, nút chữ "Đã hiểu" để ẩn.
 - **Không lưu được** (SPEC 4.4): khung cảnh báo trên vùng viết, nút chữ "Thử lại"; chế độ tập trung tạm thoát. Back khi đó hỏi
   "Ở lại" / "Bỏ chữ và rời đi" (`danger`).
 - **Chế độ tập trung:** ẩn app bar, tâm trạng, tag, thanh định dạng; chỉ còn tiêu đề và nội dung; nút nổi nhỏ "Thoát

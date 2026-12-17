@@ -9,8 +9,12 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** Timeline filters (SPEC 4.3). "With photos" comes with photos in phase 3. */
-data class TimelineFilter(val favoritesOnly: Boolean = false, val tagId: String? = null)
+/** Timeline filters (SPEC 4.3): favourites, one tag, with photos (phase 3a). */
+data class TimelineFilter(
+    val favoritesOnly: Boolean = false,
+    val tagId: String? = null,
+    val withPhotos: Boolean = false,
+)
 
 /**
  * What an editor knows of the row it writes (SPEC 4.4): what it loaded or left there ([content]), null when it has not

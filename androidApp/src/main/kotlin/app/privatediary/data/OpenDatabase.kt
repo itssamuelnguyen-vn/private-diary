@@ -95,6 +95,18 @@ internal class OpenDatabase(val database: DiaryDatabase, private val passphrase:
         }
 
         /**
+         * What runs when the database opens, before the session writes anything: the trash purge, then the orphan
+         * sweep, but only when the purge was not busy (BACKLOG, review fix-trash-purge-and-picker #5). A busy
+         * database means another connection holds the write lock, so a writer (adding photos, later sync) may have
+         * a file on disk before its row; the sweep then waits for the next open instead of trusting only its grace
+         * time. True when the purge ran.
+         */
+        fun cleanUpAtOpen(database: DiaryDatabase, cutoff: Long, attachmentsDir: File?, now: Long): Boolean =
+            purgeTrash(database, cutoff, attachmentsDir).also { purged ->
+                if (purged && attachmentsDir != null) sweepOrphans(database, attachmentsDir, now)
+            }
+
+        /**
          * Safety addition 2 of the 4b plan: image files no row refers to are deleted at open, before the session
          * writes anything ([AttachmentSweep]). Never fails the unlock: what cannot be swept now is swept at a later
          * open.

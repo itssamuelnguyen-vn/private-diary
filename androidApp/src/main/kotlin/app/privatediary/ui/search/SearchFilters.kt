@@ -68,7 +68,7 @@ internal fun SearchFilters(vm: SearchViewModel) {
         )
         IconChip(
             query.withPhotos,
-            stringResource(R.string.search_filter_photos),
+            stringResource(R.string.timeline_filter_photos),
             DiaryIcons.Image,
             UiTags.SEARCH_PHOTOS,
             vm::toggleWithPhotos,

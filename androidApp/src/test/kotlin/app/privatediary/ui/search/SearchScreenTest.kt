@@ -23,6 +23,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.privatediary.ui.FakeEntryStore
 import app.privatediary.ui.FakeTagStore
+import app.privatediary.ui.NoPhotoLoader
 import app.privatediary.ui.Themed
 import app.privatediary.ui.UiTags
 import app.privatediary.ui.describeSaved
@@ -58,7 +59,7 @@ class SearchScreenTest {
     }
 
     private fun show(fontScale: Float = 1f) = compose.setContent {
-        Themed(fontScale) { SearchScreen(vm, onOpen = { calls += "open:$it" }) }
+        Themed(fontScale) { SearchScreen(vm, NoPhotoLoader, onOpen = { calls += "open:$it" }) }
     }
 
     private fun type(text: String) {
@@ -97,6 +98,17 @@ class SearchScreenTest {
         assertEquals(listOf("biển", "biển"), highlighted)
         compose.onNodeWithTag(UiTags.ENTRY_CARD_PREFIX + found.id).performClick()
         compose.runOnIdle { assertEquals(listOf("open:" + found.id), calls) }
+    }
+
+    @Test
+    fun aResultShowsItsFirstPhotoLikeTheTimeline() {
+        val with = add("biển có ảnh")
+        val without = add("biển", day = 2)
+        entries.firstPhotos[with.id] = "p1"
+        show()
+        type("biển")
+        compose.onNodeWithTag(UiTags.TIMELINE_THUMB_PREFIX + with.id, useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(UiTags.TIMELINE_THUMB_PREFIX + without.id, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -181,7 +193,7 @@ class SearchScreenTest {
         repeat(30) { add("bí mật $it", day = it % 28 + 1) }
         compose.setContent {
             CompositionLocalProvider(LocalSaveableStateRegistry provides registry) {
-                Themed { SearchScreen(vm, onOpen = {}) }
+                Themed { SearchScreen(vm, NoPhotoLoader, onOpen = {}) }
             }
         }
         type("bí mật")

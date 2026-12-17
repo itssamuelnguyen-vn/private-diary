@@ -9,6 +9,8 @@ import app.privatediary.security.SessionState
 import app.privatediary.ui.calendar.CalendarNav
 import app.privatediary.ui.calendar.CalendarScreen
 import app.privatediary.ui.calendar.CalendarViewModel
+import app.privatediary.ui.components.PickerLockNotice
+import app.privatediary.ui.photos.PhotosStoppedNotice
 import app.privatediary.ui.search.SearchScreen
 import app.privatediary.ui.search.SearchViewModel
 import app.privatediary.ui.settings.SettingsNav
@@ -35,7 +37,12 @@ internal fun NavGraphBuilder.tabsGraph(nav: NavHostController, deps: Deps, state
                         onTags = { nav.navigate(Tags) },
                         onTrash = { nav.navigate(Trash) },
                     ),
-                )
+                    deps.photoLoader,
+                ) {
+                    // The first screen after an unlock: a picker or photos left by the lock are reported here, once.
+                    PickerLockNotice()
+                    PhotosStoppedNotice(deps.photos::takeStoppedNotice)
+                }
             }
         }
     }
@@ -43,14 +50,15 @@ internal fun NavGraphBuilder.tabsGraph(nav: NavHostController, deps: Deps, state
         Protected(state) {
             val vm = viewModel { CalendarViewModel(deps.insights) }
             TabFrame(MainTab.CALENDAR, nav::openTab) {
-                CalendarScreen(vm, CalendarNav(open, onWrite = { nav.navigate(Editor(date = it.toString())) }))
+                val calendarNav = CalendarNav(open, onWrite = { nav.navigate(Editor(date = it.toString())) })
+                CalendarScreen(vm, deps.photoLoader, calendarNav)
             }
         }
     }
     composable<Search> {
         Protected(state) {
             val vm = viewModel { SearchViewModel(deps.entries, deps.tags) }
-            TabFrame(MainTab.SEARCH, nav::openTab) { SearchScreen(vm, onOpen = open) }
+            TabFrame(MainTab.SEARCH, nav::openTab) { SearchScreen(vm, deps.photoLoader, onOpen = open) }
         }
     }
     composable<Stats> {

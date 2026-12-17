@@ -218,6 +218,27 @@ object UiTags {
     const val SETTINGS_IMPORT = "settings_import"
     const val SETTINGS_IMPORT_INTERRUPTED = "settings_import_interrupted"
 
+    // Photos in entries (phase 3a, SPEC 4.3-4.5).
+    const val TOOL_PHOTO = "tool_photo"
+    const val EDITOR_PHOTO_STRIP = "editor_photo_strip"
+    const val EDITOR_PHOTO_PREFIX = "editor_photo_"
+    const val EDITOR_PHOTO_REMOVE_PREFIX = "editor_photo_remove_"
+    const val EDITOR_PHOTO_COUNT = "editor_photo_count"
+    const val EDITOR_PHOTO_ADDING = "editor_photo_adding"
+    const val EDITOR_PHOTO_REPORT = "editor_photo_report"
+    const val FILTER_PHOTOS = "filter_photos"
+    const val TIMELINE_THUMB_PREFIX = "timeline_thumb_"
+    const val VIEW_PHOTO_PREFIX = "view_photo_"
+    const val VIEWER_SCREEN = "viewer_screen"
+    const val VIEWER_PAGE_PREFIX = "viewer_page_"
+    const val VIEWER_COUNTER = "viewer_counter"
+    const val PHOTOS_STOPPED = "photos_stopped"
+    const val PHOTO_DAMAGED = "photo_damaged"
+    const val PHOTO_NOT_LOADED = "photo_not_loaded"
+    const val PHOTO_RETRY = "photo_retry"
+    const val EDITOR_PHOTOS_LIST_FAILED = "editor_photos_list_failed"
+    const val EDITOR_PHOTOS_LIST_RETRY = "editor_photos_list_retry"
+
     // Phase 3b: search (SPEC 4.7).
     const val SEARCH_FIELD = "search_field"
     const val SEARCH_CLEAR = "search_clear"

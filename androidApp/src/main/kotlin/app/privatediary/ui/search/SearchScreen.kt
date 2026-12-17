@@ -51,6 +51,7 @@ import app.privatediary.ui.components.IconAction
 import app.privatediary.ui.components.NoticeBox
 import app.privatediary.ui.components.NoticeKind
 import app.privatediary.ui.components.rememberDateLabels
+import app.privatediary.ui.photos.PhotoLoader
 import app.privatediary.ui.theme.Diary
 import app.privatediary.ui.theme.DiaryIcons
 import app.privatediary.ui.timeline.EntryCard
@@ -66,7 +67,7 @@ private const val MAX_WIDTH_DP = 640
  * form opens a window of its own, and its field would not go through [ContentTextField] (no keyboard learning).
  */
 @Composable
-fun SearchScreen(vm: SearchViewModel, onOpen: (String) -> Unit) {
+fun SearchScreen(vm: SearchViewModel, loader: PhotoLoader, onOpen: (String) -> Unit) {
     LaunchedEffect(vm) { vm.refresh() }
     LaunchedEffect(vm) { snapshotFlow { vm.text.text.toString() }.collect(vm::onText) }
     Scaffold(topBar = { SearchField(vm.text) }) { padding ->
@@ -84,7 +85,7 @@ fun SearchScreen(vm: SearchViewModel, onOpen: (String) -> Unit) {
                         Modifier.padding(16.dp),
                         UiTags.SEARCH_ERROR,
                     )
-                    is SearchState.Found -> Found(state.results, onOpen)
+                    is SearchState.Found -> Found(state.results, loader, onOpen)
                 }
             }
         }
@@ -140,7 +141,7 @@ private fun SearchField(text: TextFieldState) {
 }
 
 @Composable
-private fun Found(results: SearchResults, onOpen: (String) -> Unit) {
+private fun Found(results: SearchResults, loader: PhotoLoader, onOpen: (String) -> Unit) {
     if (results.hits.isEmpty()) {
         EmptyState(DiaryIcons.Search, stringResource(R.string.search_none))
         return
@@ -164,7 +165,7 @@ private fun Found(results: SearchResults, onOpen: (String) -> Unit) {
             }
         }
         items(results.hits, key = { it.entry.id }) { hit ->
-            EntryCard(TimelineItem.Card(hit.entry, hit.tags), dates, onOpen, hit.marked(style))
+            EntryCard(TimelineItem.Card(hit.entry, hit.tags), dates, onOpen, loader, hit.marked(style))
         }
     }
 }

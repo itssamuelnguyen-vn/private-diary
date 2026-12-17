@@ -17,6 +17,7 @@ import app.privatediary.data.db.TagEntity
 import app.privatediary.data.toDraft
 import app.privatediary.data.wordCount
 import app.privatediary.domain.AutosaveRegistry
+import app.privatediary.domain.PhotoActions
 import app.privatediary.ui.components.clearSecret
 import app.privatediary.ui.components.launchUnlocked
 import java.time.LocalDate
@@ -31,6 +32,7 @@ import kotlinx.coroutines.withContext
  * ([KEY_ENTRY_ID]); the title and body live in [TextFieldState]s held here (never `rememberSaveable`), loaded from
  * the store and autosaved 2 s after the last change through [EntryAutosave], which the lock flushes before the database
  * closes (SPEC 6.6). A new entry is created at its first text: leaving an untouched new entry leaves nothing.
+ * The photos are in [photos] (phase 3a); the entry is created before its first photo.
  *
  * Text that cannot be saved stays: [saveFailed] tells the screen, and a lock hands it to [registry], which keeps it
  * until the next unlock. With [resumeUnsaved] this editor shows that text again (SPEC 4.4).
@@ -41,6 +43,7 @@ class EditorViewModel(
     private val tagStore: TagStore,
     private val registry: AutosaveRegistry,
     savedState: SavedStateHandle,
+    photoActions: PhotoActions,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     /** The day a new entry is about; today unless it was started from a day of the calendar. */
     initialDate: LocalDate? = null,
@@ -100,6 +103,9 @@ class EditorViewModel(
     /** This text comes from before a lock that could not save it. */
     val fromBeforeLock: Boolean = kept?.unsaved != null
 
+    /** The photos of the entry (SPEC 4.4). */
+    val photos = EditorPhotos(viewModelScope, photoActions, io) { autosave.ensureEntry(current, force = true) }
+
     /** What a new entry can start from (SPEC 4.4); nothing for one that already existed. */
     val templates = EditorTemplates(viewModelScope, templateStore.takeIf { initialId == null }, io)
 
@@ -113,7 +119,10 @@ class EditorViewModel(
             autosave.moved.filterNotNull().collect { moved ->
                 val shown = title.text.toString()
                 title.setTextAndPlaceCursorAtEnd(if (shown == moved.typed) moved.title else recoveredTitle(shown))
-                autosave.entryId?.let { id -> tags = withContext(io) { tagStore.tagsOf(id) } }
+                autosave.entryId?.let { id ->
+                    tags = withContext(io) { tagStore.tagsOf(id) }
+                    photos.load(id) // the photos stay with the old entry, and must not be removed from here
+                }
             }
         }
         launchUnlocked({ loadFailed = true }) {
@@ -131,7 +140,7 @@ class EditorViewModel(
         autosave.edit(snapshot)
     }
 
-    /** Shows [unsaved] and tries to save it at once; the database is only asked for the tags. */
+    /** Shows [unsaved] and tries to save it at once; the database is only asked for the tags and photos. */
     private suspend fun resume(unsaved: EditorSnapshot) {
         title.setTextAndPlaceCursorAtEnd(unsaved.title)
         body.setTextAndPlaceCursorAtEnd(unsaved.body)
@@ -147,7 +156,10 @@ class EditorViewModel(
         viewModelScope.launch { autosave.trySave() }
         try {
             allTags = withContext(io) { tagStore.all() }
-            autosave.entryId?.let { id -> tags = withContext(io) { tagStore.tagsOf(id) } }
+            autosave.entryId?.let { id ->
+                photos.load(id)
+                tags = withContext(io) { tagStore.tagsOf(id) }
+            }
         } catch (expected: SQLException) {
             // The same trouble that keeps the text from being saved: the text matters more than its tags.
         }
@@ -168,6 +180,7 @@ class EditorViewModel(
         mood = entry.mood
         favorite = entry.isFavorite
         tags = withContext(io) { tagStore.tagsOf(id) }
+        photos.load(id)
     }
 
     fun changeDate(value: LocalDate) {

@@ -11,6 +11,7 @@ import app.privatediary.data.db.TagEntity
 import app.privatediary.domain.AutosaveRegistry
 import app.privatediary.security.SessionLockedException
 import app.privatediary.ui.FakeEntryStore
+import app.privatediary.ui.FakePhotoActions
 import app.privatediary.ui.FakeTagStore
 import app.privatediary.ui.testRecoveredTitle
 import java.time.LocalDate
@@ -50,7 +51,10 @@ class EditorViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.vm(id: String?, saved: SavedStateHandle = SavedStateHandle()) =
-        EditorViewModel(id, entries, tags, registry, saved, io = dispatcher, recoveredTitle = ::testRecoveredTitle)
+        EditorViewModel(
+            id, entries, tags, registry, saved, FakePhotoActions(), io = dispatcher,
+            recoveredTitle = ::testRecoveredTitle,
+        )
             .also { advanceUntilIdle() }
 
     private fun type(state: androidx.compose.foundation.text.input.TextFieldState, text: String) {
@@ -62,7 +66,7 @@ class EditorViewModelTest {
     fun aNewEntryFromTheCalendarIsAboutThatDay() = runTest(dispatcher) {
         val day = LocalDate.of(2026, 12, 1)
         val vm = EditorViewModel(
-            null, entries, tags, registry, SavedStateHandle(), dispatcher, initialDate = day,
+            null, entries, tags, registry, SavedStateHandle(), FakePhotoActions(), dispatcher, initialDate = day,
             recoveredTitle = ::testRecoveredTitle,
         )
         advanceUntilIdle()
@@ -223,7 +227,8 @@ class EditorViewModelTest {
     fun `leaving before the entry is read writes nothing`() = runTest(dispatcher) {
         val e = entries.create(title = "Đi chợ", body = "rau")
         val vm = EditorViewModel(
-            e.id, entries, tags, registry, SavedStateHandle(), io = dispatcher, recoveredTitle = ::testRecoveredTitle,
+            e.id, entries, tags, registry, SavedStateHandle(), FakePhotoActions(), io = dispatcher,
+            recoveredTitle = ::testRecoveredTitle,
         )
         var left = false
         vm.saveAndLeave { left = true }

@@ -23,11 +23,16 @@ import app.privatediary.data.TemplateStore
 import app.privatediary.data.TaggedEntry
 import app.privatediary.data.TimelineFilter
 import app.privatediary.data.db.EntryEntity
+import app.privatediary.data.photo.PhotoImage
 import app.privatediary.data.db.EntrySummary
 import app.privatediary.data.db.TagEntity
 import app.privatediary.data.db.TemplateEntity
 import app.privatediary.data.moodSeries
 import app.privatediary.data.wordCount
+import app.privatediary.domain.AddPhotos
+import app.privatediary.domain.PhotoActions
+import app.privatediary.domain.PhotoInfo
+import app.privatediary.ui.photos.PhotoLoader
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -35,6 +40,9 @@ import java.time.YearMonth
 /** In-memory stores for JVM UI tests (Robolectric cannot load SQLCipher). Content is test data. */
 class FakeEntryStore(var now: Long = 1_800_000_000_000L, val tags: FakeTagStore? = null) : EntryStore {
     val rows = linkedMapOf<String, EntryEntity>()
+
+    /** The first photo of an entry, by entry id (what the timeline shows as its thumbnail). */
+    val firstPhotos = mutableMapOf<String, String>()
     val saves = mutableListOf<EntryDraft>()
 
     /** Runs before every create and save: throws or waits, as a full disk or a busy database would. */
@@ -52,6 +60,7 @@ class FakeEntryStore(var now: Long = 1_800_000_000_000L, val tags: FakeTagStore?
         val items = rows.values.filter { !it.isDeleted }
             .filter { !filter.favoritesOnly || it.isFavorite }
             .filter { e -> filter.tagId == null || tags?.links?.contains(e.id to filter.tagId) == true }
+            .filter { e -> !filter.withPhotos || e.id in firstPhotos }
             .sortedWith(compareByDescending<EntryEntity> { it.entryDate }.thenByDescending { it.createdAt })
             .map { it.summary() }
         return ListPagingSource(items)
@@ -136,8 +145,6 @@ class FakeEntryStore(var now: Long = 1_800_000_000_000L, val tags: FakeTagStore?
         rows.remove(id)
     }
 
-    /** Entries with photos, for the filter: this store has no photo rows. */
-    val photoEntries = mutableSetOf<String>()
     val searches = mutableListOf<SearchQuery>()
     var searchError: Exception? = null
     var searchLimit = SEARCH_LIMIT
@@ -167,7 +174,7 @@ class FakeEntryStore(var now: Long = 1_800_000_000_000L, val tags: FakeTagStore?
         query.mood == null || e.mood == query.mood,
         query.tagId == null || tags?.links?.contains(e.id to query.tagId) == true,
         !query.favoritesOnly || e.isFavorite,
-        !query.withPhotos || e.id in photoEntries,
+        !query.withPhotos || e.id in firstPhotos,
     ).all { it }
 
     private fun mark(value: String, text: String): String =
@@ -175,6 +182,7 @@ class FakeEntryStore(var now: Long = 1_800_000_000_000L, val tags: FakeTagStore?
 
     private fun EntryEntity.summary() = EntrySummary(
         id, entryDate, createdAt, title, body.take(200), mood, isFavorite, wordCount, origin, deletedAt,
+        firstPhotos[id],
     )
 }
 
@@ -326,3 +334,42 @@ class ListPagingSource<T : Any>(private val items: List<T>) : PagingSource<Int, 
 
     override fun getRefreshKey(state: PagingState<Int, T>): Int? = null
 }
+
+/** Photos of entries for JVM UI tests: ids only, [add] stores one photo per URI up to 20. */
+class FakePhotoActions : PhotoActions {
+    val photos = mutableListOf<PhotoInfo>()
+    val added = mutableListOf<List<String>>()
+    var notice = false
+
+    /** Thrown by the next calls, as a full disk or a damaged database would. */
+    var listError: Exception? = null
+    var removeError: Exception? = null
+    private var next = 0
+
+    override suspend fun photos(entryId: String): List<PhotoInfo> {
+        listError?.let { throw it }
+        return photos.filter { it.entryId == entryId }
+    }
+
+    override suspend fun add(entryId: String, uris: List<String>): AddPhotos.Result {
+        added += uris
+        val room = 20 - photos.count { it.entryId == entryId }
+        uris.take(room).forEach { photos += PhotoInfo("ph" + next++, entryId, "image/jpeg", 10, 10, photos.size) }
+        return AddPhotos.Result.Done(minOf(room, uris.size), 0, 0, maxOf(0, uris.size - room))
+    }
+
+    override suspend fun remove(photoId: String) {
+        removeError?.let { throw it }
+        photos.removeAll { it.id == photoId }
+    }
+
+    override fun takeStoppedNotice(): Boolean = notice.also { notice = false }
+
+    /** Gives entry [entryId] [n] photos. */
+    fun fill(entryId: String, n: Int) = repeat(n) {
+        photos += PhotoInfo("ph" + next++, entryId, "image/jpeg", 10, 10, photos.size)
+    }
+}
+
+/** No image at all: every photo shows its placeholder. */
+val NoPhotoLoader = PhotoLoader { _, _ -> PhotoImage.Gone }
