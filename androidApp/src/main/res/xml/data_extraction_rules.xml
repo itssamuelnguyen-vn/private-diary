@@ -24,8 +24,8 @@
         <exclude domain="device_sharedpref" path="." />
     </device-transfer>
     <!--
-      Android 16 QPR2: transfer to an iPhone. Opt-in (it needs an iOS app to receive the data, which this app has not),
-      excluded here all the same so that no reading of the rules can take anything (phase 7b).
+      Android 16 QPR2: transfer to an iPhone. It needs the parameters of an iOS app to receive the data, which this app
+      has not, so nothing goes; every domain is excluded here all the same (phase 7b).
     -->
     <cross-platform-transfer platform="ios">
         <exclude domain="root" path="." />

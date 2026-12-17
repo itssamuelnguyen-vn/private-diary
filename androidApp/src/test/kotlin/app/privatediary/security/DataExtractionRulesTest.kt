@@ -26,7 +26,12 @@ class DataExtractionRulesTest {
         while (parser.next() != XmlPullParser.END_DOCUMENT) {
             if (parser.eventType != XmlPullParser.START_TAG) continue
             when (parser.name) {
-                "cloud-backup", "device-transfer", "cross-platform-transfer" -> section = parser.name
+                "cloud-backup", "device-transfer" -> section = parser.name
+                "cross-platform-transfer" -> {
+                    // Any other platform would make Android skip the section.
+                    assertEquals("ios", parser.getAttributeValue(null, "platform"))
+                    section = parser.name
+                }
                 "exclude" -> {
                     assertEquals(".", parser.getAttributeValue(null, "path"))
                     excluded.getOrPut(section) { mutableSetOf() } += parser.getAttributeValue(null, "domain")
