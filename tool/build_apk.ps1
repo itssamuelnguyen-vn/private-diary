@@ -65,7 +65,9 @@ try {
     Write-Host "Pinned the release certificate in keystore.properties (SHA-256): $certSha256"
   }
   # The Kotlin compiler runs inside Gradle, so no Kotlin daemon outlives this build with the password in its environment.
-  .\gradlew.bat :androidApp:assembleFullRelease :androidApp:assembleOfflineRelease -Pkotlin.compiler.execution.strategy=in-process
+  # Quoted: Windows PowerShell 5.1 splits an unquoted argument at its first dot when it calls a .bat file, and Gradle
+  # took ".compiler.execution.strategy=in-process" for a task name.
+  .\gradlew.bat :androidApp:assembleFullRelease :androidApp:assembleOfflineRelease "-Pkotlin.compiler.execution.strategy=in-process"
   $code = $LASTEXITCODE
 } finally {
   [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
