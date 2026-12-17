@@ -1,0 +1,102 @@
+# MSIX package of the desktop app for the Microsoft Store (SPEC 5.6, 7c; docs/design/desktop-store.md), never on the
+# laptop (no Windows SDK there, owner 2026-12-17). Run by hand (Actions > MSIX > Run workflow). The package is unsigned:
+# the Store signs it on submission. "store" takes the Partner Center identity from desktopApp/msix/identity.properties;
+# without it the package gets an unsigned test identity (Windows 11, Add-AppxPackage -AllowUnsigned). The artifact is
+# kept one day; no secret is used.
+name: MSIX
+
+on:
+  # Also on pull requests that change the package, so makeappx is proved before a merge (review of PR #128, M2).
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/msix.yml
+      - desktopApp/msix/**
+      - desktopApp/build.gradle.kts
+  workflow_dispatch:
+    inputs:
+      store:
+        description: Use the Partner Center identity (desktopApp/msix/identity.properties)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  msix:
+    name: build MSIX
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          validate-wrappers: true
+
+      # Same as ci.yml: 37.1 is required by Compose 1.13 (SPEC 1.4) and ships on the beta channel only.
+      - name: Install Android SDK Platform 37.0 and 37.1
+        shell: pwsh
+        run: |
+          $sdkmanager = Join-Path $env:ANDROID_HOME 'cmdline-tools\latest\bin\sdkmanager.bat'
+          foreach ($p in 'android-37.0', 'android-37.1') {
+            $dir = Join-Path $env:ANDROID_HOME "platforms\$p"
+            foreach ($id in "platforms/$p", "platforms;$p") {
+              if (Test-Path $dir) { break }
+              ("y`n" * 20) | & $sdkmanager --channel=1 $id | Select-Object -Last 3
+            }
+            if (-not (Test-Path $dir)) { throw "Could not install $p" }
+          }
+          $LASTEXITCODE = 0
+
+      # The packaging JDK pinned in SPEC 5.6 and 9.3, checked like tool/build_portable.ps1 does.
+      - name: Download the packaging JDK (Temurin 25.0.5.1+2)
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'temurin.zip'
+          Invoke-WebRequest -Uri 'https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_windows_hotspot_25.0.5.1_2.zip' -OutFile $zip
+          $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+          if ($sha -ne '849d380ab0a64d9098e7d3a2de28beb73841c3b255c8284f019ccd8748c5eb5b') { throw "Packaging JDK SHA-256 mismatch: $sha" }
+          Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $env:RUNNER_TEMP 'jdk')
+          $jdk = Join-Path $env:RUNNER_TEMP 'jdk\jdk-25.0.5.1+2'
+          $release = Get-Content -LiteralPath (Join-Path $jdk 'release') -Raw
+          if ($release -notmatch 'IMPLEMENTOR="Eclipse Adoptium"' -or $release -notmatch 'JAVA_RUNTIME_VERSION="25.0.5.1\+2-LTS"') { throw 'Unexpected packaging JDK' }
+          "PACKAGING_JDK=$jdk" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Assemble and check the package folder
+        shell: pwsh
+        env:
+          STORE: ${{ inputs.store }}
+        run: |
+          $store = if ($env:STORE -eq 'true') { 'true' } else { 'false' }
+          ./gradlew.bat :desktopApp:verifyMsix "-PpackagingJdk=$env:PACKAGING_JDK" "-PmsixStore=$store" --stacktrace "-Pkotlin.daemon.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m"
+
+      - name: Pack with makeappx
+        shell: pwsh
+        run: |
+          $makeappx = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe' -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if ($null -eq $makeappx) { throw 'makeappx.exe not found in the Windows SDK of this runner' }
+          Write-Host "Using $($makeappx.FullName)"
+          $manifest = Get-Content -LiteralPath 'desktopApp\build\msix\NhatKy\AppxManifest.xml' -Raw
+          if ($manifest -notmatch '<Identity [^>]*Version="([0-9.]+)"') { throw 'No version in AppxManifest.xml' }
+          $out = "desktopApp\build\msix\NhatKy-$($Matches[1]).msix"
+          & $makeappx.FullName pack /o /h SHA256 /d 'desktopApp\build\msix\NhatKy' /p $out
+          if ($LASTEXITCODE -ne 0) { throw "makeappx failed: $LASTEXITCODE" }
+          $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $out).Hash.ToLowerInvariant()
+          Write-Host "MSIX: $out"
+          Write-Host "SHA-256: $sha"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: msix
+          retention-days: 1
+          path: desktopApp/build/msix/NhatKy-*.msix
