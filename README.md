@@ -21,6 +21,8 @@ device. No account, no server, no ads, no data collection ([privacy policy](docs
 
 ### Windows (Microsoft Store)
 
+The Windows app 1.0 follows the Android release: it ships once it is on the Microsoft Store.
+
 - The laptop app is an *outbox*: write with a keyboard, export an encrypted `.pdpkg` package, import it on the phone,
   then mark the entries as sent so they are destroyed on the laptop. The laptop never keeps your diary's history.
 - **Uninstalling the Store app deletes the desktop data**, unsent drafts included. Export and import every draft
