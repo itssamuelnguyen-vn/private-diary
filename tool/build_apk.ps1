@@ -1,5 +1,6 @@
-﻿# Builds the release APK of both flavors (full, offline), copies them to build\apk\, checks 16 KB page alignment and
-# the shipped manifest and code (tool/verify_release_apk.ps1).
+﻿# Builds the release APK, copies it to build\apk\ with its SHA-256 (.sha256 next to it), checks 16 KB page alignment
+# and the shipped manifest and code (tool/verify_release_apk.ps1). Release 1.0 ships the offline flavor only (no
+# network permission); the full flavor waits for 1.1 (owner, 2026-12-17; SPEC 2.4, 9.3).
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $env:JAVA_HOME = 'D:\dev\android-sdk\jbr'
@@ -67,7 +68,7 @@ try {
   # The Kotlin compiler runs inside Gradle, so no Kotlin daemon outlives this build with the password in its environment.
   # Quoted: Windows PowerShell 5.1 splits an unquoted argument at its first dot when it calls a .bat file, and Gradle
   # took ".compiler.execution.strategy=in-process" for a task name.
-  .\gradlew.bat :androidApp:assembleFullRelease :androidApp:assembleOfflineRelease "-Pkotlin.compiler.execution.strategy=in-process"
+  .\gradlew.bat :androidApp:assembleOfflineRelease "-Pkotlin.compiler.execution.strategy=in-process"
   $code = $LASTEXITCODE
 } finally {
   [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
@@ -78,15 +79,16 @@ if ($code -ne 0) { exit $code }
 
 $out = 'build\apk'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
-$built = @()
-foreach ($flavor in 'full', 'offline') {
-  $apk = Join-Path $out "$app-$flavor-$version-$stamp.apk"
-  Copy-Item "androidApp\build\outputs\apk\$flavor\release\androidApp-$flavor-release.apk" $apk -Force
-  & "$PSScriptRoot\verify_16kb.ps1" -Apk $apk
-  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-  & "$PSScriptRoot\verify_release_apk.ps1" -Apk $apk -Signed -CertSha256 $certSha256
-  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-  $built += (Resolve-Path $apk)
-}
+$name = "$app-$version-$stamp.apk"
+$apk = Join-Path $out $name
+Copy-Item 'androidApp\build\outputs\apk\offline\release\androidApp-offline-release.apk' $apk -Force
+& "$PSScriptRoot\verify_16kb.ps1" -Apk $apk
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& "$PSScriptRoot\verify_release_apk.ps1" -Apk $apk -Signed -CertSha256 $certSha256
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# What the user checks before installing (README, "Check the download"): the sha256sum format, "<hash>  <file name>".
+$sha256 = (Get-FileHash -Algorithm SHA256 -LiteralPath $apk).Hash.ToLowerInvariant()
+Set-Content -LiteralPath "$apk.sha256" -Value "$sha256  $name" -Encoding Ascii
 Write-Host ""
-foreach ($p in $built) { Write-Host "APK: $p" }
+Write-Host "APK: $(Resolve-Path $apk)"
+Write-Host "SHA-256: $sha256"

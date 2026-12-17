@@ -47,9 +47,9 @@ jobs:
           }
           $LASTEXITCODE = 0
 
-      - name: Build the app and its instrumented tests (fullDebug)
+      - name: Build the app and its instrumented tests (offlineDebug, the flavor 1.0 ships)
         shell: pwsh
-        run: ./gradlew.bat :androidApp:assembleFullDebug :androidApp:assembleFullDebugAndroidTest --stacktrace "-Pkotlin.daemon.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m"
+        run: ./gradlew.bat :androidApp:assembleOfflineDebug :androidApp:assembleOfflineDebugAndroidTest --stacktrace "-Pkotlin.daemon.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=768m"
 
       # Built with the runner's own debug key; kept one day, test data only.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -57,8 +57,8 @@ jobs:
           name: test-apks
           retention-days: 1
           path: |
-            androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk
-            androidApp/build/outputs/apk/androidTest/full/debug/androidApp-full-debug-androidTest.apk
+            androidApp/build/outputs/apk/offline/debug/androidApp-offline-debug.apk
+            androidApp/build/outputs/apk/androidTest/offline/debug/androidApp-offline-debug-androidTest.apk
 
   run:
     name: run (${{ matrix.name }})
@@ -107,8 +107,8 @@ jobs:
           script: |
             adb shell getconf PAGE_SIZE
             adb shell getprop ro.build.version.sdk
-            adb install -r apks/full/debug/androidApp-full-debug.apk
-            adb install -r apks/androidTest/full/debug/androidApp-full-debug-androidTest.apk
+            adb install -r apks/offline/debug/androidApp-offline-debug.apk
+            adb install -r apks/androidTest/offline/debug/androidApp-offline-debug-androidTest.apk
             adb logcat -c
             adb shell am instrument -w -r app.privatediary.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt || true
             adb logcat -d -b crash > crash.txt || true

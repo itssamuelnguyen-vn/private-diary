@@ -22,18 +22,19 @@ only shows a library self-check screen; the desktop app is an empty window.
 Every command runs on the Windows side (JDK in `D:\dev\android-sdk\jbr`). Android Studio and emulators are never
 needed.
 
-- **APK:** in VS Code press **Ctrl+Shift+B** (runs `tool/build_apk.ps1`). The script builds the release APK of both
-  flavors, checks 16 KB page alignment, then copies them to `build\apk\`:
-  - `privatediary-full-<version>-<yyyyMMdd-HHmm>.apk`: the regular build
-  - `privatediary-offline-<version>-<yyyyMMdd-HHmm>.apk`: the build without network permission
+- **APK:** in VS Code press **Ctrl+Shift+B** (runs `tool/build_apk.ps1`). The script builds the release APK, checks
+  16 KB page alignment, then copies it to `build\apk\privatediary-<version>-<yyyyMMdd-HHmm>.apk` with its SHA-256 next
+  to it (`.apk.sha256`, the `sha256sum` format). Copy the APK to the phone and open it to install; it installs over
+  an older build. The script asks for the password of the release key (below) and checks that the APK carries its
+  signature.
 
-  Copy one of them to the phone and open it to install (it installs over an older build of the same flavor).
-  The script asks for the password of the release key (below) and checks that the APKs carry its signature.
+  Release 1.0 ships the `offline` flavor only: no network permission at all. The `full` flavor (LAN sync, QR
+  pairing) waits for 1.1; CI still builds it so it keeps compiling.
 - **Checks:** `powershell -File tool/check.ps1` (same as `./gradlew check`: detekt, Android Lint, unit tests,
   manifest permission check).
 - **Desktop app:** `.\gradlew.bat :desktopApp:run`.
 - **Tests on the phone** (only with a phone plugged in over USB):
-  `.\gradlew.bat :androidApp:connectedFullDebugAndroidTest`. This installs a debug build and uninstalls the app
+  `.\gradlew.bat :androidApp:connectedOfflineDebugAndroidTest`. This installs a debug build and uninstalls the app
   afterwards.
 
 The first build needs a `local.properties` file (never committed) at the repo root:
