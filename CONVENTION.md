@@ -28,8 +28,11 @@ Order of precedence when rules conflict: `docs/SPEC.md` > `CLAUDE.md` > `CONVENT
 - NEVER force push to `main`. The only exception: the repository owner explicitly asks for it in chat, for one specific occasion.
 - Every commit on `main` MUST build and `./gradlew check` MUST pass. (Current environment: `cmd.exe /c gradlew.bat check`.)
 - Three levels of checking:
-  - While working, every commit: `cmd.exe /c gradlew.bat quickCheck` (compile, detekt and unit tests of every module;
-    androidApp in fullDebug only, its instrumented tests compiled but not run; no Android Lint, no release build).
+  - While working, every commit: `cmd.exe /c gradlew.bat quickCheck` (compile and detekt every module; unit tests of
+    androidApp in fullDebug, its instrumented tests compiled but not run; no Android Lint, no release build).
+    The tests of `shared` and `desktopApp` are compiled on the laptop and run by CI only: they load unsigned DLLs
+    (libsodium, JNA, Skiko) that Windows Smart App Control blocks (docs/design/desktop-smart-app-control.md). Never
+    work around it, and say in the PR that CI is the check for them.
   - Before every push and before opening or updating a PR: `quickCheck`, green. When the branch changes an
     `AndroidManifest.xml` or anything under `res/`, also `cmd.exe /c gradlew.bat :androidApp:lintFullDebug`.
   - CI runs the full `check` on every push and PR: it is the final, required gate. Never merge a PR whose CI is not
@@ -175,7 +178,8 @@ Do NOT add session links (session URLs) to commits.
 ### 2.7 What a commit is
 
 - One complete, logical change. Tests and code for the same change go in the same commit.
-- Every commit builds and passes `quickCheck`, so `git bisect` always works; CI runs the full `check` on the branch (§1.2).
+- Every commit builds and passes `quickCheck`, so `git bisect` always works; CI runs the full `check` on the branch (§1.2),
+  the tests of `shared` and `desktopApp` included.
 - Never mix `refactor` with `feat`/`fix` in one commit. Refactor first (one commit), change behavior afterwards (another commit).
 - Never commit temporary files, build outputs, `local.properties`, the app signing keystore, `.env`, or any real diary content, password or recovery key.
 
