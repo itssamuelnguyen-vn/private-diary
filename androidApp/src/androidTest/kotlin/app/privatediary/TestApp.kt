@@ -76,11 +76,12 @@ object TestApp {
     /**
      * Writes a keyfile directly, as onboarding would, without going through the UI. Like onboarding (SPEC 4.1), it
      * also creates the empty database with the new DEK, unless [withDatabase] is false (the "database missing"
-     * case). Leaves the session locked. Call off the main thread.
+     * case). Leaves the session locked. Call off the main thread. [kdf] is [FAST_KDF] except where the real cost is
+     * measured.
      */
-    fun installKeyfile(withDatabase: Boolean = true): Installed {
+    fun installKeyfile(withDatabase: Boolean = true, kdf: KdfParams = FAST_KDF): Installed {
         val password = randomPassword()
-        val created = Password.fromChars(password).use { KeyfileService().create(it, FAST_KDF) }
+        val created = Password.fromChars(password).use { KeyfileService().create(it, kdf) }
         KeyfileStore(context.noBackupFilesDir).write(created.keyfile)
         val display = created.recoveryKey.toDisplayString()
         created.recoveryKey.close()
