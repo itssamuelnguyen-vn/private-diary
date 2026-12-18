@@ -154,6 +154,8 @@ hay mật khẩu, xoá dữ liệu (khi đó hỏi trước).
 - [x] (2026-12-18, `fix/desktop-low-7e`) L7: dải cảnh báo cố định khi một lớp bảo vệ Windows không bật (chặn chụp, sự kiện khoá, clipboard).
 - [x] (2026-12-18, `fix/desktop-low-7e`) L9: bản cài từ chối chạy (hộp thoại nêu tên biến) khi có `_JAVA_OPTIONS`, `JAVA_TOOL_OPTIONS` hay `JDK_JAVA_OPTIONS`; ghi
   README.
+- [ ] Sau 1.0 (review PR #154 I1, chỉ trải nghiệm): mở trang Đổi mật khẩu khi lõi còn đang khoá do sai nhiều lần thì
+  hiện đếm lùi ngay (hỏi `FailedAttempts`), thay vì chỉ sau lần bấm đầu. Lõi vẫn chặn trước KDF và không tính thêm lần sai.
 - [ ] Thông tin: I7 (đóng sớm bộ nhớ native của Skia), I8 (xoá ô mật khẩu chuyển giao khi huỷ hộp hay khoá), I11 (kiểm OneDrive
   bằng đường dẫn thật của thư mục cha), I18 (không nhả khoá một tiến trình khi dọn dẹp quá hạn), I20 (khoá khi đăng xuất hay ngắt
   Remote Desktop); ghi I1, I6 vào giới hạn đã biết của SPEC 5.3, 6.5.

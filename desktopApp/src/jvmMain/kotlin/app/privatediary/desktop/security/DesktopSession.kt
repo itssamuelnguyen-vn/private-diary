@@ -3,6 +3,7 @@ package app.privatediary.desktop.security
 import app.privatediary.desktop.outbox.OutboxStore
 import app.privatediary.shared.crypto.wipe
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
@@ -82,8 +83,11 @@ class DesktopSession(
         return block(store)
     }
 
-    /** Locked at once; save → close the outbox → wipe the DEK follow on the cleanup executor (class comment). */
-    fun lock(reason: LockReason) {
+    /**
+     * Locked at once; save → close the outbox → wipe the DEK follow on the cleanup executor (class comment). The save
+     * is waited for at most [saveTimeoutMs] (shorter on a sleep notice, [AutoLock]).
+     */
+    fun lock(reason: LockReason, saveTimeoutMs: Long = this.saveTimeoutMs) {
         // The cleanup of this lock is known to awaitCleanup from the moment the state is LOCKED, before the listeners
         // run: whoever sees LOCKED never waits on the cleanup of an earlier lock instead.
         val task = synchronized(guard) {
@@ -95,7 +99,7 @@ class DesktopSession(
             val cleanup = if (oldDek == null && oldOutbox == null) {
                 null
             } else {
-                FutureTask<Unit> { cleanUp(oldDek, oldOutbox) }
+                FutureTask<Unit> { cleanUp(oldDek, oldOutbox, saveTimeoutMs) }
             }
             if (cleanup != null) lastCleanup = cleanup
             mutableState.value = SessionState.LOCKED
@@ -122,6 +126,9 @@ class DesktopSession(
             true
         } catch (expected: TimeoutException) {
             false
+        } catch (expected: ExecutionException) {
+            // A step failed, but the cleanup has ended: its finally blocks closed the outbox and wiped the DEK.
+            true
         }
     }
 
@@ -142,10 +149,10 @@ class DesktopSession(
 
     override fun toString(): String = "DesktopSession(${state.value})"
 
-    private fun cleanUp(oldDek: ByteArray?, oldOutbox: OutboxStore?) {
+    private fun cleanUp(oldDek: ByteArray?, oldOutbox: OutboxStore?, saveTimeoutMs: Long) {
         try {
             if (oldOutbox != null) {
-                runSaveSteps(oldOutbox)
+                runSaveSteps(oldOutbox, saveTimeoutMs)
                 oldOutbox.close()
             }
         } finally {
@@ -153,7 +160,7 @@ class DesktopSession(
         }
     }
 
-    private fun runSaveSteps(store: OutboxStore) {
+    private fun runSaveSteps(store: OutboxStore, saveTimeoutMs: Long) {
         val steps = saveSteps.toList()
         if (steps.isEmpty()) return
         val saver = Thread({ steps.forEach { step -> runStep { step(store) } } }, "session-save")

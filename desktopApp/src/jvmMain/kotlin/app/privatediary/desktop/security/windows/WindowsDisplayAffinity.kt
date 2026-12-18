@@ -57,12 +57,13 @@ object WindowsDisplayAffinity {
                 event is HierarchyEvent && event.isDisplayabilityChange() -> event.changed as? Window
                 else -> null
             }
-            // Only windows with a native handle report: a file dialog has none and is not protected on purpose.
-            if (window != null && window.isDisplayable && hwndOf(window) != null) onResult(window, protect(window))
+            // Every window but a file dialog (not protected on purpose, hwndOf) reports: one whose handle cannot be had
+            // is reported unprotected, never skipped in silence (review PR #154 T2).
+            if (window != null && window.isDisplayable && window !is FileDialog) onResult(window, protect(window))
         }
         val toolkit = Toolkit.getDefaultToolkit()
         toolkit.addAWTEventListener(listener, AWTEvent.WINDOW_EVENT_MASK or AWTEvent.HIERARCHY_EVENT_MASK)
-        Window.getWindows().filter { it.isDisplayable && hwndOf(it) != null }.forEach { onResult(it, protect(it)) }
+        Window.getWindows().filter { it.isDisplayable && it !is FileDialog }.forEach { onResult(it, protect(it)) }
         return AutoCloseable { toolkit.removeAWTEventListener(listener) }
     }
 

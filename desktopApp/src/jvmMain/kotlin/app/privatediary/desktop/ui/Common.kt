@@ -127,7 +127,7 @@ fun FooterLine(text: String, modifier: Modifier = Modifier) = Text(
 fun lockoutText(ms: Long): String {
     val seconds = (ms + MS_PER_SECOND - 1) / MS_PER_SECOND
     // 7d-D K24: under a minute it reads "29 giây", not "0 phút 29 giây".
-    if (seconds < SECONDS_PER_MINUTE) return S.LOCKED_OUT_SECONDS.format(seconds)
+    if (seconds < SECONDS_PER_MINUTE) return S.LOCKED_OUT_SECONDS.plural(seconds.toInt())
     return S.LOCKED_OUT.format(seconds / SECONDS_PER_MINUTE, seconds % SECONDS_PER_MINUTE)
 }
 

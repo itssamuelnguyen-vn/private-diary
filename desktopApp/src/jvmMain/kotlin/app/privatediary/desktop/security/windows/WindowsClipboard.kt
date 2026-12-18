@@ -4,6 +4,7 @@ import app.privatediary.desktop.security.SensitiveClipboard
 import com.sun.jna.Native
 import com.sun.jna.Pointer
 import com.sun.jna.platform.win32.User32
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -38,25 +39,38 @@ class WindowsClipboard internal constructor(
 
     @Synchronized
     override fun copy(text: String): Boolean {
+        var emptied = false
         val ok = withClipboard {
-            val written = user32.EmptyClipboard() &&
+            emptied = user32.EmptyClipboard()
+            val written = emptied &&
                 setData(format(EXCLUDE_FORMAT), dword(0)) &&
                 setData(format(HISTORY_FORMAT), dword(0)) &&
                 setData(format(CLOUD_FORMAT), dword(0)) &&
                 setData(Win32.CF_UNICODETEXT, unicodeText(text))
-            if (!written) user32.EmptyClipboard()
+            if (!written && emptied) user32.EmptyClipboard()
             written
         }
         if (!ok) {
-            // Nothing of ours is on the clipboard now: an older copy was emptied with the failed one, or never touched.
-            ourSequence = null
-            pendingClear?.cancel(false)
+            // Review PR #154 T1: an older copy of ours is gone only if the clipboard was emptied. If it could not be
+            // opened or emptied, that copy may still be there: its 60-second clear and the clear on lock stay.
+            if (emptied) {
+                ourSequence = null
+                pendingClear?.cancel(false)
+            }
             return false
         }
         ourSequence = user32.GetClipboardSequenceNumber()
         pendingClear?.cancel(false)
         pendingClear = scheduler.schedule(::clearIfOurs, clearAfterMs, TimeUnit.MILLISECONDS)
         return true
+    }
+
+    override fun clearIfOursSoon() {
+        try {
+            scheduler.execute(::clearIfOurs)
+        } catch (expected: RejectedExecutionException) {
+            clearIfOurs() // The app is closing: its scheduler stopped.
+        }
     }
 
     @Synchronized

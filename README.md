@@ -41,9 +41,13 @@ The Windows app 1.0 follows the Android release, as a portable zip for personal 
 - A Microsoft Store version is optional and may come later. **Uninstalling a Store version would delete the desktop
   data**, unsent drafts included: export and import every draft before uninstalling it.
 - The desktop password has no recovery key: forgetting it loses only the unsent drafts.
+- The app does not start while `_JAVA_OPTIONS`, `JAVA_TOOL_OPTIONS` or `JDK_JAVA_OPTIONS` is set (another Java tool may
+  have set it for the whole PC): those options could undo its protections. It names the variable; remove it, then start
+  the app again.
 - **BitLocker or Device encryption** is recommended, not required ([how](https://support.microsoft.com/help/4502379)): it
-  also encrypts what Windows writes from memory to disk (`hiberfil.sys` when hibernating, `pagefile.sys`). The app locks
-  and wipes its keys before the PC sleeps or hibernates, but copies left in memory can still reach those files. Without
+  also encrypts what Windows writes from memory to disk (`hiberfil.sys` when hibernating, `pagefile.sys`). When Windows
+  announces sleep or hibernation, the app locks and usually wipes its keys in time (it waits at most 1.5 s); a sudden
+  hibernation (empty battery) can come first, and copies left in memory can still reach those files. Without
   BitLocker, keep "Nhớ mật khẩu trên tài khoản Windows" off, and you can turn hibernation off (`powercfg /h off` in an
   administrator terminal). If your PC has
   **Windows Recall**, add Nhật Ký to Recall's filter list

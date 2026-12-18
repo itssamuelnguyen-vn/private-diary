@@ -87,8 +87,9 @@ màn hình cửa sổ.
 
 - **Khuyến nghị (không bắt buộc):** bật **BitLocker** hoặc **Device encryption**
   ([hướng dẫn của Microsoft](https://support.microsoft.com/help/4502379)). Nó mã hoá cả phần Windows ghi từ bộ nhớ ra đĩa
-  (`hiberfil.sys` khi ngủ đông, `pagefile.sys`). App tự khoá và xoá khoá trước khi máy ngủ hay ngủ đông, nhưng bản sao còn
-  sót trong bộ nhớ vẫn có thể vào các file đó.
+  (`hiberfil.sys` khi ngủ đông, `pagefile.sys`). Khi Windows báo sắp ngủ hay ngủ đông, app khoá và thường kịp xoá khoá
+  (chờ tối đa 1,5 giây); ngủ đông đột ngột (pin cạn) có thể đến trước, và bản sao còn sót trong bộ nhớ vẫn có thể vào các
+  file đó.
 - **Không dùng BitLocker:** nên tắt "Nhớ mật khẩu trên tài khoản Windows" trong Cài đặt của app, và có thể tắt ngủ đông
   (mở Terminal bằng quyền quản trị, gõ `powercfg /h off`).
 - Nếu máy có **Windows Recall**, thêm Nhật Ký vào danh sách lọc của Recall:

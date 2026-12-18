@@ -231,7 +231,7 @@ class AppController(
 
     /** Session lock listener: runs on the thread that locked; the screen state is thread-safe. */
     private fun onLocked(reason: LockReason) {
-        env.clipboard.clearIfOurs()
+        env.clipboard.clearIfOursSoon()
         val v = vault ?: return
         synchronized(screenGuard) {
             val current = mutableScreen.value

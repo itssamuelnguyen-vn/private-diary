@@ -39,7 +39,9 @@ class WindowsClipboardFailureTest {
         val content = mutableListOf<Int>()
         var emptied = 0
 
-        override fun OpenClipboard(hWndNewOwner: HWND?) = true
+        var openable = true
+
+        override fun OpenClipboard(hWndNewOwner: HWND?) = openable
         override fun CloseClipboard() = true
         override fun EmptyClipboard(): Boolean {
             emptied++
@@ -72,6 +74,20 @@ class WindowsClipboardFailureTest {
         assertTrue(clipboard(fake).copy("mẫu"))
         assertEquals(Win32.CF_UNICODETEXT, fake.content.last())
         assertEquals(4, fake.content.size)
+    }
+
+    @Test
+    fun `a copy that cannot open the clipboard keeps the clear of the copy before it`() {
+        // Review PR #154 T1: the older copy is still on the clipboard, so it must still be cleared on lock.
+        val fake = FakeUser32(failOn = null)
+        val clipboard = clipboard(fake)
+        assertTrue(clipboard.copy("cũ"))
+        fake.openable = false
+        assertFalse(clipboard.copy("mới"))
+        assertEquals(4, fake.content.size, "the older copy is untouched")
+        fake.openable = true
+        clipboard.clearIfOurs()
+        assertTrue(fake.content.isEmpty(), "the older copy is cleared")
     }
 
     @Test

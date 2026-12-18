@@ -167,21 +167,37 @@ class AutoLockTest {
         }
         val slow = DesktopSession(cleanupExecutor = slowly)
         val sleepLock = AutoLock(slow, clock)
-        fun open() {
+        fun open(): ByteArray {
             val dek = newDek()
             val store = OutboxStore.initialize(root.resolve("outbox-" + System.nanoTime()), dek, "PC", options())
             assertTrue(slow.open(dek, store, slow.lockGeneration()))
+            return dek
         }
-        open()
+        val dek = open()
         sleepLock.onSystemEvent(SystemEvent.SUSPEND)
         assertTrue(slow.awaitCleanup(0), "cleanup done before the sleep notice was answered")
+        assertTrue(dek.all { it == 0.toByte() }, "the DEK is wiped")
         open()
         sleepLock.onSystemEvent(SystemEvent.SESSION_LOCKED)
         kotlin.test.assertFalse(slow.awaitCleanup(0), "Win+L does not wait")
         assertTrue(slow.awaitCleanup(5_000))
     }
 
+    @Test
+    fun `on a sleep notice a slow save is cut short so the DEK is wiped in time`() {
+        // Review PR #154 T3: the save may take up to 2 s otherwise, longer than the wait for the sleep notice.
+        val session = DesktopSession()
+        session.addSaveStep { Thread.sleep(STUCK_SAVE_MS) }
+        val dek = newDek()
+        val store = OutboxStore.initialize(root.resolve("outbox-stuck"), dek, "PC", options())
+        assertTrue(session.open(dek, store, session.lockGeneration()))
+        AutoLock(session, clock).onSystemEvent(SystemEvent.SUSPEND)
+        assertTrue(session.awaitCleanup(0), "answered only after the cleanup")
+        assertTrue(dek.all { it == 0.toByte() }, "the DEK is wiped")
+    }
+
     private companion object {
         const val SLOW_MS = 300L
+        const val STUCK_SAVE_MS = 5_000L
     }
 }
