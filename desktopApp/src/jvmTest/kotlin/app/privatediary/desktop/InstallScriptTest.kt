@@ -67,4 +67,52 @@ class InstallScriptTest {
         val run = printArguments("-Dprivatediary.dev.run=true")
         assertNotEquals(0, run.exitCode, run.output)
     }
+
+    private fun script(name: String, vararg args: String): Run {
+        val process = ProcessBuilder(
+            listOf("powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", dir.resolve(name).path) +
+                args,
+        ).redirectErrorStream(true)
+        process.environment()["LOCALAPPDATA"] = dir.resolve("local").path
+        val started = process.start()
+        val output = started.inputStream.bufferedReader(Charsets.UTF_8).readText()
+        return Run(started.waitFor(), output)
+    }
+
+    @Test
+    fun `a version that is not a plain number is refused before anything is deleted`() {
+        // Review 7e-D L8: "..\\.." made the folder to replace the parent of the install root.
+        dir.resolve("version.txt").writeText("..\\..")
+        dir.resolve("jvm-options.txt").writeText("-XX:+DisableAttachMechanism\n")
+        val keep = dir.resolve("local/keep.txt").apply { parentFile.mkdirs(); writeText("x") }
+        val run = script("install.ps1", "-InstallRoot", dir.resolve("local/Programs/NhatKy").path)
+        assertNotEquals(0, run.exitCode, run.output)
+        assertTrue(keep.exists())
+    }
+
+    @Test
+    fun `an install root not named NhatKy is refused, by install and by uninstall`() {
+        File("packaging/uninstall.ps1").copyTo(dir.resolve("uninstall.ps1"))
+        dir.resolve("jvm-options.txt").writeText("-XX:+DisableAttachMechanism\n")
+        val shared = dir.resolve("local/Programs")
+        val other = shared.resolve("OtherApp/app.exe").apply { parentFile.mkdirs(); writeText("x") }
+        assertNotEquals(0, script("install.ps1", "-InstallRoot", shared.path).exitCode)
+        assertNotEquals(0, script("uninstall.ps1", "-InstallRoot", shared.path, "-KeepData").exitCode)
+        assertTrue(other.exists())
+    }
+
+    @Test
+    fun `uninstall deletes the installed versions only`() {
+        File("packaging/uninstall.ps1").copyTo(dir.resolve("uninstall.ps1"))
+        val root = dir.resolve("local/Programs/NhatKy")
+        val version = root.resolve("1.0.0/runtime/bin/javaw.exe").apply { parentFile.mkdirs(); writeText("x") }
+        val partial = root.resolve("1.0.1.partial/app.jar").apply { parentFile.mkdirs(); writeText("x") }
+        val foreign = root.resolve("notes/mine.txt").apply { parentFile.mkdirs(); writeText("x") }
+        val start = dir.resolve("start").path
+        val run = script("uninstall.ps1", "-InstallRoot", root.path, "-ShortcutDir", start, "-KeepData")
+        assertEquals(0, run.exitCode, run.output)
+        assertFalse(version.exists())
+        assertFalse(partial.exists())
+        assertTrue(foreign.exists(), "a folder that is not an installed version stays")
+    }
 }
