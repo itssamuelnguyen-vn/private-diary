@@ -16,13 +16,22 @@ import java.util.concurrent.TimeUnit
  * user copied since, in any app, is never touched.
  *
  * The clipboard is opened for [owner]'s hidden window (an owner window is required for `SetClipboardData`).
+ *
+ * The three markers go on first and the text last, all in one opening of the clipboard; if any step fails, the
+ * clipboard is emptied before it is closed, so the text is never left on it without its markers (review 7e-D L6).
  */
-class WindowsClipboard(
+class WindowsClipboard internal constructor(
     private val owner: WindowsMessageWindow,
     private val scheduler: ScheduledExecutorService,
-    private val clearAfterMs: Long = SensitiveClipboard.CLEAR_AFTER_MS,
+    private val clearAfterMs: Long,
+    private val user32: User32Ext,
 ) : SensitiveClipboard {
-    private val user32 = User32Ext.INSTANCE
+    constructor(
+        owner: WindowsMessageWindow,
+        scheduler: ScheduledExecutorService,
+        clearAfterMs: Long = SensitiveClipboard.CLEAR_AFTER_MS,
+    ) : this(owner, scheduler, clearAfterMs, User32Ext.INSTANCE)
+
     private val kernel32 = Kernel32Ext.INSTANCE
     private var ourSequence: Int? = null
     private var pendingClear: ScheduledFuture<*>? = null
@@ -30,14 +39,18 @@ class WindowsClipboard(
     @Synchronized
     override fun copy(text: String): Boolean {
         val ok = withClipboard {
-            user32.EmptyClipboard() &&
-                setData(Win32.CF_UNICODETEXT, unicodeText(text)) &&
+            val written = user32.EmptyClipboard() &&
                 setData(format(EXCLUDE_FORMAT), dword(0)) &&
                 setData(format(HISTORY_FORMAT), dword(0)) &&
-                setData(format(CLOUD_FORMAT), dword(0))
+                setData(format(CLOUD_FORMAT), dword(0)) &&
+                setData(Win32.CF_UNICODETEXT, unicodeText(text))
+            if (!written) user32.EmptyClipboard()
+            written
         }
         if (!ok) {
-            clearIfOurs()
+            // Nothing of ours is on the clipboard now: an older copy was emptied with the failed one, or never touched.
+            ourSequence = null
+            pendingClear?.cancel(false)
             return false
         }
         ourSequence = user32.GetClipboardSequenceNumber()

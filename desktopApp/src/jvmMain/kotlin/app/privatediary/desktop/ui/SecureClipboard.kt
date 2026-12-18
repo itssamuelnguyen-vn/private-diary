@@ -10,6 +10,9 @@ import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.UnsupportedFlavorException
 import java.io.IOException
 import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 
 /**
@@ -23,11 +26,19 @@ class SecureClipboard(
     private val io: CoroutineContext,
 ) : Clipboard {
     private val system get() = Toolkit.getDefaultToolkit().systemClipboard
+    private val mutableCopyFailed = MutableStateFlow(false)
+
+    /** The last copy could not be made (review 7e-D L6): nothing of it is on the clipboard; the screen says so. */
+    val copyFailed: StateFlow<Boolean> = mutableCopyFailed.asStateFlow()
+
+    fun dismissCopyFailed() {
+        mutableCopyFailed.value = false
+    }
 
     override suspend fun setClipEntry(clipEntry: ClipEntry?) {
         val text = clipEntry?.asAwtTransferable?.let(::textOf)
         withContext(io) {
-            if (text == null) sensitive.clearIfOurs() else sensitive.copy(text)
+            if (text == null) sensitive.clearIfOurs() else mutableCopyFailed.value = !sensitive.copy(text)
         }
     }
 

@@ -85,8 +85,12 @@ màn hình cửa sổ.
 
 ## 6. Bảo vệ laptop
 
-- Bật **BitLocker** hoặc **Device encryption**:
-  [hướng dẫn của Microsoft](https://support.microsoft.com/help/4502379).
+- **Khuyến nghị (không bắt buộc):** bật **BitLocker** hoặc **Device encryption**
+  ([hướng dẫn của Microsoft](https://support.microsoft.com/help/4502379)). Nó mã hoá cả phần Windows ghi từ bộ nhớ ra đĩa
+  (`hiberfil.sys` khi ngủ đông, `pagefile.sys`). App tự khoá và xoá khoá trước khi máy ngủ hay ngủ đông, nhưng bản sao còn
+  sót trong bộ nhớ vẫn có thể vào các file đó.
+- **Không dùng BitLocker:** nên tắt "Nhớ mật khẩu trên tài khoản Windows" trong Cài đặt của app, và có thể tắt ngủ đông
+  (mở Terminal bằng quyền quản trị, gõ `powercfg /h off`).
 - Nếu máy có **Windows Recall**, thêm Nhật Ký vào danh sách lọc của Recall:
   [hướng dẫn của Microsoft](https://support.microsoft.com/en-us/windows/filtering-apps-websites-and-sensitive-information-in-recall-a4c28bee-e200-4a4a-b60d-c0522b404a5b).
 - Dùng tài khoản Windows riêng có mật khẩu; không để người khác dùng chung.

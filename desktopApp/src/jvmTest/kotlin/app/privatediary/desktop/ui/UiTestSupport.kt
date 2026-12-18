@@ -35,7 +35,12 @@ internal class FakeSensitiveClipboard : SensitiveClipboard {
     val copies = CopyOnWriteArrayList<String>()
     var clears = 0
 
+    /** When true, every copy fails (review 7e-D L6). */
+    @Volatile
+    var failing = false
+
     override fun copy(text: String): Boolean {
+        if (failing) return false
         copies += text
         return true
     }

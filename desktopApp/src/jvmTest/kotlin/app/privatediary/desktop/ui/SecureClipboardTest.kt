@@ -6,8 +6,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -17,9 +19,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.withKeyDown
+import java.awt.datatransfer.StringSelection
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 
 /**
@@ -27,7 +31,7 @@ import org.junit.Rule
  * [app.privatediary.desktop.security.SensitiveClipboard]: out of clipboard history and cloud, cleared after 60 s),
  * never straight to the system clipboard.
  */
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, ExperimentalComposeUiApi::class) // ClipEntry(Transferable): a desktop clip entry.
 class SecureClipboardTest {
     @get:Rule
     val rule = createComposeRule()
@@ -46,6 +50,18 @@ class SecureClipboardTest {
 
     private fun ctrl(keys: List<Key>) =
         rule.onNodeWithTag("field").performKeyInput { withKeyDown(Key.CtrlLeft) { keys.forEach { pressKey(it) } } }
+
+    @Test
+    fun `a copy that fails is told, and a later one that works clears the notice`() {
+        // Review 7e-D L6.
+        val clipboard = SecureClipboard(sensitive, Dispatchers.Unconfined)
+        sensitive.failing = true
+        runBlocking { clipboard.setClipEntry(ClipEntry(StringSelection("x"))) }
+        assertEquals(true, clipboard.copyFailed.value)
+        sensitive.failing = false
+        runBlocking { clipboard.setClipEntry(ClipEntry(StringSelection("y"))) }
+        assertEquals(false, clipboard.copyFailed.value)
+    }
 
     @Test
     fun `Ctrl+C in a text field copies through the sensitive clipboard`() {

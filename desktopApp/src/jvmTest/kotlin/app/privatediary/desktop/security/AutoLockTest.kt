@@ -155,4 +155,33 @@ class AutoLockTest {
         }
         assertEquals(listOf(LockReason.IDLE), reasons)
     }
+
+    @Test
+    fun `a sleep notice is answered only once the DEK is wiped`() {
+        // Review 7e-D L2: the cleanup runs on its own thread, slowly; the sleep notice waits for it, Win+L does not.
+        val slowly = Executor { task ->
+            Thread {
+                Thread.sleep(SLOW_MS)
+                task.run()
+            }.start()
+        }
+        val slow = DesktopSession(cleanupExecutor = slowly)
+        val sleepLock = AutoLock(slow, clock)
+        fun open() {
+            val dek = newDek()
+            val store = OutboxStore.initialize(root.resolve("outbox-" + System.nanoTime()), dek, "PC", options())
+            assertTrue(slow.open(dek, store, slow.lockGeneration()))
+        }
+        open()
+        sleepLock.onSystemEvent(SystemEvent.SUSPEND)
+        assertTrue(slow.awaitCleanup(0), "cleanup done before the sleep notice was answered")
+        open()
+        sleepLock.onSystemEvent(SystemEvent.SESSION_LOCKED)
+        kotlin.test.assertFalse(slow.awaitCleanup(0), "Win+L does not wait")
+        assertTrue(slow.awaitCleanup(5_000))
+    }
+
+    private companion object {
+        const val SLOW_MS = 300L
+    }
 }

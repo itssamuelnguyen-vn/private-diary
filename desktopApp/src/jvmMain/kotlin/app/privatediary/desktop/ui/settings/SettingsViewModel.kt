@@ -4,6 +4,7 @@ import app.privatediary.desktop.ui.LanguagePreferenceStore
 import app.privatediary.desktop.outbox.DeviceNames
 import app.privatediary.desktop.outbox.OutboxException
 import app.privatediary.desktop.security.DesktopSession
+import app.privatediary.desktop.security.MonotonicClock
 import app.privatediary.desktop.security.DesktopVault
 import app.privatediary.desktop.security.DesktopVault.ChangeResult
 import app.privatediary.desktop.security.SessionLockedException
@@ -27,7 +28,8 @@ sealed interface SettingsMessage {
 
     data object WrongPassword : SettingsMessage
 
-    data object LockedOut : SettingsMessage
+    /** Wrong too often (SPEC 4.2): locked until [untilMs] on the app's monotonic clock; the dialog counts down. */
+    data class LockedOut(val untilMs: Long) : SettingsMessage
 
     data object WeakPassword : SettingsMessage
 
@@ -52,6 +54,8 @@ class SettingsActions(
     val onTheme: (ThemeMode) -> Unit,
     val onClose: () -> Unit,
     val onLanguage: (String) -> Unit = {},
+    /** The lockout left, in ms (0 when none): the password pages count down and wait (review 7e-D L3). */
+    val remainingLockoutMs: () -> Long = { 0L },
 )
 
 /** Which form of the settings dialog is shown. */
@@ -81,6 +85,7 @@ class SettingsViewModel(
     scope: CoroutineScope,
     io: CoroutineDispatcher,
     language: LanguagePreferenceStore? = null,
+    private val clock: MonotonicClock = MonotonicClock.SYSTEM,
 ) : ScreenModel(scope, io) {
     /** The language choice (docs/design/android-ui-audit.md D1). */
     val languageSetting: LanguageSetting = LanguageSetting(language, scope, io)
@@ -123,6 +128,12 @@ class SettingsViewModel(
 
     fun close() {
         mutableState.value = SettingsUiState()
+    }
+
+    /** The lockout left, in ms (0 when none), as on the lock screen (SPEC 4.2; review 7e-D L3). */
+    val remainingLockoutMs: () -> Long = {
+        val lockedOut = state.value.message as? SettingsMessage.LockedOut
+        if (lockedOut == null) 0L else (lockedOut.untilMs - clock.nowMs()).coerceAtLeast(0L)
     }
 
     fun showPage(page: SettingsPage) = mutableState.update { it.copy(page = page, message = null) }
@@ -180,7 +191,7 @@ class SettingsViewModel(
     private fun toMessage(result: ChangeResult): SettingsMessage = when (result) {
         ChangeResult.Changed -> SettingsMessage.Saved
         ChangeResult.WrongPassword -> SettingsMessage.WrongPassword
-        is ChangeResult.LockedOut -> SettingsMessage.LockedOut
+        is ChangeResult.LockedOut -> SettingsMessage.LockedOut(clock.nowMs() + result.remainingMs)
         ChangeResult.SessionLocked -> SettingsMessage.Failed
         ChangeResult.CounterBusy -> SettingsMessage.FileBusy
     }

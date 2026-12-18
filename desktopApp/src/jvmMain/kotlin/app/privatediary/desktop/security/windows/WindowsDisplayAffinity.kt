@@ -57,11 +57,12 @@ object WindowsDisplayAffinity {
                 event is HierarchyEvent && event.isDisplayabilityChange() -> event.changed as? Window
                 else -> null
             }
-            if (window != null && window.isDisplayable) onResult(window, protect(window))
+            // Only windows with a native handle report: a file dialog has none and is not protected on purpose.
+            if (window != null && window.isDisplayable && hwndOf(window) != null) onResult(window, protect(window))
         }
         val toolkit = Toolkit.getDefaultToolkit()
         toolkit.addAWTEventListener(listener, AWTEvent.WINDOW_EVENT_MASK or AWTEvent.HIERARCHY_EVENT_MASK)
-        Window.getWindows().filter { it.isDisplayable }.forEach { onResult(it, protect(it)) }
+        Window.getWindows().filter { it.isDisplayable && hwndOf(it) != null }.forEach { onResult(it, protect(it)) }
         return AutoCloseable { toolkit.removeAWTEventListener(listener) }
     }
 

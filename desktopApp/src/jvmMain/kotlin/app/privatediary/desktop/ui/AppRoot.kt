@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalClipboard
+import app.privatediary.desktop.security.ProtectionGap
 import app.privatediary.desktop.ui.icons.AppIcons
 import app.privatediary.desktop.ui.lock.KeyMissingScreen
 import app.privatediary.desktop.ui.lock.LockScreen
@@ -71,11 +72,24 @@ fun AppRoot(
                 },
             ) {
                 if (devCaptureWarning) DevCaptureWarning()
+                val gaps by controller.protectionGaps.collectAsState()
+                if (gaps.isNotEmpty()) ProtectionWarning(gaps)
                 Box(Modifier.weight(1f)) {
                     ScreenContent(screen, controller, platform, onQuit, errors)
                     // The main screen shows notices in its writing area; every other screen at the bottom.
                     if (screen !is Screen.Main && errors != null) {
                         UnexpectedErrorNotice(errors, Modifier.align(Alignment.BottomCenter).padding(24.dp))
+                    }
+                    val copyFailed by clipboard.copyFailed.collectAsState()
+                    if (copyFailed) {
+                        NoticeBar(
+                            text = S.COPY_FAILED.text,
+                            textTag = UiTags.COPY_FAILED,
+                            closeTag = UiTags.COPY_FAILED_DISMISS,
+                            onClose = clipboard::dismissCopyFailed,
+                            autoHide = true,
+                            modifier = Modifier.align(Alignment.TopCenter).padding(24.dp),
+                        )
                     }
                 }
             }
@@ -138,6 +152,27 @@ fun UnexpectedErrorNotice(errors: UnexpectedErrors, modifier: Modifier = Modifie
 }
 
 /** SPEC 9.2: development run with capture exclusion off. */
+@Composable
+private fun ProtectionWarning(gaps: Set<ProtectionGap>) {
+    val names = gaps.sortedBy { it.ordinal }.joinToString(", ") { gap ->
+        when (gap) {
+            ProtectionGap.CAPTURE -> S.PROTECTION_CAPTURE.text
+            ProtectionGap.LOCK_EVENTS -> S.PROTECTION_LOCK_EVENTS.text
+            ProtectionGap.CLIPBOARD -> S.PROTECTION_CLIPBOARD.text
+        }
+    }
+    Text(
+        S.PROTECTION_OFF.format(names),
+        color = AppTheme.colors.onDevBanner,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(AppTheme.colors.devBanner)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .testTag(UiTags.PROTECTION_WARNING),
+    )
+}
+
 @Composable
 private fun DevCaptureWarning() {
     Text(
