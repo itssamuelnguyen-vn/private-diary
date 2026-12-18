@@ -178,6 +178,10 @@ Chưa chạy trên máy: mới biên dịch và qua `quickCheck`.
   trước (trước #110) câu #4 đã là 297 ms, sát ngưỡng; buổi 7d mọi câu chậm đi 20–35 %, kể cả câu chỉ lọc tâm trạng không
   đụng FTS. Đo ba thứ, ghi dòng `PERF search` của từng lần: (1) test như hiện tại rồi với `secure-delete` tắt (sửa tạm
   trong test, không commit); (2) bỏ `highlight`/`snippet` khỏi truy vấn; (3) `PRAGMA cache_size = -16384`.
+- [ ] **Mở khoá bằng mật khẩu 0,5–1,5 giây (SPEC 10.4)** (`security/UnlockTimingInstrumentedTest`, bản `benchmark`): keyfile dùng
+  tham số do máy tự hiệu chỉnh; đo đọc keyfile, đếm lần thử, Argon2id, mở phiên và truy vấn đầu tiên; ghi dòng `PERF unlock`.
+  `adb shell am instrument -w -e class app.privatediary.security.UnlockTimingInstrumentedTest app.privatediary.test/androidx.test.runner.AndroidJUnitRunner`
+  (APK benchmark và APK test benchmark).
 - [ ] **Tắt màn hình khi đang gõ, 20/20 lần sạch**: `TestApp.shell` nay chờ lệnh chạy xong, `TestApp.wakeUp()` chờ màn hình
   sáng và hết màn khoá trước khi mở app, `waitForTag` chờ khi chưa có giao diện Compose. Chạy
   `EditorScreenOffInstrumentedTest` 20 lần liền (không đánh thức máy từ ngoài), rồi `ScreenOffInstrumentedTest`.
