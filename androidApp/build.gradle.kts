@@ -103,9 +103,19 @@ android {
     }
     testBuildType = providers.gradleProperty("testBuildType").getOrElse("debug")
 
-    // SPEC 9.1: the screen-capture switch of the UI audit exists only in src/debug. Benchmark is a release build and
-    // shares the release stand-in (no marker name, never allows capture).
-    sourceSets.getByName("benchmark") { kotlin.directories.add("src/release/kotlin") }
+    // SPEC 9.1: the screen-capture switch of the UI audit exists only in src/debug; release and benchmark share the
+    // stand-in in src/noCapture (no marker name, never allows capture). Owner, 2026-12-18: debug and benchmark share the
+    // "test build" banner in src/testBuilds; release has a stand-in in src/release (no banner, no string).
+    sourceSets.getByName("release") { kotlin.directories.add("src/noCapture/kotlin") }
+    sourceSets.getByName("benchmark") {
+        kotlin.directories.add("src/noCapture/kotlin")
+        kotlin.directories.add("src/testBuilds/kotlin")
+        res.directories.add("src/testBuilds/res")
+    }
+    sourceSets.getByName("debug") {
+        kotlin.directories.add("src/testBuilds/kotlin")
+        res.directories.add("src/testBuilds/res")
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

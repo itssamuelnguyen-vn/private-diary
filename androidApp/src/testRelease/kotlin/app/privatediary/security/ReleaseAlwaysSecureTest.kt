@@ -4,7 +4,9 @@ import android.app.Activity
 import android.view.WindowManager
 import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.core.app.ApplicationProvider
 import app.privatediary.BuildConfig
+import app.privatediary.ui.TestBuild
 import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -39,6 +41,14 @@ class ReleaseAlwaysSecureTest {
 
         assertFalse(captureAllowed)
         assertTrue(activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+    }
+
+    @Test
+    fun `release build has no test build banner and no text for it`() {
+        // Owner, 2026-12-18: the banner and its string exist only in the debug and benchmark builds (src/testBuilds).
+        assertFalse(TestBuild.isTestBuild)
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        assertEquals(0, context.resources.getIdentifier("test_build_banner", "string", context.packageName))
     }
 
     @Test

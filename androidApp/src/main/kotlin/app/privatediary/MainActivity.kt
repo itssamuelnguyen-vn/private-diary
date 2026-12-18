@@ -4,18 +4,10 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import app.privatediary.security.DebugCapture
 import app.privatediary.security.LocalScreenCaptureAllowed
 import app.privatediary.security.ProvideSensitiveClipboard
 import app.privatediary.security.SensitiveClipboard
@@ -23,6 +15,7 @@ import androidx.fragment.app.FragmentActivity
 import app.privatediary.security.excludeFromAutofill
 import app.privatediary.security.secureWindow
 import app.privatediary.domain.PickerGate
+import app.privatediary.ui.AppFrame
 import app.privatediary.ui.AppNavHost
 import app.privatediary.ui.components.AppPickers
 import app.privatediary.ui.components.LocalAppPickers
@@ -74,14 +67,7 @@ class MainActivity : FragmentActivity() {
                     LocalAppPickers provides pickers,
                 ) {
                     ProvideSensitiveClipboard(clipboard) {
-                        if (captureAllowed) {
-                            Column(Modifier.fillMaxSize()) {
-                                DebugCapture.Banner()
-                                Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) { AppNavHost() }
-                            }
-                        } else {
-                            AppNavHost()
-                        }
+                        AppFrame(captureAllowed) { AppNavHost() }
                     }
                 }
             }

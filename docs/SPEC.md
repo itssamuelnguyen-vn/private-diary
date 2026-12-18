@@ -191,7 +191,11 @@ Bản `offline` vẫn nhận được bài từ laptop bằng file `.pdpkg` (m�
 `app.privatediary.debug`, bản `benchmark` là `app.privatediary.benchmark` (APK test: thêm `.test`). Nhờ vậy bản thử cài song
 song với bản release, dữ liệu tách hẳn, và không thao tác thử nào chạm tới nhật ký thật. Bản thử có tên trên màn hình chính
 "Nhật Ký (thử)" / "Nhật Ký (benchmark)" (tiếng Anh "Diary (test)" / "Diary (benchmark)") và nền icon khác màu (đỏ cam / xanh lá),
-đặt trong source set `debug`/`benchmark`; bản release không đổi. Rào chắn: task `verify<Variant>Permissions` làm build thất bại
+đặt trong source set `debug`/`benchmark`; bản release không đổi. Mọi màn hình của bản thử, kể cả màn khoá và thiết lập, có dải
+màu hổ phách "BẢN THỬ — dữ liệu ở đây có thể bị xoá khi kiểm thử" ("TEST BUILD — data here may be wiped during testing"), khác
+dải đỏ của chế độ cho phép chụp màn hình (mục 9.1; hai dải có thể cùng hiện). Dải và chữ của nó nằm trong `src/testBuilds` (dùng
+chung cho debug và benchmark); bản release có bản thay thế rỗng trong `src/release`, không có chuỗi đó (test `TestBuildBannerTest`,
+`ReleaseAlwaysSecureTest`, `TestBuildBannerInstrumentedTest`). Rào chắn: task `verify<Variant>Permissions` làm build thất bại
 nếu tên gói của một build type lệch quy tắc trên; `GuardedTestRunner` dừng mọi test trên điện thoại nếu app được test không
 phải bản debug/benchmark; mọi lệnh adb gỡ app, `pm clear`, `run-as` đi qua `tool/adb_guard.ps1`, script này từ chối gói
 `app.privatediary` (test `AdbGuardTest`).
