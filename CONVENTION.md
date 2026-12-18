@@ -28,11 +28,11 @@ Order of precedence when rules conflict: `docs/SPEC.md` > `CLAUDE.md` > `CONVENT
 - NEVER force push to `main`. The only exception: the repository owner explicitly asks for it in chat, for one specific occasion.
 - Every commit on `main` MUST build and `./gradlew check` MUST pass. (Current environment: `cmd.exe /c gradlew.bat check`.)
 - Three levels of checking:
-  - While working, every commit: `cmd.exe /c gradlew.bat quickCheck` (compile and detekt every module; unit tests of
+  - While working, every commit: `cmd.exe /c gradlew.bat quickCheck` (compile, detekt and unit tests of every module;
     androidApp in fullDebug, its instrumented tests compiled but not run; no Android Lint, no release build).
-    The tests of `shared` and `desktopApp` are compiled on the laptop and run by CI only: they load unsigned DLLs
-    (libsodium, JNA, Skiko) that Windows Smart App Control blocks (docs/design/desktop-smart-app-control.md). Never
-    work around it, and say in the PR that CI is the check for them.
+    The tests of `shared` and `desktopApp` load unsigned DLLs (libsodium, JNA, Skiko); they run on the laptop since the
+    owner turned Windows Smart App Control off (2026-12-18). If Windows blocks a DLL again, stop and report it; never
+    work around it.
   - Before every push and before opening or updating a PR: `quickCheck`, green. When the branch changes an
     `AndroidManifest.xml` or anything under `res/`, also `cmd.exe /c gradlew.bat :androidApp:lintFullDebug`.
   - CI runs the full `check` on every push and PR: it is the final, required gate. Never merge a PR whose CI is not
