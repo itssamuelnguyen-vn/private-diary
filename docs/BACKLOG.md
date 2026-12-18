@@ -178,6 +178,8 @@ test tự động (trừ khi ghi khác) nhưng chưa ai nhìn bằng mắt trên
 - [ ] K13: Win+L khi hộp chọn file đang mở: kéo hộp không để lại vệt; sau khi mở khoá không ảnh nào được thêm.
 - [ ] Narrator: đọc tên 5 pha trăng; không đọc ký tự trong ô mật khẩu.
 - [ ] Tỉ lệ màn hình 150 % và 200 %: không chữ nào bị cắt hay chồng.
+- [ ] K16c trên bản cài: "Đánh dấu đã gửi" có bật ô xoá file gói thì file `.pdpkg` bị xoá (buổi rc1 cố ý không bật để kiểm
+  gói; K16c đã đạt trên bản phát triển).
 
 ## Desktop 1.1
 

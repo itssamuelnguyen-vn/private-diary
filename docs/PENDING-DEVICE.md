@@ -236,6 +236,29 @@ Còn cho chủ dự án làm tay (khoảng 15 phút, kịch bản `D:\dev\review
 khởi động, dải thông báo khi rê chuột thật (K14), K11 kéo thả, K13 Win+L khi hộp chọn file đang mở, K25 clipboard,
 Narrator, tỉ lệ 150/200 %.
 
+### Kết quả buổi kiểm rc1 (2026-12-18, 21:33–21:48, chủ dự án, laptop SAMUELCRUZ, bản portable đã cài)
+
+Bản: rc1 = `main` `22bb664`, `NhatKy-1.0.0-20261218-1604.zip`, SHA-256
+`1eab563c67755caadff78898548fc395325410f1a9ae4757e532b01ee23b7e5e` (Claude kiểm lại sau buổi: khớp file `.sha256`). Dữ liệu
+tạm trong thư mục riêng của buổi, không đụng `%LOCALAPPDATA%\PrivateDiary`. Kịch bản rút gọn, chỉ dữ liệu và bảo mật (khoảng 22
+phút); các mục giao diện dời sang 1.0.1 (`docs/BACKLOG.md`, mục "Desktop 1.0.1").
+
+| Bước | Kết quả |
+| --- | --- |
+| 1. K4 + K23 thiết lập lần đầu, không dải đỏ, chặn chụp | Đạt |
+| 2. Bài thử: chữ mẫu A6, tag, ảnh | Đạt |
+| 3. K22 Snipping Tool, K21 Xbox Game Bar | Đạt |
+| 4. K25 clipboard: không vào lịch sử Win+V, xoá khi khoá, ô mật khẩu không copy được | Đạt |
+| 5. Ngủ khi đang gõ: app ở màn khoá, chữ còn | Đạt |
+| 6. Xuất gói, "Đánh dấu đã gửi", clipboard xoá sau 60 giây | Đạt. Chủ dự án cố ý **không** bật ô xoá file gói để Claude kiểm gói, nên phần xoá file gói chưa chạy trên bản cài (K16c đạt trên bản phát triển, nhóm 1; BACKLOG 1.0.1). Nhập gói trên điện thoại: 7d-A |
+| 7. Đổi mật khẩu (cũ sai, rồi đúng), chữ của app khác trong clipboard còn nguyên | Đạt |
+| Dải "Một số lớp bảo vệ của Windows chưa bật…" | Không hiện lần nào |
+| A6 không bản rõ trên đĩa (Claude, sau buổi) | Đạt: quét 4 452 tệp trong thư mục dữ liệu tạm, `%TEMP%` và file gói (UTF-8, UTF-16, NFC, NFD): không thấy chữ mẫu, tiêu đề, tên máy hay mật khẩu thử; không có thư mục `resource-loader*`, `jna*` mới; gói bắt đầu bằng header `PDPK` |
+| A7 outbox sau khi gửi (Claude, sau buổi) | Đạt: `outbox` chỉ còn `index.bin`, không còn tệp của bài đã gửi (kiểm bằng danh sách tệp) |
+
+Bước 6 (xuất gói) và 7 làm bổ sung lúc 21:45–21:48, sau khi Claude thấy keyfile chưa được ghi lại; sau đó keyfile ghi lúc 21:45:36
+và có gói mới. Thư mục dữ liệu tạm đã xoá sau khi kiểm. **Kết luận:** rc1 là desktop 1.0.0, không build lại.
+
 ### Phần B: cần mắt người, Claude cố vấn điều khiển máy (khoảng 2 giờ)
 
 Chạy trên **bản phát triển** `gradlew.bat :desktopApp:run -Dprivatediary.dev.allowCapture=true` (dải đỏ "BẢN PHÁT TRIỂN",
