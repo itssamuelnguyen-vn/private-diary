@@ -278,6 +278,12 @@ These add to the banned list in `docs/SPEC.md` §6.7; they do not replace it.
 - Test names are a sentence describing behavior, in backticks: ``fun `rejects trailing data after final chunk`()``.
 - One behavior per test. Assert precisely: check the exact error type and the exact value, not merely "does not throw".
 - Write the test first, run it to see it fail, then write the code (except regression guards for behavior that is already correct; say so in the report).
+- **Never inject keyboard or mouse input into the operating system of the owner's laptop**: no `SendKeys` (including
+  `WScript.Shell`), AutoHotkey, `SendInput`, `keybd_event`, `mouse_event`, nircmd, `java.awt.Robot` or similar (owner,
+  2026-12-18, after injected keys may have reached another window). Desktop UI is tested only with Compose UI tests inside
+  the app's process (`jvmTest`, `smokeTestInstalledApp`), or by a Claude advisor driving the machine with the owner's
+  permission. Not covered by this rule: Compose UI test events inside the test process; Win32 messages a test sends to
+  windows it created itself (`SendMessage`, `PostMessage`).
 - Tests that need a real phone or the desktop screen: once written, add them to `docs/PENDING-DEVICE.md` with the command to run them.
 - Fixtures with hard-coded keys or passwords MUST carry the comment `// TEST FIXTURE ONLY — not a real secret`.
 
