@@ -78,8 +78,11 @@ needed.
 - **Desktop app:** `.\gradlew.bat :desktopApp:run`. Portable zip: `tool/build_portable.ps1` (prints the zip path and its
   SHA-256), then `install.ps1` from the zip.
 - **Tests on the phone** (only with a phone plugged in over USB):
-  `.\gradlew.bat :androidApp:connectedOfflineDebugAndroidTest`. This installs a debug build and uninstalls the app
-  afterwards.
+  `.\gradlew.bat :androidApp:connectedOfflineDebugAndroidTest`. This installs the debug build and uninstalls it
+  afterwards. Debug and benchmark builds have their own package (`app.privatediary.debug`, `app.privatediary.benchmark`),
+  launcher name ("Nhật Ký (thử)", "Nhật Ký (benchmark)") and icon colour, so they install next to the release app
+  (`app.privatediary`) and never touch its data. Run any adb uninstall, `pm clear` or `run-as` through
+  `tool/adb_guard.ps1`, which refuses the release package.
 
 The first build needs a `local.properties` file (never committed) at the repo root:
 

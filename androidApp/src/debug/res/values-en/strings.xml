@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug build only (SPEC 9.1): the banner shown while screen capture is allowed for the UI audit. -->
+<!-- Debug build only. -->
 <resources>
+    <!-- SPEC 9.1: the banner shown while screen capture is allowed for the UI audit. -->
     <string name="debug_capture_banner">DEBUG BUILD — screenshot blocking is OFF</string>
+    <!-- Owner, 2026-12-18: the launcher name of a debug build, never the release app's (AndroidManifest.xml). -->
+    <string name="launcher_label">Diary (test)</string>
 </resources>

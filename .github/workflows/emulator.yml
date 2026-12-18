@@ -110,7 +110,7 @@ jobs:
             adb install -r apks/offline/debug/androidApp-offline-debug.apk
             adb install -r apks/androidTest/offline/debug/androidApp-offline-debug-androidTest.apk
             adb logcat -c
-            adb shell am instrument -w -r app.privatediary.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt || true
+            adb shell am instrument -w -r app.privatediary.debug.test/app.privatediary.GuardedTestRunner > instrument.txt || true
             adb logcat -d -b crash > crash.txt || true
             adb logcat -d > logcat.txt || true
             grep -E "^INSTRUMENTATION_(RESULT|CODE)|^Tests run|^OK \(" instrument.txt || true

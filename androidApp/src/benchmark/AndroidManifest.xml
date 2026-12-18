@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Benchmark build only (owner, 2026-12-18): its own launcher name, so it is never mistaken for the release app. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application
+        android:label="@string/launcher_label"
+        tools:replace="android:label" />
+</manifest>
