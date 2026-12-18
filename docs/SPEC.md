@@ -1781,7 +1781,8 @@ mục 9 theo bản: `docs/design/phase-7-audit.md`, cột "Bản".
 - **7e-A** review C cho Android 1.0, trên commit đã kiểm ở 7d-A (`docs/reviews/7e-android-brief.md`). Claude tự khởi chạy
   agent review không mang ngữ cảnh (chủ dự án, 2026-12-18; brief mục 7). Rồi phát hành Android 1.0.
 - **7d-D** buổi kiểm desktop trên bản portable 1.0.0 đã cài (kịch bản 7d-D của `docs/PENDING-DEVICE.md`).
-- **7e-D** review C cho desktop 1.0. Rồi phát hành bản portable desktop 1.0 (zip kèm SHA-256). Bản Store: tuỳ chọn, khi có tài khoản.
+- **7e-D** review C cho desktop 1.0 (`docs/reviews/7e-desktop-brief.md`; Claude tự khởi chạy agent review, chủ dự án
+  2026-12-18). Rồi phát hành bản portable desktop 1.0 (zip kèm SHA-256). Bản Store: tuỳ chọn, khi có tài khoản.
 
 ### 11.2 Prompt mẫu
 
