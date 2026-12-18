@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug and benchmark builds only (owner, 2026-12-18). -->
+<resources>
+    <string name="test_build_banner">TEST BUILD — data here may be wiped during testing</string>
+</resources>

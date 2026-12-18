@@ -18,12 +18,12 @@ import app.privatediary.R
 import app.privatediary.ui.UiTags
 
 /**
- * DEBUG BUILD ONLY (this source set is not compiled into release or benchmark; see `src/release`).
+ * DEBUG BUILD ONLY (this source set is not compiled into release or benchmark; see `src/noCapture`).
  *
  * Lets the UI audit take `adb exec-out screencap` pictures: when the marker file exists in `no_backup/`, the window is
  * created without FLAG_SECURE and every screen shows a red banner saying so. The marker can only be written by
- * `adb shell run-as app.privatediary touch no_backup/debug-allow-screencapture`: `run-as` works only for a
- * debuggable app, and no other app can write into this app's private folder. Off by default (no file).
+ * `tool\adb_guard.ps1 shell run-as app.privatediary.debug touch no_backup/debug-allow-screencapture`: `run-as`
+ * works only for a debuggable app, and no other app can write into this app's private folder. Off by default (no file).
  */
 internal object DebugCapture {
     /** A fixed debug-only colour: the warning looks the same in both themes, like the desktop `devBanner`. */

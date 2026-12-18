@@ -183,6 +183,7 @@ object UiTags {
 
     /** Debug build only (SPEC 9.1): the red banner shown while screen capture is allowed for the UI audit. */
     const val DEBUG_CAPTURE_BANNER = "debug_capture_banner"
+    const val TEST_BUILD_BANNER = "test_build_banner"
 
     // Shared frame (docs/design/android-ui.md section 4).
     const val TOP_BAR_BACK = "top_bar_back"
