@@ -167,6 +167,7 @@ private fun SettingsHost(model: MainViewModel, settings: SettingsUiState) {
             onTheme = model.settings::selectTheme,
             onClose = model.settings::close,
             onLanguage = model.settings.languageSetting::select,
+            remainingLockoutMs = model.settings.remainingLockoutMs,
         ),
         language,
     )

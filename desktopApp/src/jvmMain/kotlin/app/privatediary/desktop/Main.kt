@@ -49,6 +49,12 @@ fun main() {
         NativeLibraries.tell(missing)
         exitProcess(1)
     }
+    // Review 7e-D L9: nothing from the environment may undo the JVM flags of the installed app (SPEC 9.2).
+    val javaOptions = JavaOptionsCheck.offending()
+    if (javaOptions.isNotEmpty()) {
+        JavaOptionsCheck.tell(javaOptions)
+        exitProcess(1)
+    }
     val services = AppServices.start()
     val scope = MainScope()
     val env = services.environment()

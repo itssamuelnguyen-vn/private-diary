@@ -365,7 +365,7 @@ class OutboxStore private constructor(
             } finally {
                 if (!done) pair.close()
             }
-            return OutboxStore(dir, dek, index, options).also { it.disk.cleanUp(index) }
+            return OutboxStore(dir, dek, index, options).cleanedUp(index)
         }
 
         /**
@@ -375,7 +375,18 @@ class OutboxStore private constructor(
          */
         internal fun open(dir: Path, dek: ByteArray, options: OutboxOptions = OutboxOptions()): OutboxStore {
             val index = OutboxDisk(dir, options).readIndex(dek)
-            return OutboxStore(dir, dek, index, options).also { it.disk.cleanUp(index) }
+            return OutboxStore(dir, dek, index, options).cleanedUp(index)
+        }
+
+        /** Runs the clean-up; if it throws all the same, the store is closed (keys wiped) first (review 7e-D L5). */
+        private fun OutboxStore.cleanedUp(index: OutboxIndex): OutboxStore {
+            try {
+                disk.cleanUp(index)
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) { // rethrown: close only
+                close()
+                throw e
+            }
+            return this
         }
     }
 }

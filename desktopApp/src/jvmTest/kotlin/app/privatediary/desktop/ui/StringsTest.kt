@@ -47,8 +47,20 @@ class StringsTest {
     @Test
     fun `every singular form exists in both languages`() {
         val ones = S.entries.filter { it.key.endsWith("_one") }
-        assertEquals(8, ones.size)
+        assertEquals(9, ones.size)
         for (one in ones) assertEquals(true, S.entries.any { it.key == one.key.removeSuffix("_one") }, one.key)
+    }
+
+    @Test
+    fun `the last second of a lockout is singular in English`() {
+        // Review PR #154 I2: not "1 seconds".
+        try {
+            Strings.use("en")
+            assertEquals("Too many wrong attempts. Try again in 1 second.", lockoutText(1_000L))
+            assertEquals("Too many wrong attempts. Try again in 29 seconds.", lockoutText(29_000L))
+        } finally {
+            Strings.use("vi")
+        }
     }
 
     @Test

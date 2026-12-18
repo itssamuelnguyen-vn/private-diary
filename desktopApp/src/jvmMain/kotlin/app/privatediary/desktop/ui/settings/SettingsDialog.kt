@@ -17,7 +17,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,10 +42,12 @@ import app.privatediary.desktop.ui.SecureDialog
 import app.privatediary.desktop.ui.UiTags
 import app.privatediary.desktop.ui.Warning
 import app.privatediary.desktop.ui.checkNewPassword
+import app.privatediary.desktop.ui.lockoutText
 import app.privatediary.desktop.ui.focusOutline
 import app.privatediary.desktop.ui.icons.AppIcons
 import app.privatediary.desktop.ui.theme.AppTheme
 import app.privatediary.desktop.ui.theme.ThemeMode
+import kotlinx.coroutines.delay
 import app.privatediary.desktop.ui.wipe
 
 /**
@@ -80,7 +86,11 @@ private fun SettingsFrame(
         footer = footer,
     ) {
         content()
-        MessageLine(state.message, onChangePasswordPage = state.page == SettingsPage.CHANGE_PASSWORD)
+        MessageLine(
+            state.message,
+            rememberLockout(state.message, actions.remainingLockoutMs),
+            onChangePasswordPage = state.page == SettingsPage.CHANGE_PASSWORD,
+        )
     }
 }
 
@@ -216,7 +226,8 @@ private fun ChangePasswordPage(state: SettingsUiState, actions: SettingsActions)
     val confirm = rememberTextFieldState()
     val words = listOf(state.deviceName)
     val acceptable = checkNewPassword(new.text, confirm.text, words).acceptable
-    val canSubmit = acceptable && old.text.isNotEmpty() && !state.busy
+    val lockedOut = rememberLockout(state.message, actions.remainingLockoutMs) > 0
+    val canSubmit = acceptable && old.text.isNotEmpty() && !state.busy && !lockedOut
     val submit = {
         if (canSubmit) {
             actions.onChangePassword(old.text, new.text)
@@ -242,17 +253,20 @@ private fun ChangePasswordPage(state: SettingsUiState, actions: SettingsActions)
         SecondaryButton(S.BACK.text, { actions.onPage(SettingsPage.MAIN) }, UiTags.BACK, enabled = !state.busy)
         PrimaryButton(S.CHANGE_PASSWORD.text, submit, UiTags.CHANGE_PASSWORD_CONFIRM, enabled = canSubmit)
     }) {
-        PasswordInput(old, S.OLD_PASSWORD.text, UiTags.OLD_PASSWORD, submit, enabled = !state.busy)
+        PasswordInput(old, S.OLD_PASSWORD.text, UiTags.OLD_PASSWORD, submit, enabled = !state.busy && !lockedOut)
         // 7d-D K19: a wrong old password is said right under its field, not at the end of the dialog.
-        if (state.message == SettingsMessage.WrongPassword) ErrorLine(S.WRONG_PASSWORD.text, UiTags.OLD_PASSWORD_ERROR)
-        NewPasswordForm(new, confirm, words, submit, enabled = !state.busy)
+        if (state.message == SettingsMessage.WrongPassword) {
+            ErrorLine(S.WRONG_PASSWORD.text, UiTags.OLD_PASSWORD_ERROR)
+        }
+        NewPasswordForm(new, confirm, words, submit, enabled = !state.busy && !lockedOut)
     }
 }
 
 @Composable
 private fun EnableWindowsPage(state: SettingsUiState, actions: SettingsActions) {
     val password = rememberTextFieldState()
-    val canSubmit = password.text.isNotEmpty() && !state.busy
+    val lockedOut = rememberLockout(state.message, actions.remainingLockoutMs) > 0
+    val canSubmit = password.text.isNotEmpty() && !state.busy && !lockedOut
     val submit = {
         if (canSubmit) {
             actions.onEnableWindowsAccount(password.text)
@@ -264,12 +278,12 @@ private fun EnableWindowsPage(state: SettingsUiState, actions: SettingsActions) 
         PrimaryButton(S.ENABLE.text, submit, UiTags.ENABLE_WINDOWS_ACCOUNT, enabled = canSubmit)
     }) {
         Warning(S.REMEMBER_ON_WINDOWS_WARNING.text, UiTags.REMEMBER_WARNING)
-        PasswordInput(password, S.CURRENT_PASSWORD.text, UiTags.PASSWORD, submit, enabled = !state.busy)
+        PasswordInput(password, S.CURRENT_PASSWORD.text, UiTags.PASSWORD, submit, enabled = !state.busy && !lockedOut)
     }
 }
 
 @Composable
-private fun MessageLine(message: SettingsMessage?, onChangePasswordPage: Boolean) {
+private fun MessageLine(message: SettingsMessage?, remaining: Long, onChangePasswordPage: Boolean) {
     when (message) {
         SettingsMessage.Saved -> Text(
             S.SAVED.text,
@@ -279,7 +293,7 @@ private fun MessageLine(message: SettingsMessage?, onChangePasswordPage: Boolean
         )
         // On the change-password page it is shown under the old password field instead.
         SettingsMessage.WrongPassword -> if (!onChangePasswordPage) ErrorLine(S.WRONG_PASSWORD.text)
-        SettingsMessage.LockedOut -> ErrorLine(S.LOCKED_OUT_SHORT.text)
+        is SettingsMessage.LockedOut -> if (remaining > 0) ErrorLine(lockoutText(remaining), UiTags.LOCKOUT)
         SettingsMessage.WeakPassword -> ErrorLine(S.PASSWORD_NOT_ACCEPTED.text)
         SettingsMessage.BadDeviceName -> ErrorLine(S.BAD_DEVICE_NAME.text)
         is SettingsMessage.WindowsAccountFailed -> ErrorLine(S.WINDOWS_ACCOUNT_FAILED.format(message.errorCode))
@@ -288,3 +302,22 @@ private fun MessageLine(message: SettingsMessage?, onChangePasswordPage: Boolean
         null -> Unit
     }
 }
+
+/**
+ * The lockout left in ms (0 when none), ticking while it lasts, as on the lock screen (SPEC 4.2, 6.6; review 7e-D
+ * L3): the password pages count down and keep their fields and button off until it ends.
+ */
+@Composable
+private fun rememberLockout(message: SettingsMessage?, remainingLockoutMs: () -> Long): Long {
+    var remaining by remember { mutableLongStateOf(remainingLockoutMs()) }
+    LaunchedEffect(message) {
+        remaining = remainingLockoutMs()
+        while (remaining > 0) {
+            delay(LOCKOUT_TICK_MS)
+            remaining = remainingLockoutMs()
+        }
+    }
+    return remaining
+}
+
+private const val LOCKOUT_TICK_MS = 250L
