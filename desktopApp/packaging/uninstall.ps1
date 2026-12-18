@@ -29,7 +29,8 @@ $lnk = Join-Path $ShortcutDir 'Nhật Ký.lnk'
 if (Test-Path -LiteralPath $lnk) { Remove-Item -LiteralPath $lnk -Force }
 if (Test-Path -LiteralPath $InstallRoot) {
     Get-ChildItem -LiteralPath $InstallRoot -Directory |
-        Where-Object { $_.Name -match '^\d+\.\d+\.\d+(\.partial)?$' } |
+        Where-Object { $_.Name -match '^[0-9]+\.[0-9]+\.[0-9]+(\.partial)?$' } |
+        Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } |
         ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
     if (-not (Get-ChildItem -LiteralPath $InstallRoot -Force | Select-Object -First 1)) {
         Remove-Item -LiteralPath $InstallRoot -Force

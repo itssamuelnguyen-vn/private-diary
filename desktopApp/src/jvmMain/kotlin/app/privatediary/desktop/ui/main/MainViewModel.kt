@@ -268,7 +268,9 @@ class MainViewModel(
             // Locked meanwhile (null): they stay pending, for the lock's save step. Failed: listed again, a notice.
             background({ outbox { store -> todo.filterNot { carryOut(store, it) } } }) { failedSteps ->
                 if (failedSteps != null) {
-                    pending -= failedSteps.toSet()
+                    // A package not deleted stays pending (review 7e-D fixes, 150-1): tried again at the next lock,
+                    // named in the notice and in the question when closing, until the file is gone.
+                    pending -= failedSteps.filterNot { it is PendingDestroy.Package }.toSet()
                     if (failedSteps.any { it is PendingDestroy.Draft }) mutableFailed.value = true
                     if (failedSteps.any { it is PendingDestroy.Package }) mutablePackageFailed.value = true
                     showImagesAgain(failedSteps.filterIsInstance<PendingDestroy.Attachment>())
@@ -315,6 +317,10 @@ class MainViewModel(
 
         /** The destructions confirmed and not done yet. */
         fun pendingSteps(): Set<PendingDestroy> = pending.toSet()
+
+        /** Exported packages still to delete: shown with their path, so the user can delete them by hand. */
+        val packagesToDelete: List<java.nio.file.Path>
+            get() = pending.filterIsInstance<PendingDestroy.Package>().map { it.file }
 
         /** The lock's save step, before the outbox closes: what it could not do (kept for the unlock). */
         fun finishForLock(store: OutboxStore): Set<PendingDestroy> =

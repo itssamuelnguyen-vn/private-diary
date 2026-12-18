@@ -15,7 +15,7 @@ $ErrorActionPreference = 'Stop'
 $source = $PSScriptRoot
 $version = (Get-Content -LiteralPath (Join-Path $source 'version.txt') -Raw).Trim()
 # Review 7e-D L8: the version names a folder that is deleted and replaced, so it must be a plain version number.
-if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "version.txt không hợp lệ: $version" }
+if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw "version.txt không hợp lệ: $version" }
 $dataDir = Join-Path $env:LOCALAPPDATA 'PrivateDiary'
 $shortcutName = 'Nhật Ký.lnk'
 
@@ -63,7 +63,7 @@ function Assert-VersionFolder([string]$path) {
     Assert-NotDataDirectory $path
     $parent = [IO.Path]::GetFullPath((Split-Path -Parent $path)).TrimEnd('\')
     $root = [IO.Path]::GetFullPath($InstallRoot).TrimEnd('\')
-    if ($parent -ine $root -or (Split-Path -Leaf $path) -notmatch '^\d+\.\d+\.\d+(\.partial)?$') {
+    if ($parent -ine $root -or (Split-Path -Leaf $path) -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(\.partial)?$') {
         throw "Không xoá thư mục ngoài các phiên bản đã cài: $path"
     }
 }
@@ -114,7 +114,8 @@ Move-Item -LiteralPath $asciiLnk -Destination $lnk -Force
 
 # Chỉ giữ bản vừa cài và bản liền trước. Chỉ xoá thư mục là một bản cài thật (tên là số phiên bản, có javaw.exe).
 Get-ChildItem -LiteralPath $InstallRoot -Directory |
-    Where-Object { $_.Name -ne $version -and $_.Name -match '^\d+\.\d+\.\d+$' } |
+    Where-Object { $_.Name -ne $version -and $_.Name -match '^[0-9]+\.[0-9]+\.[0-9]+$' } |
+    Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } |
     Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'runtime\bin\javaw.exe') } |
     Sort-Object { try { [version]$_.Name } catch { [version]'0.0' } } -Descending |
     Select-Object -Skip 1 |

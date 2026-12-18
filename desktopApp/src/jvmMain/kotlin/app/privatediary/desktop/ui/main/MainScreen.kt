@@ -280,7 +280,7 @@ private fun EditorNotices(model: MainViewModel, errors: UnexpectedErrors?, modif
         if (packageFailed) {
             // "Mark as sent" could not delete the package file (SPEC 5.4): the user deletes it; stays until closed.
             NoticeBar(
-                text = S.PACKAGE_DELETE_FAILED.text,
+                text = S.PACKAGE_DELETE_FAILED.format(model.discards.packagesToDelete.joinToString("\n")),
                 textTag = UiTags.PACKAGE_DELETE_FAILED,
                 closeTag = UiTags.PACKAGE_DELETE_FAILED_DISMISS,
                 onClose = model.discards::dismissPackageFailed,
