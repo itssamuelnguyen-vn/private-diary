@@ -19,14 +19,27 @@ device. No account, no server, no ads, no data collection ([privacy policy](docs
 - **Back up**, encrypted: Settings → "Sao lưu và khôi phục". Keep copies in more than one place. A backup opens with
   your app password or your recovery key.
 
-### Windows (Microsoft Store)
+### Windows (portable)
 
-The Windows app 1.0 follows the Android release: it ships once it is on the Microsoft Store.
+The Windows app 1.0 follows the Android release, as a portable zip for personal use (`NhatKy-<version>-<date>.zip`).
 
+- **The app is not code-signed.** Its launcher and libraries (`libsodium.dll`, `jnidispatch.dll`, Skiko) carry no
+  signature, so **Windows Smart App Control blocks them**: the PC must have Smart App Control **off** (Windows Security
+  → App & browser control → Smart App Control), or you need a signed build. If a library is blocked, the app shows its
+  name and exits.
+- **Keep the rest of Windows' protection on:** Microsoft Defender **real-time protection** and **cloud-delivered
+  protection** (Windows Security → Virus & threat protection → Manage settings), and **SmartScreen** (App & browser
+  control → Reputation-based protection). Only install a zip whose SHA-256 you checked.
+- **Check the download before installing:** `certutil -hashfile NhatKy-….zip SHA256` must match the SHA-256 published
+  with the zip exactly.
+- **Install or update** (no admin rights): unzip, open PowerShell in that folder, run
+  `powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1`, then open "Nhật Ký" from the Start Menu. Data lives
+  in `%LOCALAPPDATA%\PrivateDiary` and is never touched by installing or updating. `uninstall.ps1` (in the installed
+  version's folder) removes the app and asks separately whether to delete the data.
 - The laptop app is an *outbox*: write with a keyboard, export an encrypted `.pdpkg` package, import it on the phone,
   then mark the entries as sent so they are destroyed on the laptop. The laptop never keeps your diary's history.
-- **Uninstalling the Store app deletes the desktop data**, unsent drafts included. Export and import every draft
-  before you uninstall.
+- A Microsoft Store version is optional and may come later. **Uninstalling a Store version would delete the desktop
+  data**, unsent drafts included: export and import every draft before uninstalling it.
 - The desktop password has no recovery key: forgetting it loses only the unsent drafts.
 - Turn on **BitLocker or Device encryption** ([how](https://support.microsoft.com/help/4502379)), and if your PC has
   **Windows Recall**, add Nhật Ký to Recall's filter list
@@ -62,7 +75,8 @@ needed.
   pairing) waits for 1.1; CI still builds it so it keeps compiling.
 - **Checks:** `powershell -File tool/check.ps1` (same as `./gradlew check`: detekt, Android Lint, unit tests,
   manifest permission check).
-- **Desktop app:** `.\gradlew.bat :desktopApp:run`.
+- **Desktop app:** `.\gradlew.bat :desktopApp:run`. Portable zip: `tool/build_portable.ps1` (prints the zip path and its
+  SHA-256), then `install.ps1` from the zip.
 - **Tests on the phone** (only with a phone plugged in over USB):
   `.\gradlew.bat :androidApp:connectedOfflineDebugAndroidTest`. This installs a debug build and uninstalls the app
   afterwards.
@@ -112,7 +126,8 @@ fails. CI builds release APKs unsigned on purpose (`-PunsignedRelease`) and neve
    uninstall the build signed with the debug key and install the first one signed with the release key
    (`docs/PENDING-DEVICE.md`).
 
-The desktop app is not concerned: the Microsoft Store signs its MSIX package.
+The desktop app is not concerned: release 1.0 is an unsigned portable zip, checked by its SHA-256 (SPEC 5.6); an optional
+Microsoft Store version would be signed by the Store.
 
 ### CI
 

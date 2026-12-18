@@ -22,10 +22,10 @@ mức Trung bình trở lên; hay khi phải đổi quyết định đã ghi tro
 tự khởi chạy agent review theo `docs/reviews/7e-android-brief.md` mục 7.
 
 **Chủ dự án làm** (không cần Claude):
-1. **Build APK release lần đầu bằng `build_apk.ps1` mới** (Ctrl+Shift+B, gõ mật khẩu khoá): phải ra
-   `build\apk\privatediary-1.0.0-<thời điểm>.apk` và file `.sha256` cạnh nó. Lỗi thì gửi ảnh chụp cho Claude.
-2. **Partner Center, bước 1–2** của `docs/store/partner-center.md` (tài khoản cá nhân miễn phí, đặt tên app), rồi gửi Claude ba
-   giá trị Product identity.
+1. ~~Build APK release lần đầu~~: **xong 2026-12-18** (`privatediary-1.0.0-20261218-0727.apk`; Claude kiểm SHA-256, chữ ký khoá
+   release, `verify_release_apk.ps1 -Signed`, bản `offline` 1.0.0: đạt).
+2. (Tuỳ chọn, không chặn bản nào từ 2026-12-18) **Partner Center, bước 1–2** của `docs/store/partner-center.md`, rồi gửi Claude
+   ba giá trị Product identity.
 3. Chọn ngày cho **buổi cắm điện thoại 7d-A** (bật Gỡ lỗi USB; máy chỉ có dữ liệu thử).
 
 **Buổi 7d-A** (theo kịch bản 7d-A của `docs/PENDING-DEVICE.md`; khoảng 4–5 giờ, chia được hai buổi):
@@ -46,8 +46,10 @@ tự khởi chạy agent review theo `docs/reviews/7e-android-brief.md` mục 7.
    mức Cao và Trung bình, mỗi lỗi một PR; báo cáo vào `docs/reviews/phase-7e-android.md` sau khi merge.
 4. Phát hành **Android 1.0**.
 
-**Desktop 1.0** (khi có Product identity): Claude điền `desktopApp/msix/identity.properties`, chạy `msix.yml` với `store`; chủ
-dự án nộp bài Private audience; buổi 7d-D trên laptop với Smart App Control bật; rồi 7e-D.
+**Desktop 1.0** (chủ dự án, 2026-12-18: đã tắt Smart App Control trên laptop; desktop 1.0 là **bản portable cho cá nhân**):
+Claude build bản portable 1.0.0 từ `main`, cài bằng `install.ps1`; chuẩn bị kịch bản 7d-D (`docs/PENDING-DEVICE.md`), chạy khi
+chủ dự án cho phép, sau 7d-A; rồi 7e-D. **Microsoft Store là tuỳ chọn**, khi có Product identity: Claude điền
+`desktopApp/msix/identity.properties`, chạy `msix.yml` với `store`; chủ dự án nộp bài Private audience.
 
 **Việc nhỏ còn tồn** (không chặn bản nào): không còn (`AtomicFiles.readBounded` thử lại khi tệp bị giữ: 2026-12-18, `fix/read-bounded-retry`).
 
@@ -149,14 +151,17 @@ Gắn với **desktop 1.0**, phát hành sau Android 1.0 (chủ dự án, 2026-1
 Smart App Control của Windows chặn DLL chưa ký số của app (`docs/design/desktop-smart-app-control.md`). Bước nền đã xong
 (0.5.4: DLL nằm trong thư mục app). Hai đường miễn phí. **Chủ dự án chọn (a), 2026-12-17**: MSIX và hồ sơ Store làm ở 7c (SPEC 11.1, Giai đoạn 7).
 Cùng ngày, sau khi tìm hiểu (`docs/design/desktop-store.md`): **không tắt SAC**, kể cả trong buổi kiểm 7d; kiểm bằng bản Store
-do Microsoft ký, cài riêng (Private audience):
+do Microsoft ký, cài riêng (Private audience). **Thay ngày 2026-12-18 (chủ dự án): đã tắt SAC, desktop 1.0 là bản portable;
+Store thành tuỳ chọn** (SPEC 5.6, 11.1):
 
-- [ ] **(a) Đưa lên Microsoft Store (MSIX, Microsoft ký lại gói).** Tìm hiểu xong 2026-12-17 (`docs/design/desktop-store.md`,
+- [ ] **(a) Đưa lên Microsoft Store (MSIX, Microsoft ký lại gói).** **Tuỳ chọn từ 2026-12-18**, làm khi có tài khoản; không chặn
+  desktop 1.0. Tìm hiểu xong 2026-12-17 (`docs/design/desktop-store.md`,
   PR #121); đóng gói MSIX trên CI và hồ sơ Store xong ở 7c (2026-12-17, SPEC 5.6). Còn: chủ dự án làm theo
   `docs/store/partner-center.md`, rồi kiểm bản Private audience ở 7d. Xong khi phần desktop của 7d đạt trên bản Store. Tìm hiểu, kèm nguồn chính thức: tài khoản cá nhân có miễn phí không;
   có đăng ẩn được không (chỉ chủ dự án thấy và cài); cần những gì (tên, chính sách riêng tư, ảnh, duyệt, xác minh danh tính);
   MSIX đổi gì ở nơi lưu dữ liệu, cập nhật, gỡ. Xong khi có bảng trả lời và chủ dự án quyết.
-- [ ] **(b) Tắt Smart App Control.** **Không chọn** (chủ dự án, 2026-12-17); chỉ xét lại nếu bản Store vẫn bị chặn
+- [x] (2026-12-18, chủ dự án) **(b) Tắt Smart App Control.** Đã tắt trên laptop; kiểm trên máy: khi Off, nút On vẫn chọn được
+  (bật lại được). Giữ Defender (thời gian thực, đám mây) và SmartScreen bật. Trước đó: **Không chọn** (chủ dự án, 2026-12-17); chỉ xét lại nếu bản Store vẫn bị chặn
   (`docs/design/desktop-store.md` mục 9). Microsoft ghi là bật lại được mà không cần cài lại Windows (nguồn trong báo cáo trên, đọc 2026-12-17; một
   trang khác của Microsoft vẫn ghi ngược lại). Giảm bảo vệ cho cả máy. Trước khi quyết: xem máy có nút bật lại không.
 - [x] (2026-12-17, `fix/desktop-library-error`) **Báo rõ khi thiếu hay bị chặn DLL** (review gộp `fix/desktop-native-libraries` #1, 2026-12-17). Nay thiếu `jnidispatch.dll`

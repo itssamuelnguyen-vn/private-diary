@@ -815,8 +815,11 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
 - Phân phối mặc định là **bản portable** (file zip): JRE thu gọn (chỉ các module cần) cùng app, cài bằng script, không có bộ cài `.msi` (quyết định của chủ dự án ngày 2026-12-04, xem bên dưới). Dung lượng khoảng 68 MB dạng zip, 131 MB sau khi giải nén.
 - Không tự cập nhật qua mạng.
 - Không ký số ở bản 1.0: không có file thực thi nào do dự án tự build; ghi trong README cách kiểm tra SHA-256 của file zip.
-- **Bản 1.0 dùng hằng ngày qua Microsoft Store (MSIX, 7c, 2026-12-17)**; bản portable giữ làm dự phòng (máy không bật Smart
-  App Control). Tìm hiểu và nguồn: `docs/design/desktop-store.md`; các bước trên Partner Center: `docs/store/partner-center.md`.
+- **Bản 1.0 phát hành dạng portable cho cá nhân (chủ dự án, 2026-12-18).** Các DLL và launcher không có chữ ký số, nên máy
+  chạy app phải **tắt Smart App Control** hoặc dùng bản có chữ ký; README khuyên giữ Microsoft Defender (bảo vệ thời gian thực,
+  bảo vệ từ đám mây) và SmartScreen bật. Laptop của chủ dự án đã tắt SAC (bật lại được: nút On vẫn chọn được khi đang Off).
+- **Microsoft Store (MSIX) là tuỳ chọn**, làm khi có tài khoản Partner Center (7c đã chuẩn bị, 2026-12-17). Tìm hiểu và nguồn:
+  `docs/design/desktop-store.md`; các bước trên Partner Center: `docs/store/partner-center.md`.
   - Build trên CI (`.github/workflows/msix.yml`, chạy tay; laptop không có Windows SDK): tải JDK đóng gói ghim ở mục này,
     kiểm SHA-256, chạy `:desktopApp:verifyMsix`, đóng gói bằng `makeappx`; gói **chưa ký**, Store ký khi nộp. Artifact giữ 1 ngày.
   - Gói gồm bản app image của jpackage (launcher `NhatKy.exe`, JRE, jar), `libsodium.dll` và `jnidispatch.dll` trong `app\`
@@ -829,9 +832,9 @@ App desktop chỉ là "hộp thư đi": viết bài bằng bàn phím laptop, gi
   - **Dữ liệu:** giữ ảo hoá AppData mặc định của MSIX (chủ dự án, 2026-12-17). App vẫn thấy `%LOCALAPPDATA%\PrivateDiary\`,
     nhưng Windows lưu riêng cho gói; **gỡ app bản Store là xoá dữ liệu desktop**. README và hướng dẫn sử dụng cảnh báo xuất hết
     bản nháp trước khi gỡ.
-  - Kiểm ở 7d trên bản do Store ký, cài từ liên kết Private audience, Smart App Control giữ bật (mục 11.1).
+  - Khi làm bản Store: kiểm trên bản do Store ký, cài từ liên kết Private audience (thư mục dữ liệu ảo hoá, DLL trong gói).
 
-**Vì sao không dùng MSI.** Bản `.msi` của jpackage (đã build được ở 5c) không cài được trên laptop chính khi Smart App Control đang bật: lỗi 1723, vì `msiexec` bị chặn nạp DLL custom action chưa ký số của jpackage (`JpFindRelatedProducts`, file tạm `MSI*.tmp`; CodeIntegrity event 3077/3033/3118, policy `{0283ac0f-fff1-49ae-ada1-8a933130cad6}`). Launcher `NhatKy.exe` của jpackage cũng chưa ký và bị chặn khi chạy. Tắt Smart App Control thì giảm bảo vệ cho cả máy, nên không chọn (từ các bản Windows gần đây có thể bật lại mà không cần cài lại; nguồn và các phương án: `docs/design/desktop-smart-app-control.md`). **MSI chỉ quay lại khi có chữ ký số** (ký `.exe`, DLL custom action và `.msi` bằng chứng chỉ được Windows tin, ví dụ Azure Trusted Signing). Cấu hình `packageMsi` vẫn giữ trong `desktopApp/build.gradle.kts` cho lúc đó (kiểm WiX bằng SHA-256, task `verifyMsiJvmOptions` đọc `.cfg`), nhưng không nằm trong quy trình build mặc định.
+**Vì sao không dùng MSI.** Bản `.msi` của jpackage (đã build được ở 5c) không cài được trên laptop chính khi Smart App Control đang bật: lỗi 1723, vì `msiexec` bị chặn nạp DLL custom action chưa ký số của jpackage (`JpFindRelatedProducts`, file tạm `MSI*.tmp`; CodeIntegrity event 3077/3033/3118, policy `{0283ac0f-fff1-49ae-ada1-8a933130cad6}`). Launcher `NhatKy.exe` của jpackage cũng chưa ký và bị chặn khi chạy. Tắt Smart App Control thì giảm bảo vệ cho cả máy, nên lúc đó không chọn (từ các bản Windows gần đây có thể bật lại mà không cần cài lại; nguồn và các phương án: `docs/design/desktop-smart-app-control.md`). Từ 2026-12-18 laptop đã tắt SAC để chạy bản portable (ở trên); MSI vẫn không quay lại, vì bản portable đủ dùng. **MSI chỉ quay lại khi có chữ ký số** (ký `.exe`, DLL custom action và `.msi` bằng chứng chỉ được Windows tin, ví dụ Azure Trusted Signing). Cấu hình `packageMsi` vẫn giữ trong `desktopApp/build.gradle.kts` cho lúc đó (kiểm WiX bằng SHA-256, task `verifyMsiJvmOptions` đọc `.cfg`), nhưng không nằm trong quy trình build mặc định.
 
 **Bản portable.**
 - Build: `tool/build_portable.ps1` (task `:desktopApp:portableZip`), in đường dẫn và SHA-256 của `build\desktop\NhatKy-<phiên bản>-<thời điểm>.zip`. Trong zip là thư mục `NhatKy-<phiên bản>\`:
@@ -1716,7 +1719,8 @@ chuyển bài bằng file `.pdpkg` (mục 5). Ghép đôi QR và đồng bộ LA
 **Giai đoạn 7** (bản 1.0; kế hoạch và các quyết định của chủ dự án, 2026-12-17)
 
 **Hai bản phát hành (chủ dự án, 2026-12-17): Android 1.0 phát hành trước, desktop 1.0 theo sau.** Desktop chờ hai việc ngoài
-dự án: tài khoản Microsoft Store và kết quả Smart App Control trên bản Store. Định dạng `.pdbak` và `.pdpkg` chốt cùng
+dự án: tài khoản Microsoft Store và kết quả Smart App Control trên bản Store. **(Đổi ngày 2026-12-18, chủ dự án:** desktop 1.0 là
+bản portable trên laptop đã tắt SAC; Store là tuỳ chọn, mục 5.6.) Định dạng `.pdbak` và `.pdpkg` chốt cùng
 Android 1.0; nếu review desktop buộc đổi định dạng thì Android ra bản cập nhật (hai định dạng đều có số phiên bản). Bảng
 mục 9 theo bản: `docs/design/phase-7-audit.md`, cột "Bản".
 
@@ -1739,12 +1743,13 @@ mục 9 theo bản: `docs/design/phase-7-audit.md`, cột "Bản".
 **Desktop 1.0 hoàn thành khi:**
 
 - Mọi mục của 9.2 và các mục laptop của 10.3 (outbox không còn file của bài đã gửi, Snipping Tool ra vùng đen) đã tick.
-- Desktop dùng hằng ngày qua **Microsoft Store**: tài khoản nhà phát triển cá nhân miễn phí, Store ký gói MSIX. Đóng gói
-  MSIX và chuẩn bị nộp Store ở 7c, kèm tìm hiểu đăng ẩn (chỉ chủ dự án thấy) và có cần trang chính sách quyền riêng tư
-  không. Kiểm desktop ở **7d-D** **không tắt Smart App Control** (chủ dự án, 2026-12-17, thay quyết định cũ): dùng bản 1.0.0 do
-  Store ký, cài từ liên kết Private audience, nhóm chỉ có tài khoản của chủ dự án; đạt thì nộp bài mới chuyển công khai.
-  Nếu bản Store vẫn bị SAC chặn thì quyết khi đó (lựa chọn và nguồn: `docs/design/desktop-store.md` mục 9). Gói MSIX giữ
-  ảo hoá AppData mặc định: gỡ app bản Store là xoá dữ liệu desktop; README và hướng dẫn cảnh báo xuất hết bản nháp trước.
+- Desktop dùng hằng ngày bằng **bản portable 1.0.0** cài bằng `install.ps1` (chủ dự án, 2026-12-18, thay quyết định dùng
+  Microsoft Store của 2026-12-17): laptop đã tắt Smart App Control, giữ Defender và SmartScreen bật. Kiểm desktop ở **7d-D**
+  trên bản portable đã cài. README nói rõ: máy cần tắt SAC hoặc có bản ký; khuyên giữ Defender (thời gian thực, đám mây) và
+  SmartScreen; cách kiểm SHA-256 file zip.
+- **Microsoft Store là tuỳ chọn**, không chặn desktop 1.0: MSIX và hồ sơ nộp đã chuẩn bị ở 7c; khi có tài khoản thì nộp bản
+  Private audience, kiểm phần MSIX (dữ liệu ảo hoá, DLL trong gói), đạt thì chuyển công khai. Gói MSIX giữ ảo hoá AppData mặc
+  định: gỡ app bản Store là xoá dữ liệu desktop; README và hướng dẫn cảnh báo xuất hết bản nháp trước.
 - Phiên review độc lập **7e-D** (prompt C, phần desktop) chạy sau 7d-D và không còn vấn đề mức Cao.
 
 **Các bước**, mỗi bước liệt kê file và chờ duyệt trước khi code:
@@ -1760,8 +1765,8 @@ mục 9 theo bản: `docs/design/phase-7-audit.md`, cột "Bản".
   diện) ghi "dời sau 1.0" kèm lý do và không chặn Android 1.0, kể cả khi thuộc 9.1 hay 10.3.
 - **7e-A** review C cho Android 1.0, trên commit đã kiểm ở 7d-A (`docs/reviews/7e-android-brief.md`). Claude tự khởi chạy
   agent review không mang ngữ cảnh (chủ dự án, 2026-12-18; brief mục 7). Rồi phát hành Android 1.0.
-- **7d-D** buổi kiểm desktop trên bản Store (kịch bản 7d-D của `docs/PENDING-DEVICE.md`).
-- **7e-D** review C cho desktop 1.0. Rồi chuyển bài nộp Store sang công khai.
+- **7d-D** buổi kiểm desktop trên bản portable 1.0.0 đã cài (kịch bản 7d-D của `docs/PENDING-DEVICE.md`).
+- **7e-D** review C cho desktop 1.0. Rồi phát hành bản portable desktop 1.0 (zip kèm SHA-256). Bản Store: tuỳ chọn, khi có tài khoản.
 
 ### 11.2 Prompt mẫu
 

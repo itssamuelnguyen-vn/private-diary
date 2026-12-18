@@ -10,7 +10,7 @@ máy của bạn. Không tài khoản, không máy chủ, không quảng cáo, k
    cất nơi an toàn; không chụp ảnh, không lưu trong điện thoại. Quên mật khẩu thì mở bằng khoá này. Quên mật khẩu **và**
    mất khoá khôi phục là mất nhật ký vĩnh viễn: không ai, kể cả nhà phát triển, lấy lại được.
 2. **Sao lưu thường xuyên**, giữ bản sao ở hơn một nơi (mục 3).
-3. **Gỡ app desktop bản Store là xoá dữ liệu desktop.** Gửi hết bản nháp sang điện thoại trước khi gỡ (mục 5).
+3. **Gửi hết bản nháp từ laptop sang điện thoại** trước khi gỡ app desktop hay xoá dữ liệu của nó (mục 5).
 
 ## 2. Cài app Android
 
@@ -45,7 +45,24 @@ khi xong.
 
 ## 4. App Windows: viết trên laptop, gửi sang điện thoại
 
-App Windows 1.0 phát hành sau bản Android, khi đã có trên Microsoft Store. Cài từ Microsoft Store. Laptop chỉ là **hộp thư đi**: giữ bản nháp đã mã hoá cho tới khi gửi, rồi huỷ.
+App Windows 1.0 phát hành sau bản Android, dạng **file zip portable** dùng cho cá nhân. Laptop chỉ là **hộp thư đi**: giữ bản
+nháp đã mã hoá cho tới khi gửi, rồi huỷ.
+
+**Trước khi cài:**
+
+- App **chưa có chữ ký số**, nên **Smart App Control** của Windows chặn nó. Máy phải tắt Smart App Control (Windows Security →
+  App & browser control → Smart App Control), hoặc dùng bản có chữ ký. Bị chặn thì app báo tên tệp bị chặn rồi thoát.
+- **Giữ các lớp bảo vệ khác của Windows**: Microsoft Defender bật **bảo vệ thời gian thực** và **bảo vệ từ đám mây** (Windows
+  Security → Virus & threat protection → Manage settings), và **SmartScreen** (App & browser control → Reputation-based
+  protection).
+- **Kiểm file zip:** `certutil -hashfile NhatKy-….zip SHA256`, so với chuỗi SHA-256 đi kèm file zip; phải giống hệt. Không khớp
+  thì không cài.
+
+**Cài hoặc cập nhật** (không cần quyền admin): giải nén, mở PowerShell trong thư mục đó, chạy
+`powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1`, rồi mở "Nhật Ký" trong Start Menu. Dữ liệu ở
+`%LOCALAPPDATA%\PrivateDiary`; cài hay cập nhật không bao giờ đụng tới.
+
+**Dùng:**
 
 1. Lần đầu: tạo mật khẩu desktop (riêng với điện thoại). **Desktop không có khoá khôi phục**: quên mật khẩu desktop chỉ mất
    các bản nháp chưa gửi, nhật ký trên điện thoại không sao. Tuỳ chọn "Nhớ mật khẩu trên tài khoản Windows này" mặc định
@@ -61,8 +78,10 @@ màn hình cửa sổ.
 ## 5. Gỡ app
 
 - **Android:** gỡ app là xoá nhật ký trên máy. Tạo bản sao lưu trước.
-- **Windows (bản Store): gỡ app là xoá toàn bộ dữ liệu desktop**, gồm cả bản nháp chưa gửi. Xuất và nhập hết bản nháp sang
-  điện thoại (mục 4) trước khi gỡ.
+- **Windows:** chạy `uninstall.ps1` trong thư mục bản cài (`%LOCALAPPDATA%\Programs\NhatKy\<phiên bản>\`): script xoá app và
+  shortcut, rồi hỏi riêng có xoá dữ liệu không (phải gõ `XOÁ`; Enter là giữ lại). Xuất và nhập hết bản nháp sang điện thoại
+  (mục 4) trước khi xoá dữ liệu.
+- **Windows bản Store (tuỳ chọn, nếu sau này có): gỡ app là xoá toàn bộ dữ liệu desktop**, gồm cả bản nháp chưa gửi.
 
 ## 6. Bảo vệ laptop
 
@@ -71,3 +90,5 @@ màn hình cửa sổ.
 - Nếu máy có **Windows Recall**, thêm Nhật Ký vào danh sách lọc của Recall:
   [hướng dẫn của Microsoft](https://support.microsoft.com/en-us/windows/filtering-apps-websites-and-sensitive-information-in-recall-a4c28bee-e200-4a4a-b60d-c0522b404a5b).
 - Dùng tài khoản Windows riêng có mật khẩu; không để người khác dùng chung.
+- Smart App Control đã tắt cho app này: giữ Defender (thời gian thực, đám mây) và SmartScreen bật, chỉ cài phần mềm từ nguồn tin
+  cậy.

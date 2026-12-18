@@ -4,6 +4,11 @@ Soạn 2026-12-17 (Giai đoạn 7, bước 7c, mục 1). Mọi điều dưới �
 2026-12-17; ngày trong ngoặc là ngày cập nhật ghi trên trang. Điều nào trang không nói thì ghi "chưa có nguồn", không đoán.
 Bảng nguồn ở cuối.
 
+> **Cập nhật 2026-12-18 (chủ dự án): đã tắt Smart App Control trên laptop.** Chủ dự án kiểm trên máy: khi đang Off, nút On vẫn
+> chọn được, tức là bật lại được (khớp [S17], khác câu "one-way operation" của [S14]). **Desktop 1.0 phát hành dạng portable
+> cho cá nhân** (SPEC 5.6); **Microsoft Store thành tuỳ chọn**, làm khi có tài khoản Partner Center. Phần dưới giữ nguyên làm
+> tư liệu cho lúc đó; các quyết định ở mục 8 được thay như ghi ở đó.
+
 ## 1. Tài khoản Partner Center cá nhân
 
 - Miễn phí ở luồng đăng ký mới: "there are no registration fees for either account type" [S1]; "The $19 registration fee is
@@ -67,6 +72,7 @@ Bảng nguồn ở cuối.
   tắt BitLocker [S14]. Trang hỗ trợ lại ghi "Recent Windows updates allow Smart App Control to be re‑enabled without requiring
   a clean installation", không nêu bản nào [S17]. Hai nguồn chưa khớp nhau.
   - **Đã quyết (2026-12-17):** không tắt SAC. Kiểm desktop bằng bản Store đã ký, qua nhóm người dùng riêng (mục 6, 8).
+    **Thay ngày 2026-12-18:** chủ dự án đã tắt SAC; trên laptop, khi đang Off nút On vẫn chọn được (bật lại được).
 
 ## 6. Cài bản Store đã ký để kiểm trước khi công khai
 
@@ -97,11 +103,15 @@ Bảng nguồn ở cuối.
 
 ## 8. Quyết định của chủ dự án (2026-12-17)
 
-1. **Không tắt Smart App Control** (thay quyết định C cũ). Desktop kiểm ở 7d bằng bản 1.0.0 do Store ký, cài từ liên kết
+1. **Không tắt Smart App Control** (thay quyết định C cũ; **đã thay ngày 2026-12-18 bằng mục 4**). Desktop kiểm ở 7d bằng bản 1.0.0 do Store ký, cài từ liên kết
    Private audience, nhóm chỉ có tài khoản của chủ dự án; laptop giữ SAC bật.
 2. **Nếu bản Store vẫn bị SAC chặn:** quyết sau khi thử; các lựa chọn ở mục 9, chưa làm gì.
 3. **Giữ ảo hoá AppData mặc định**; cảnh báo trong README và hướng dẫn: gỡ app bản Store sẽ xoá dữ liệu desktop, xuất hết bản
-   nháp trước.
+   nháp trước. Vẫn áp dụng nếu sau này làm bản Store.
+4. **(2026-12-18) Tắt SAC trên laptop; desktop 1.0 là bản portable cho cá nhân.** Laptop giữ Microsoft Defender (bảo vệ thời
+   gian thực, bảo vệ từ đám mây) và SmartScreen bật. Buổi kiểm 7d-D chạy trên bản portable 1.0.0 cài bằng `install.ps1`.
+   Microsoft Store (MSIX, mục 1–7) là tuỳ chọn, làm khi có tài khoản; khi đó kiểm lại phần MSIX (thư mục dữ liệu ảo hoá,
+   DLL trong gói) trên bản Store.
 
 ## 9. Nếu bản Store vẫn bị SAC chặn: các lựa chọn còn lại (chưa làm gì)
 
@@ -110,7 +120,7 @@ mục 4.
 
 | Lựa chọn | Điều kiện, chi phí | Nguồn |
 |---|---|---|
-| **Tắt SAC trên laptop** | Giảm bảo vệ cho cả máy. Bật lại có thể là một chiều: trang cho nhà phát triển ghi "one-way operation", cách bật lại bằng registry chỉ để thử, làm trong môi trường khôi phục và phải tạm tắt BitLocker; trang hỗ trợ lại ghi các bản cập nhật gần đây cho bật lại được, không nêu bản nào | S14, S17 |
+| **Tắt SAC trên laptop** (**đã chọn 2026-12-18**; bật lại được trên máy này) | Giảm bảo vệ cho cả máy. Bật lại có thể là một chiều: trang cho nhà phát triển ghi "one-way operation", cách bật lại bằng registry chỉ để thử, làm trong môi trường khôi phục và phải tạm tắt BitLocker; trang hỗ trợ lại ghi các bản cập nhật gần đây cho bật lại được, không nêu bản nào | S14, S17 |
 | **Ký trả phí: Azure Artifact Signing** | **Không dùng được:** "Individual developers must be located in the United States or Canada"; Việt Nam không có trong danh sách, kể cả cho tổ chức. Cần thêm gói Azure trả tiền (không nhận gói miễn phí hay dùng thử), tính phí ngay khi tạo tài khoản | S25, S26 |
 | **Ký trả phí: chứng chỉ OV/IV của một CA** | Microsoft ghi khoảng 150–300 USD/năm, cho mọi nơi; dùng khi không dùng được Artifact Signing. Ví dụ SSL.com cấp chứng chỉ IV cho cá nhân, 129 USD/năm (gói 1 năm), cần giấy tờ do nhà nước cấp, xác minh 3–5 ngày. Từ 2023-06-01 khoá phải nằm trên thiết bị phần cứng (YubiKey, thêm 379 USD) hoặc dịch vụ ký trên mây (eSigner, thuê bao, ký được từ CI). **Không trang nào nói Việt Nam được hay không**: hỏi CA trước khi mua. Phải ký các tệp bị chặn: `jnidispatch.dll`, `libsodium.dll`, DLL của Skiko, launcher | S27, S28, S29 |
 | **Dùng desktop trên máy khác** | Một máy Windows không bật SAC: bản portable hiện có chạy được. Không cần ký; máy đó phải được bảo vệ như laptop (BitLocker, tài khoản riêng) | SPEC 5.6, mục 9.2 |
