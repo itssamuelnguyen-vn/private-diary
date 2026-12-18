@@ -150,7 +150,10 @@ class AutofillExposureInstrumentedTest {
 
     private companion object {
         const val SETTING = "autofill_service"
-        const val PROBE = "app.privatediary.test/app.privatediary.security.AutofillProbeService"
+        /** The probe service in this test APK (app.privatediary.debug.test or .benchmark.test). */
+        val PROBE: String
+            get() = InstrumentationRegistry.getInstrumentation().context.packageName +
+                "/app.privatediary.security.AutofillProbeService"
 
         /** TEST FIXTURE ONLY — not a real secret. */
         const val TYPED = "chu-thu-autofill"

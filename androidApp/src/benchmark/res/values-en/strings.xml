@@ -3,4 +3,6 @@
 <resources>
     <!-- Owner, 2026-12-18: the launcher name of a benchmark build, never the release app's (AndroidManifest.xml). -->
     <string name="launcher_label">Diary (benchmark)</string>
+    <!-- Review fix-separate-debug-packages #7: "open with" and "share" never offer the test build under the release name. -->
+    <string name="receive_package_label">Import a transfer package (benchmark)</string>
 </resources>

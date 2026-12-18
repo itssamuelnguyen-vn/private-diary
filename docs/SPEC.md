@@ -193,8 +193,9 @@ song với bản release, dữ liệu tách hẳn, và không thao tác thử n�
 "Nhật Ký (thử)" / "Nhật Ký (benchmark)" (tiếng Anh "Diary (test)" / "Diary (benchmark)") và nền icon khác màu (đỏ cam / xanh lá),
 đặt trong source set `debug`/`benchmark`; bản release không đổi. Rào chắn: task `verify<Variant>Permissions` làm build thất bại
 nếu tên gói của một build type lệch quy tắc trên; `GuardedTestRunner` dừng mọi test trên điện thoại nếu app được test không
-phải bản debug/benchmark; mọi lệnh adb gỡ app, `pm clear`, `run-as` đi qua `tool/adb_guard.ps1`, script này từ chối gói
-`app.privatediary` (test `AdbGuardTest`).
+phải bản debug/benchmark; mọi lệnh adb gỡ app, `pm clear`, `run-as` đi qua `tool/adb_guard.ps1`, script này từ chối mọi lệnh nêu gói
+`app.privatediary` trừ vài lệnh chỉ đọc, và từ chối ký tự ghép lệnh trong lệnh xoá (test `AdbGuardTest`); Gradle từ chối
+`uninstall*Release`, `uninstallAll`, và `-PtestBuildType` khác `debug`/`benchmark` (review `fix/separate-debug-packages`).
 
 **Bản 1.0 chỉ phát hành `offline`** (chủ dự án, 2026-12-17): `tool/build_apk.ps1` chỉ build và ký bản này; MobSF và job
 emulator chạy trên nó. Flavor `full` để dành cho 1.1 (đồng bộ LAN, quét QR); CI vẫn build nó để chắc còn biên dịch được,

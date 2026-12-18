@@ -82,7 +82,8 @@ needed.
   afterwards. Debug and benchmark builds have their own package (`app.privatediary.debug`, `app.privatediary.benchmark`),
   launcher name ("Nhật Ký (thử)", "Nhật Ký (benchmark)") and icon colour, so they install next to the release app
   (`app.privatediary`) and never touch its data. Run any adb uninstall, `pm clear` or `run-as` through
-  `tool/adb_guard.ps1`, which refuses the release package.
+  `tool/adb_guard.ps1`, which refuses the release package. Gradle refuses `uninstall*Release` and `uninstallAll`, and
+  `-PtestBuildType` accepts only `debug` or `benchmark`.
 
 The first build needs a `local.properties` file (never committed) at the repo root:
 
