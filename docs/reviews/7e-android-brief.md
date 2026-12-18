@@ -93,3 +93,16 @@ Ghi báo cáo vào D:\dev\reviews-private\7e-android.md (ngoài repo; tạo thư
 mức độ (Cao/Trung bình/Thấp), file:dòng, mô tả, kịch bản tấn công, cách sửa đề xuất; các ngoại lệ của brief mà bạn phản
 bác và lý do; những gì đã xem mà không thấy vấn đề.
 ```
+
+## 7. Claude tự khởi chạy (chủ dự án, 2026-12-18)
+
+Thay cho bước 3–4 của mục 1 khi chủ dự án không có thời gian mở phiên mới. Phiên làm code:
+
+1. Tạo worktree như bước 2, ở đúng commit đã kiểm ở 7d-A.
+2. Khởi chạy **một agent mới** (công cụ Agent, loại `general-purpose`): agent không mang ngữ cảnh của phiên làm code. Lời giao
+   gồm: thư mục làm việc là worktree đó (đọc và tìm trong worktree, không đụng thư mục chính), rồi nguyên văn prompt ở mục 6.
+   Không thêm gợi ý, kết luận hay lời giải thích nào về code.
+3. Không đọc báo cáo trước khi agent xong. Khi xong: kiểm báo cáo có ghi đúng commit đã review, rồi sửa theo bước 5 của mục 1.
+
+Giới hạn: agent con vẫn dùng cùng mô hình với phiên làm code; độc lập ở chỗ không thấy quá trình viết code và lời giải thích
+của phiên đó. Nếu agent không chạy được ba agent song song như prompt yêu cầu thì nó tự review tuần tự ba mảng.

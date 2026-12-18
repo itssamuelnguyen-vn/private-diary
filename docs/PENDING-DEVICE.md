@@ -67,6 +67,49 @@ Bảng trạng thái từng mục SPEC 9: `docs/design/phase-7-audit.md`.
    gỡ cài; PCAPdroid một ngày (chủ dự án cài app PCAPdroid).
 7. **Cuối cùng, báo trước khi bắt đầu: các mục tắt màn hình.** `ScreenOffInstrumentedTest`, `EditorScreenOffInstrumentedTest`
    (khoảng 10 lần), khoá giữa chừng ở 5d, 3a, 3b, 3c, nhắc nhở khi máy khoá (3d), khoá khi đang hiện 14 nhóm (3e-2).
+## Kịch bản 7d-A tối thiểu (chủ dự án, 2026-12-18)
+
+Thay kịch bản 7d-A đầy đủ ở trên cho bản Android 1.0. Claude tự chạy hết qua adb; chủ dự án chỉ cắm máy, bật Gỡ lỗi USB và
+bấm "Cho phép" khi máy hỏi cài APK (Claude báo một dòng trước mỗi lần cài). Máy chỉ có dữ liệu thử. Mục cần mắt hay tai người
+ghi **"dời sau 1.0"** kèm lý do và không chặn Android 1.0 (SPEC 11.1). Phần kiểm tay theo cụm màn hình (bước 5 của kịch bản
+đầy đủ) dời sau 1.0, trừ những gì nêu dưới. Ước lượng: khoảng 2,5 giờ cắm máy, gần như không cần người.
+
+1. **Chuẩn bị (10 phút).** Ghi và đặt 0 ba thông số hiệu ứng; ghi `autofill_service`, `location_mode`,
+   `enabled_accessibility_services`. Cài `offlineDebug` và APK test (2 lần bấm "Cho phép").
+2. **Không mất dữ liệu (25 phút).** `tool/process_death.ps1` (12 lượt); `DatabaseInstrumentedTest`,
+   `RestoreInstrumentedTest`, `PackageImportInstrumentedTest` chạy lại ở chế độ máy bay (10.3 "Chế độ máy bay"; đồng bộ:
+   1.1).
+3. **Ảnh thật qua các màn thật (20 phút, 9.1 #11, #12).** Chụp một ảnh bằng camera (`am start` camera, phím chụp), thêm vào
+   bài thử qua Photo Picker (điều khiển bằng `uiautomator`), xem lớn, sao lưu, khôi phục, khoá; rồi quét `run-as` mọi tệp
+   (không tệp nào bắt đầu bằng chữ ký JPEG, PNG, WEBP, HEIC; `no_backup/att` đều bắt đầu bằng `PDAT`). "Xuất bài này" ra
+   ZIP, đọc ảnh trong ZIP: không EXIF, GPS, XMP.
+4. **Nền tảng (30 phút, 9.1).** Chụp màn hình khi app ở trước và khi hộp chọn ngày đang mở: ảnh đen; ảnh trong danh sách app
+   gần đây trống (#2). `dumpsys input_method` khi gõ trong ô viết bài và ô mật khẩu: `imeOptions` có cờ không học từ (#3;
+   biểu tượng ẩn danh của Gboard: Claude xem ảnh chụp bàn phím ở bản debug có cờ cho phép chụp). `uiautomator dump` mọi ô
+   bí mật còn lại (#5). Chạm giữ ô mật khẩu và ô viết bài: menu không có "Tự động điền"; `device_config list autofill`
+   (#6). Clipboard: chép, chờ 60 giây, chép rồi khoá, chép trong hộp thoại (#7, đọc lại bằng test). Thông báo nhắc nhở trên
+   màn hình khoá của máy (#8, ảnh chụp). Bật một dịch vụ trợ năng có sẵn trên máy qua `settings`: Cài đặt có cảnh báo; trả
+   lại (#17). Máy thường không có cảnh báo root (#18).
+5. **SPEC 10.3 bằng lệnh (20 phút).** `bmgr backupnow app.privatediary`; `logcat` trong lúc viết bài và sao lưu với chữ thử
+   có dấu riêng (không thấy chữ đó); `strings` trên APK và trên thư mục dữ liệu qua `run-as`; gỡ cài rồi khôi phục bản sao lưu
+   (chọn file bằng `uiautomator`).
+6. **Hiệu năng (40 phút, bản `benchmark`, máy mát, SPEC 10.4).** Mở app tới màn khoá (`am start -W`), mở khoá bằng mật
+   khẩu, trang 50 bài, tìm kiếm (đo trước khi sửa: hiện tại; tắt `secure-delete`; bỏ đoạn trích; `cache_size`),
+   `LargeAutoBackupInstrumentedTest` (khoảng 2 GB trống). Chưa có test cho mở app và mở khoá thì viết trước buổi.
+7. **Tắt màn hình (15 phút, cuối buổi).** `EditorScreenOffInstrumentedTest` 20 lần liền, rồi `ScreenOffInstrumentedTest`.
+8. **Cài bản 1.0.0 ký khoá release** (APK do chủ dự án build) đè lên bản release đang có: dữ liệu còn;
+   `apksigner verify --print-certs` (đóng mục chứng chỉ debug của MobSF, 9.3 #11). 1 lần bấm "Cho phép".
+9. **Kết thúc.** Trả mọi thông số đã ghi; ghi kết quả, **commit đã kiểm** và SHA-256 của APK vào đây; nhắc tắt Gỡ lỗi USB.
+
+**Dời sau 1.0** (cần người, không chặn Android 1.0):
+
+| Mục | Lý do |
+| --- | --- |
+| 10.3 "Thêm vân tay mới → app bắt nhập mật khẩu" | Phải đặt ngón tay thật để đăng ký; adb không làm được. Đã có `KeystoreKeysInstrumentedTest` (khoá thật có `isInvalidatedByBiometricEnrollment`; lỗi khoá bị vô hiệu được nhận đúng) và `BiometricFailureInstrumentedTest` (khoá vân tay hỏng: mật khẩu vẫn mở, không crash) |
+| 9.1 #5 phần TalkBack | Phải nghe trình đọc màn hình; phần máy đọc được (`uiautomator dump`) vẫn làm ở bước 4 |
+| 10.3 PCAPdroid một ngày | Cần người dùng app một ngày và bấm đồng ý VPN; bản `offline` không có quyền `INTERNET` (`verifyOffline*Permissions`) |
+| Kiểm tay theo cụm màn hình (bố cục, cảm giác dùng, cỡ chữ 200 %) | Đánh giá giao diện cần mắt người; không phải điều kiện bảo mật của 1.0 |
+
 ## Kịch bản buổi kiểm 7d-D: laptop, bản Store (Giai đoạn 7)
 
 Sau khi có tài khoản Store và bài nộp Private audience đã qua chứng nhận (`docs/store/partner-center.md`). Không cần điện
@@ -908,12 +951,14 @@ Chủ dự án yêu cầu, 2026-12-17. Phần tự động đã đạt trên má
 
 ## Autofill và tốc độ sao lưu (`chore/autofill-audit`, 2026-12-17)
 
-- [ ] `security/AutofillExposureInstrumentedTest` (4 test: màn khoá, ô viết bài, ô trong hộp thoại, và một ô thường để chứng minh dịch vụ
+- [x] `security/AutofillExposureInstrumentedTest` (4 test: màn khoá, ô viết bài, ô trong hộp thoại, và một ô thường để chứng minh dịch vụ
   giả có nhận được): dịch vụ autofill giả trong APK test chỉ ghi số lượng; không ghi nội dung. `theProbeSeesAnOrdinaryField`
   phải đạt thì ba test kia mới có nghĩa.
   `adb shell am instrument -w -e class app.privatediary.security.AutofillExposureInstrumentedTest app.privatediary.test/androidx.test.runner.AndroidJUnitRunner`
-- [ ] Ngay sau test trên: `adb shell settings get secure autofill_service` phải là dịch vụ chủ dự án đang dùng (ghi lại **trước** khi
-  chạy). Nếu test bị ngắt giữa chừng thì đặt lại bằng `settings put secure autofill_service <giá trị cũ>`.
+  — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), 4/4, xem "Buổi kiểm 7d, phần điện thoại".
+- [x] Ngay sau test trên: `adb shell settings get secure autofill_service` phải là dịch vụ chủ dự án đang dùng (ghi lại **trước** khi
+  chạy). Nếu test bị ngắt giữa chừng thì đặt lại bằng `settings put secure autofill_service <giá trị cũ>`. — đạt 2026-12-17,
+  đã trả về giá trị cũ (xem "Buổi kiểm 7d, phần điện thoại").
 - [ ] `adb shell device_config list autofill`: ghi lại kết quả.
 - [ ] Chạm giữ ô mật khẩu màn khoá và ô nội dung bài: menu có mục "Tự động điền" hay không; ghi kết quả.
 - [ ] Sau khi sửa tốc độ sao lưu: đo lại 1.000 bài và 500 ảnh trên bản `benchmark`, ghi riêng thời gian ghi và kiểm; rồi khoá app khi

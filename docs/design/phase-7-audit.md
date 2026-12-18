@@ -18,7 +18,7 @@ Trạng thái: **Tick** (đã tick trong SPEC), **Chờ 7d-A**/**Chờ 7d-D** (c
 | 3 | IME không học từ | Android | Chờ 7d-A | `EditorScreenTest`, `ImeFlagsInstrumentedTest` (đạt) | Biểu tượng ẩn danh của Gboard |
 | 4 | Ô mật khẩu: bàn phím mật khẩu, không gợi ý | Android | Tick | `ImeFlagsInstrumentedTest.passwordFieldUsesAPasswordKeyboardWithoutLearning` (đạt trên máy) | |
 | 5 | Ô bí mật không đưa chữ cho trợ năng, autofill | Android | Chờ 7d-A | `SecretFieldsAccessibilityTest`, `SecureFieldsOnlyThroughWrappersTest` | `uiautomator dump` các ô còn lại, TalkBack |
-| 6 | Tắt autofill toàn app | Android | Chờ 7d-A | `AutofillStructureTest`; `AutofillExposureInstrumentedTest` chưa chạy | Chạy test dò autofill trên máy |
+| 6 | Tắt autofill toàn app | Android | Chờ 7d-A | `AutofillStructureTest`; `AutofillExposureInstrumentedTest` (đạt trên máy 2026-12-17) | Chạm giữ ô: menu không có "Tự động điền"; `device_config list autofill` |
 | 7 | Clipboard: nhạy cảm, xoá sau 60 giây | Android | Chờ 7d-A | `SensitiveClipboardTest` (cả trong hộp thoại) | Gboard, lịch sử clipboard |
 | 8 | Thông báo không nội dung, `VISIBILITY_SECRET` | Android | Chờ 7d-A | `ReminderAndroidTest`, `ReminderInstrumentedTest` (đạt) | Màn hình khoá của máy |
 | 9 | Chỉ component được phép export | Android | Tick | `verify<Variant>Permissions` (danh sách export, quyền đi kèm, `grantUriPermissions`); `ReceivePackageActivityTest` | |
@@ -82,6 +82,12 @@ offline.
 **Android 1.0 phát hành trước**, khi 7d-A (buổi kiểm điện thoại) và 7e-A (review độc lập phần Android) đạt. **Desktop 1.0 theo
 sau**, khi có tài khoản Store, biết kết quả Smart App Control (7d-D) và 7e-D đạt. Cột "Bản" ở trên cho biết mỗi mục chặn
 bản nào (SPEC 11.1). Định dạng `.pdpkg` (đọc và ghi, trong `shared`) được review trọn ở 7e-A, cùng bản Android.
+
+## 7d-A tối thiểu (chủ dự án, 2026-12-18)
+
+Buổi 7d-A chỉ làm bản tối thiểu, Claude tự chạy qua adb (`docs/PENDING-DEVICE.md`, "Kịch bản 7d-A tối thiểu"). Mục cần mắt
+hay tai người (TalkBack, đăng ký vân tay, PCAPdroid một ngày, soi giao diện) ghi "dời sau 1.0" kèm lý do và không chặn
+Android 1.0; danh sách và lý do ở kịch bản đó.
 
 ## Kiểm desktop ở 7d-D (chủ dự án, 2026-12-17)
 
