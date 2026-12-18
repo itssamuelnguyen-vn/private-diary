@@ -78,6 +78,14 @@ Date: 2026-12-04
 PENDING-DEVICE: all phase 2a items passed
 ```
 
+Release tags (owner, 2026-12-18):
+
+- Name: `desktop-X.Y.Z` for the Windows app, `android-X.Y.Z` for the Android app, e.g. `desktop-1.0.0`.
+- Put the tag on the exact commit the shipped file was built from, only after that file passed its device check.
+- Annotated, like phase tags: the message names the device, the date, the checks that passed and the SHA-256 of the
+  shipped file.
+- Each release tag has a GitHub Release with the shipped file and its `.sha256`, and an entry in `CHANGELOG.md`.
+
 ---
 
 ## 2. Commit messages
