@@ -37,24 +37,30 @@ import kotlin.system.exitProcess
 private const val MIN_WIDTH_DP = 960
 private const val MIN_HEIGHT_DP = 600
 
+/**
+ * Ends the app at once when it must not run: a missing or blocked native library is named before anything else (SPEC
+ * 5.6); nothing from the environment may undo the JVM flags of the installed app (SPEC 9.2, review 7e-D L9).
+ */
+private fun endUnlessStartable() {
+    val missing = NativeLibraries.missing()
+    if (missing.isNotEmpty()) {
+        NativeLibraries.tell(missing)
+        exitProcess(1)
+    }
+    val javaOptions = JavaOptionsCheck.offending()
+    if (javaOptions.isNotEmpty()) {
+        JavaOptionsCheck.tell(javaOptions)
+        exitProcess(1)
+    }
+}
+
 /** Starts the desktop app (SPEC 5): platform services first ([AppServices]), then the screens of [AppController]. */
 @OptIn(ExperimentalComposeUiApi::class) // LocalWindowExceptionHandlerFactory
 fun main() {
     // No unexpected error may show Java's error dialog and quit (SPEC 5): every thread and every window report here.
     val errors = UnexpectedErrors()
     errors.installAsDefault()
-    // SPEC 5.6: a missing or blocked native library is named before anything else, and the app ends.
-    val missing = NativeLibraries.missing()
-    if (missing.isNotEmpty()) {
-        NativeLibraries.tell(missing)
-        exitProcess(1)
-    }
-    // Review 7e-D L9: nothing from the environment may undo the JVM flags of the installed app (SPEC 9.2).
-    val javaOptions = JavaOptionsCheck.offending()
-    if (javaOptions.isNotEmpty()) {
-        JavaOptionsCheck.tell(javaOptions)
-        exitProcess(1)
-    }
+    endUnlessStartable()
     val services = AppServices.start()
     val scope = MainScope()
     val env = services.environment()
