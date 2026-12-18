@@ -42,7 +42,7 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 **Desktop 1.0** (khi có Product identity): Claude điền `desktopApp/msix/identity.properties`, chạy `msix.yml` với `store`; chủ
 dự án nộp bài Private audience; buổi 7d-D trên laptop với Smart App Control bật; rồi 7e-D.
 
-**Việc nhỏ còn tồn** (không chặn bản nào): `AtomicFiles.readBounded` thử lại khi gặp `AccessDeniedException` (mục bên dưới).
+**Việc nhỏ còn tồn** (không chặn bản nào): không còn (`AtomicFiles.readBounded` thử lại khi tệp bị giữ: 2026-12-18, `fix/read-bounded-retry`).
 
 ## Sau buổi cắm máy kế tiếp
 
@@ -127,7 +127,9 @@ dự án nộp bài Private audience; buổi 7d-D trên laptop với Smart App C
   `fix/attempts-file-busy` (chọn chỉ thử lại trong `FailedAttempts`).
   **Đã gặp 2026-12-17 trên CI** (Windows, PR #113, `LockDropsContentTest`): `AccessDeniedException` khi `OutboxStore.list` đọc một file
   `outbox/<id>.bin` đúng lúc bản nháp đó đang được thay (cùng tiến trình); chạy lại thì đạt. Hướng sửa: `AtomicFiles.readBounded` thử lại vài
-  lần khi gặp lỗi này, như `FailedAttempts`.
+  lần khi gặp lỗi này, như `FailedAttempts`. **Đã sửa phần đọc 2026-12-18** (`fix/read-bounded-retry`): mọi lần đọc qua
+  `readBounded` (bộ đếm, keyfile, outbox, cài đặt) thử lại 8 lần trong khoảng 2 giây khi tệp bị giữ, hết lượt thì ném lỗi như
+  trước; test `AtomicFilesReadTest`. Phần ghi keyfile và outbox vẫn chỉ sửa nếu gặp thật.
 - [ ] **Kiểm tay K16, K16b, K16c, K16d** (khoá app ngay sau khi huỷ bài, khi hộp "Huỷ bản nháp?" đang mở, sau "Đánh dấu
   đã gửi", sau khi bỏ ảnh) theo `docs/PENDING-DEVICE.md`; ghi kết quả, ngày và máy ở đó. Xong khi cả bốn mục đạt trên
   laptop. Nguồn: PR #36, #40, #42, chủ dự án ngày 2026-12-06.
