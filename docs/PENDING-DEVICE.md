@@ -247,7 +247,7 @@ phút); các mục giao diện dời sang 1.0.1 (`docs/BACKLOG.md`, mục "Deskt
 | --- | --- |
 | 1. K4 + K23 thiết lập lần đầu, không dải đỏ, chặn chụp | Đạt |
 | 2. Bài thử: chữ mẫu A6, tag, ảnh | Đạt |
-| 3. K22 Snipping Tool, K21 Xbox Game Bar | Đạt |
+| 3. K22 Snipping Tool, K21 Xbox Game Bar | Đạt (K21: chủ dự án xem lại video Game Bar sau buổi, vùng app đen, không thấy nội dung) |
 | 4. K25 clipboard: không vào lịch sử Win+V, xoá khi khoá, ô mật khẩu không copy được | Đạt |
 | 5. Ngủ khi đang gõ: app ở màn khoá, chữ còn | Đạt |
 | 6. Xuất gói, "Đánh dấu đã gửi", clipboard xoá sau 60 giây | Đạt. Chủ dự án cố ý **không** bật ô xoá file gói để Claude kiểm gói, nên phần xoá file gói chưa chạy trên bản cài (K16c đạt trên bản phát triển, nhóm 1; BACKLOG 1.0.1). Nhập gói trên điện thoại: 7d-A |
