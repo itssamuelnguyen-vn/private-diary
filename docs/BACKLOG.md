@@ -14,6 +14,13 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
   sơ Store (#126), README và hướng dẫn sử dụng (#127), MSIX trên CI (#128, `makeappx` đạt trên runner), SPEC (#129).
 - Tách bản 1.0: Android trước, desktop sau (#130); brief cho review 7e-A (#131); khoá ký release đã xác nhận sao lưu.
 
+**Cập nhật 2026-12-18 (chủ dự án):** quyền duyệt sẵn tới Android 1.0: Claude tự merge khi CI xanh các việc chỉ sửa tài liệu, chỉ
+thêm hay sửa test, sửa phát hiện mức Thấp/Thông tin, và các việc đã có trong kế hoạch Giai đoạn 7 (vẫn liệt kê file trong mô tả
+PR). Vẫn dừng hỏi khi đụng mã hoá, định dạng file, khoá hay mật khẩu, xoá dữ liệu, quyền Android mới; khi test tái hiện lỗi app
+mức Trung bình trở lên; hay khi phải đổi quyết định đã ghi trong SPEC. **7d-A chỉ làm bản tối thiểu**, Claude tự chạy qua adb
+(`docs/PENDING-DEVICE.md`, "Kịch bản 7d-A tối thiểu"); mục cần mắt hay tai người ghi "dời sau 1.0" kèm lý do. **7e-A:** Claude
+tự khởi chạy agent review theo `docs/reviews/7e-android-brief.md` mục 7.
+
 **Chủ dự án làm** (không cần Claude):
 1. **Build APK release lần đầu bằng `build_apk.ps1` mới** (Ctrl+Shift+B, gõ mật khẩu khoá): phải ra
    `build\apk\privatediary-1.0.0-<thời điểm>.apk` và file `.sha256` cạnh nó. Lỗi thì gửi ảnh chụp cho Claude.
@@ -35,7 +42,7 @@ Các việc đã quyết là làm, nhưng chưa thuộc giai đoạn đang làm.
 **Sau 7d-A** (Claude, mỗi việc liệt kê file và chờ duyệt):
 1. Sửa tìm kiếm theo kết quả đo: B (đoạn trích chỉ cho kết quả đang hiện) và C (`cache_size` 8–16 MB, SPEC 6.6).
 2. Sửa những gì 7d-A phát hiện.
-3. Chủ dự án chạy **7e-A** theo `docs/reviews/7e-android-brief.md` (phiên mới, worktree ở commit đã kiểm); Claude sửa lỗi
+3. Claude khởi chạy **7e-A** theo `docs/reviews/7e-android-brief.md` mục 7 (agent mới, worktree ở commit đã kiểm); Claude sửa lỗi
    mức Cao và Trung bình, mỗi lỗi một PR; báo cáo vào `docs/reviews/phase-7e-android.md` sau khi merge.
 4. Phát hành **Android 1.0**.
 
@@ -83,7 +90,8 @@ dự án nộp bài Private audience; buổi 7d-D trên laptop với Smart App C
 
 ## Làm ngay sau đợt giao diện Android
 
-- [ ] **Thùng rác giữ bài quá hạn 30 ngày (Android).** Khảo sát giao diện 2026-12-14 (`docs/design/android-ui-audit.md`
+- [x] (2026-12-15, #61 `fix/trash-purge`: code và test; còn một lần kiểm tay khôi phục trên máy, mục "Dọn thùng rác" của
+  `docs/PENDING-DEVICE.md`) **Thùng rác giữ bài quá hạn 30 ngày (Android).** Khảo sát giao diện 2026-12-14 (`docs/design/android-ui-audit.md`
   #24): sau khi khôi phục một bản sao lưu có bài xoá ngày 2026-11-01 (43 ngày trước), thùng rác vẫn hiện bài đó với
   "Còn 0 ngày" (xem ngay trong phiên vừa khôi phục; bản đầu của mục này ghi nhầm "sau nhiều lần mở khoá"). SPEC 4.11: bài quá 30 ngày phải bị xoá hẳn. Đây là lỗi dữ liệu/riêng tư, không
   phải lỗi giao diện. Cách làm: nhánh `fix/` riêng sau đợt giao diện; viết test tái hiện trước, báo nguyên nhân cho
@@ -92,13 +100,13 @@ dự án nộp bài Private audience; buổi 7d-D trên laptop với Smart App C
 
 ## Làm trước khi dùng nhật ký thật (điện thoại)
 
-- [ ] **Ảnh đã lưu không còn EXIF, GPS, với ảnh chụp thật.** Test trên máy (`PhotoPipelineInstrumentedTest`, ảnh tạo trong code) đạt
+- [x] (2026-12-17, `RealPhotoInstrumentedTest` với ảnh camera có GPS; chưa đi qua màn "Xuất bài này", chưa có ảnh HEIC) **Ảnh đã lưu không còn EXIF, GPS, với ảnh chụp thật.** Test trên máy (`PhotoPipelineInstrumentedTest`, ảnh tạo trong code) đạt
   2026-12-17. Còn thiếu ảnh chụp thật từ camera, đi qua đúng các màn của app. Xong khi mục cùng tên ở
   `docs/PENDING-DEVICE.md` đạt.
 - [ ] **Không có tệp ảnh bản rõ trong thư mục app, với ảnh chụp thật.** Test trên máy (`NoPlaintextImageOnDiskInstrumentedTest`) đạt
   2026-12-17 sau khi sửa một lỗi của test. Còn thiếu kiểm sau khi dùng app thật. Xong khi mục cùng tên ở
   `docs/PENDING-DEVICE.md` đạt.
-- [ ] **Gia cố ô nhập trước autofill (SPEC 9.1, T3).** Đã sửa 2026-12-17 (`chore/autofill-audit`), có test JVM (`AutofillStructureTest`).
+- [x] (2026-12-17, `AutofillExposureInstrumentedTest` 4/4 đạt trên máy; các bước kiểm tay đi kèm ở PENDING-DEVICE, mục 9.1 tick khi chúng đạt) **Gia cố ô nhập trước autofill (SPEC 9.1, T3).** Đã sửa 2026-12-17 (`chore/autofill-audit`), có test JVM (`AutofillStructureTest`).
   Xong khi `AutofillExposureInstrumentedTest` đạt trên máy.
 - [ ] **Sao lưu nhật ký lớn vượt 60 giây (SPEC 10.4).** 110 giây trên máy; 60 % là nén lại ảnh đã nén. Số đo và hai phương án:
   `docs/design/backup-speed.md`. Phương án 1 được duyệt và làm 2026-12-17 (`perf/store-photos`). Xong khi đo lại trên máy dưới 60

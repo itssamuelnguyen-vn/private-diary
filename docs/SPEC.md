@@ -1755,8 +1755,11 @@ mục 9 theo bản: `docs/design/phase-7-audit.md`, cột "Bản".
   2026-12-17**: chỉ phát hành bản `offline` với file `.sha256`, 1.0.0, `docs/PRIVACY.md`, `docs/store/`,
   `docs/HUONG-DAN-SU-DUNG.md`, MSIX trên CI, mục 5.6; nộp Store là việc của chủ dự án theo `docs/store/partner-center.md`).
 - **7d-A** buổi kiểm trên điện thoại (mục 10.3, 10.4 phần điện thoại, các mục BẮT BUỘC của `docs/PENDING-DEVICE.md`);
-  phần đầu đã làm 2026-12-17.
-- **7e-A** review C cho Android 1.0, trên commit đã kiểm ở 7d-A (`docs/reviews/7e-android-brief.md`). Rồi phát hành Android 1.0.
+  phần đầu đã làm 2026-12-17. **Bản tối thiểu (chủ dự án, 2026-12-18):** Claude tự chạy qua adb theo "Kịch bản 7d-A tối
+  thiểu" của `docs/PENDING-DEVICE.md`; mục cần mắt hay tai người (TalkBack, đăng ký vân tay, PCAPdroid một ngày, soi giao
+  diện) ghi "dời sau 1.0" kèm lý do và không chặn Android 1.0, kể cả khi thuộc 9.1 hay 10.3.
+- **7e-A** review C cho Android 1.0, trên commit đã kiểm ở 7d-A (`docs/reviews/7e-android-brief.md`). Claude tự khởi chạy
+  agent review không mang ngữ cảnh (chủ dự án, 2026-12-18; brief mục 7). Rồi phát hành Android 1.0.
 - **7d-D** buổi kiểm desktop trên bản Store (kịch bản 7d-D của `docs/PENDING-DEVICE.md`).
 - **7e-D** review C cho desktop 1.0. Rồi chuyển bài nộp Store sang công khai.
 
