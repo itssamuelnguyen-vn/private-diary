@@ -36,7 +36,7 @@ Trạng thái: **Tick** (đã tick trong SPEC), **Chờ 7d-A**/**Chờ 7d-D** (c
 
 | # | Mục | Bản | Trạng thái | Bằng chứng | Còn lại |
 |---|---|---|---|---|---|
-| 1 | Dữ liệu ở `%LOCALAPPDATA%`, cảnh báo OneDrive | Desktop | Chờ 7c, 7d | `DataDirectoryTest`, `StartupFlowTest` | MSIX giữ ảo hoá AppData mặc định: gỡ bản Store xoá dữ liệu, cảnh báo trong README (7c); K20 trên bản Store |
+| 1 | Dữ liệu ở `%LOCALAPPDATA%`, cảnh báo OneDrive | Desktop | Chờ 7d-D | `DataDirectoryTest`, `StartupFlowTest` | K20 trên bản portable; bản Store (tuỳ chọn) giữ ảo hoá AppData, gỡ là xoá dữ liệu (README) |
 | 2 | Không ghi bản rõ ra đĩa | Desktop | Chờ 7d-D | `DesktopEndToEndTest`, `OutboxPlaintextTest`, `NativeLibrariesTest` | `%TEMP%` khi chạy app thật |
 | 3 | Chặn chụp màn hình | Desktop | Chờ 7d-D | `WindowsDisplayAffinityTest`, `InstalledAppWindowTest` | K21, K22, K23 |
 | 4 | Ô mật khẩu không đưa chữ cho trợ năng | Desktop | Chờ 7d-D | `PasswordAccessibilityTest` | `jaccessinspector` hoặc NVDA |
@@ -44,7 +44,7 @@ Trạng thái: **Tick** (đã tick trong SPEC), **Chờ 7d-A**/**Chờ 7d-D** (c
 | 6 | Tự khoá | Desktop | Chờ 7d-D | `AutoLockTest`, `WindowsSystemEventSourceTest`; kiểm tay đã đạt 2026-12-06 | Tick cùng phần desktop |
 | 7 | Cổng đồng bộ 120 giây | Desktop | 1.1 | | Giai đoạn 6 |
 | 8 | README: BitLocker, Recall | Desktop | Chờ 7d-D | README "For users", `docs/HUONG-DAN-SU-DUNG.md` mục 6 (7c) | Tick cùng phần desktop |
-| 9 | Cờ JVM của bản phân phối | Desktop | Chờ 7d-D | `verifyPortableLauncher`, `InstallScriptTest`; MSIX: `verifyMsix` (7c) | Kiểm trên bản Store đã cài |
+| 9 | Cờ JVM của bản phân phối | Desktop | Chờ 7d-D | `verifyPortableLauncher`, `InstallScriptTest`; MSIX: `verifyMsix` (7c) | Kiểm trên bản portable đã cài (shortcut) |
 
 ## 9.3 Mã nguồn và chuỗi cung ứng
 
@@ -80,7 +80,7 @@ offline.
 ## Hai bản phát hành (chủ dự án, 2026-12-17)
 
 **Android 1.0 phát hành trước**, khi 7d-A (buổi kiểm điện thoại) và 7e-A (review độc lập phần Android) đạt. **Desktop 1.0 theo
-sau**, khi có tài khoản Store, biết kết quả Smart App Control (7d-D) và 7e-D đạt. Cột "Bản" ở trên cho biết mỗi mục chặn
+sau**, khi 7d-D và 7e-D đạt (bản portable; Store là tuỳ chọn từ 2026-12-18). Cột "Bản" ở trên cho biết mỗi mục chặn
 bản nào (SPEC 11.1). Định dạng `.pdpkg` (đọc và ghi, trong `shared`) được review trọn ở 7e-A, cùng bản Android.
 
 ## 7d-A tối thiểu (chủ dự án, 2026-12-18)
@@ -89,7 +89,14 @@ Buổi 7d-A chỉ làm bản tối thiểu, Claude tự chạy qua adb (`docs/PE
 hay tai người (TalkBack, đăng ký vân tay, PCAPdroid một ngày, soi giao diện) ghi "dời sau 1.0" kèm lý do và không chặn
 Android 1.0; danh sách và lý do ở kịch bản đó.
 
-## Kiểm desktop ở 7d-D (chủ dự án, 2026-12-17)
+## Desktop 1.0 là bản portable (chủ dự án, 2026-12-18)
+
+Thay mục dưới. Chủ dự án đã **tắt Smart App Control** trên laptop (kiểm: khi Off, nút On vẫn chọn được, nên bật lại được).
+Desktop 1.0 phát hành dạng **portable cho cá nhân**; Microsoft Store là tuỳ chọn, làm khi có tài khoản. 7d-D chạy trên bản
+portable 1.0.0 cài bằng `install.ps1`; các mục 9.2 tick khi phần đó đạt. Laptop giữ Defender (thời gian thực, đám mây) và
+SmartScreen bật. Nguồn: `docs/design/desktop-store.md` mục 8.
+
+## Kiểm desktop ở 7d-D (chủ dự án, 2026-12-17; thay ngày 2026-12-18 bằng mục trên)
 
 **Không tắt Smart App Control**, thay quyết định C cũ. Phần desktop (7d-D) chạy trên bản 1.0.0 do Microsoft Store ký, cài từ
 liên kết Private audience (nhóm chỉ có tài khoản của chủ dự án), laptop giữ SAC bật. Các mục 9.2 tick khi phần đó đạt trên
