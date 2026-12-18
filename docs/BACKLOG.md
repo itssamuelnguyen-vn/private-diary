@@ -140,6 +140,23 @@ Nguồn: `docs/PENDING-DEVICE.md`, "Kết quả phần B, nhóm 1". Xong khi t�
 - [ ] Nút Xuất gói khi mờ không hiện huy hiệu "0".
 - [ ] Ô biểu tượng của hộp xác nhận: tròn như `docs/design/desktop-ui.md`, hoặc sửa tài liệu thiết kế cho khớp.
 
+## Sửa trước desktop 1.0 (bảo mật, mức Thấp và Thông tin của review 7e-D, 2026-12-18)
+
+Nguồn: `docs/reviews/phase-7e-desktop.md`. Mức Thấp: Claude tự sửa theo quyền duyệt sẵn, trừ khi đụng mã hoá, định dạng, khoá
+hay mật khẩu, xoá dữ liệu (khi đó hỏi trước).
+
+- [ ] L2: khi Windows báo sắp ngủ (`PBT_APMSUSPEND`), chờ dọn dẹp có giới hạn (khoảng 1,5 giây) trước khi trả lời; ghi giới hạn
+  `hiberfil.sys`/`pagefile.sys` vào SPEC 6.6, 9.2 (giảm thiểu: BitLocker). Đụng khoá: hỏi trước.
+- [ ] L3: Cài đặt hiện đếm lùi và vô hiệu ô/nút khi vừa bị khoá do sai nhiều lần (như màn khoá).
+- [ ] L5: lỗi dọn dẹp khi mở outbox không làm rơi store chưa đóng và không chặn mở khoá (bắt lỗi từng tệp; đóng store khi ném).
+- [ ] L6: copy: đặt ba cờ loại trừ trước chữ; lỗi giữa chừng thì xoá clipboard trong cùng lần mở; báo khi copy thất bại.
+- [ ] L7: dải cảnh báo cố định khi một lớp bảo vệ Windows không bật (chặn chụp, sự kiện khoá, clipboard).
+- [ ] L9: bản cài từ chối chạy (hộp thoại nêu tên biến) khi có `_JAVA_OPTIONS`, `JAVA_TOOL_OPTIONS` hay `JDK_JAVA_OPTIONS`; ghi
+  README.
+- [ ] Thông tin: I7 (đóng sớm bộ nhớ native của Skia), I8 (xoá ô mật khẩu chuyển giao khi huỷ hộp hay khoá), I11 (kiểm OneDrive
+  bằng đường dẫn thật của thư mục cha), I18 (không nhả khoá một tiến trình khi dọn dẹp quá hạn), I20 (khoá khi đăng xuất hay ngắt
+  Remote Desktop); ghi I1, I6 vào giới hạn đã biết của SPEC 5.3, 6.5.
+
 ## Làm trước khi dùng desktop với nhật ký thật
 
 - [x] **Màn hình khoá kẹt ở "Đang mở khoá" khi chương trình khác đang mở `attempts.json`.** Trên Windows không ghi đè
