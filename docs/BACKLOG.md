@@ -102,7 +102,7 @@ chủ dự án cho phép, sau 7d-A; rồi 7e-D. **Microsoft Store là tuỳ ch�
 
 ## Làm trước khi dùng nhật ký thật (điện thoại)
 
-- [ ] (code xong 2026-12-18, `fix/separate-debug-packages`; còn review gộp và bước 1 của 7d-A tối thiểu trên máy) **Gói debug/benchmark tách khỏi gói release** (chủ dự án, 2026-12-18, BẮT BUỘC). Hiện mọi bản (debug, benchmark, release)
+- [ ] (code xong 2026-12-18, #142; review gộp xong, sửa ở #144, `docs/reviews/fix-separate-debug-packages.md`; còn bước 1 của 7d-A tối thiểu trên máy) **Gói debug/benchmark tách khỏi gói release** (chủ dự án, 2026-12-18, BẮT BUỘC). Hiện mọi bản (debug, benchmark, release)
   cùng `applicationId` `app.privatediary`; APK test là `app.privatediary.test`. Sửa: `applicationIdSuffix` `.debug`, `.benchmark`
   để cài song song, dữ liệu tách biệt; test, `run-as`, `pm clear` chỉ nhắm gói debug/benchmark; script và test dừng nếu thao
   tác xoá, gỡ hay `pm clear` nhắm vào gói release. Thuộc nhóm xoá dữ liệu: review gộp (CONVENTION §5). Xong khi: có kiểm tự
