@@ -60,19 +60,19 @@ fun Test.keepTemporaryFilesInBuild() {
     }
 }
 
-// Fast local gate while working (CONVENTION §1.2, §2.7, §5): compile and detekt every module, and run the unit tests of
-// androidApp in the fullDebug variant (its instrumented tests are compiled, not run). The tests of shared and desktopApp
-// are compiled only: they load libsodium, JNA and Skiko, unsigned DLLs that Windows Smart App Control blocks on the
-// laptop from one day to the next (docs/design/desktop-smart-app-control.md). No Android Lint, no offline flavor, no
-// release build either: CI runs everything (`check`) on every push.
+// Fast local gate while working (CONVENTION §1.2, §2.7, §5): compile, detekt and unit tests of every module; androidApp
+// in the fullDebug variant only (its instrumented tests are compiled, not run). The tests of shared and desktopApp load
+// libsodium, JNA and Skiko, unsigned DLLs: they run on the laptop since the owner turned Smart App Control off
+// (2026-12-18; docs/design/desktop-store.md §8). No Android Lint, no offline flavor, no release build: CI runs
+// everything (`check`) on every push.
 tasks.register("quickCheck") {
     group = "verification"
-    description = "Compile and detekt every module, run the androidApp unit tests (fullDebug). No libsodium, no Lint."
+    description = "Compile, detekt and unit tests of every module (androidApp: fullDebug only, no Lint)."
     dependsOn(
         ":shared:compileAndroidMain",
-        ":shared:compileTestKotlinJvm",
+        ":shared:jvmTest",
         ":shared:detekt",
-        ":desktopApp:compileTestKotlinJvm",
+        ":desktopApp:jvmTest",
         ":desktopApp:detekt",
         ":androidApp:testFullDebugUnitTest",
         ":androidApp:compileFullDebugAndroidTestKotlin",

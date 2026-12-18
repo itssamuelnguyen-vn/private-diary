@@ -25,6 +25,7 @@ class WindowsClipboardTest {
     @BeforeTest
     fun start() {
         assumeWindows()
+        assumeClipboardReachable()
         window = assertNotNull(WindowsMessageWindow.start())
     }
 

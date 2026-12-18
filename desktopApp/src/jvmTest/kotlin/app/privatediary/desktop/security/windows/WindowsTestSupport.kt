@@ -13,6 +13,16 @@ internal fun assumeWindowsDesktop() {
     assumeFalse("Needs a desktop session", GraphicsEnvironment.isHeadless())
 }
 
+/**
+ * The real clipboard can be opened. A locked workstation refuses it to every program (`OpenClipboard`: access denied),
+ * so the clipboard tests are skipped, not failed, while the laptop is locked; CI runs them on an unlocked desktop.
+ */
+internal fun assumeClipboardReachable() {
+    val open = eventually { User32Ext.INSTANCE.OpenClipboard(null) }
+    if (open) User32Ext.INSTANCE.CloseClipboard()
+    assumeTrue("The clipboard cannot be opened (is the workstation locked?)", open)
+}
+
 /** Polls [condition] every 20 ms for at most [timeoutMs]. */
 internal fun eventually(timeoutMs: Long = 3_000, condition: () -> Boolean): Boolean {
     val end = System.nanoTime() + timeoutMs * 1_000_000
