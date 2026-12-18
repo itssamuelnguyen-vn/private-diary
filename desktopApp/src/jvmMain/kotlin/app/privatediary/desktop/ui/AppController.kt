@@ -9,6 +9,8 @@ import app.privatediary.desktop.security.DesktopVault
 import app.privatediary.desktop.security.InstanceLock
 import app.privatediary.desktop.security.LockReason
 import app.privatediary.desktop.security.MonotonicClock
+import app.privatediary.desktop.security.ProtectionGap
+import app.privatediary.desktop.security.ProtectionStatus
 import app.privatediary.desktop.security.SensitiveClipboard
 import app.privatediary.desktop.security.SessionState
 import app.privatediary.desktop.ui.lock.KeyMissingViewModel
@@ -44,6 +46,8 @@ class AppEnvironment(
     val vaultFactory: (InstanceLock) -> DesktopVault,
     val clipboard: SensitiveClipboard,
     val clock: MonotonicClock,
+    /** Windows protections that could not be turned on (review 7e-D L7). */
+    val protection: ProtectionStatus = ProtectionStatus(),
     val defaultDeviceName: String,
     val exporter: OutboxExporter = OutboxExporter(),
     val images: ImageNormalizer = ImageNormalizer(),
@@ -112,6 +116,9 @@ class AppController(
 
     /** The theme of every screen, the lock screen included. */
     val theme: ThemeController get() = env.theme
+
+    /** Windows protections that are not on (review 7e-D L7): every screen warns while any is missing. */
+    val protectionGaps: StateFlow<Set<ProtectionGap>> get() = env.protection.gaps
 
     /**
      * Between choosing the screen after an unlock or a setup ([showMain]) and a lock dropping it ([onLocked]): each
@@ -224,7 +231,7 @@ class AppController(
 
     /** Session lock listener: runs on the thread that locked; the screen state is thread-safe. */
     private fun onLocked(reason: LockReason) {
-        env.clipboard.clearIfOurs()
+        env.clipboard.clearIfOursSoon()
         val v = vault ?: return
         synchronized(screenGuard) {
             val current = mutableScreen.value

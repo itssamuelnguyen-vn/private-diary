@@ -7,8 +7,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import app.privatediary.desktop.randomPasswordText
+import app.privatediary.desktop.security.AutoLock
 import app.privatediary.desktop.security.LockReason
+import app.privatediary.desktop.security.MonotonicClock
 import app.privatediary.desktop.security.SessionState
+import app.privatediary.desktop.security.SystemEvent
 import app.privatediary.desktop.ui.main.MainViewModel
 import app.privatediary.desktop.ui.main.SaveStatus
 import app.privatediary.desktop.ui.main.Shortcut
@@ -167,6 +170,23 @@ class LockDropsContentTest {
         rule.runOnIdle { main.onShortcut(Shortcut.SAVE) }
         app.waitUntil { main.editor.state.value?.saveStatus == SaveStatus.SAVED }
         assertEquals(listOf("Đĩa đầy"), storedTitles())
+    }
+
+    @Test
+    fun `text a sleep notice could not save in time is kept and saved at the unlock`() {
+        // Owner 2026-12-18 (PR #154): on a sleep notice the save gets 0.8 s only; text it cuts short is never lost.
+        setUp()
+        type("Gập máy", "chữ gõ dở lúc máy ngủ")
+        app.desktop.files.slowWritesMs = SLOW_DISK_MS
+        AutoLock(app.desktop.session, MonotonicClock.SYSTEM).onSystemEvent(SystemEvent.SUSPEND)
+        app.waitFor(UiTags.LOCK_SCREEN)
+        assertTrue(app.desktop.session.awaitCleanup(CLEANUP_WAIT_MS), "the lock's cleanup finished")
+        app.waitUntil { app.controller.holdsUnsavedText } // not written: the sleep did not wait for the slow disk
+        app.desktop.files.slowWritesMs = 0L
+        unlock()
+        app.waitUntil { main.editor.state.value?.saveStatus == SaveStatus.SAVED }
+        assertEquals("chữ gõ dở lúc máy ngủ", main.editor.state.value?.body?.text)
+        assertEquals(listOf("Gập máy"), storedTitles())
     }
 
     @Test
@@ -332,6 +352,9 @@ class LockDropsContentTest {
 
     private companion object {
         const val CLEANUP_WAIT_MS = 10_000L
+
+        /** Longer than the save of a sleep notice ([AutoLock.SUSPEND_SAVE_MS]). */
+        const val SLOW_DISK_MS = 1_500L
 
         /** The lock thread is waiting on the guard, or has ended. */
         val STOPPED = setOf(Thread.State.BLOCKED, Thread.State.WAITING, Thread.State.TERMINATED)

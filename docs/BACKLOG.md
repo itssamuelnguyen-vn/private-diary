@@ -135,7 +135,7 @@ Nguồn: `docs/PENDING-DEVICE.md`, "Kết quả phần B, nhóm 1". Xong khi t�
 - [ ] Xuất trùng tên: tắt câu hỏi "Replace?" của hộp chọn (app đã từ chối ghi đè và báo), và không xoá hai ô mật khẩu
   chuyển giao khi chỉ phải chọn lại tên.
 - [ ] Đổi mật khẩu sai mật khẩu cũ: câu báo nằm dưới ô "Mật khẩu cũ"; chỉ xoá ô đó (xét lại theo SPEC 6.7 về xoá ô bí mật).
-- [ ] Đếm lùi dưới 1 phút ghi "29 giây", không "0 phút 29 giây".
+- [x] (2026-12-18, `fix/desktop-low-7e`) Đếm lùi dưới 1 phút ghi "29 giây", không "0 phút 29 giây".
 - [ ] Cửa sổ hẹp: nhãn ngày còn dạng ngắn đọc được (ví dụ "T4, 16/12"), không chỉ "T…".
 - [ ] Nút Xuất gói khi mờ không hiện huy hiệu "0".
 - [ ] Ô biểu tượng của hộp xác nhận: tròn như `docs/design/desktop-ui.md`, hoặc sửa tài liệu thiết kế cho khớp.
@@ -145,14 +145,17 @@ Nguồn: `docs/PENDING-DEVICE.md`, "Kết quả phần B, nhóm 1". Xong khi t�
 Nguồn: `docs/reviews/phase-7e-desktop.md`. Mức Thấp: Claude tự sửa theo quyền duyệt sẵn, trừ khi đụng mã hoá, định dạng, khoá
 hay mật khẩu, xoá dữ liệu (khi đó hỏi trước).
 
-- [ ] L2: khi Windows báo sắp ngủ (`PBT_APMSUSPEND`), chờ dọn dẹp có giới hạn (khoảng 1,5 giây) trước khi trả lời; ghi giới hạn
-  `hiberfil.sys`/`pagefile.sys` vào SPEC 6.6, 9.2 (giảm thiểu: BitLocker). Đụng khoá: hỏi trước.
-- [ ] L3: Cài đặt hiện đếm lùi và vô hiệu ô/nút khi vừa bị khoá do sai nhiều lần (như màn khoá).
-- [ ] L5: lỗi dọn dẹp khi mở outbox không làm rơi store chưa đóng và không chặn mở khoá (bắt lỗi từng tệp; đóng store khi ném).
-- [ ] L6: copy: đặt ba cờ loại trừ trước chữ; lỗi giữa chừng thì xoá clipboard trong cùng lần mở; báo khi copy thất bại.
-- [ ] L7: dải cảnh báo cố định khi một lớp bảo vệ Windows không bật (chặn chụp, sự kiện khoá, clipboard).
-- [ ] L9: bản cài từ chối chạy (hộp thoại nêu tên biến) khi có `_JAVA_OPTIONS`, `JAVA_TOOL_OPTIONS` hay `JDK_JAVA_OPTIONS`; ghi
+- [x] (2026-12-18, `fix/desktop-low-7e`, chủ dự án duyệt) L2: khi Windows báo sắp ngủ (`PBT_APMSUSPEND`), khoá và chờ dọn dẹp
+  (tối đa 1,5 giây) trước khi trả lời; giới hạn đã biết ở SPEC 5.5 (heap của JVM, ngủ đông đột ngột, `pagefile.sys`);
+  BitLocker là khuyến nghị, không bắt buộc (README, hướng dẫn).
+- [x] (2026-12-18, `fix/desktop-low-7e`) L3: Cài đặt hiện đếm lùi và vô hiệu ô/nút khi vừa bị khoá do sai nhiều lần (như màn khoá).
+- [x] (2026-12-18, `fix/desktop-low-7e`) L5: lỗi dọn dẹp khi mở outbox không làm rơi store chưa đóng và không chặn mở khoá (bắt lỗi từng tệp; đóng store khi ném).
+- [x] (2026-12-18, `fix/desktop-low-7e`) L6: copy: đặt ba cờ loại trừ trước chữ; lỗi giữa chừng thì xoá clipboard trong cùng lần mở; báo khi copy thất bại.
+- [x] (2026-12-18, `fix/desktop-low-7e`) L7: dải cảnh báo cố định khi một lớp bảo vệ Windows không bật (chặn chụp, sự kiện khoá, clipboard).
+- [x] (2026-12-18, `fix/desktop-low-7e`) L9: bản cài từ chối chạy (hộp thoại nêu tên biến) khi có `_JAVA_OPTIONS`, `JAVA_TOOL_OPTIONS` hay `JDK_JAVA_OPTIONS`; ghi
   README.
+- [ ] Sau 1.0 (review PR #154 I1, chỉ trải nghiệm): mở trang Đổi mật khẩu khi lõi còn đang khoá do sai nhiều lần thì
+  hiện đếm lùi ngay (hỏi `FailedAttempts`), thay vì chỉ sau lần bấm đầu. Lõi vẫn chặn trước KDF và không tính thêm lần sai.
 - [ ] Thông tin: I7 (đóng sớm bộ nhớ native của Skia), I8 (xoá ô mật khẩu chuyển giao khi huỷ hộp hay khoá), I11 (kiểm OneDrive
   bằng đường dẫn thật của thư mục cha), I18 (không nhả khoá một tiến trình khi dọn dẹp quá hạn), I20 (khoá khi đăng xuất hay ngắt
   Remote Desktop); ghi I1, I6 vào giới hạn đã biết của SPEC 5.3, 6.5.
@@ -304,6 +307,11 @@ Store thành tuỳ chọn** (SPEC 5.6, 11.1):
   `docs/reviews/fix-desktop-late-text.md`, lượt 2 #5.
 
 ## Bảo trì build
+
+- [ ] **`WindowsFileDialogTest` chập chờn trên CI** (2026-12-18): `a save dialog is modal to the app window and Esc-like closing
+  cancels it` trượt một lần ở PR #153 (chỉ sửa tài liệu), chạy lại thì đạt:
+  https://github.com/itssamuelnguyen-vn/private-diary/actions/runs/50245346772. Chủ dự án: trượt lần thứ hai thì điều tra
+  nguyên nhân; **không** thêm cơ chế tự chạy lại để che lỗi. Ghi mỗi lần trượt (ngày, link) vào đây.
 
 - [ ] **Cập nhật JRE đóng gói theo quý (SPEC 9.3).** Đợt bản vá bảo mật (CPU) kế tiếp của Oracle và Adoptium: tháng 1/2027.
   Làm theo quy trình ở SPEC 9.3 (tải, kiểm SHA-256 ba nguồn, đổi phiên bản trong SPEC và `tool/build_portable.ps1`,

@@ -38,7 +38,18 @@ class AutoLock(
             SystemEvent.SUSPEND -> LockReason.SLEEP
             SystemEvent.DISPLAY_OFF -> LockReason.DISPLAY_OFF
         }
-        session.lock(reason)
+        if (event != SystemEvent.SUSPEND) {
+            // Win+L and display off do not wait: the machine stays on.
+            session.lock(reason)
+            return
+        }
+        // Review 7e-D L2: Windows waits for the answer to the sleep notice (about 2 s) before it sleeps or hibernates.
+        // The save (shorter than usual), the closing of the outbox and the wiping of the DEK are done first, so the
+        // keys are no longer in the memory Windows writes to hiberfil.sys. The limit counts from the notice, lock
+        // listeners included.
+        val arrived = clock.nowMs()
+        session.lock(reason, SUSPEND_SAVE_MS)
+        session.awaitCleanup((SUSPEND_WAIT_MS - (clock.nowMs() - arrived)).coerceAtLeast(0L))
     }
 
     /** Starts listening to [source]; close the result to stop. */
@@ -54,5 +65,11 @@ class AutoLock(
         /** SPEC 5.5: 5 minutes without input. */
         const val DEFAULT_IDLE_TIMEOUT_MS: Long = 5 * 60_000L
         const val DEFAULT_TICK_MS: Long = 1_000L
+
+        /** Longest wait for the lock's cleanup before answering a sleep notice (Windows allows about 2 s). */
+        const val SUSPEND_WAIT_MS: Long = 1_500L
+
+        /** The save step's share of [SUSPEND_WAIT_MS] on a sleep notice (2 s otherwise), so the wipe fits in. */
+        const val SUSPEND_SAVE_MS: Long = 800L
     }
 }

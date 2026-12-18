@@ -6,15 +6,20 @@ import app.privatediary.desktop.outbox.DeviceNames
 import app.privatediary.desktop.outbox.OutboxOptions
 import app.privatediary.desktop.security.AutoLock
 import app.privatediary.desktop.security.AwtSensitiveClipboard
+import app.privatediary.desktop.security.DevCapture
 import app.privatediary.desktop.security.DataDirectory
 import app.privatediary.desktop.security.DataDirectoryException
 import app.privatediary.desktop.security.DesktopSession
 import app.privatediary.desktop.security.DesktopVault
 import app.privatediary.desktop.security.FileOps
 import app.privatediary.desktop.security.MonotonicClock
+import app.privatediary.desktop.security.ProtectionGap
+import app.privatediary.desktop.security.ProtectionStatus
+import app.privatediary.desktop.security.RefusingClipboard
 import app.privatediary.desktop.security.SensitiveClipboard
 import app.privatediary.desktop.security.WindowsAccountKey
 import app.privatediary.desktop.security.windows.DesktopPlatform
+import app.privatediary.desktop.security.windows.Win32
 import app.privatediary.desktop.security.windows.WindowsClipboard
 import app.privatediary.desktop.security.windows.WindowsDisplayAffinity
 import app.privatediary.desktop.security.windows.WindowsDpapi
@@ -39,7 +44,11 @@ import java.util.concurrent.Executors
  * [close] stops them.
  */
 class AppServices private constructor() : AutoCloseable {
-    private val capture = WindowsDisplayAffinity.installForAllWindows()
+    /** Review 7e-D L7: what could not be turned on is shown on every screen. */
+    val protection = ProtectionStatus()
+    private val capture = WindowsDisplayAffinity.installForAllWindows { _, affinity ->
+        if (affinity == Win32.WDA_NONE && !DevCapture.allowed) protection.report(ProtectionGap.CAPTURE)
+    }
     private val scheduler = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(r, "app-timers").apply { isDaemon = true }
     }
@@ -47,11 +56,21 @@ class AppServices private constructor() : AutoCloseable {
     private val windows = DesktopPlatform.isWindows
     private val clock = MonotonicClock.SYSTEM
 
-    val clipboard: SensitiveClipboard =
-        messages?.let { WindowsClipboard(it, scheduler) } ?: AwtSensitiveClipboard(scheduler)
+    val clipboard: SensitiveClipboard = when {
+        messages != null -> WindowsClipboard(messages, scheduler)
+        // On Windows without the owner window: refuse rather than copy without the history and cloud markers (L7).
+        windows -> RefusingClipboard().also {
+            protection.report(ProtectionGap.CLIPBOARD)
+            protection.report(ProtectionGap.LOCK_EVENTS)
+        }
+        else -> AwtSensitiveClipboard(scheduler)
+    }
     val session = DesktopSession()
     private val autoLock = AutoLock(session, clock)
-    private val events = messages?.let { autoLock.attach(WindowsSystemEventSource(it)) }
+    private val eventSource = messages?.let { WindowsSystemEventSource(it) }
+    private val events = eventSource?.let { autoLock.attach(it) }.also {
+        if (eventSource != null && !eventSource.registered) protection.report(ProtectionGap.LOCK_EVENTS)
+    }
     private val ticking = autoLock.startTicking(scheduler)
     private val windowsTheme = messages?.let { WindowsSystemTheme(it) }
     private val systemTheme: SystemTheme = windowsTheme ?: SystemTheme.Fixed()
@@ -84,6 +103,7 @@ class AppServices private constructor() : AutoCloseable {
                 )
             },
             clipboard = clipboard,
+            protection = protection,
             clock = clock,
             defaultDeviceName = defaultDeviceName(),
             language = language,

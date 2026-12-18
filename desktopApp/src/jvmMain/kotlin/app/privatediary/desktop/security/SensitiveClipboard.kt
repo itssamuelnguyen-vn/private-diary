@@ -12,6 +12,12 @@ interface SensitiveClipboard {
     /** Empties the clipboard if it still holds the last [copy]; anything copied since is left alone. */
     fun clearIfOurs()
 
+    /**
+     * [clearIfOurs] off the calling thread, for the lock listener: a lock from a Windows event runs on the thread of
+     * the app's message window, which must stay free to answer the clipboard's own messages (review PR #154 I5).
+     */
+    fun clearIfOursSoon() = clearIfOurs()
+
     companion object {
         /** SPEC 5.5, 9.2: 60 seconds. */
         const val CLEAR_AFTER_MS: Long = 60_000L

@@ -1,6 +1,7 @@
 package app.privatediary.desktop.outbox
 
 import app.privatediary.desktop.security.AtomicFiles
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
@@ -59,6 +60,9 @@ internal class OutboxDisk(private val dir: Path, private val options: OutboxOpti
      * After a crash: deletes stale `.tmp` files, draft and attachment files whose key is not in [index] (unreadable
      * forever), and attachment files the draft does not list. Leaves unknown files and the files of a draft that
      * cannot be read (so the user still sees it as damaged).
+     *
+     * Best effort (SPEC 5.3; review 7e-D L5): a file that cannot be deleted or read now (held by another program,
+     * read-only) is left for the next time, and never stops the outbox from opening.
      */
     fun cleanUp(index: OutboxIndex) {
         val items = index.items.associateBy { it.itemId }
@@ -76,14 +80,28 @@ internal class OutboxDisk(private val dir: Path, private val options: OutboxOpti
                 }
                 else -> false
             }
-            if (stale) options.files.delete(dir.resolve(name))
+            if (stale) deleteQuietly(dir.resolve(name))
         }
     }
 
-    /** The attachment ids the draft lists, or null when the draft cannot be read. */
+    /** Deletes [file]; one that cannot be deleted now is tried again at the next clean-up. */
+    private fun deleteQuietly(file: Path) {
+        try {
+            options.files.delete(file)
+        } catch (expected: IOException) {
+            // Left for the next clean-up (review 7e-D L5).
+        }
+    }
+
+    /**
+     * The attachment ids the draft lists, or null when the draft cannot be read (damaged, or not readable now: its
+     * images are then kept, review 7e-D L5).
+     */
     private fun attachmentIds(item: IndexItem): Set<String>? = try {
         readDraft(item).attachments.map { it.id }.toSet()
     } catch (ignored: OutboxException.Corrupted) {
+        null
+    } catch (ignored: IOException) {
         null
     }
 

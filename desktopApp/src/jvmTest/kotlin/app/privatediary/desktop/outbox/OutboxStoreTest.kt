@@ -1,6 +1,7 @@
 package app.privatediary.desktop.outbox
 
 import app.privatediary.desktop.FakeWallClock
+import app.privatediary.desktop.security.FileOps
 import app.privatediary.desktop.sodium
 import app.privatediary.desktop.tempDir
 import app.privatediary.desktop.ui.FlakyOutboxFiles
@@ -409,5 +410,20 @@ class OutboxStoreTest {
                 assertFalse("Bí mật" in text, text)
             }
         }
+    }
+
+    @Test
+    fun `a left-over file that cannot be deleted now never stops the outbox from opening`() {
+        // Review 7e-D L5: the clean-up after a crash is best effort; a held or read-only file is kept for next time.
+        initialize().close()
+        val stale = dir.resolve("index.bin.tmp").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val held = object : FileOps by FileOps.SYSTEM {
+            override fun delete(file: Path) = throw java.nio.file.AccessDeniedException(file.fileName.toString())
+        }
+        OutboxStore.open(dir, dek, options(clock, files = held)).use { store ->
+            assertEquals(0, store.list().size)
+        }
+        assertTrue(stale.exists(), "kept for the next clean-up")
+        reopen().use { assertFalse(stale.exists(), "deleted once it can be") }
     }
 }

@@ -4,6 +4,7 @@ import app.privatediary.desktop.security.SensitiveClipboard
 import com.sun.jna.Native
 import com.sun.jna.Pointer
 import com.sun.jna.platform.win32.User32
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
@@ -16,34 +17,60 @@ import java.util.concurrent.TimeUnit
  * user copied since, in any app, is never touched.
  *
  * The clipboard is opened for [owner]'s hidden window (an owner window is required for `SetClipboardData`).
+ *
+ * The three markers go on first and the text last, all in one opening of the clipboard; if any step fails, the
+ * clipboard is emptied before it is closed, so the text is never left on it without its markers (review 7e-D L6).
  */
-class WindowsClipboard(
+class WindowsClipboard internal constructor(
     private val owner: WindowsMessageWindow,
     private val scheduler: ScheduledExecutorService,
-    private val clearAfterMs: Long = SensitiveClipboard.CLEAR_AFTER_MS,
+    private val clearAfterMs: Long,
+    private val user32: User32Ext,
 ) : SensitiveClipboard {
-    private val user32 = User32Ext.INSTANCE
+    constructor(
+        owner: WindowsMessageWindow,
+        scheduler: ScheduledExecutorService,
+        clearAfterMs: Long = SensitiveClipboard.CLEAR_AFTER_MS,
+    ) : this(owner, scheduler, clearAfterMs, User32Ext.INSTANCE)
+
     private val kernel32 = Kernel32Ext.INSTANCE
     private var ourSequence: Int? = null
     private var pendingClear: ScheduledFuture<*>? = null
 
     @Synchronized
     override fun copy(text: String): Boolean {
+        var emptied = false
         val ok = withClipboard {
-            user32.EmptyClipboard() &&
-                setData(Win32.CF_UNICODETEXT, unicodeText(text)) &&
+            emptied = user32.EmptyClipboard()
+            val written = emptied &&
                 setData(format(EXCLUDE_FORMAT), dword(0)) &&
                 setData(format(HISTORY_FORMAT), dword(0)) &&
-                setData(format(CLOUD_FORMAT), dword(0))
+                setData(format(CLOUD_FORMAT), dword(0)) &&
+                setData(Win32.CF_UNICODETEXT, unicodeText(text))
+            if (!written && emptied) user32.EmptyClipboard()
+            written
         }
         if (!ok) {
-            clearIfOurs()
+            // Review PR #154 T1: an older copy of ours is gone only if the clipboard was emptied. If it could not be
+            // opened or emptied, that copy may still be there: its 60-second clear and the clear on lock stay.
+            if (emptied) {
+                ourSequence = null
+                pendingClear?.cancel(false)
+            }
             return false
         }
         ourSequence = user32.GetClipboardSequenceNumber()
         pendingClear?.cancel(false)
         pendingClear = scheduler.schedule(::clearIfOurs, clearAfterMs, TimeUnit.MILLISECONDS)
         return true
+    }
+
+    override fun clearIfOursSoon() {
+        try {
+            scheduler.execute(::clearIfOurs)
+        } catch (expected: RejectedExecutionException) {
+            clearIfOurs() // The app is closing: its scheduler stopped.
+        }
     }
 
     @Synchronized

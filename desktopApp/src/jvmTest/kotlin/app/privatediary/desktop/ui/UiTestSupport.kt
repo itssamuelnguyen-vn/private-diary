@@ -35,7 +35,12 @@ internal class FakeSensitiveClipboard : SensitiveClipboard {
     val copies = CopyOnWriteArrayList<String>()
     var clears = 0
 
+    /** When true, every copy fails (review 7e-D L6). */
+    @Volatile
+    var failing = false
+
     override fun copy(text: String): Boolean {
+        if (failing) return false
         copies += text
         return true
     }
@@ -48,7 +53,8 @@ internal class FakeSensitiveClipboard : SensitiveClipboard {
 /**
  * The real file steps, except: writes into the outbox folder fail with `IOException` while [failing]; deletes there
  * fail with `IOException` while [failingDeletes]; writes of `index.bin` throw what [indexWriteError] makes, if set;
- * moves onto `attempts.json` throw what [attemptsMoveError] makes, if set (another program holds the counter file).
+ * moves onto `attempts.json` throw what [attemptsMoveError] makes, if set (another program holds the counter file);
+ * writes there wait [slowWritesMs] first.
  */
 internal class FlakyOutboxFiles : FileOps {
     @Volatile
@@ -63,10 +69,25 @@ internal class FlakyOutboxFiles : FileOps {
     @Volatile
     var attemptsMoveError: (() -> Throwable)? = null
 
+    /** Each write into the outbox folder first waits this long (a slow or busy disk). */
+    @Volatile
+    var slowWritesMs = 0L
+
     private fun inOutbox(file: Path) = file.any { it.toString() == OutboxStore.DIR_NAME }
+
+    private fun waitLikeASlowDisk() {
+        try {
+            Thread.sleep(slowWritesMs)
+        } catch (expected: InterruptedException) {
+            // As a real write does when its thread is interrupted (the lock's save past its time).
+            Thread.currentThread().interrupt()
+            throw java.nio.channels.ClosedByInterruptException()
+        }
+    }
 
     override fun writeSynced(file: Path, bytes: ByteArray) {
         if (failing && inOutbox(file)) throw IOException("test: disk full")
+        if (slowWritesMs > 0 && inOutbox(file)) waitLikeASlowDisk()
         indexWriteError?.takeIf { file.fileName.toString().startsWith("index.bin") }?.let { throw it() }
         FileOps.SYSTEM.writeSynced(file, bytes)
     }
