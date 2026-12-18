@@ -11,7 +11,8 @@ class LoadedKeyfile(val keyfile: Keyfile, val source: KeyfileSource)
  * - Atomic write: `.tmp` → fsync → old `keyfile.json` becomes `.prev` → `.tmp` becomes `keyfile.json` → fsync dir.
  *   It is then read back; if it matches byte for byte the version just written (already test-opened with the new
  *   KEK), `.prev` is deleted at once.
- * - `.prev` is read only when `keyfile.json` is missing or cannot be read/parsed. This class never sees a
+ * - `.prev` is read only when `keyfile.json` is missing or its content is bad (too large, cannot be parsed); never
+ *   when it exists but cannot be read now (`CryptoException.KeyfileUnavailable`, review 7e-D). This class never sees a
  *   password, so a wrong password can never lead to `.prev`.
  */
 class KeyfileStore(directory: File) {

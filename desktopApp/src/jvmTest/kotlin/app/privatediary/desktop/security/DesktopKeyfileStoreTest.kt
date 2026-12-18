@@ -107,6 +107,17 @@ class DesktopKeyfileStoreTest {
     }
 
     @Test
+    fun `a main file that cannot be read now is reported and prev is left alone`() {
+        // Review 7e-D: a folder in place of the file reads as an I/O error, like a file another program holds.
+        val pw = randomPasswordText()
+        store.write(create(pw).keyfile)
+        main.renameTo(prev)
+        main.mkdirs()
+        assertFailsWith<CryptoException.KeyfileUnavailable> { store.read() }
+        assertTrue(prev.exists())
+    }
+
+    @Test
     fun `a keyfile from a newer app version never falls back to prev`() {
         val good = DesktopKeyfileCodec.encode(create(randomPasswordText()).keyfile)
         val newer = good.decodeToString().replace("\"v\":1", "\"v\":2").encodeToByteArray()

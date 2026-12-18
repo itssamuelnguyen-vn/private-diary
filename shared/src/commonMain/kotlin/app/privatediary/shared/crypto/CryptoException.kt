@@ -35,6 +35,12 @@ sealed class CryptoException(message: String, cause: Throwable? = null) : Except
 
     class KeyfileNotFound : CryptoException("No keyfile yet")
 
+    /**
+     * The keyfile exists but cannot be read right now (another program holds it, an I/O error): retry later. Never a
+     * reason to read the `.prev` copy, which may hold the keyfile of an older password (review 7e-D).
+     */
+    class KeyfileUnavailable(cause: Throwable? = null) : CryptoException("Keyfile cannot be read now", cause)
+
     class KeyfileWriteFailed(reason: String, cause: Throwable? = null) : CryptoException(reason, cause)
 
     /** A stored KEK copy (SPEC 7.3) that is not copy format version 1: rejected before anything is decrypted. */

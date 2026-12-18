@@ -130,8 +130,9 @@ class DesktopVault(
 
         /**
          * Another program held the attempt counter file for the whole retry window: the attempt was not counted and
-         * no key was derived, or (right password) the counter could not go back to 0 and the DEK was wiped. Stays
-         * locked; close the other program and try again.
+         * no key was derived, or (right password) the counter could not go back to 0 and the DEK was wiped. Also when
+         * the keyfile exists but cannot be read now (review 7e-D): nothing read, counted or derived. Stays locked;
+         * close the other program and try again.
          */
         data object CounterBusy : UnlockResult
     }
@@ -436,6 +437,9 @@ private fun readKeyfile(keyfiles: DesktopKeyfileStore): KeyfileRead = try {
     KeyfileRead.Failed(DesktopVault.UnlockResult.KeyfileMissing)
 } catch (expected: KeyfileFromNewerAppException) {
     KeyfileRead.Failed(DesktopVault.UnlockResult.KeyfileFromNewerVersion)
+} catch (expected: CryptoException.KeyfileUnavailable) {
+    // Held by another program, or an I/O error: not damage, nothing counted, try again (review 7e-D).
+    KeyfileRead.Failed(DesktopVault.UnlockResult.CounterBusy)
 } catch (expected: CryptoException) {
     KeyfileRead.Failed(DesktopVault.UnlockResult.KeyfileDamaged)
 }
