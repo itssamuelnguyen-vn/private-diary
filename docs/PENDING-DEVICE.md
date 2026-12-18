@@ -132,7 +132,8 @@ UI Automator trong APK test thì viết thành test trước buổi.
 
 **Điều kiện trước khi dùng nhật ký thật** (chủ dự án, 2026-12-18): review gộp của `fix/separate-debug-packages` (tách gói
 debug/benchmark, `GuardedTestRunner`, `tool/adb_guard.ps1`; CONVENTION §5, nhóm xoá dữ liệu) đã xong và không còn mục
-Cao/Trung bình chưa sửa; bước 1 ở trên đã đạt trên máy.
+Cao/Trung bình chưa sửa (**đạt 2026-12-18**: 0 Cao, 3 Trung bình đã sửa ở #144; `docs/reviews/fix-separate-debug-packages.md`);
+bước 1 ở trên đã đạt trên máy (chưa).
 
 **Dời sau 1.0** (cần người, không chặn Android 1.0):
 
@@ -174,6 +175,20 @@ CONVENTION §3.5, chủ dự án 2026-12-18): không gửi phím hay chuột ả
 | A7 | Outbox sau khi gửi | 10.3 (laptop) | Sau bước "Đánh dấu đã gửi" ở Phần B: thư mục `outbox` không còn tệp của các bài đã gửi; `index.bin` không còn id của chúng (đọc qua test, không giải mã bằng tay) |
 | A8 | Nhật ký hệ thống | 5.6 | `Microsoft-Windows-CodeIntegrity/Operational` và `Get-MpThreatDetection` từ lúc cài: không có sự kiện nào nêu tệp của app |
 | A9 | Bộ đếm bị giữ (K28) | 6.5 | Claude mở `attempts.json` chỉ cho đọc chung bằng PowerShell; **người cố vấn** (Phần B, có cho phép) bấm mở khoá, Claude không gửi phím; sau đó so nội dung tệp |
+
+### Kết quả phần A (2026-12-18, Claude, laptop SAMUELCRUZ, Windows 11, SAC tắt, màn hình mở khoá; bản 1.0.0 cài từ `NhatKy-1.0.0-20261218-0808.zip`, `main` `51b2bf3`)
+
+- **A1 đạt:** `:desktopApp:jvmTest --rerun` 498 test, 0 lỗi, 1 bỏ qua (`InstalledAppWindowTest`, cần app đang chạy: chạy ở A2);
+  `WindowsClipboardTest` chạy thật (không bị bỏ qua).
+- **A2 đạt:** `smokeTestInstalledApp` trên JRE và DLL của bản cài, app đang chạy với dữ liệu tạm: `OK (68 tests)`.
+- **A3 đạt:** dòng lệnh của tiến trình có đủ 6 cờ `-XX:` và `-Djna.nounpack=true`, không có cờ `privatediary.dev.*`; `jcmd -l`
+  không thấy app; `hsperfdata_<user>` không có tệp của app.
+- **A4 đạt (bằng affinity):** cửa sổ duy nhất của app có `WDA_EXCLUDEFROMCAPTURE` (0x11). Ghi chú: với cờ này Windows chụp ra
+  phần nằm sau cửa sổ (không phải màu đen), nên phép đếm màu điểm ảnh không dùng làm tiêu chí; chụp đen của Snipping Tool là K22.
+- **A5 đạt:** thư mục tạm: cài 0.5.3 rồi 1.0.0 (giữ hai thư mục, shortcut trỏ 1.0.0); cài và gỡ khi app đang chạy đều bị từ
+  chối; `uninstall.ps1 -KeepData`: thư mục app và shortcut mất, thư mục dữ liệu còn.
+- **A8 đạt:** từ lúc cài 1.0.0: 0 sự kiện CodeIntegrity, 0 phát hiện của Defender.
+- **Chưa làm:** A6, A7, A9 (cần luồng thật ở phần B).
 
 ### Phần B: cần mắt người, Claude cố vấn điều khiển máy (khoảng 2 giờ)
 
