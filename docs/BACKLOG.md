@@ -163,6 +163,27 @@ hay mật khẩu, xoá dữ liệu (khi đó hỏi trước).
   bằng đường dẫn thật của thư mục cha), I18 (không nhả khoá một tiến trình khi dọn dẹp quá hạn), I20 (khoá khi đăng xuất hay ngắt
   Remote Desktop); ghi I1, I6 vào giới hạn đã biết của SPEC 5.3, 6.5.
 
+## Desktop 1.0.1 (dời từ buổi kiểm rc1, chủ dự án 2026-12-18)
+
+Desktop 1.0.0 phát hành từ rc1 (`main` `22bb664`) sau buổi kiểm rút gọn chỉ gồm dữ liệu và bảo mật. Các mục dưới đây đã có
+test tự động (trừ khi ghi khác) nhưng chưa ai nhìn bằng mắt trên bản cài; kịch bản: `docs/PENDING-DEVICE.md` (7d-D).
+
+- [ ] K1a: đổi chủ đề rồi mở lại app, màn khoá và thanh tiêu đề không chớp sang chủ đề khác lúc khởi động.
+- [ ] Kiểm bằng mắt các sửa giao diện của #155: tiêu điểm ô mật khẩu sau lần sai, giữ phóng to qua khoá/mở khoá, lịch
+  tiếng Việt và tuần từ thứ Hai, Tab rời ô nội dung, Esc đóng hộp "Đã xuất", không hỏi "Replace?" và giữ mật khẩu chuyển
+  giao, câu báo sai mật khẩu cũ dưới ô, nhãn ngày khi cửa sổ hẹp, không có huy hiệu "0", dải thông báo không che tag,
+  đường dẫn OneDrive ngắt dòng đúng.
+- [ ] K11: kéo thả ảnh từ Explorer vào khung soạn thảo.
+- [ ] K14: rê chuột thật lên dải thông báo thì dải không tự ẩn (chuột ảo của công cụ không tạo sự kiện rê).
+- [ ] K13: Win+L khi hộp chọn file đang mở: kéo hộp không để lại vệt; sau khi mở khoá không ảnh nào được thêm.
+- [ ] Narrator: đọc tên 5 pha trăng; không đọc ký tự trong ô mật khẩu.
+- [ ] Tỉ lệ màn hình 150 % và 200 %: không chữ nào bị cắt hay chồng.
+
+## Desktop 1.1
+
+- [ ] Tự khoá khi máy thức dậy (`PBT_APMRESUMEAUTOMATIC`), để app không bao giờ còn mở sau một lần ngủ đông đột ngột (không
+  có `PBT_APMSUSPEND`, SPEC 5.5 giới hạn đã biết). Chủ dự án 2026-12-18: không làm cho 1.0.
+
 ## Làm trước khi dùng desktop với nhật ký thật
 
 - [x] **Màn hình khoá kẹt ở "Đang mở khoá" khi chương trình khác đang mở `attempts.json`.** Trên Windows không ghi đè
