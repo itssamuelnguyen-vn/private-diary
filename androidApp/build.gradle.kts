@@ -101,7 +101,13 @@ android {
             applicationIdSuffix = ".benchmark"
         }
     }
-    testBuildType = providers.gradleProperty("testBuildType").getOrElse("debug")
+    // Review fix-separate-debug-packages #4: a connected test run uninstalls the tested app afterwards, so it may only
+    // test the debug or benchmark build, never the release app that holds the real diary.
+    val testBuildTypeName = providers.gradleProperty("testBuildType").getOrElse("debug")
+    require(testBuildTypeName in setOf("debug", "benchmark")) {
+        "-PtestBuildType=$testBuildTypeName: phone tests run only on the debug or benchmark build"
+    }
+    testBuildType = testBuildTypeName
 
     // SPEC 9.1: the screen-capture switch of the UI audit exists only in src/debug; release and benchmark share the
     // stand-in in src/noCapture (no marker name, never allows capture). Owner, 2026-12-18: debug and benchmark share the
@@ -221,10 +227,10 @@ abstract class VerifyManifestTask : DefaultTask() {
         "androidx.work.impl.background.systemjob.SystemJobService" to "android.permission.BIND_JOB_SERVICE",
     )
 
-    /** ui-test-manifest (debugImplementation, for the Compose tests) adds its host activity: debug builds only. */
     /** The release build's application ID; debug and benchmark add ".debug" and ".benchmark". */
     private val RELEASE_ID = "app.privatediary"
 
+    /** ui-test-manifest (debugImplementation, for the Compose tests) adds its host activity: debug builds only. */
     private val debugOnlyComponents = mapOf("androidx.activity.ComponentActivity" to "")
 
     /** Attributes of <application> (SPEC 9.1, T4): no backup by Android, in the cloud or to a new phone. */
@@ -389,6 +395,14 @@ androidComponents {
             report.set(layout.buildDirectory.file("reports/permissions/${variant.name}.txt"))
         }
         tasks.named("check") { dependsOn(task) }
+    }
+}
+
+// Review fix-separate-debug-packages #1: AGP adds uninstall<Variant> for release too (and uninstallAll runs it), which
+// would delete the release app and the real diary on the phone. They fail before they act.
+tasks.matching { it.name.startsWith("uninstall") && it.name.endsWith("Release") }.configureEach {
+    doFirst {
+        throw GradleException("$name refused: uninstalling the release app deletes the real diary (owner, 2026-12-18).")
     }
 }
 

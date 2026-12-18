@@ -197,8 +197,9 @@ dải đỏ của chế độ cho phép chụp màn hình (mục 9.1; hai dải 
 chung cho debug và benchmark); bản release có bản thay thế rỗng trong `src/release`, không có chuỗi đó (test `TestBuildBannerTest`,
 `ReleaseAlwaysSecureTest`, `TestBuildBannerInstrumentedTest`). Rào chắn: task `verify<Variant>Permissions` làm build thất bại
 nếu tên gói của một build type lệch quy tắc trên; `GuardedTestRunner` dừng mọi test trên điện thoại nếu app được test không
-phải bản debug/benchmark; mọi lệnh adb gỡ app, `pm clear`, `run-as` đi qua `tool/adb_guard.ps1`, script này từ chối gói
-`app.privatediary` (test `AdbGuardTest`).
+phải bản debug/benchmark; mọi lệnh adb gỡ app, `pm clear`, `run-as` đi qua `tool/adb_guard.ps1`, script này từ chối mọi lệnh nêu gói
+`app.privatediary` trừ vài lệnh chỉ đọc, và từ chối ký tự ghép lệnh trong lệnh xoá (test `AdbGuardTest`); Gradle từ chối
+`uninstall*Release`, `uninstallAll`, và `-PtestBuildType` khác `debug`/`benchmark` (review `fix/separate-debug-packages`).
 
 **Bản 1.0 chỉ phát hành `offline`** (chủ dự án, 2026-12-17): `tool/build_apk.ps1` chỉ build và ký bản này; MobSF và job
 emulator chạy trên nó. Flavor `full` để dành cho 1.1 (đồng bộ LAN, quét QR); CI vẫn build nó để chắc còn biên dịch được,

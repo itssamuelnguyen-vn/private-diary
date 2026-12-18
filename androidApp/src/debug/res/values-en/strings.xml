@@ -5,4 +5,6 @@
     <string name="debug_capture_banner">DEBUG BUILD — screenshot blocking is OFF</string>
     <!-- Owner, 2026-12-18: the launcher name of a debug build, never the release app's (AndroidManifest.xml). -->
     <string name="launcher_label">Diary (test)</string>
+    <!-- Review fix-separate-debug-packages #7: "open with" and "share" never offer the test build under the release name. -->
+    <string name="receive_package_label">Import a transfer package (test)</string>
 </resources>

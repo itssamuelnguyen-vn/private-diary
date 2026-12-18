@@ -77,6 +77,9 @@ tasks.register("quickCheck") {
         ":androidApp:testFullDebugUnitTest",
         ":androidApp:compileFullDebugAndroidTestKotlin",
         ":androidApp:verifyFullDebugPermissions",
+        // The application ID of each build type (owner, 2026-12-18): only release is app.privatediary.
+        ":androidApp:verifyOfflineReleasePermissions",
+        ":androidApp:verifyOfflineBenchmarkPermissions",
         ":androidApp:detekt",
     )
 }

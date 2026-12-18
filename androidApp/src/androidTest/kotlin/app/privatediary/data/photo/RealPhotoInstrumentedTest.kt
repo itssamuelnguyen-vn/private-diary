@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
  * PENDING-DEVICE "BẮT BUỘC trước khi dùng ảnh thật": photos taken with the phone's own camera (JPEG or HEIC, with a GPS
  * position) go through the app's pipeline and come out with no EXIF, GPS or XMP left, upright. Run by hand with the
  * folder of the photos, copied where the app can read them:
- * `am instrument -e realPhotos /sdcard/Android/data/app.privatediary/files/real ...`. Skipped without it (CI).
+ * `am instrument -e realPhotos /sdcard/Android/data/app.privatediary.debug/files/real ...`. Skipped without it (CI).
  * Prints counts and sizes only, never a position.
  */
 @RunWith(AndroidJUnit4::class)

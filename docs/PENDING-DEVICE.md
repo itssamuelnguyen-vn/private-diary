@@ -11,7 +11,10 @@ không phải bản debug/benchmark). Ví dụ chạy tay: `adb shell am instrum
 app.privatediary.debug.test/app.privatediary.GuardedTestRunner` (bản benchmark: `app.privatediary.benchmark.test/...`). Mọi lệnh
 gỡ app, `pm clear`, `run-as` chạy qua `tool\adb_guard.ps1` (từ chối gói release), ví dụ
 `powershell -NoProfile -ExecutionPolicy Bypass -File tool\adb_guard.ps1 shell run-as app.privatediary.debug ls no_backup`. Lệnh
-`run-as app.privatediary`, `am force-stop app.privatediary` trong các mục cũ dưới đây nay đổi sang `app.privatediary.debug`.
+`run-as app.privatediary`, `am force-stop app.privatediary` trong các mục cũ dưới đây nay đổi sang `app.privatediary.debug`; mọi chữ
+"gỡ app", "gỡ cài", "xoá dữ liệu app" trong các mục cũ là gỡ hay xoá **bản debug**, qua `tool\adb_guard.ps1` (ví dụ
+`tool\adb_guard.ps1 uninstall app.privatediary.debug`), không bao giờ là bản release. Gradle từ chối `uninstall*Release` và
+`uninstallAll`; `-PtestBuildType` chỉ nhận `debug` hoặc `benchmark` (review `fix/separate-debug-packages`, 2026-12-18).
 
 **Mở đầu mỗi buổi cắm máy, từ khi có nhật ký thật** (chủ dự án, 2026-12-18): chủ dự án tạo **một bản sao lưu thủ công mới** trong
 app release (Cài đặt → Sao lưu và khôi phục), rồi xác nhận có file `.pdbak` mới (đúng ngày giờ, kích thước khác 0) ở nơi đã
@@ -77,7 +80,7 @@ Bảng trạng thái từng mục SPEC 9: `docs/design/phase-7-audit.md`.
    - Sao lưu, khôi phục: 4b-2, 4b-3, 4b-4, "Sửa review 4b-3/4b-4". Gói chuyển: 5d, 3f-2. Autofill: "Autofill và tốc độ sao lưu".
 6. **SPEC 10.3 thủ công:** chế độ máy bay; `adb logcat` khi viết và sao lưu; `adb shell bmgr backupnow app.privatediary`;
    `strings` trên APK và trên thư mục dữ liệu qua `run-as` (bản debug, dữ liệu thử); thêm vân tay mới; khôi phục sau khi
-   gỡ cài; PCAPdroid một ngày (chủ dự án cài app PCAPdroid).
+   gỡ bản debug (`tool\adb_guard.ps1 uninstall app.privatediary.debug`); PCAPdroid một ngày (chủ dự án cài app PCAPdroid).
 7. **Cuối cùng, báo trước khi bắt đầu: các mục tắt màn hình.** `ScreenOffInstrumentedTest`, `EditorScreenOffInstrumentedTest`
    (khoảng 10 lần), khoá giữa chừng ở 5d, 3a, 3b, 3c, nhắc nhở khi máy khoá (3d), khoá khi đang hiện 14 nhóm (3e-2).
 ## Kịch bản 7d-A tối thiểu (chủ dự án, 2026-12-18)
@@ -98,7 +101,8 @@ UI Automator trong APK test thì viết thành test trước buổi.
    `adb shell dumpsys package app.privatediary` (`versionCode`, `firstInstallTime`, `lastUpdateTime`, chữ ký) và kích thước
    dữ liệu của `app.privatediary` trong `adb shell dumpsys diskstats`; cài `offlineDebug` và APK test (gói
    `app.privatediary.debug`, `.debug.test`; 2 lần bấm "Cho phép"); đọc lại: bản release vẫn cài, mọi giá trị trên không đổi,
-   màn hình chính có hai icon riêng. Sai thì dừng buổi.
+   màn hình chính có hai icon riêng. `adb shell pm list instrumentation`: nếu còn APK test cũ `app.privatediary.test`
+   (đích là gói release) thì gỡ (`tool\adb_guard.ps1 uninstall app.privatediary.test`). Sai thì dừng buổi.
 2. **Không mất dữ liệu (25 phút).** `tool/process_death.ps1` (12 lượt); `DatabaseInstrumentedTest`,
    `RestoreInstrumentedTest`, `PackageImportInstrumentedTest` chạy lại ở chế độ máy bay (10.3 "Chế độ máy bay"; đồng bộ:
    1.1).
@@ -583,11 +587,11 @@ backup 60 MB): xoá cả thư mục khi xong. "Không làm phiền" đang bật.
 - [ ] Khoá máy (nút nguồn) giữa lúc khôi phục một backup vài trăm bài có ảnh: mở khoá, trang Cài đặt báo "Lần khôi phục
   trước bị dừng giữa chừng… Nhật ký giữ nguyên" một lần; nhật ký đúng như trước.
 - [ ] `adb shell am force-stop app.privatediary` giữa lúc khôi phục: mở app, mở khoá: báo như trên, nhật ký như trước.
-- [ ] Máy mới (gỡ app, cài lại): màn hình đầu → "Khôi phục từ backup" → tạo mật khẩu, recovery key, xác nhận (và vân
+- [ ] Máy mới (gỡ **bản debug** bằng `tool\adb_guard.ps1 uninstall app.privatediary.debug`, cài lại): màn hình đầu → "Khôi phục từ backup" → tạo mật khẩu, recovery key, xác nhận (và vân
   tay nếu có) → màn khôi phục có dòng "recovery key mới thay cho recovery key cũ…" → chọn file, khôi phục → vào nhật ký
   đủ bài và ảnh. Thử cả "Bỏ qua, dùng nhật ký trống".
   **2026-12-17, một phần:** đạt với mật khẩu, khoá khôi phục mới, rồi khôi phục 1.000 bài và 500 ảnh. Còn lại: vân tay, "Bỏ qua, dùng nhật ký trống".
-- [ ] Màn mất khoá (xoá `keyfile.json` và `.prev` bằng `adb shell run-as app.privatediary`, giữ CSDL): nút "Khôi phục
+- [ ] Màn mất khoá (xoá `keyfile.json` và `.prev` bằng `tool\adb_guard.ps1 shell run-as app.privatediary.debug rm …`, giữ CSDL): nút "Khôi phục
   từ backup" chỉ bật sau khi gõ `XOÁ`; bấm → dữ liệu cũ bị xoá → tạo mật khẩu mới → khôi phục được.
 - [x] `adb logcat` trong lúc khôi phục: không có nội dung, tiêu đề, tag, mật khẩu hay recovery key nào (SPEC 10.3). — đạt 2026-12-14, Xiaomi 23078PND5G, Android 16 (API 36), `main` `166c754` (cùng lần ghi logcat ở 4b-2).
 
@@ -1008,7 +1012,7 @@ Chủ dự án yêu cầu, 2026-12-17. Phần tự động đã đạt trên má
   kiểm rằng ảnh gốc có GPS. Thêm vào một bài thử, "Xuất bài này" ra ZIP, chép sang laptop, đọc ảnh trong ZIP: không có khối
   EXIF, GPS, XMP; ảnh đứng đúng chiều. Xoá ZIP và ảnh thử. — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), theo cách khác: `RealPhotoInstrumentedTest` đưa ảnh camera có GPS qua `AndroidPhotoCodec` (đường mọi ảnh đi qua trước khi mã hoá). Chưa đi qua màn "Xuất bài này"; chưa có ảnh HEIC (camera chụp JPEG).
 - [ ] **BẮT BUỘC trước khi dùng ảnh thật: không có tệp ảnh bản rõ trong thư mục app.** Bản debug, sau khi thêm, xem lớn, xoá ảnh, sao
-  lưu, khôi phục, nhập gói và khoá app: dùng `run-as app.privatediary` đọc vài byte đầu của mọi file trong thư mục dữ liệu và
+  lưu, khôi phục, nhập gói và khoá app: dùng `tool\adb_guard.ps1 shell run-as app.privatediary.debug` đọc vài byte đầu của mọi file trong thư mục dữ liệu và
   cache. Không file nào bắt đầu bằng `FF D8 FF`, `RIFF....WEBP`, `‰PNG` hay có `ftypheic`; file trong `no_backup/att` đều bắt
   đầu bằng `PDAT`.
   **2026-12-17, một phần:** 24 test tự động đạt và quét `run-as` sau đó không thấy ảnh rõ; chưa làm lại bằng các màn thật.
@@ -1029,7 +1033,7 @@ Chủ dự án yêu cầu, 2026-12-17. Phần tự động đã đạt trên má
 - [x] `security/AutofillExposureInstrumentedTest` (4 test: màn khoá, ô viết bài, ô trong hộp thoại, và một ô thường để chứng minh dịch vụ
   giả có nhận được): dịch vụ autofill giả trong APK test chỉ ghi số lượng; không ghi nội dung. `theProbeSeesAnOrdinaryField`
   phải đạt thì ba test kia mới có nghĩa.
-  `adb shell am instrument -w -e class app.privatediary.security.AutofillExposureInstrumentedTest app.privatediary.test/androidx.test.runner.AndroidJUnitRunner`
+  `adb shell am instrument -w -e class app.privatediary.security.AutofillExposureInstrumentedTest app.privatediary.debug.test/app.privatediary.GuardedTestRunner`
   — đạt 2026-12-17, Xiaomi 23078PND5G, Android 16 (API 36), 4/4, xem "Buổi kiểm 7d, phần điện thoại".
 - [x] Ngay sau test trên: `adb shell settings get secure autofill_service` phải là dịch vụ chủ dự án đang dùng (ghi lại **trước** khi
   chạy). Nếu test bị ngắt giữa chừng thì đặt lại bằng `settings put secure autofill_service <giá trị cũ>`. — đạt 2026-12-17,

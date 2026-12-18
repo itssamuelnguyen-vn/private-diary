@@ -36,6 +36,34 @@ class AdbGuardTest {
     }
 
     @Test
+    fun `the guard refuses the release package hidden in a compound or quoted command`() {
+        // Review fix-separate-debug-packages #2.
+        assertEquals(3, dryRun("shell", "pm clear app.privatediary.debug ; pm clear app.privatediary;"))
+        assertEquals(3, dryRun("shell", "pm clear app.privatediary.debug && pm clear 'app.privatediary'"))
+        assertEquals(3, dryRun("shell", "run-as app.privatediary.debug sh -c 'ls; ls'"))
+        assertEquals(3, dryRun("shell", "dumpsys package app.privatediary; pm clear app.privatediary"))
+    }
+
+    @Test
+    fun `the guard refuses every command that names the release package unless it only reads`() {
+        // Review fix-separate-debug-packages #3: cmd package is what pm wraps.
+        assertEquals(3, dryRun("shell", "cmd", "package", "clear", "app.privatediary"))
+        assertEquals(3, dryRun("shell", "cmd", "package", "uninstall", "app.privatediary"))
+        assertEquals(3, dryRun("shell", "am", "clear-debug-app", "app.privatediary"))
+        assertEquals(3, dryRun("shell", "rm", "-r", "/sdcard/Android/data/app.privatediary"))
+        assertEquals(0, dryRun("shell", "dumpsys", "package", "app.privatediary"))
+        assertEquals(0, dryRun("shell", "pm", "list", "packages", "app.privatediary"))
+        assertEquals(0, dryRun("shell", "am", "force-stop", "app.privatediary"))
+    }
+
+    @Test
+    fun `the old test APK may be uninstalled but not cleared`() {
+        // Review fix-separate-debug-packages #6: it targets the release package and may still be on the phone.
+        assertEquals(0, dryRun("uninstall", "app.privatediary.test"))
+        assertEquals(3, dryRun("shell", "pm", "clear", "app.privatediary.test"))
+    }
+
+    @Test
     fun `the guard refuses a destructive command that names no test package`() {
         assertEquals(3, dryRun("shell", "pm", "clear", "com.example.other"))
         assertEquals(3, dryRun("shell", "pm", "clear", "app.privatediary.debug", "app.privatediary"))
@@ -50,14 +78,23 @@ class AdbGuardTest {
         assertEquals(0, dryRun("shell", "bmgr", "backupnow", "app.privatediary"))
     }
 
+    private fun isComment(line: String) =
+        line.trimStart().let { it.startsWith("#") || it.startsWith("*") || it.startsWith("//") }
+
     @Test
-    fun `no other script in tool runs uninstall, pm clear or run-as itself`() {
-        val forbidden = Regex("""(^|\s|['"])(uninstall|run-as|pm\s+clear|pm\s+uninstall)(\s|['"]|$)""")
-        val scripts = root.resolve("tool").walkTopDown().filter { it.extension == "ps1" && it != guard }.toList()
-        assertTrue(scripts.size >= 5, "found only ${scripts.size} scripts")
+    fun `no other script, workflow or phone test runs uninstall, pm clear or run-as itself`() {
+        val forbidden = Regex(
+            """(^|\s|['"])(uninstall|run-as|pm\s+clear|pm\s+uninstall|cmd\s+package\s+(clear|uninstall))(\s|['"]|$)""",
+        )
+        // Review fix-separate-debug-packages, Info 10: workflows and phone tests too.
+        val scripts = root.resolve("tool").walkTopDown().filter { it.extension == "ps1" && it != guard }.toList() +
+            root.resolve(".github/workflows").walkTopDown().filter { it.extension == "yml" }.toList() +
+            root.resolve("androidApp/src/androidTest").walkTopDown().filter { it.extension == "kt" }.toList()
+        assertTrue(scripts.size >= 20, "found only ${scripts.size} files")
         val found = scripts.flatMap { file ->
             file.readLines().withIndex()
-                .filter { (_, line) -> !line.trimStart().startsWith("#") && forbidden.containsMatchIn(line) }
+                .filter { (_, line) -> !isComment(line) }
+                .filter { (_, line) -> forbidden.containsMatchIn(line) }
                 .map { (i, line) -> "${file.relativeTo(root).invariantSeparatorsPath}:${i + 1}: ${line.trim()}" }
         }
         assertEquals(emptyList(), found)
