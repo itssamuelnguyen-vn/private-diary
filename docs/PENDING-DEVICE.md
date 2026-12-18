@@ -110,20 +110,61 @@ ghi **"dời sau 1.0"** kèm lý do và không chặn Android 1.0 (SPEC 11.1). P
 | 10.3 PCAPdroid một ngày | Cần người dùng app một ngày và bấm đồng ý VPN; bản `offline` không có quyền `INTERNET` (`verifyOffline*Permissions`) |
 | Kiểm tay theo cụm màn hình (bố cục, cảm giác dùng, cỡ chữ 200 %) | Đánh giá giao diện cần mắt người; không phải điều kiện bảo mật của 1.0 |
 
-## Kịch bản buổi kiểm 7d-D: laptop, bản Store (Giai đoạn 7)
+## Kịch bản buổi kiểm 7d-D: laptop, bản portable (Giai đoạn 7; soạn lại 2026-12-18)
 
-Sau khi có tài khoản Store và bài nộp Private audience đã qua chứng nhận (`docs/store/partner-center.md`). Không cần điện
-thoại, trừ bước nhập gói `.pdpkg` vào app Android để kiểm hai đầu.
+**Chưa chạy, chờ chủ dự án cho phép; làm sau 7d-A.** Chủ dự án quyết 2026-12-18: laptop đã tắt Smart App Control (bật lại
+được), desktop 1.0 là bản portable; Store là tuỳ chọn (SPEC 5.6, 11.1). Bản kiểm: **portable 1.0.0** cài bằng `install.ps1`
+(`build\desktop\NhatKy-1.0.0-<thời điểm>.zip`, đã cài 2026-12-18 vào `%LOCALAPPDATA%\Programs\NhatKy\1.0.0`). Không đụng
+`%LOCALAPPDATA%\PrivateDiary` (dữ liệu thật của chủ dự án): bản cài chạy với `LOCALAPPDATA` (và `APPDATA` khi cài thử) trỏ
+sang thư mục tạm trong `build\desktop\`; bản phát triển dùng `%LOCALAPPDATA%\PrivateDiary-dev`. **Màn hình laptop phải đang
+mở khoá**: khi khoá, Windows từ chối clipboard với mọi chương trình (2026-12-18) và không cửa sổ nào nhận phím.
 
-1. **Laptop, Smart App Control giữ nguyên bật** (chủ dự án, 2026-12-17; SPEC 11.1). Cài bản 1.0.0 do Store ký từ liên kết
-   Private audience (`docs/store/partner-center.md`). Kiểm trước: app mở được, Event Viewer → CodeIntegrity → Operational
-   không có sự kiện 3077/3033 nào cho `jnidispatch.dll`, `libsodium.dll`, DLL của Skiko hay launcher. Bị chặn thì dừng phần
-   desktop, ghi lại tên tệp và sự kiện, chủ dự án quyết theo `docs/design/desktop-store.md` mục 9. Không bị chặn thì chạy
-   phần "Desktop — cần ngồi trước laptop" (K20 đến K25, Narrator, tỉ lệ 200 %, `jaccessinspector`) trên bản Store, cộng
-   phần kiểm MSIX: thư mục dữ liệu, cảnh báo OneDrive, DPAPI, chặn chụp màn hình.
-2. Mục laptop của SPEC 10.3: sau khi gửi xong, thư mục `outbox` không còn file của bài đã gửi; chụp màn hình bằng Snipping
-   Tool ra vùng đen.
-3. Ghi kết quả vào đây (ngày, máy, bản Store, có bị SAC chặn không), rồi chạy 7e-D.
+**Đã làm 2026-12-18 (Claude, trước buổi):** test `shared` và `desktopApp` chạy trên laptop: 372 và 498 test (1 bỏ qua), 0 lỗi.
+Cài 1.0.0 bằng `install.ps1`: đạt (giữ 0.5.3 làm bản liền trước). Mở bản cài với dữ liệu tạm: cửa sổ "Nhật Ký" hiện, màn
+thiết lập tạo được `desktop_keyfile.json`, một lần sai mật khẩu ghi `{"failures":1}`; `%LOCALAPPDATA%\PrivateDiary` không đổi,
+`%TEMP%` không có tệp mới. `smokeTestInstalledApp` trên JRE và DLL của bản cài: 64/68 đạt; 4 test clipboard trượt vì màn hình
+đang khoá (`OpenClipboard`: access denied), chạy lại ở A2. **Bài học:** không điều khiển app bằng phím ảo (`SendKeys`) khi
+chưa chắc cửa sổ app đang ở trước: phím có thể rơi vào cửa sổ khác. Dùng test Compose (`smokeTestInstalledApp`) hoặc người
+cố vấn điều khiển máy có nhìn thấy màn hình.
+
+### Phần A: Claude tự chạy bằng lệnh (khoảng 30 phút, không cần mắt người)
+
+| # | Việc | Mục | Cách |
+| --- | --- | --- | --- |
+| A1 | Test desktop đầy đủ khi màn hình mở | 9.2 #3, #5, #6 | `gradlew :desktopApp:jvmTest --rerun`: gồm `WindowsClipboardTest` (không bị bỏ qua), `WindowsDisplayAffinityTest`, `WindowsFileDialogTest`, `AutoLockTest`, `WindowsSystemEventSourceTest` |
+| A2 | Test trên bản cài | 9.2 #2, #3, #9 | Mở bản cài với dữ liệu tạm, rồi `gradlew :desktopApp:smokeTestInstalledApp -PinstalledApp=<thư mục 1.0.0> -PinstalledPid=<pid>`: 68/68 |
+| A3 | Cờ JVM của bản phân phối | 9.2 #9 | `install.ps1 -PrintArguments` và `jvm-options.txt` của bản cài có đủ 6 cờ `-XX:` và 4 cờ thư viện; khi app chạy, `jcmd -l` không thấy app và `hsperfdata_<user>` không có tệp của app |
+| A4 | Chặn chụp màn hình bằng lệnh | 9.2 #3, 10.3 | Bản cài đang chạy: chụp màn hình bằng `CopyFromScreen`, vùng cửa sổ app phải một màu đen; đọc `GetWindowDisplayAffinity` của mọi cửa sổ của tiến trình (cả cửa sổ bật lên như lịch chọn ngày, nếu là cửa sổ riêng) |
+| A5 | Cài, cập nhật, gỡ (K26, K27) | 5.6 | `LOCALAPPDATA`, `APPDATA` trỏ thư mục tạm: cài 0.5.3 (`desktopApp\build\portable\NhatKy-0.5.3.zip`), rồi 1.0.0 đè lên: có hai thư mục, shortcut trỏ 1.0.0; `install.ps1` khi app đang chạy thì từ chối; `uninstall.ps1` với Enter: app và shortcut mất, dữ liệu còn |
+| A6 | Không bản rõ trên đĩa, `%TEMP%` | 9.2 #2 | Sau Phần B (bản cài, dữ liệu tạm): tìm chữ mẫu có dấu riêng của buổi trong mọi tệp của thư mục dữ liệu tạm và `%TEMP%` (UTF-8 và UTF-16): không thấy; `%TEMP%` không có thư mục `resource-loader*`, `jna*` mới |
+| A7 | Outbox sau khi gửi | 10.3 (laptop) | Sau bước "Đánh dấu đã gửi" ở Phần B: thư mục `outbox` không còn tệp của các bài đã gửi; `index.bin` không còn id của chúng (đọc qua test, không giải mã bằng tay) |
+| A8 | Nhật ký hệ thống | 5.6 | `Microsoft-Windows-CodeIntegrity/Operational` và `Get-MpThreatDetection` từ lúc cài: không có sự kiện nào nêu tệp của app |
+| A9 | Bộ đếm bị giữ (K28) | 6.5 | Claude mở `attempts.json` chỉ cho đọc chung bằng PowerShell trong lúc người cố vấn bấm mở khoá ở Phần B; sau đó so nội dung tệp |
+
+### Phần B: cần mắt người, Claude cố vấn điều khiển máy (khoảng 2 giờ)
+
+Chạy trên **bản phát triển** `gradlew.bat :desktopApp:run -Dprivatediary.dev.allowCapture=true` (dải đỏ "BẢN PHÁT TRIỂN",
+chụp được màn hình, dữ liệu `PrivateDiary-dev`), trừ cột "Bản" ghi khác. Giao diện Compose là cùng code ở hai bản; phần đi qua
+AWT/native (hộp chọn file, kéo thả, clipboard, thanh tiêu đề) đã có test tự động trên JRE của bản cài (A2).
+
+| Mục | Bản | Ghi chú |
+| --- | --- | --- |
+| K1 (b), K3, K4, K5, K6, K7, K8, K9, K11, K14, K15 | phát triển | Bảng "Bảng kiểm tay còn lại cho phase 5c"; K4 làm cùng K23 |
+| K10 ảnh dọc chụp bằng điện thoại | phát triển | Chủ dự án chép 2–3 ảnh dọc có GPS sang laptop trước buổi |
+| K12, K13 hộp chọn file | phát triển | Bản cài: `WindowsFileDialogTest` trong A2 |
+| K16, K16b, K16c, K16d, K17, K18, K19, K24 | phát triển | K17 cần bàn phím thật: giữ Enter |
+| K20 cảnh báo OneDrive | phát triển | `set OneDrive=%LOCALAPPDATA%` trước `gradlew run` |
+| K23 chạy không cờ: không có dải đỏ, ảnh chụp đen | phát triển | |
+| K25 clipboard (phần chữ Notepad) | phát triển | Bản cài: `WindowsClipboardTest` trong A2 |
+| Narrator đọc 5 pha trăng; `jaccessinspector` hoặc NVDA với ô mật khẩu | phát triển | 9.2 #4; BACKLOG "Narrator đọc tên 5 pha trăng" |
+| Tỉ lệ màn hình 150 % (K2) và 200 % | phát triển | Trả tỉ lệ về như cũ sau khi kiểm |
+| Luồng thật trên bản cài: thiết lập, viết bài có chữ mẫu của A6, thêm ảnh, xuất gói, nhập trên điện thoại, đánh dấu đã gửi | **bản cài, dữ liệu tạm** | Cửa sổ bản cài bị chặn chụp: người cố vấn chỉ thấy vùng đen, nên chủ dự án làm tay (khoảng 10 phút) hoặc bỏ nếu A2 đã đạt; phần nhập trên điện thoại làm cùng 7d-A hay buổi cắm máy sau |
+| K21 Xbox Game Bar, K22 Snipping Tool từng màn | **bản cài** | Người cố vấn chụp/quay và xem: vùng app phải đen; A4 là phần tự động |
+
+### Phần C: ghi kết quả
+
+Ghi ngày, máy, bản (1.0.0, SHA-256 zip), commit vào đây; đánh dấu từng ô K và các mục 9.2 trong SPEC (bảng
+`docs/design/phase-7-audit.md`); rồi 7e-D.
 
 ## Buổi kiểm 7d, phần điện thoại (2026-12-17)
 
