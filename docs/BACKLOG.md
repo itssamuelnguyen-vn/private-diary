@@ -102,6 +102,12 @@ chủ dự án cho phép, sau 7d-A; rồi 7e-D. **Microsoft Store là tuỳ ch�
 
 ## Làm trước khi dùng nhật ký thật (điện thoại)
 
+- [ ] **Gói debug/benchmark tách khỏi gói release** (chủ dự án, 2026-12-18, BẮT BUỘC). Hiện mọi bản (debug, benchmark, release)
+  cùng `applicationId` `app.privatediary`; APK test là `app.privatediary.test`. Sửa: `applicationIdSuffix` `.debug`, `.benchmark`
+  để cài song song, dữ liệu tách biệt; test, `run-as`, `pm clear` chỉ nhắm gói debug/benchmark; script và test dừng nếu thao
+  tác xoá, gỡ hay `pm clear` nhắm vào gói release. Thuộc nhóm xoá dữ liệu: review gộp (CONVENTION §5). Xong khi: có kiểm tự
+  động cho rào chắn đó, và trên máy cài được bản debug cạnh bản release mà dữ liệu release không đổi.
+
 - [x] (2026-12-17, `RealPhotoInstrumentedTest` với ảnh camera có GPS; chưa đi qua màn "Xuất bài này", chưa có ảnh HEIC) **Ảnh đã lưu không còn EXIF, GPS, với ảnh chụp thật.** Test trên máy (`PhotoPipelineInstrumentedTest`, ảnh tạo trong code) đạt
   2026-12-17. Còn thiếu ảnh chụp thật từ camera, đi qua đúng các màn của app. Xong khi mục cùng tên ở
   `docs/PENDING-DEVICE.md` đạt.
