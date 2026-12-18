@@ -282,8 +282,12 @@ These add to the banned list in `docs/SPEC.md` §6.7; they do not replace it.
   `WScript.Shell`), AutoHotkey, `SendInput`, `keybd_event`, `mouse_event`, nircmd, `java.awt.Robot` or similar (owner,
   2026-12-18, after injected keys may have reached another window). Desktop UI is tested only with Compose UI tests inside
   the app's process (`jvmTest`, `smokeTestInstalledApp`), or by a Claude advisor driving the machine with the owner's
-  permission. Not covered by this rule: Compose UI test events inside the test process; Win32 messages a test sends to
-  windows it created itself (`SendMessage`, `PostMessage`).
+  permission. The only two exceptions (confirmed by the owner, 2026-12-18): Compose UI test events inside the test process;
+  Win32 messages a test sends to windows it created itself (`SendMessage`, `PostMessage`).
+- On the phone, `adb shell input` and `uiautomator` are allowed, with guards (owner, 2026-12-18): Do Not Disturb on for the
+  session (`adb shell cmd notification set_dnd on`, restored at the end); before every run of `input text` or coordinate
+  taps, check the focused window (`dumpsys window` → `mCurrentFocus`) is Nhật Ký's debug/benchmark build or the expected
+  system screen, and stop without typing otherwise; new tests prefer UI Automator inside the test APK.
 - Tests that need a real phone or the desktop screen: once written, add them to `docs/PENDING-DEVICE.md` with the command to run them.
 - Fixtures with hard-coded keys or passwords MUST carry the comment `// TEST FIXTURE ONLY — not a real secret`.
 

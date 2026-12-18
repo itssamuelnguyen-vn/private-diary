@@ -74,7 +74,13 @@ bấm "Cho phép" khi máy hỏi cài APK (Claude báo một dòng trước mỗ
 ghi **"dời sau 1.0"** kèm lý do và không chặn Android 1.0 (SPEC 11.1). Phần kiểm tay theo cụm màn hình (bước 5 của kịch bản
 đầy đủ) dời sau 1.0, trừ những gì nêu dưới. Ước lượng: khoảng 2,5 giờ cắm máy, gần như không cần người.
 
-1. **Chuẩn bị (10 phút).** Ghi và đặt 0 ba thông số hiệu ứng; ghi `autofill_service`, `location_mode`,
+**Rào chắn khi điều khiển máy bằng adb** (chủ dự án, 2026-12-18; CLAUDE.md): bật Không làm phiền suốt buổi; trước mỗi chuỗi
+`input text` hay chạm theo toạ độ, kiểm `adb shell dumpsys window | grep mCurrentFocus` là app Nhật Ký bản debug/benchmark
+hoặc đúng màn hệ thống dự kiến (camera, Photo Picker, hộp chọn file), sai thì dừng, không gõ. Bước nào viết được thành test
+UI Automator trong APK test thì viết thành test trước buổi.
+
+1. **Chuẩn bị (10 phút).** Ghi trạng thái Không làm phiền (`adb shell settings get global zen_mode`) rồi bật
+   (`adb shell cmd notification set_dnd on`). Ghi và đặt 0 ba thông số hiệu ứng; ghi `autofill_service`, `location_mode`,
    `enabled_accessibility_services`. Cài `offlineDebug` và APK test (2 lần bấm "Cho phép").
 2. **Không mất dữ liệu (25 phút).** `tool/process_death.ps1` (12 lượt); `DatabaseInstrumentedTest`,
    `RestoreInstrumentedTest`, `PackageImportInstrumentedTest` chạy lại ở chế độ máy bay (10.3 "Chế độ máy bay"; đồng bộ:
@@ -99,7 +105,7 @@ ghi **"dời sau 1.0"** kèm lý do và không chặn Android 1.0 (SPEC 11.1). P
 7. **Tắt màn hình (15 phút, cuối buổi).** `EditorScreenOffInstrumentedTest` 20 lần liền, rồi `ScreenOffInstrumentedTest`.
 8. **Cài bản 1.0.0 ký khoá release** (APK do chủ dự án build) đè lên bản release đang có: dữ liệu còn;
    `apksigner verify --print-certs` (đóng mục chứng chỉ debug của MobSF, 9.3 #11). 1 lần bấm "Cho phép".
-9. **Kết thúc.** Trả mọi thông số đã ghi; ghi kết quả, **commit đã kiểm** và SHA-256 của APK vào đây; nhắc tắt Gỡ lỗi USB.
+9. **Kết thúc.** Trả mọi thông số đã ghi, kể cả Không làm phiền (`cmd notification set_dnd off` nếu trước buổi đang tắt); ghi kết quả, **commit đã kiểm** và SHA-256 của APK vào đây; nhắc tắt Gỡ lỗi USB.
 
 **Dời sau 1.0** (cần người, không chặn Android 1.0):
 
