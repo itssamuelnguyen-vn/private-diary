@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Benchmark build only. -->
+<resources>
+    <!-- Owner, 2026-12-18: the launcher name of a benchmark build, never the release app's (AndroidManifest.xml). -->
+    <string name="launcher_label">Diary (benchmark)</string>
+</resources>

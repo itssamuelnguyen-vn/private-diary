@@ -187,6 +187,15 @@ Nếu Lazysodium không còn được duy trì hoặc không build được vớ
 
 Bản `offline` vẫn nhận được bài từ laptop bằng file `.pdpkg` (mục 5.4).
 
+**Tên gói theo build type** (chủ dự án, 2026-12-18): chỉ bản `release` là `app.privatediary`; bản `debug` là
+`app.privatediary.debug`, bản `benchmark` là `app.privatediary.benchmark` (APK test: thêm `.test`). Nhờ vậy bản thử cài song
+song với bản release, dữ liệu tách hẳn, và không thao tác thử nào chạm tới nhật ký thật. Bản thử có tên trên màn hình chính
+"Nhật Ký (thử)" / "Nhật Ký (benchmark)" (tiếng Anh "Diary (test)" / "Diary (benchmark)") và nền icon khác màu (đỏ cam / xanh lá),
+đặt trong source set `debug`/`benchmark`; bản release không đổi. Rào chắn: task `verify<Variant>Permissions` làm build thất bại
+nếu tên gói của một build type lệch quy tắc trên; `GuardedTestRunner` dừng mọi test trên điện thoại nếu app được test không
+phải bản debug/benchmark; mọi lệnh adb gỡ app, `pm clear`, `run-as` đi qua `tool/adb_guard.ps1`, script này từ chối gói
+`app.privatediary` (test `AdbGuardTest`).
+
 **Bản 1.0 chỉ phát hành `offline`** (chủ dự án, 2026-12-17): `tool/build_apk.ps1` chỉ build và ký bản này; MobSF và job
 emulator chạy trên nó. Flavor `full` để dành cho 1.1 (đồng bộ LAN, quét QR); CI vẫn build nó để chắc còn biên dịch được,
 nhưng không phát hành.
@@ -1441,7 +1450,7 @@ Mọi mục dưới đây phải được đánh dấu trước khi phát hành 
 - [ ] `FLAG_SECURE` trên mọi Activity, Dialog, menu và tấm dưới (chỉ mở qua `security/SecureUi.kt`: detekt cấm import,
   `WindowsOnlyThroughWrappersTest` quét cả import đổi tên và gọi bằng tên đầy đủ); `setRecentsScreenshotEnabled(false)` trên API 33+ (T2)
   Ngoại lệ duy nhất, CHỈ ở bản debug (khảo sát giao diện, `docs/design/android-ui-audit.md`): khi có file cờ
-  `no_backup/debug-allow-screencapture` (tạo bằng `adb shell run-as app.privatediary touch no_backup/debug-allow-screencapture`,
+  `no_backup/debug-allow-screencapture` (tạo bằng `tool\adb_guard.ps1 shell run-as app.privatediary.debug touch no_backup/debug-allow-screencapture`,
   `run-as` chỉ chạy với app debuggable; xoá file để tắt; app đọc cờ trong `onCreate`) thì cửa sổ và hộp thoại không đặt
   `FLAG_SECURE` để chụp được bằng `adb exec-out screencap`, và mọi màn hình có dải đỏ "BẢN DEBUG — chặn chụp màn hình
   đang TẮT". Ảnh trong danh sách app gần đây vẫn bị tắt. Code của cờ chỉ nằm trong source set `src/debug` (bản
@@ -1578,7 +1587,7 @@ Hai bên của giao thức sync được test bằng cặp socket trong bộ nh�
 - [ ] `adb shell bmgr backupnow <package>` không sao lưu được dữ liệu nào
 - [ ] Gboard hiện biểu tượng ẩn danh khi gõ trong app
 - [ ] `adb logcat` trong lúc viết bài, backup, đồng bộ: không xuất hiện nội dung, tiêu đề, tag nào (phần đồng bộ: 1.1)
-- [ ] Chạy `strings` trên APK và trên thư mục dữ liệu của app (máy test đã root): không thấy nội dung bài. Không cần máy đã root (chủ dự án, 2026-12-17): bản debug, `adb shell run-as app.privatediary`, dữ liệu thử
+- [ ] Chạy `strings` trên APK và trên thư mục dữ liệu của app (máy test đã root): không thấy nội dung bài. Không cần máy đã root (chủ dự án, 2026-12-17): bản debug, `tool\adb_guard.ps1 shell run-as app.privatediary.debug`, dữ liệu thử
 - [ ] Thêm vân tay mới vào máy → app bắt nhập mật khẩu
 - [ ] Khôi phục backup trên một máy Android khác (hoặc sau khi gỡ cài app)
 - [ ] Laptop: sau khi gửi xong, thư mục `outbox` không còn file của bài đã gửi; chụp màn hình bằng Snipping Tool ra vùng đen

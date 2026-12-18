@@ -47,7 +47,8 @@ android {
         // Raised with every APK handed out, so a new one always installs over the old (1 was 0.0.1).
         versionCode = 2
         versionName = "1.0.0"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Refuses to run unless the app under test is a debug or benchmark build (never the release package).
+        testInstrumentationRunner = "app.privatediary.GuardedTestRunner"
         // JNA also ships .so files for armeabi/mips/x86 (old devices): package only the ABIs still in use.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
@@ -72,7 +73,13 @@ android {
         }
     }
 
+    // Debug and benchmark builds get their own application ID (owner, 2026-12-18): they install next to the release app,
+    // keep their data apart, and tests, run-as and pm clear never reach the release package. The release ID never
+    // changes (VerifyManifestTask checks both).
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+        }
         release {
             // The owner's release key (see releaseKey above); null leaves the APK unsigned, which checkReleaseKey
             // allows only with -PunsignedRelease.
@@ -91,6 +98,7 @@ android {
             isShrinkResources = false
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
+            applicationIdSuffix = ".benchmark"
         }
     }
     testBuildType = providers.gradleProperty("testBuildType").getOrElse("debug")
@@ -204,6 +212,9 @@ abstract class VerifyManifestTask : DefaultTask() {
     )
 
     /** ui-test-manifest (debugImplementation, for the Compose tests) adds its host activity: debug builds only. */
+    /** The release build's application ID; debug and benchmark add ".debug" and ".benchmark". */
+    private val RELEASE_ID = "app.privatediary"
+
     private val debugOnlyComponents = mapOf("androidx.activity.ComponentActivity" to "")
 
     /** Attributes of <application> (SPEC 9.1, T4): no backup by Android, in the cloud or to a new phone. */
@@ -259,6 +270,12 @@ abstract class VerifyManifestTask : DefaultTask() {
         val exported = exportedProblems(doc, androidNs)
         val application = doc.getElementsByTagName("application").item(0) as Element
         val backup = applicationAttributes.filter { (name, value) -> application.getAttributeNS(androidNs, name) != value }
+        val id = applicationId.get()
+        // Owner, 2026-12-18: only the release build is app.privatediary; every other build type has its own suffix.
+        val expectedId = if (buildType.get() == "release") RELEASE_ID else "$RELEASE_ID.${buildType.get()}"
+        if (id != expectedId) {
+            throw GradleException("Application ID of the ${buildType.get()} build is $id; it must be $expectedId.")
+        }
         val text = buildString {
             appendLine("flavor=${flavor.get()}")
             appendLine("actual=$actual")

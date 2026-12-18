@@ -4,6 +4,19 @@ Everything here needs the Android 16 phone over adb (no emulator: CLAUDE.md). `g
 instrumented tests. Tick an item only after it ran on the phone; record the date and the result. Add new items at
 the end of their phase (2b: UI checks that Robolectric/Compose JVM tests cannot cover).
 
+**Gói và rào chắn (chủ dự án, 2026-12-18; SPEC 2.4).** Bản release là `app.privatediary` (nhật ký thật). Bản debug là
+`app.privatediary.debug` ("Nhật Ký (thử)", icon nền đỏ cam), bản benchmark là `app.privatediary.benchmark` ("Nhật Ký
+(benchmark)", icon nền xanh lá); APK test thêm `.test`, runner `app.privatediary.GuardedTestRunner` (dừng nếu app được test
+không phải bản debug/benchmark). Ví dụ chạy tay: `adb shell am instrument -w -e class <lớp>
+app.privatediary.debug.test/app.privatediary.GuardedTestRunner` (bản benchmark: `app.privatediary.benchmark.test/...`). Mọi lệnh
+gỡ app, `pm clear`, `run-as` chạy qua `tool\adb_guard.ps1` (từ chối gói release), ví dụ
+`powershell -NoProfile -ExecutionPolicy Bypass -File tool\adb_guard.ps1 shell run-as app.privatediary.debug ls no_backup`. Lệnh
+`run-as app.privatediary`, `am force-stop app.privatediary` trong các mục cũ dưới đây nay đổi sang `app.privatediary.debug`.
+
+**Mở đầu mỗi buổi cắm máy, từ khi có nhật ký thật** (chủ dự án, 2026-12-18): chủ dự án tạo **một bản sao lưu thủ công mới** trong
+app release (Cài đặt → Sao lưu và khôi phục), rồi xác nhận có file `.pdbak` mới (đúng ngày giờ, kích thước khác 0) ở nơi đã
+lưu, trước khi chạy bất cứ test hay lệnh adb nào. Chưa có file mới thì không bắt đầu buổi.
+
 ## How to run
 
 From WSL, with the phone plugged in, USB debugging on and the screen unlocked:
@@ -81,12 +94,16 @@ UI Automator trong APK test thì viết thành test trước buổi.
 
 1. **Chuẩn bị (10 phút).** Ghi trạng thái Không làm phiền (`adb shell settings get global zen_mode`) rồi bật
    (`adb shell cmd notification set_dnd on`). Ghi và đặt 0 ba thông số hiệu ứng; ghi `autofill_service`, `location_mode`,
-   `enabled_accessibility_services`. Cài `offlineDebug` và APK test (2 lần bấm "Cho phép").
+   `enabled_accessibility_services`. **Cài bản debug cạnh bản release, dữ liệu release không đổi:** trước khi cài, ghi
+   `adb shell dumpsys package app.privatediary` (`versionCode`, `firstInstallTime`, `lastUpdateTime`, chữ ký) và kích thước
+   dữ liệu của `app.privatediary` trong `adb shell dumpsys diskstats`; cài `offlineDebug` và APK test (gói
+   `app.privatediary.debug`, `.debug.test`; 2 lần bấm "Cho phép"); đọc lại: bản release vẫn cài, mọi giá trị trên không đổi,
+   màn hình chính có hai icon riêng. Sai thì dừng buổi.
 2. **Không mất dữ liệu (25 phút).** `tool/process_death.ps1` (12 lượt); `DatabaseInstrumentedTest`,
    `RestoreInstrumentedTest`, `PackageImportInstrumentedTest` chạy lại ở chế độ máy bay (10.3 "Chế độ máy bay"; đồng bộ:
    1.1).
 3. **Ảnh thật qua các màn thật (20 phút, 9.1 #11, #12).** Chụp một ảnh bằng camera (`am start` camera, phím chụp), thêm vào
-   bài thử qua Photo Picker (điều khiển bằng `uiautomator`), xem lớn, sao lưu, khôi phục, khoá; rồi quét `run-as` mọi tệp
+   bài thử qua Photo Picker (điều khiển bằng `uiautomator`), xem lớn, sao lưu, khôi phục, khoá; rồi quét mọi tệp bằng `tool\adb_guard.ps1 shell run-as app.privatediary.debug`
    (không tệp nào bắt đầu bằng chữ ký JPEG, PNG, WEBP, HEIC; `no_backup/att` đều bắt đầu bằng `PDAT`). "Xuất bài này" ra
    ZIP, đọc ảnh trong ZIP: không EXIF, GPS, XMP.
 4. **Nền tảng (30 phút, 9.1).** Chụp màn hình khi app ở trước và khi hộp chọn ngày đang mở: ảnh đen; ảnh trong danh sách app
@@ -97,15 +114,21 @@ UI Automator trong APK test thì viết thành test trước buổi.
    màn hình khoá của máy (#8, ảnh chụp). Bật một dịch vụ trợ năng có sẵn trên máy qua `settings`: Cài đặt có cảnh báo; trả
    lại (#17). Máy thường không có cảnh báo root (#18).
 5. **SPEC 10.3 bằng lệnh (20 phút).** `bmgr backupnow app.privatediary`; `logcat` trong lúc viết bài và sao lưu với chữ thử
-   có dấu riêng (không thấy chữ đó); `strings` trên APK và trên thư mục dữ liệu qua `run-as`; gỡ cài rồi khôi phục bản sao lưu
-   (chọn file bằng `uiautomator`).
+   có dấu riêng (không thấy chữ đó); `strings` trên APK và trên thư mục dữ liệu qua `tool\adb_guard.ps1 shell run-as app.privatediary.debug`;
+   gỡ bản debug (`tool\adb_guard.ps1 uninstall app.privatediary.debug`), cài lại rồi khôi phục bản sao lưu (chọn file bằng
+   `uiautomator`).
 6. **Hiệu năng (40 phút, bản `benchmark`, máy mát, SPEC 10.4).** Mở app tới màn khoá (`am start -W`), mở khoá bằng mật
    khẩu, trang 50 bài, tìm kiếm (đo trước khi sửa: hiện tại; tắt `secure-delete`; bỏ đoạn trích; `cache_size`),
    `LargeAutoBackupInstrumentedTest` (khoảng 2 GB trống). Chưa có test cho mở app và mở khoá thì viết trước buổi.
 7. **Tắt màn hình (15 phút, cuối buổi).** `EditorScreenOffInstrumentedTest` 20 lần liền, rồi `ScreenOffInstrumentedTest`.
 8. **Cài bản 1.0.0 ký khoá release** (APK do chủ dự án build) đè lên bản release đang có: dữ liệu còn;
    `apksigner verify --print-certs` (đóng mục chứng chỉ debug của MobSF, 9.3 #11). 1 lần bấm "Cho phép".
-9. **Kết thúc.** Trả mọi thông số đã ghi, kể cả Không làm phiền (`cmd notification set_dnd off` nếu trước buổi đang tắt); ghi kết quả, **commit đã kiểm** và SHA-256 của APK vào đây; nhắc tắt Gỡ lỗi USB.
+9. **Kết thúc.** Gỡ bản debug, benchmark và các APK test qua `tool\adb_guard.ps1 uninstall …`; đọc lại `dumpsys package
+   app.privatediary` như bước 1. Trả mọi thông số đã ghi, kể cả Không làm phiền (`cmd notification set_dnd off` nếu trước buổi đang tắt); ghi kết quả, **commit đã kiểm** và SHA-256 của APK vào đây; nhắc tắt Gỡ lỗi USB.
+
+**Điều kiện trước khi dùng nhật ký thật** (chủ dự án, 2026-12-18): review gộp của `fix/separate-debug-packages` (tách gói
+debug/benchmark, `GuardedTestRunner`, `tool/adb_guard.ps1`; CONVENTION §5, nhóm xoá dữ liệu) đã xong và không còn mục
+Cao/Trung bình chưa sửa; bước 1 ở trên đã đạt trên máy.
 
 **Dời sau 1.0** (cần người, không chặn Android 1.0):
 
@@ -220,7 +243,7 @@ Chưa chạy trên máy: mới biên dịch và qua `quickCheck`.
 - [ ] **Sao lưu tự động với nhật ký lớn, đo thời gian** (`data/LargeAutoBackupInstrumentedTest`, bản `benchmark`): 1.000 bài,
   500 ảnh 1.750 KB; phải xong trong hạn 60 giây của bản sao DEK tạm. Cần khoảng 2 GB trống. Cài APK benchmark và APK test
   benchmark, rồi `adb shell am instrument -w -e bigBackup 1 -e class app.privatediary.data.LargeAutoBackupInstrumentedTest
-  app.privatediary.test/androidx.test.runner.AndroidJUnitRunner`; ghi dòng `PERF autobackup` (khoảng 15 phút).
+  app.privatediary.benchmark.test/app.privatediary.GuardedTestRunner`; ghi dòng `PERF autobackup` (khoảng 15 phút).
 - [ ] **Tìm kiếm chậm: đo trước khi sửa** (khoảng 10 phút, bản `benchmark`, máy mát; BACKLOG "Tìm 10.000 bài dưới 300 ms").
   Phân tích trên laptop (SQLite 3.45, cùng bảng FTS5 và dữ liệu thử): bật hay tắt `secure-delete` chênh dưới 7 %; lần đạt
   trước (trước #110) câu #4 đã là 297 ms, sát ngưỡng; buổi 7d mọi câu chậm đi 20–35 %, kể cả câu chỉ lọc tâm trạng không
@@ -228,7 +251,7 @@ Chưa chạy trên máy: mới biên dịch và qua `quickCheck`.
   trong test, không commit); (2) bỏ `highlight`/`snippet` khỏi truy vấn; (3) `PRAGMA cache_size = -16384`.
 - [ ] **Mở khoá bằng mật khẩu 0,5–1,5 giây (SPEC 10.4)** (`security/UnlockTimingInstrumentedTest`, bản `benchmark`): keyfile dùng
   tham số do máy tự hiệu chỉnh; đo đọc keyfile, đếm lần thử, Argon2id, mở phiên và truy vấn đầu tiên; ghi dòng `PERF unlock`.
-  `adb shell am instrument -w -e class app.privatediary.security.UnlockTimingInstrumentedTest app.privatediary.test/androidx.test.runner.AndroidJUnitRunner`
+  `adb shell am instrument -w -e class app.privatediary.security.UnlockTimingInstrumentedTest app.privatediary.benchmark.test/app.privatediary.GuardedTestRunner`
   (APK benchmark và APK test benchmark).
 - [ ] **Tắt màn hình khi đang gõ, 20/20 lần sạch**: `TestApp.shell` nay chờ lệnh chạy xong, `TestApp.wakeUp()` chờ màn hình
   sáng và hết màn khoá trước khi mở app, `waitForTag` chờ khi chưa có giao diện Compose. Chạy

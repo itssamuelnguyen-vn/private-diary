@@ -80,7 +80,8 @@ class DiaryMigrationsTest {
         }
 
     @Test
-    fun `version 1 to 2 keeps every entry and replaces the is_deleted index by the timeline index`() {
+    // Short name: Robolectric puts it in the database path, which Windows limits to 260 characters.
+    fun `1 to 2 keeps entries, timeline index replaces is_deleted`() {
         createVersion(1) {
             insertEntry("a", "2026-01-01", deleted = false)
             insertEntry("b", "2026-02-01", deleted = false)

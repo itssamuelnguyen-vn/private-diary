@@ -2,7 +2,8 @@
 # androidApp/src/androidTest/kotlin/app/privatediary/data/ProcessDeathInstrumentedTest.kt.
 # Each test runs twice: "kill" ends with "Process crashed" (expected), then "check" opens the diary again.
 #
-# Before: install the offlineDebug app and its test APK (test data only, never on a phone with a real diary):
+# Before: install the offlineDebug app and its test APK. They are app.privatediary.debug and app.privatediary.debug.test,
+# apart from the release app and its data (owner, 2026-12-18); the tests delete only the debug app's data.
 #   cmd.exe /c "set JAVA_HOME=D:\dev\android-sdk\jbr&& gradlew.bat :androidApp:installOfflineDebug :androidApp:installOfflineDebugAndroidTest"
 param(
     [string[]]$Tests = @('manualBackup', 'autoBackup', 'restoreReplace', 'addPhotoAfterItsFile',
@@ -18,7 +19,8 @@ $sdk = ($sdkLine -replace '^sdk\.dir=', '') -replace '\\:', ':' -replace '\\\\',
 $adb = Join-Path $sdk 'platform-tools\adb.exe'
 if (-not (Test-Path $adb)) { throw "adb not found: $adb" }
 
-$runner = 'app.privatediary.test/androidx.test.runner.AndroidJUnitRunner'
+# The debug build's test APK; GuardedTestRunner refuses to run in any other app.
+$runner = 'app.privatediary.debug.test/app.privatediary.GuardedTestRunner'
 $class = 'app.privatediary.data.ProcessDeathInstrumentedTest'
 $failed = 0
 foreach ($kill in $KillWith) {
