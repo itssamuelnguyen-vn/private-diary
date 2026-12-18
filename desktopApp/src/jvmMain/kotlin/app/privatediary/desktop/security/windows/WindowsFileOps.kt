@@ -17,8 +17,8 @@ import java.nio.file.Path
  * those of [FileOps.SYSTEM]. Error messages hold the Win32 code only, never a path.
  *
  * A failed move throws the exception Java's own file calls would (review 7e-D M1): a file another program holds
- * (access denied, sharing or lock violation) is an `AccessDeniedException`, so the callers that wait for it to be
- * released (the attempt counter, SPEC 6.5) do wait; a missing file is a `NoSuchFileException`.
+ * (access denied, sharing or lock violation, a mapped section open) is an `AccessDeniedException`, so the callers
+ * that wait for it to be released (the attempt counter, SPEC 6.5) do wait; a missing file is a `NoSuchFileException`.
  */
 object WindowsFileOps : FileOps by FileOps.SYSTEM {
     override fun moveReplacing(from: Path, to: Path) {
@@ -33,7 +33,7 @@ object WindowsFileOps : FileOps by FileOps.SYSTEM {
         val reason = "MoveFileEx failed: $code"
         return when (code) {
             ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND -> NoSuchFileException(null, null, reason)
-            ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION ->
+            ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION, ERROR_USER_MAPPED_FILE ->
                 AccessDeniedException(null, null, reason)
             else -> IOException(reason)
         }
@@ -44,6 +44,7 @@ object WindowsFileOps : FileOps by FileOps.SYSTEM {
     private const val ERROR_ACCESS_DENIED = 5
     private const val ERROR_SHARING_VIOLATION = 32
     private const val ERROR_LOCK_VIOLATION = 33
+    private const val ERROR_USER_MAPPED_FILE = 1224
 
     /** The same durable rename for [app.privatediary.shared.crypto.keyfile.GuardedFileStore]. */
     val rename: FileRename = FileRename { from, to -> moveReplacing(from.toPath(), to.toPath()) }

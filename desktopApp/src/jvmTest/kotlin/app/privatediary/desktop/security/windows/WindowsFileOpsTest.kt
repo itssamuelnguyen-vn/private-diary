@@ -58,7 +58,7 @@ class WindowsFileOpsTest {
     fun `Win32 errors map to the file exceptions Java uses, with the code only in the message`() {
         assertIs<NoSuchFileException>(WindowsFileOps.moveError(2))
         assertIs<NoSuchFileException>(WindowsFileOps.moveError(3))
-        for (held in listOf(5, 32, 33)) assertIs<AccessDeniedException>(WindowsFileOps.moveError(held))
+        for (held in listOf(5, 32, 33, 1224)) assertIs<AccessDeniedException>(WindowsFileOps.moveError(held))
         val other = WindowsFileOps.moveError(112)
         assertEquals(IOException::class, other::class)
         assertEquals("MoveFileEx failed: 112", other.message)
@@ -100,7 +100,8 @@ class WindowsFileOpsTest {
         handle = hold(file)
         attempts.onSuccess()
         assertEquals(3, sleeps.size)
-        assertTrue(file.readText().contains("0"))
+        assertEquals("""{"failures":0}""", file.readText())
+        assertEquals(0, attempts.failures())
     }
 
     @Test
