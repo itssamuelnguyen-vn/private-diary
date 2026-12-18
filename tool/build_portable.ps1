@@ -18,7 +18,11 @@ $env:JAVA_HOME = 'D:\dev\android-sdk\jbr'
 .\gradlew.bat :desktopApp:portableZip "-PpackagingJdk=$Jdk"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-$version = (Get-Content desktopApp\build\portable\NhatKy-*\version.txt -Raw).Trim()
+# The version this build packaged (old NhatKy-* folders from earlier versions may still be in build\portable).
+$version = (Select-String -Path desktopApp\build.gradle.kts -Pattern '^val appVersion\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+if ((Get-Content "desktopApp\build\portable\NhatKy-$version\version.txt" -Raw).Trim() -ne $version) {
+  throw "desktopApp\build\portable\NhatKy-$version\version.txt does not say $version"
+}
 $stamp = Get-Date -Format 'yyyyMMdd-HHmm'
 $out = 'build\desktop'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
