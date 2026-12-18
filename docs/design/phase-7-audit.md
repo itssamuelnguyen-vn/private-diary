@@ -41,10 +41,10 @@ Trạng thái: **Tick** (đã tick trong SPEC), **Chờ 7d-A**/**Chờ 7d-D** (c
 | 3 | Chặn chụp màn hình | Desktop | Chờ 7d-D | `WindowsDisplayAffinityTest`, `InstalledAppWindowTest` | K21, K22, K23 |
 | 4 | Ô mật khẩu không đưa chữ cho trợ năng | Desktop | Chờ 7d-D | `PasswordAccessibilityTest` | `jaccessinspector` hoặc NVDA |
 | 5 | Clipboard Windows | Desktop | Chờ 7d-D | `WindowsClipboardTest` | K25, chờ 60 giây |
-| 6 | Tự khoá | Desktop | Chờ 7d-D | `AutoLockTest`, `WindowsSystemEventSourceTest`; kiểm tay đã đạt 2026-12-06 | Tick cùng phần desktop |
+| 6 | Tự khoá | Desktop | Tick | `AutoLockTest`, `WindowsSystemEventSourceTest` (7d-D A1); kiểm tay đã đạt 2026-12-05, 2026-12-06 | |
 | 7 | Cổng đồng bộ 120 giây | Desktop | 1.1 | | Giai đoạn 6 |
-| 8 | README: BitLocker, Recall | Desktop | Chờ 7d-D | README "For users", `docs/HUONG-DAN-SU-DUNG.md` mục 6 (7c) | Tick cùng phần desktop |
-| 9 | Cờ JVM của bản phân phối | Desktop | Chờ 7d-D | `verifyPortableLauncher`, `InstallScriptTest`; MSIX: `verifyMsix` (7c) | Kiểm trên bản portable đã cài (shortcut) |
+| 8 | README: BitLocker, Recall | Desktop | Tick | README "For users", `docs/HUONG-DAN-SU-DUNG.md` mục 6 (7c; Defender và SmartScreen 2026-12-18) | |
+| 9 | Cờ JVM của bản phân phối | Desktop | Tick | `verifyPortableLauncher`, `InstallScriptTest`; bản 1.0.0 đã cài: 7d-D A3 (2026-12-18) | |
 
 ## 9.3 Mã nguồn và chuỗi cung ứng
 

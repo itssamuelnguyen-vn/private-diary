@@ -120,6 +120,26 @@ chủ dự án cho phép, sau 7d-A; rồi 7e-D. **Microsoft Store là tuỳ ch�
   `docs/design/backup-speed.md`. Phương án 1 được duyệt và làm 2026-12-17 (`perf/store-photos`). Xong khi đo lại trên máy dưới 60
   giây; chỉ làm phương án 2 nếu vẫn quá 45 giây.
 
+## Sửa trước desktop 1.0 (giao diện; 7d-D phần B nhóm 1, 2026-12-18; không cần review)
+
+Nguồn: `docs/PENDING-DEVICE.md`, "Kết quả phần B, nhóm 1". Xong khi từng mục có test (khi tự động hoá được) và kiểm lại bằng mắt.
+
+- [ ] Màn khoá: sau một lần sai mật khẩu, ô mật khẩu giữ tiêu điểm (gõ lại ngay không cần bấm chuột).
+- [ ] Cửa sổ giữ trạng thái phóng to qua mỗi lần khoá và mở khoá.
+- [ ] Hộp chọn ngày hoàn toàn tiếng Việt (tiêu đề, tháng, thứ) và tuần bắt đầu theo cài đặt (mặc định thứ Hai).
+- [ ] Ô nội dung: Tab không chèn ký tự tab mà chuyển tiêu điểm (Ctrl+Tab hoặc cách khác nếu cần chèn tab), để dùng được
+  bằng bàn phím (trợ năng).
+- [ ] Esc đóng hộp "Đã xuất …pdpkg" như các hộp khác.
+- [ ] Dải thông báo không che hàng tag; rê chuột thật lên dải thì không tự ẩn (chủ dự án thử lại; chuột ảo của công cụ có
+  thể không tạo sự kiện rê).
+- [ ] Xuất trùng tên: tắt câu hỏi "Replace?" của hộp chọn (app đã từ chối ghi đè và báo), và không xoá hai ô mật khẩu
+  chuyển giao khi chỉ phải chọn lại tên.
+- [ ] Đổi mật khẩu sai mật khẩu cũ: câu báo nằm dưới ô "Mật khẩu cũ"; chỉ xoá ô đó (xét lại theo SPEC 6.7 về xoá ô bí mật).
+- [ ] Đếm lùi dưới 1 phút ghi "29 giây", không "0 phút 29 giây".
+- [ ] Cửa sổ hẹp: nhãn ngày còn dạng ngắn đọc được (ví dụ "T4, 16/12"), không chỉ "T…".
+- [ ] Nút Xuất gói khi mờ không hiện huy hiệu "0".
+- [ ] Ô biểu tượng của hộp xác nhận: tròn như `docs/design/desktop-ui.md`, hoặc sửa tài liệu thiết kế cho khớp.
+
 ## Làm trước khi dùng desktop với nhật ký thật
 
 - [x] **Màn hình khoá kẹt ở "Đang mở khoá" khi chương trình khác đang mở `attempts.json`.** Trên Windows không ghi đè

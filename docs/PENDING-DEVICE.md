@@ -190,6 +190,34 @@ CONVENTION §3.5, chủ dự án 2026-12-18): không gửi phím hay chuột ả
 - **A8 đạt:** từ lúc cài 1.0.0: 0 sự kiện CodeIntegrity, 0 phát hiện của Defender.
 - **Chưa làm:** A6, A7, A9 (cần luồng thật ở phần B).
 
+### Kết quả phần B, nhóm 1 (2026-12-18, 12:06–12:18, Claude cố vấn điều khiển máy, bản phát triển, SAMUELCRUZ)
+
+Kho thử `PrivateDiary-dev` tạo bằng `DevDataSeeder`, mật khẩu thử. Lỗi tìm thấy đưa vào `docs/BACKLOG.md` mục "Sửa trước desktop 1.0".
+
+| Mục | Kết quả |
+| --- | --- |
+| K3 màn khoá | Đạt (con mắt, câu "Sai mật khẩu.", nút tài khoản Windows chỉ khi bật nhớ mật khẩu). **Lỗi:** sau một lần sai, ô mật khẩu mất tiêu điểm |
+| K5 màn viết | Đạt. Cửa sổ hẹp: nhãn ngày chỉ còn "T…" |
+| K6 thanh trên | Đạt. **Lỗi:** hộp chọn ngày tiếng Anh ("Select date", "December 2026", tuần bắt đầu Chủ nhật), chỉ nút Huỷ/OK tiếng Việt |
+| K7 pha trăng | Đạt |
+| K8 thanh định dạng | Đạt |
+| K9 ảnh và tag | Đạt. **Lỗi trợ năng:** Tab trong ô nội dung chèn ký tự tab, không ra khỏi ô bằng bàn phím được |
+| K12 xuất trùng tên | Đạt (không ghi đè: "File đã tồn tại. Chọn tên khác."). **Góp ý:** Windows hỏi "Replace?" trước rồi app lại từ chối; hai ô mật khẩu bị xoá phải gõ lại. Hộp chọn ở góc trên-trái: đúng quyết định 2026-12-06 (không canh giữa) |
+| K14 dải thông báo | Một phần (qua nút "Thêm ảnh", không kéo thả): tự ẩn sau khoảng 6 giây, × đóng được. **Lỗi:** dải che hàng tag. Rê chuột vẫn tự ẩn (chuột ảo): **chủ dự án thử lại bằng chuột thật** |
+| K15 Esc/Enter, hộp thoại | Đạt (Esc đóng Xuất gói, Huỷ bản nháp, Cài đặt; giữ Enter 3 giây ở hộp "Đã xuất" và "Điện thoại đã nhập gói?" không xác nhận). **Lỗi:** Esc không đóng hộp "Đã xuất …pdpkg". Ô biểu tượng là hình vuông bo góc (thiết kế ghi tròn) |
+| K16b | Đạt |
+| K16c | Đạt (2 bài huỷ, huy hiệu về 0, file `.pdpkg` bị xoá: Claude kiểm `%TEMP%` sau đó, file không còn). Nhỏ: nút Xuất gói mờ mà vẫn hiện huy hiệu "0" |
+| K16d | Đạt |
+| K17 giữ Enter | Đạt (Enter chính); giữ Enter với mật khẩu sai chỉ tính 1 lần. Enter bàn phím số: chưa thử (công cụ không có phím này) |
+| K19 đổi mật khẩu, mật khẩu cũ sai | Đạt. Nhỏ: lỗi hiện ở cuối hộp, không dưới ô "Mật khẩu cũ"; cả 3 ô bị xoá |
+| K24 sai 5 lần | Đạt (đếm lùi ngay ở lần 5, ô và nút mờ, hết giờ mở được; Ctrl+Z/Y/Shift+Z không làm gì). Nhỏ: "0 phút 29 giây" nên là "29 giây". Nút "Mở bằng tài khoản Windows" bấm được khi đang đếm lùi: **đúng SPEC 5.1** (không chạy KDF, không tính vào bộ đếm, dùng được cả khi đang bị khoá) |
+| K1(b) giao diện tối | Đạt bằng nút Tối trong app (thanh tiêu đề cũng tối); chưa đổi cài đặt Windows, chưa xem màn khoá ở chế độ tối |
+| Mọi lần khoá/mở khoá | **Lỗi:** cửa sổ mất trạng thái phóng to (4 lần) |
+
+Chưa làm: K11 (kéo thả bị chặn với chuột ảo), K13, K18, K25 (không đọc được clipboard), Narrator, tỉ lệ 150/200 %,
+`jaccessinspector`, nhóm 2, nhóm 3; K28 và K10 bỏ qua. Trạng thái cuối: nhớ mật khẩu tắt, giao diện "Theo Windows", mật khẩu
+thử không đổi; kho thử còn 2 bài (16/12, 28/11).
+
 ### Phần B: cần mắt người, Claude cố vấn điều khiển máy (khoảng 2 giờ)
 
 Chạy trên **bản phát triển** `gradlew.bat :desktopApp:run -Dprivatediary.dev.allowCapture=true` (dải đỏ "BẢN PHÁT TRIỂN",
