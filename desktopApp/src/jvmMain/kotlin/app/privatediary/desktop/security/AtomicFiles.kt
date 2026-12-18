@@ -2,7 +2,9 @@ package app.privatediary.desktop.security
 
 import java.io.IOException
 import java.nio.channels.FileChannel
+import java.nio.file.FileSystemException
 import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
@@ -81,8 +83,43 @@ object AtomicFiles {
     /**
      * The whole of [file], or null if it is larger than [maxBytes] (checked before and while reading, so a file that
      * grows cannot make it allocate more). Throws `IOException` (including `NoSuchFileException`).
+     *
+     * On Windows a read fails with `AccessDeniedException` while the file is being replaced, by this process or
+     * another (an antivirus, the indexer, OneDrive). Such a read is tried again, [READ_TRIES] times over about 2 s
+     * ([retryWhileHeld], waiting with [sleep]); then the last error is thrown, so callers that fail closed still do.
      */
-    fun readBounded(file: Path, maxBytes: Int): ByteArray? {
+    fun readBounded(file: Path, maxBytes: Int, sleep: (Long) -> Unit = Thread::sleep): ByteArray? =
+        retryWhileHeld(sleep) { readOnce(file, maxBytes) }
+
+    /** Reads tried before the error is thrown: 7 waits of [retryDelayMs], 1.95 s in all. */
+    const val READ_TRIES: Int = 8
+    private const val FIRST_RETRY_DELAY_MS = 50L
+    private const val MAX_RETRY_DOUBLINGS = 3 // 50 ms * 2^3 = 400 ms
+
+    /** Wait before try [failedTries] + 1: 50, 100, 200, then 400 ms. */
+    internal fun retryDelayMs(failedTries: Int): Long =
+        FIRST_RETRY_DELAY_MS shl (failedTries - 1).coerceIn(0, MAX_RETRY_DOUBLINGS)
+
+    /**
+     * Runs [block], again after a wait while it fails because the file is held ([READ_TRIES] tries in all). Access
+     * denied and sharing violation both come as `FileSystemException`; the reason text is not checked, as it depends
+     * on the Windows language. A missing file does not come back by waiting, and any other error is thrown at once.
+     */
+    internal fun <T> retryWhileHeld(sleep: (Long) -> Unit, block: () -> T): T {
+        var tries = 0
+        while (true) {
+            try {
+                return block()
+            } catch (e: FileSystemException) {
+                if (e is NoSuchFileException) throw e
+                tries++
+                if (tries >= READ_TRIES) throw e
+                sleep(retryDelayMs(tries))
+            }
+        }
+    }
+
+    private fun readOnce(file: Path, maxBytes: Int): ByteArray? {
         val size = Files.size(file)
         if (size > maxBytes) return null
         val buffer = ByteArray(size.toInt())
