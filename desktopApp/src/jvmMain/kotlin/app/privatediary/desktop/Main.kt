@@ -58,6 +58,7 @@ fun main() {
 
     application {
         val windowState = rememberWindowState(width = 1200.dp, height = 800.dp)
+        val placementBeforeFocus = remember { androidx.compose.runtime.mutableStateOf<WindowPlacement?>(null) }
         val screen by controller.screen.collectAsState()
         val themeMode by env.theme.mode.collectAsState()
         val systemDark by env.theme.system.dark.collectAsState()
@@ -77,7 +78,7 @@ fun main() {
                 onPreviewKeyEvent = { handleShortcut(controller, it) },
             ) {
                 LaunchedEffect(window) { window.minimumSize = Dimension(MIN_WIDTH_DP, MIN_HEIGHT_DP) }
-                (screen as? Screen.Main)?.let { FocusModeFullscreen(it.model, windowState) }
+                (screen as? Screen.Main)?.let { FocusModeFullscreen(it.model, windowState, placementBeforeFocus) }
                 val clipboard = remember { SecureClipboard(services.clipboard, Dispatchers.IO) }
                 val platform = remember {
                     MainPlatform(
@@ -98,11 +99,36 @@ fun main() {
     }
 }
 
-/** F11 (SPEC 5.2): focus mode is full screen; leaving it restores the window. */
+/**
+ * F11 (SPEC 5.2): focus mode is full screen; leaving it restores the placement the window had before ([saved], kept
+ * across locks). A main screen that opens without focus mode leaves the window as it is (7d-D: every unlock used to
+ * turn a maximized window back to floating).
+ */
 @Composable
-private fun FocusModeFullscreen(model: MainViewModel, windowState: WindowState) {
+private fun FocusModeFullscreen(
+    model: MainViewModel,
+    windowState: WindowState,
+    saved: androidx.compose.runtime.MutableState<WindowPlacement?>,
+) {
     val state by model.state.collectAsState()
     LaunchedEffect(state.focusMode) {
-        windowState.placement = if (state.focusMode) WindowPlacement.Fullscreen else WindowPlacement.Floating
+        val (placement, keep) = focusPlacement(state.focusMode, windowState.placement, saved.value)
+        saved.value = keep
+        windowState.placement = placement
     }
+}
+
+/**
+ * The window placement for [focusMode], from the [current] one and the one [saved] before focus mode; returns it with
+ * what to keep saved.
+ */
+internal fun focusPlacement(
+    focusMode: Boolean,
+    current: WindowPlacement,
+    saved: WindowPlacement?,
+): Pair<WindowPlacement, WindowPlacement?> = when {
+    focusMode && current == WindowPlacement.Fullscreen -> current to saved
+    focusMode -> WindowPlacement.Fullscreen to current
+    current == WindowPlacement.Fullscreen -> (saved ?: WindowPlacement.Floating) to null
+    else -> current to saved
 }

@@ -58,12 +58,12 @@ fun LockScreen(
             remaining = remainingLockoutMs()
         }
     }
-    LaunchedEffect(Unit) { focus.requestFocus() }
     val submit = {
         onUnlock(password.text)
         password.wipe()
     }
     val lockedOut = remaining > 0
+    FocusWhenTypable(busy = state.busy, lockedOut = lockedOut, focus)
     CenteredPanel(UiTags.LOCK_SCREEN) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             AppLogo(size = LOGO_SIZE, corner = LOGO_CORNER, shadow = true)
@@ -132,3 +132,13 @@ private const val COUNTDOWN_TICK_MS = 1_000L
 private const val MS_PER_MINUTE = 60_000L
 private val LOGO_SIZE = 76.dp
 private val LOGO_CORNER = 20.dp
+
+/**
+ * The field gets the focus when the screen opens and again whenever it can be typed into (after a wrong password or
+ * the end of a lockout: 7d-D K3), so the user never has to click into it.
+ */
+@Composable
+private fun FocusWhenTypable(busy: Boolean, lockedOut: Boolean, focus: FocusRequester) {
+    val typable = !busy && !lockedOut
+    LaunchedEffect(typable) { if (typable) focus.requestFocus() }
+}

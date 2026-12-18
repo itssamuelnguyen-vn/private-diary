@@ -53,6 +53,13 @@ class NavigationPaneTest {
     }
 
     @Test
+    fun `no badge when nothing is ready`() {
+        // 7d-D K16c: the dimmed button showed a "0".
+        rule.setContent { AppTheme(dark = false) { ExportLabel(readyCount = 0) } }
+        assertTrue(rule.onAllNodes(androidx.compose.ui.test.hasText("0")).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
     fun `the export button keeps its full name for screen readers`() {
         rule.setContent {
             AppTheme(dark = false) {

@@ -145,7 +145,10 @@ object WindowsFileDialog {
         val current = args.intOut()
         val steps = sequence {
             yield(dialog.call(IFILEDIALOG_GET_OPTIONS, current))
-            yield(dialog.call(IFILEDIALOG_SET_OPTIONS, current.getInt(0) or options))
+            // Windows turns the "Replace?" question on for every save dialog: off here, as the app refuses to write
+            // over an existing file and says so (7d-D K12: the user said Yes, then the app refused).
+            val wanted = (current.getInt(0) or options) and FOS_OVERWRITEPROMPT.inv()
+            yield(dialog.call(IFILEDIALOG_SET_OPTIONS, wanted))
             yield(dialog.call(IFILEDIALOG_SET_FILE_TYPES, 1, args.filterSpec(filter.name, filter.patterns)))
             yield(dialog.call(IFILEDIALOG_SET_TITLE, args.wide(title)))
         }
@@ -311,7 +314,7 @@ object WindowsFileDialog {
     private const val ISHELLITEMARRAY_GET_ITEM_AT = 8
 
     // Flags, ShObjIdl_core.h (FILEOPENDIALOGOPTIONS) and ShObjIdl_core.h (SIGDN).
-    private const val FOS_OVERWRITEPROMPT = 0x2
+    internal const val FOS_OVERWRITEPROMPT: Int = 0x2
     private const val FOS_NOCHANGEDIR = 0x8
     private const val FOS_FORCEFILESYSTEM = 0x40
     private const val FOS_ALLOWMULTISELECT = 0x200
@@ -324,7 +327,7 @@ object WindowsFileDialog {
     internal const val COMMON_OPTIONS: Int = FOS_FORCEFILESYSTEM or FOS_NOCHANGEDIR or FOS_DONTADDTORECENT
     internal const val OPEN_OPTIONS: Int =
         COMMON_OPTIONS or FOS_ALLOWMULTISELECT or FOS_FILEMUSTEXIST or FOS_PATHMUSTEXIST
-    internal const val SAVE_OPTIONS: Int = COMMON_OPTIONS or FOS_OVERWRITEPROMPT or FOS_PATHMUSTEXIST
+    internal const val SAVE_OPTIONS: Int = COMMON_OPTIONS or FOS_PATHMUSTEXIST
 
     // Objbase.h / WinError.h.
     private const val COINIT_APARTMENTTHREADED = 0x2

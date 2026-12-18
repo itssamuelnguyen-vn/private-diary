@@ -6,6 +6,7 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -100,6 +101,17 @@ class LockUxTest {
         field.ctrl(Key.Z)
         // Accessibility gets one bullet per character (SPEC 9.1): same length means nothing was undone.
         assertEquals(masked("giữ-nguyên"), field.editableText(), "Ctrl+Z undid typing in $tag")
+    }
+
+    @Test
+    fun `after a wrong password the field has the focus again, ready for typing`() {
+        // 7d-D K3: the field lost the focus while the attempt ran and did not get it back.
+        setUpAndLock()
+        rule.onNodeWithTag(UiTags.PASSWORD).performTextInput(randomPasswordText())
+        rule.onNodeWithTag(UiTags.UNLOCK).performClick()
+        awaitResultOfAttempt(1)
+        rule.waitForIdle()
+        rule.onNodeWithTag(UiTags.PASSWORD).assertIsFocused()
     }
 
     @Test

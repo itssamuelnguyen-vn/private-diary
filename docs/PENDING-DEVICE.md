@@ -218,6 +218,24 @@ Chưa làm: K11 (kéo thả bị chặn với chuột ảo), K13, K18, K25 (khô
 `jaccessinspector`, nhóm 2, nhóm 3; K28 và K10 bỏ qua. Trạng thái cuối: nhớ mật khẩu tắt, giao diện "Theo Windows", mật khẩu
 thử không đổi; kho thử còn 2 bài (16/12, 28/11).
 
+### Kết quả phần B, nhóm 2 + K28 (2026-12-18, 14:59–15:11, Claude cố vấn điều khiển máy, bản phát triển `main` `feff16c`, SAMUELCRUZ)
+
+Kho thử `PrivateDiary-dev` tạo lại bằng `DevDataSeeder` (4 bài: 15/12, 16/12, 17/12, 28/11), mật khẩu thử. Lệnh (giữ tệp,
+mở lại app, đổi thư mục) do phiên làm code chạy; cố vấn chỉ nhìn và thao tác trong app.
+
+| Mục | Kết quả |
+| --- | --- |
+| K28 bộ đếm khi tệp bị giữ | Đạt. Giữ `attempts.json` (chỉ cho đọc): mật khẩu đúng cho "Đang mở…" khoảng 2 giây rồi "Một chương trình khác đang mở tệp…", ô và nút dùng lại được ngay, app vẫn khoá, không treo; mật khẩu sai ra cùng câu báo (không phải "Sai mật khẩu"); bộ đếm `{"failures":0}` trước và sau; nhả tệp thì mở khoá được |
+| K1(a) chủ đề khi mở lại | Đạt: Tối rồi Sáng, màn khoá, thanh tiêu đề và màn chính đúng chủ đề. Công cụ chỉ chụp sau khi app vẽ xong: **chủ dự án xem tay một lần việc không chớp lúc khởi động** |
+| K20 cảnh báo OneDrive | Đạt: hiện ở cả 3 lần mở (không nhớ lựa chọn); "Thoát" đóng app; "Tôi hiểu, tiếp tục" tới màn khoá. Câu báo ghi thư mục OneDrive (đúng thiết kế, `DataDirectory.oneDriveRoot`). **Lỗi nhỏ:** đường dẫn ngắt dòng sau "C:" (BACKLOG) |
+| K23 chạy không cờ | Đạt: không có dải đỏ; ảnh chụp chỉ thấy màn hình nền phía sau, kể cả khi đưa cửa sổ lên trước |
+| K4 màn thiết lập | **Không kiểm được** bằng computer use (cửa sổ bị chặn chụp, đúng K23). Không bấm gì; phiên làm code đóng app, xoá thư mục trống và trả kho thử. **Chủ dự án xem tay** |
+| Trả lại (4.7) | Đạt: dải đỏ, mở khoá được, vẫn 4 bài |
+
+Còn cho chủ dự án làm tay (khoảng 15 phút, kịch bản `D:\dev\reviews-private\7d-d-owner-15min.txt`): K4, K1(a) chớp lúc
+khởi động, dải thông báo khi rê chuột thật (K14), K11 kéo thả, K13 Win+L khi hộp chọn file đang mở, K25 clipboard,
+Narrator, tỉ lệ 150/200 %.
+
 ### Phần B: cần mắt người, Claude cố vấn điều khiển máy (khoảng 2 giờ)
 
 Chạy trên **bản phát triển** `gradlew.bat :desktopApp:run -Dprivatediary.dev.allowCapture=true` (dải đỏ "BẢN PHÁT TRIỂN",

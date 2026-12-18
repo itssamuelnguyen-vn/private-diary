@@ -124,6 +124,7 @@ fun SecureDialog(
     confirmEnabled: Boolean = false,
     irreversible: Boolean = false,
     cancelFocus: FocusRequester? = null,
+    focusKey: Any? = null,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
     val c = AppTheme.colors
@@ -172,7 +173,9 @@ fun SecureDialog(
             }
         }
         // Keys go to the dialog at once (Esc, Enter), not to the screen behind it; an irreversible one starts on "Huỷ".
-        LaunchedEffect(Unit) { (cancelFocus?.takeIf { irreversible } ?: focus).requestFocus() }
+        // Again whenever [focusKey] changes: the dialog's content changed after a native dialog, which left the focus
+        // nowhere and Esc unanswered (7d-D K15).
+        LaunchedEffect(focusKey) { (cancelFocus?.takeIf { irreversible } ?: focus).requestFocus() }
     }
 }
 
@@ -256,7 +259,20 @@ fun SecureDatePickerDialog(
         shape = RoundedCornerShape(DIALOG_RADIUS),
         colors = colors,
     ) {
-        DatePicker(state = state, colors = colors)
+        // 7d-D K6: the title in the app's language (Material's own text is English on the desktop); no switch to the
+        // text input mode, whose labels are English too.
+        DatePicker(
+            state = state,
+            colors = colors,
+            title = {
+                Text(
+                    S.PICK_DATE.text,
+                    modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp),
+                    color = AppTheme.colors.muted,
+                )
+            },
+            showModeToggle = false,
+        )
     }
 }
 
