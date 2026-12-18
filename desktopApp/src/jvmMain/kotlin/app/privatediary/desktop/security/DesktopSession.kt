@@ -152,8 +152,11 @@ class DesktopSession(
     private fun cleanUp(oldDek: ByteArray?, oldOutbox: OutboxStore?, saveTimeoutMs: Long) {
         try {
             if (oldOutbox != null) {
-                runSaveSteps(oldOutbox, saveTimeoutMs)
-                oldOutbox.close()
+                try {
+                    runSaveSteps(oldOutbox, saveTimeoutMs)
+                } finally {
+                    oldOutbox.close() // Review PR #154 N1: the draft keys go even if the save could not start.
+                }
             }
         } finally {
             oldDek?.wipe()
