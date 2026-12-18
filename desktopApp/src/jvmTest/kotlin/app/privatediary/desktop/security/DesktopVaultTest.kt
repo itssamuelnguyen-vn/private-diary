@@ -253,6 +253,19 @@ class DesktopVaultTest {
     }
 
     @Test
+    fun `a keyfile that cannot be read now is a busy file, not damage, and nothing is counted`() {
+        // Review 7e-D: a folder in place of the keyfile reads as an I/O error, like a file another program holds.
+        setUpAndLock()
+        java.nio.file.Files.move(keyfile, prev)
+        java.nio.file.Files.createDirectory(keyfile)
+        val calls = hooked.argonCalls
+        assertEquals(DesktopVault.UnlockResult.CounterBusy, vault.unlock(pw))
+        assertEquals(calls, hooked.argonCalls)
+        assertEquals("""{"failures":0}""", attempts.readText())
+        assertTrue(prev.exists(), "the older copy is not used")
+    }
+
+    @Test
     fun `both keyfile copies damaged is KeyfileDamaged`() {
         setUpAndLock()
         keyfile.writeText("x")

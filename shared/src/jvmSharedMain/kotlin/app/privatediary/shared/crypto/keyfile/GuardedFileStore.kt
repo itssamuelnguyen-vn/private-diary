@@ -45,8 +45,9 @@ class GuardedFileStore(
     fun exists(): Boolean = main.exists() || previous.exists()
 
     /**
-     * Decodes the main file, or `.prev` when the main file is missing or unreadable. Throws
-     * [CryptoException.KeyfileNotFound] when there is neither, and the main file's format error when both are bad.
+     * Decodes the main file, or `.prev` when the main file is missing or its content is bad. Throws
+     * [CryptoException.KeyfileNotFound] when there is neither, [CryptoException.KeyfileUnavailable] when the main file
+     * exists but cannot be read now, and the main file's format error when both are bad.
      */
     fun <T> read(decode: (ByteArray) -> T): GuardedRead<T> {
         if (!main.exists()) return readPrevious(decode, mainError = null)
@@ -62,12 +63,12 @@ class GuardedFileStore(
 
     /**
      * The main file's bytes, or null if it is too large. A file that cannot be read right now is reported as
-     * [CryptoException.MalformedKeyfile] before any fallback: never `.prev` for it (review 7e-D L1).
+     * [CryptoException.KeyfileUnavailable] before any fallback: never `.prev` for it (review 7e-D L1).
      */
     private fun readMain(): ByteArray? = try {
         retryWhileHeld(sleep) { readLimited(main) }
     } catch (e: IOException) {
-        throw CryptoException.MalformedKeyfile("Could not read the keyfile", e)
+        throw CryptoException.KeyfileUnavailable(e)
     }
 
     /** Atomic write of [bytes], read back, then `.prev` deleted. Throws [CryptoException.KeyfileWriteFailed]. */
@@ -84,7 +85,7 @@ class GuardedFileStore(
             throw CryptoException.KeyfileWriteFailed("Could not write the keyfile", e)
         }
         val readBack = try {
-            readLimited(main)
+            retryWhileHeld(sleep) { readLimited(main) }
         } catch (expected: IOException) {
             null // reported below, as a file that does not match
         }

@@ -19,7 +19,8 @@ import kotlin.test.assertTrue
 class GuardedFileStoreReadTest {
     private val dir: File = Files.createTempDirectory("pd-guarded").toFile()
     private val sleeps = mutableListOf<Long>()
-    private fun store() = GuardedFileStore(dir, "k.json", 1024, sleep = { sleeps += it })
+    // Larger than a folder's length on Linux (4096), so a folder in place of the file is an I/O error, not "too large".
+    private fun store() = GuardedFileStore(dir, "k.json", MAX_BYTES, sleep = { sleeps += it })
     private val decode: (ByteArray) -> String = { it.decodeToString() }
 
     @AfterTest
@@ -32,14 +33,16 @@ class GuardedFileStoreReadTest {
         // A folder in place of the main file: it exists, and reading it is an I/O error (not a bad keyfile).
         File(dir, "k.json").mkdirs()
         File(dir, "k.json.prev").writeText("old password")
-        val e = assertFailsWith<CryptoException.MalformedKeyfile> { store().read(decode) }
+        val e = assertFailsWith<CryptoException.KeyfileUnavailable> { store().read(decode) }
         assertTrue(e.cause is IOException)
         assertEquals("old password", File(dir, "k.json.prev").readText())
+        // On Windows opening a folder is access denied, as for a held file: it went through the retries first.
+        if (System.getProperty("os.name").startsWith("Windows")) assertEquals(HELD_FILE_TRIES - 1, sleeps.size)
     }
 
     @Test
     fun `a main file that is too large still falls back to the previous copy`() {
-        File(dir, "k.json").writeBytes(ByteArray(2048))
+        File(dir, "k.json").writeBytes(ByteArray(MAX_BYTES + 1))
         File(dir, "k.json.prev").writeText("previous")
         val read = store().read(decode)
         assertEquals("previous", read.value)
@@ -85,5 +88,9 @@ class GuardedFileStoreReadTest {
         assertFailsWith<NoSuchFileException> { retryWhileHeld<Unit>(record) { throw NoSuchFileException("k") } }
         assertFailsWith<IOException> { retryWhileHeld<Unit>(record) { throw IOException("disk") } }
         assertEquals(emptyList(), sleeps)
+    }
+
+    private companion object {
+        const val MAX_BYTES = 8192
     }
 }
