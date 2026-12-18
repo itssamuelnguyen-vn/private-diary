@@ -121,11 +121,12 @@ mở khoá**: khi khoá, Windows từ chối clipboard với mọi chương trì
 
 **Đã làm 2026-12-18 (Claude, trước buổi):** test `shared` và `desktopApp` chạy trên laptop: 372 và 498 test (1 bỏ qua), 0 lỗi.
 Cài 1.0.0 bằng `install.ps1`: đạt (giữ 0.5.3 làm bản liền trước). Mở bản cài với dữ liệu tạm: cửa sổ "Nhật Ký" hiện, màn
-thiết lập tạo được `desktop_keyfile.json`, một lần sai mật khẩu ghi `{"failures":1}`; `%LOCALAPPDATA%\PrivateDiary` không đổi,
+thiết lập tạo được `desktop_keyfile.json`, một lần sai mật khẩu ghi `{"failures":1}` (gõ bằng phím ảo, cách nay đã cấm); `%LOCALAPPDATA%\PrivateDiary` không đổi,
 `%TEMP%` không có tệp mới. `smokeTestInstalledApp` trên JRE và DLL của bản cài: 64/68 đạt; 4 test clipboard trượt vì màn hình
-đang khoá (`OpenClipboard`: access denied), chạy lại ở A2. **Bài học:** không điều khiển app bằng phím ảo (`SendKeys`) khi
-chưa chắc cửa sổ app đang ở trước: phím có thể rơi vào cửa sổ khác. Dùng test Compose (`smokeTestInstalledApp`) hoặc người
-cố vấn điều khiển máy có nhìn thấy màn hình.
+đang khoá (`OpenClipboard`: access denied), chạy lại ở A2. Hai lần thử mở khoá bằng phím ảo
+(`SendKeys`) sau đó không vào được app vì màn hình đã khoá; phím có thể đã rơi vào cửa sổ khác. **Từ đó cấm hẳn** (CLAUDE.md,
+CONVENTION §3.5, chủ dự án 2026-12-18): không gửi phím hay chuột ảo vào Windows trên laptop. Mọi kiểm giao diện desktop dưới
+đây chỉ dùng Compose UI test trong tiến trình app (Phần A) hoặc Claude cố vấn điều khiển máy khi chủ dự án cho phép (Phần B).
 
 ### Phần A: Claude tự chạy bằng lệnh (khoảng 30 phút, không cần mắt người)
 
@@ -134,12 +135,12 @@ cố vấn điều khiển máy có nhìn thấy màn hình.
 | A1 | Test desktop đầy đủ khi màn hình mở | 9.2 #3, #5, #6 | `gradlew :desktopApp:jvmTest --rerun`: gồm `WindowsClipboardTest` (không bị bỏ qua), `WindowsDisplayAffinityTest`, `WindowsFileDialogTest`, `AutoLockTest`, `WindowsSystemEventSourceTest` |
 | A2 | Test trên bản cài | 9.2 #2, #3, #9 | Mở bản cài với dữ liệu tạm, rồi `gradlew :desktopApp:smokeTestInstalledApp -PinstalledApp=<thư mục 1.0.0> -PinstalledPid=<pid>`: 68/68 |
 | A3 | Cờ JVM của bản phân phối | 9.2 #9 | `install.ps1 -PrintArguments` và `jvm-options.txt` của bản cài có đủ 6 cờ `-XX:` và 4 cờ thư viện; khi app chạy, `jcmd -l` không thấy app và `hsperfdata_<user>` không có tệp của app |
-| A4 | Chặn chụp màn hình bằng lệnh | 9.2 #3, 10.3 | Bản cài đang chạy: chụp màn hình bằng `CopyFromScreen`, vùng cửa sổ app phải một màu đen; đọc `GetWindowDisplayAffinity` của mọi cửa sổ của tiến trình (cả cửa sổ bật lên như lịch chọn ngày, nếu là cửa sổ riêng) |
+| A4 | Chặn chụp màn hình bằng lệnh | 9.2 #3, 10.3 | Bản cài đang chạy (mở bằng lệnh, không gửi phím hay chuột): chụp **riêng vùng cửa sổ app** bằng `CopyFromScreen`, vùng đó phải một màu đen; đọc `GetWindowDisplayAffinity` của mọi cửa sổ của tiến trình (cả cửa sổ bật lên như lịch chọn ngày, nếu là cửa sổ riêng) |
 | A5 | Cài, cập nhật, gỡ (K26, K27) | 5.6 | `LOCALAPPDATA`, `APPDATA` trỏ thư mục tạm: cài 0.5.3 (`desktopApp\build\portable\NhatKy-0.5.3.zip`), rồi 1.0.0 đè lên: có hai thư mục, shortcut trỏ 1.0.0; `install.ps1` khi app đang chạy thì từ chối; `uninstall.ps1` với Enter: app và shortcut mất, dữ liệu còn |
 | A6 | Không bản rõ trên đĩa, `%TEMP%` | 9.2 #2 | Sau Phần B (bản cài, dữ liệu tạm): tìm chữ mẫu có dấu riêng của buổi trong mọi tệp của thư mục dữ liệu tạm và `%TEMP%` (UTF-8 và UTF-16): không thấy; `%TEMP%` không có thư mục `resource-loader*`, `jna*` mới |
 | A7 | Outbox sau khi gửi | 10.3 (laptop) | Sau bước "Đánh dấu đã gửi" ở Phần B: thư mục `outbox` không còn tệp của các bài đã gửi; `index.bin` không còn id của chúng (đọc qua test, không giải mã bằng tay) |
 | A8 | Nhật ký hệ thống | 5.6 | `Microsoft-Windows-CodeIntegrity/Operational` và `Get-MpThreatDetection` từ lúc cài: không có sự kiện nào nêu tệp của app |
-| A9 | Bộ đếm bị giữ (K28) | 6.5 | Claude mở `attempts.json` chỉ cho đọc chung bằng PowerShell trong lúc người cố vấn bấm mở khoá ở Phần B; sau đó so nội dung tệp |
+| A9 | Bộ đếm bị giữ (K28) | 6.5 | Claude mở `attempts.json` chỉ cho đọc chung bằng PowerShell; **người cố vấn** (Phần B, có cho phép) bấm mở khoá, Claude không gửi phím; sau đó so nội dung tệp |
 
 ### Phần B: cần mắt người, Claude cố vấn điều khiển máy (khoảng 2 giờ)
 
