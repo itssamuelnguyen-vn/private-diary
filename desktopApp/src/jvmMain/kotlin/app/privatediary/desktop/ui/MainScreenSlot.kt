@@ -60,6 +60,9 @@ class MainScreenSlot {
     /** Whether discards the last lock could not finish wait for the next unlock. */
     val holdsPendingDiscards: Boolean get() = discards.isNotEmpty()
 
+    /** The discards the last lock could not finish, kept for the next unlock (review 7e-D L4: told when closing). */
+    val pendingDiscards: Set<PendingDestroy> get() = discards
+
     /** After an unlock: a new main screen from [create] (given what the last lock passed on). */
     @Synchronized
     fun open(
