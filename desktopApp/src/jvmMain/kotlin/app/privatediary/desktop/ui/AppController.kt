@@ -105,7 +105,10 @@ class AppController(
     val screen: StateFlow<Screen> = mutableScreen.asStateFlow()
 
     /** Closing the window without losing text (SPEC 5.2). */
-    val closing = CloseGuard(env.session, scope, io, { mainSlot.current }, { mainSlot.holdsUnsavedText })
+    val closing = CloseGuard(
+        env.session, scope, io, { mainSlot.current }, { mainSlot.holdsUnsavedText },
+        { mainSlot.current?.discards?.pendingSteps() ?: mainSlot.pendingDiscards },
+    )
 
     /** The theme of every screen, the lock screen included. */
     val theme: ThemeController get() = env.theme

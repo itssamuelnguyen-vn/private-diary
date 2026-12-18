@@ -4,6 +4,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import app.privatediary.desktop.outbox.PackageStamp
+import app.privatediary.desktop.outbox.PendingDestroy
 import app.privatediary.desktop.randomPasswordText
 import app.privatediary.desktop.security.LockReason
 import app.privatediary.desktop.ui.main.EditorChange
@@ -12,10 +14,12 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import java.nio.file.Path
 import org.junit.Rule
 
 /** SPEC 5.2 (review phase-3f-1 #2): the window is not closed over text that exists in RAM only without a yes. */
@@ -96,6 +100,26 @@ class CloseGuardTest {
         guard.stay()
         held = false
         assertTrue(runBlocking { guard.mayClose() })
+    }
+
+    @Test
+    fun `destructions not done yet are told before closing, with the package files to delete by hand`() {
+        // Review 7e-D L4: they live in RAM only; closing used to drop them without a word.
+        type("đã lưu")
+        val pkg = Path.of("D:", "Downloads", "PrivateDiary-test.pdpkg")
+        var steps: Set<PendingDestroy> = setOf(
+            PendingDestroy.Draft("draft-1", readyAt = 3),
+            PendingDestroy.Attachment("draft-2", "image-1"),
+            PendingDestroy.Package(pkg, PackageStamp(10, java.nio.file.attribute.FileTime.fromMillis(0))),
+        )
+        val guard = CloseGuard(app.desktop.session, app.scope, Dispatchers.IO, { main }, { false }, { steps })
+        assertFalse(runBlocking { guard.mayClose() })
+        assertFalse(guard.losesText.value)
+        assertEquals(PendingAtClose(2, listOf(pkg)), guard.pending.value)
+        guard.stay()
+        steps = emptySet()
+        assertTrue(runBlocking { guard.mayClose() })
+        assertNull(guard.pending.value)
     }
 
     @Test

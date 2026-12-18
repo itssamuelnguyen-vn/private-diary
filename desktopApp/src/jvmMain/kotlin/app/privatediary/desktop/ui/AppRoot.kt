@@ -88,13 +88,22 @@ fun AppRoot(
 @Composable
 private fun CloseQuestion(closing: CloseGuard, onQuit: () -> Unit) {
     val asking by closing.asking.collectAsState()
+    val losesText by closing.losesText.collectAsState()
+    val pending by closing.pending.collectAsState()
     if (!asking) return
+    val description = listOfNotNull(
+        S.CLOSE_UNSAVED_BODY.text.takeIf { losesText },
+        pending?.takeIf { it.steps > 0 }?.let { S.CLOSE_PENDING_STEPS.format(it.steps) },
+        pending?.packages?.takeIf { it.isNotEmpty() }?.let { files ->
+            S.CLOSE_PENDING_PACKAGES.format(files.joinToString("\n"))
+        },
+    ).joinToString("\n\n")
     val cancelFocus = remember { FocusRequester() }
     SecureDialog(
         tag = UiTags.CLOSE_DIALOG,
         icon = AppIcons.Alert,
-        title = S.CLOSE_UNSAVED_TITLE.text,
-        description = S.CLOSE_UNSAVED_BODY.text,
+        title = if (losesText) S.CLOSE_UNSAVED_TITLE.text else S.CLOSE_PENDING_TITLE.text,
+        description = description,
         onCancel = closing::stay,
         onConfirm = onQuit,
         confirmEnabled = true,
@@ -107,7 +116,8 @@ private fun CloseQuestion(closing: CloseGuard, onQuit: () -> Unit) {
                 UiTags.CANCEL,
                 modifier = Modifier.focusRequester(cancelFocus),
             )
-            PrimaryButton(S.CLOSE_UNSAVED.text, onQuit, UiTags.CLOSE_CONFIRM, danger = true)
+            val confirm = if (losesText) S.CLOSE_UNSAVED.text else S.CLOSE_ANYWAY.text
+            PrimaryButton(confirm, onQuit, UiTags.CLOSE_CONFIRM, danger = true)
         },
     )
 }
