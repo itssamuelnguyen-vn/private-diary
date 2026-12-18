@@ -150,6 +150,7 @@ class ProcessDeathInstrumentedTest {
     @Test
     fun restoreReplace() = runBlocking<Unit> {
         if (ProcessDeath.stage()) {
+            ProcessDeath.fresh()
             val dek = sodium.randomBytes(32)
             val diary = DeathDiary(dek).also { it.holder.createEmpty() }
             val inBackup = diary.seed(count = 5, images = 2, imageBytes = IMAGE_BYTES)
@@ -189,6 +190,7 @@ class ProcessDeathInstrumentedTest {
     /** Killed once the photo's file is written ([inTransaction]: inside the insert transaction instead). */
     private fun addPhotoKilled(inTransaction: Boolean) = runBlocking<Unit> {
         if (ProcessDeath.stage()) {
+            ProcessDeath.fresh()
             val dek = sodium.randomBytes(32)
             val diary = DeathDiary(dek).also { it.holder.createEmpty() }
             val entry = EntryRepository(diary.holder).create(title = "có ảnh", body = "x").id
@@ -225,6 +227,7 @@ class ProcessDeathInstrumentedTest {
     @Test
     fun importPackage() = runBlocking<Unit> {
         if (ProcessDeath.stage()) {
+            ProcessDeath.fresh()
             val dek = sodium.randomBytes(32)
             val diary = DeathDiary(dek).also { it.holder.createEmpty() }
             val ids = diary.seed(count = 3, images = 1, imageBytes = IMAGE_BYTES)
