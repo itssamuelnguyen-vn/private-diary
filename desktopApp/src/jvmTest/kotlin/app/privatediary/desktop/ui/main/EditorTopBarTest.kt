@@ -98,6 +98,14 @@ class EditorTopBarTest {
     }
 
     @Test
+    fun `in the narrowest window the short date is still whole`() {
+        // 7d-D K5: the smallest window (960 dp) with the icon rail: 960 - 64 - 320. The word count gives way.
+        show(576.dp)
+        rule.onNodeWithTag(UiTags.DATE).assertTextEquals("CN, 6/12")
+        assertTrue(drawnWhole("CN, 6/12"), "the short date was cut")
+    }
+
+    @Test
     fun `the label follows the room when the window is resized`() {
         show(640.dp)
         rule.onNodeWithTag(UiTags.DATE).assertTextEquals("CN, 6/12")

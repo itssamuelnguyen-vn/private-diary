@@ -21,7 +21,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.DatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +46,7 @@ import app.privatediary.desktop.outbox.DraftState
 import app.privatediary.desktop.ui.AppIconButton
 import app.privatediary.desktop.ui.S
 import app.privatediary.desktop.ui.SecureDatePickerDialog
+import app.privatediary.desktop.ui.Strings
 import app.privatediary.desktop.ui.SecureDropdownMenu
 import app.privatediary.desktop.ui.UiTags
 import app.privatediary.desktop.ui.bottomBorder
@@ -63,6 +64,14 @@ import java.time.ZoneOffset
  */
 @Composable
 fun EditorTopBar(state: EditorState, actions: EditorActions) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // 7d-D K5: in the narrowest window the word count gives way, so the short date is never cut to "T…".
+        EditorTopBarRow(state, actions, showWords = maxWidth >= COMPACT_BAR)
+    }
+}
+
+@Composable
+private fun EditorTopBarRow(state: EditorState, actions: EditorActions, showWords: Boolean) {
     val c = AppTheme.colors
     var picking by remember { mutableStateOf(false) }
     Row(
@@ -84,7 +93,7 @@ fun EditorTopBar(state: EditorState, actions: EditorActions) {
             DateButton(state.entryDate, Modifier.weight(1f, fill = false)) { picking = true }
             StateSegments(state.draftState, actions.onSetReady)
         }
-        SaveInfo(state, Modifier)
+        SaveInfo(state, Modifier, showWords)
         AppIconButton(
             icon = if (state.favorite) AppIcons.StarFilled else AppIcons.Star,
             description = S.FAVORITE.text,
@@ -195,7 +204,7 @@ private fun Segment(label: String, selected: Boolean, tag: String, onClick: () -
 
 /** "✓ Đã lưu · 248 từ" (muted, 12); "Không lưu được" in `danger`. */
 @Composable
-private fun SaveInfo(state: EditorState, modifier: Modifier) {
+private fun SaveInfo(state: EditorState, modifier: Modifier, showWords: Boolean) {
     val c = AppTheme.colors
     val (text, color) = when (state.saveStatus) {
         SaveStatus.SAVED -> S.SAVED.text to c.muted
@@ -215,14 +224,16 @@ private fun SaveInfo(state: EditorState, modifier: Modifier) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false).testTag(UiTags.SAVE_STATUS),
         )
-        Text(" · ", style = AppTheme.type.caption, color = c.muted)
-        Text(
-            S.WORD_COUNT.plural(state.wordCount),
-            style = AppTheme.type.caption,
-            color = c.muted,
-            maxLines = 1,
-            modifier = Modifier.testTag(UiTags.WORD_COUNT),
-        )
+        if (showWords) {
+            Text(" · ", style = AppTheme.type.caption, color = c.muted)
+            Text(
+                S.WORD_COUNT.plural(state.wordCount),
+                style = AppTheme.type.caption,
+                color = c.muted,
+                maxLines = 1,
+                modifier = Modifier.testTag(UiTags.WORD_COUNT),
+            )
+        }
     }
 }
 
@@ -247,9 +258,13 @@ private fun MoreMenu(onDiscard: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class) // DatePicker state is still experimental in Material 3.
 @Composable
 private fun DatePickerFor(current: LocalDate, onPick: (LocalDate) -> Unit, onClose: () -> Unit) {
-    val pickerState = rememberDatePickerState(
-        initialSelectedDateMillis = current.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
-    )
+    // 7d-D K6: the picker in the app's language, the week starting on Monday (not the system's English).
+    val pickerState = remember(current) {
+        DatePickerState(
+            locale = Strings.calendarLocale,
+            initialSelectedDateMillis = current.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
+        )
+    }
     SecureDatePickerDialog(
         state = pickerState,
         onDismissRequest = onClose,
@@ -266,6 +281,9 @@ private fun DatePickerFor(current: LocalDate, onPick: (LocalDate) -> Unit, onClo
 }
 
 private val BAR_HEIGHT = 64.dp
+
+/** Below this width of the writing area the top bar leaves out the word count (smallest window: 960 - 64 - 320). */
+private val COMPACT_BAR = 600.dp
 private val DATE_ICON = 18.dp
 private val DATE_GAP = 8.dp
 private val DATE_PADDING = 10.dp

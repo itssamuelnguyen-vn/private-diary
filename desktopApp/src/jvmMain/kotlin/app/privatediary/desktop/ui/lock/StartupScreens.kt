@@ -32,13 +32,30 @@ import app.privatediary.desktop.ui.wipe
 fun OneDriveWarningScreen(folder: String, onContinue: () -> Unit, onQuit: () -> Unit) {
     CenteredPanel(UiTags.ONEDRIVE_WARNING) {
         Heading(S.ONEDRIVE_TITLE.text)
-        Warning(S.ONEDRIVE_BODY.format(folder), UiTags.ONEDRIVE_TEXT)
+        Warning(S.ONEDRIVE_BODY.format(breakablePath(folder)), UiTags.ONEDRIVE_TEXT)
         ButtonRow(Modifier.fillMaxWidth()) {
             SecondaryButton(S.QUIT.text, onQuit, UiTags.QUIT)
             PrimaryButton(S.CONTINUE_ANYWAY.text, onContinue, UiTags.CONTINUE)
         }
     }
 }
+
+/**
+ * [path] for a wrapping text: a line may break only after a backslash (zero-width space), never between the drive and
+ * its first backslash (word joiner). 7d-D K20: the line broke after "C:".
+ */
+internal fun breakablePath(path: String): String = buildString {
+    for (ch in path) {
+        append(ch)
+        when (ch) {
+            ':' -> append(WORD_JOINER)
+            '\\' -> append(ZERO_WIDTH_SPACE)
+        }
+    }
+}
+
+private const val WORD_JOINER = '\u2060'
+private const val ZERO_WIDTH_SPACE = '\u200B'
 
 /** A startup problem with nothing to do but read it and quit ([message]). */
 @Composable

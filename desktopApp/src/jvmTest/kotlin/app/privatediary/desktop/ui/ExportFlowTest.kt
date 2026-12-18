@@ -85,6 +85,16 @@ class ExportFlowTest {
     }
 
     @Test
+    fun `the exported dialog has the focus on Close, so Esc closes it`() {
+        // 7d-D K15: after the "save as" dialog the focus was nowhere and Esc did nothing.
+        exportTo(app.desktop.base.resolve("PrivateDiary-esc.pdpkg"))
+        rule.waitForIdle()
+        rule.onNodeWithTag(UiTags.EXPORT_DIALOG).assertIsFocused()
+        rule.onNodeWithTag(UiTags.EXPORT_DIALOG).performKeyInput { pressKey(Key.Escape) }
+        app.waitUntil { rule.onAllNodes(hasTestTag(UiTags.EXPORT_DIALOG)).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
     fun `a weak transfer password cannot be submitted`() {
         readyDraft("Gửi đi")
         rule.onNodeWithTag(UiTags.EXPORT).performClick()

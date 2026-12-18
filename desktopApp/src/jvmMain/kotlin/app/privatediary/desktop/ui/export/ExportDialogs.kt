@@ -1,6 +1,9 @@
 package app.privatediary.desktop.ui.export
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,7 +58,8 @@ import kotlinx.coroutines.launch
  * Export of the Ready drafts (SPEC 5.4; docs/design/desktop-ui.md section 7): the drafts that will go, a transfer
  * password typed twice with its strength meter (same rule as the main password), a note, then "Chọn nơi lưu…" for the
  * target file (the native dialog, [chooseTarget]; if the app locks meanwhile this dialog is gone and the choice is
- * dropped). Both fields are wiped as soon as they are handed over. After success it offers "mark as sent".
+ * dropped). Both fields are wiped once the package is written or the dialog leaves the screen ([WipeAfterExport]),
+ * not when only the file name must be chosen again (7d-D K12). After success it offers "mark as sent".
  */
 @Composable
 fun ExportDialog(
@@ -76,14 +80,13 @@ fun ExportDialog(
     val canExport = acceptable && !state.busy && state.readyCount > 0 && !picker.picking
     val submit: () -> Unit = {
         if (canExport) {
-            picker.pick(chooseTarget, onPickerFailed) { target ->
-                onExport(target, password.text)
-                password.wipe()
-                confirm.wipe()
-            }
+            // The fields are wiped once the package is written or the dialog closes, not when only the name must be
+            // chosen again (7d-D K12: "File đã tồn tại" made the user type both passwords again).
+            picker.pick(chooseTarget, onPickerFailed) { target -> onExport(target, password.text) }
         }
     }
     val done = state.exportedName != null
+    WipeAfterExport(done, password, confirm)
     SecureDialog(
         tag = UiTags.EXPORT_DIALOG,
         icon = AppIcons.Phone,
@@ -93,6 +96,7 @@ fun ExportDialog(
         cancelEnabled = !state.busy,
         onConfirm = if (done) onMarkSent else submit,
         confirmEnabled = done || canExport,
+        focusKey = done,
         footer = {
             SecondaryButton(if (done) S.CLOSE.text else S.CANCEL.text, onClose, UiTags.CLOSE, enabled = !state.busy)
             if (done) {
@@ -117,6 +121,26 @@ fun ExportDialog(
             NoteBox(S.EXPORT_USB_HINT.text, UiTags.EXPORT_NOTE)
         }
         state.error?.let { ExportErrorLine(it, state.ready) }
+    }
+}
+
+/**
+ * The transfer password fields are wiped once the package is written and whenever the dialog leaves the screen (closed,
+ * or the app locked: review 7e-D I8).
+ */
+@Composable
+private fun WipeAfterExport(done: Boolean, password: TextFieldState, confirm: TextFieldState) {
+    LaunchedEffect(done) {
+        if (done) {
+            password.wipe()
+            confirm.wipe()
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            password.wipe()
+            confirm.wipe()
+        }
     }
 }
 

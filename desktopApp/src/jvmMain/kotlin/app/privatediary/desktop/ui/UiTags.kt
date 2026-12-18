@@ -81,6 +81,7 @@ object UiTags {
     const val NEW_PASSWORD: String = "new_password"
     const val NO_RECOVERY_WARNING: String = "no_recovery_warning"
     const val OLD_PASSWORD: String = "old_password"
+    const val OLD_PASSWORD_ERROR: String = "old_password_error"
     const val ONEDRIVE_TEXT: String = "onedrive_text"
     const val ONEDRIVE_WARNING: String = "onedrive_warning"
     const val OUTBOX_LIST: String = "outbox_list"

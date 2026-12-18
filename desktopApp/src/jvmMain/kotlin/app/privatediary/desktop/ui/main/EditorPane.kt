@@ -10,6 +10,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +29,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.privatediary.desktop.ui.ErrorLine
 import app.privatediary.desktop.ui.S
@@ -43,9 +50,10 @@ fun EditorPane(
     thumbnails: Map<String, ImageBitmap>,
     focusMode: Boolean,
     actions: EditorActions,
+    noticeRoom: Dp = 0.dp,
 ) {
     // Each opened draft (and each new one) starts fresh: scrolled to the top, nothing kept from the one before.
-    key(state.opening) { EditorPaneContent(state, thumbnails, focusMode, actions) }
+    key(state.opening) { EditorPaneContent(state, thumbnails, focusMode, actions, noticeRoom) }
 }
 
 @Composable
@@ -54,6 +62,7 @@ private fun EditorPaneContent(
     thumbnails: Map<String, ImageBitmap>,
     focusMode: Boolean,
     actions: EditorActions,
+    noticeRoom: Dp,
 ) {
     val titleFocus = remember { FocusRequester() }
     val bodyFocus = remember { FocusRequester() }
@@ -69,7 +78,11 @@ private fun EditorPaneContent(
         if (!focusMode) EditorTopBar(state, actions)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag(UiTags.EDITOR_SCROLL),
+                Modifier
+                    .fillMaxSize()
+                    .padding(bottom = noticeRoom)
+                    .verticalScroll(rememberScrollState())
+                    .testTag(UiTags.EDITOR_SCROLL),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Column(
@@ -139,7 +152,8 @@ private fun BodyField(state: EditorState, focus: FocusRequester, actions: Editor
         onValueChange = { actions.onChange(EditorChange.Body(it)) },
         textStyle = AppTheme.type.entryBody.copy(color = c.text),
         cursorBrush = SolidColor(c.accent),
-        modifier = Modifier.fillMaxWidth().heightIn(min = BODY_MIN_HEIGHT).focusRequester(focus).testTag(UiTags.BODY),
+        modifier = Modifier.fillMaxWidth().heightIn(min = BODY_MIN_HEIGHT).focusRequester(focus).testTag(UiTags.BODY)
+            .moveFocusOnTab(),
         decorationBox = { inner ->
             Box {
                 if (state.body.text.isEmpty()) Text(S.BODY.text, style = AppTheme.type.entryBody, color = c.muted)
@@ -166,3 +180,22 @@ private val BOTTOM_ROOM = 120.dp
 internal val NOTICE_ABOVE_TOOLBAR = 82.dp
 internal val NOTICE_BOTTOM = 24.dp
 private val BODY_MIN_HEIGHT = 240.dp
+
+/**
+ * 7d-D K9 (accessibility): Tab and Shift+Tab leave the writing field for the next or previous control instead of typing
+ * a tab character, so the whole screen works from the keyboard. Markdown needs no tab; Ctrl+Tab is not taken.
+ */
+@Composable
+private fun Modifier.moveFocusOnTab(): Modifier {
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    return onPreviewKeyEvent { event ->
+        val tab = event.key == androidx.compose.ui.input.key.Key.Tab && !event.isCtrlPressed && !event.isAltPressed
+        if (tab && event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) {
+            focusManager.moveFocus(
+                if (event.isShiftPressed) androidx.compose.ui.focus.FocusDirection.Previous
+                else androidx.compose.ui.focus.FocusDirection.Next,
+            )
+        }
+        tab
+    }
+}

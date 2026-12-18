@@ -48,11 +48,14 @@ class WindowsFileDialogTest {
     }
 
     @Test
-    fun `the save dialog also asks before replacing a file and keeps the default name`() = runBlocking {
+    fun `the save dialog does not ask before replacing (the app refuses itself) and keeps the default name`() =
+        runBlocking {
         val (options, name) = WindowsFileDialog.withConfiguredDialog(save = true) {
             WindowsFileDialog.optionsOf(it) to WindowsFileDialog.fileNameOf(it)
         }
         assertTrue(has(options, WindowsFileDialog.SAVE_OPTIONS), "options 0x%08X".format(options))
+        // 7d-D K12: no "Replace?" question that the app then overrides.
+        kotlin.test.assertFalse(has(options, WindowsFileDialog.FOS_OVERWRITEPROMPT), "options 0x%08X".format(options))
         assertEquals("name.test", name)
     }
 

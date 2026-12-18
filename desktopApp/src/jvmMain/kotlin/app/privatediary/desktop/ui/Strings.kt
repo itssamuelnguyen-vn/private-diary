@@ -213,6 +213,7 @@ enum class S {
     PROTECTION_LOCK_EVENTS,
     PROTECTION_OFF,
     JAVA_OPTIONS_SET,
+    PICK_DATE,
     ;
 
     val key: String get() = name.lowercase(Locale.ROOT)
@@ -244,6 +245,13 @@ object Strings {
 
     var bundle: ResourceBundle = load(locale)
         private set
+
+    /**
+     * The locale of calendars (the date picker, 7d-D K6): the app language with a region whose week starts on Monday
+     * (Vietnam; Britain for English), so month and day names follow the app, not the system.
+     */
+    val calendarLocale: Locale
+        get() = Locale.forLanguageTag(if (locale.language == "en") "en-GB" else "vi-VN")
 
     /** Switches to [language] ("vi" or "en"); called once at start, before any window is drawn. */
     fun use(language: String) {

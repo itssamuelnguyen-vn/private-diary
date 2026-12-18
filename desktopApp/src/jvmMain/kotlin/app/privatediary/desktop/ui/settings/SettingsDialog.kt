@@ -14,6 +14,8 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -84,7 +86,11 @@ private fun SettingsFrame(
         footer = footer,
     ) {
         content()
-        MessageLine(state.message, rememberLockout(state.message, actions.remainingLockoutMs))
+        MessageLine(
+            state.message,
+            rememberLockout(state.message, actions.remainingLockoutMs),
+            onChangePasswordPage = state.page == SettingsPage.CHANGE_PASSWORD,
+        )
     }
 }
 
@@ -225,6 +231,19 @@ private fun ChangePasswordPage(state: SettingsUiState, actions: SettingsActions)
     val submit = {
         if (canSubmit) {
             actions.onChangePassword(old.text, new.text)
+            // 7d-D K19: only the old password is typed again after a mistake; the new one stays until it is saved or
+            // the page closes (and the app locks: the page leaves the screen).
+            old.wipe()
+        }
+    }
+    LaunchedEffect(state.message) {
+        if (state.message == SettingsMessage.Saved) {
+            new.wipe()
+            confirm.wipe()
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
             old.wipe()
             new.wipe()
             confirm.wipe()
@@ -235,6 +254,10 @@ private fun ChangePasswordPage(state: SettingsUiState, actions: SettingsActions)
         PrimaryButton(S.CHANGE_PASSWORD.text, submit, UiTags.CHANGE_PASSWORD_CONFIRM, enabled = canSubmit)
     }) {
         PasswordInput(old, S.OLD_PASSWORD.text, UiTags.OLD_PASSWORD, submit, enabled = !state.busy && !lockedOut)
+        // 7d-D K19: a wrong old password is said right under its field, not at the end of the dialog.
+        if (state.message == SettingsMessage.WrongPassword) {
+            ErrorLine(S.WRONG_PASSWORD.text, UiTags.OLD_PASSWORD_ERROR)
+        }
         NewPasswordForm(new, confirm, words, submit, enabled = !state.busy && !lockedOut)
     }
 }
@@ -260,7 +283,7 @@ private fun EnableWindowsPage(state: SettingsUiState, actions: SettingsActions) 
 }
 
 @Composable
-private fun MessageLine(message: SettingsMessage?, remaining: Long) {
+private fun MessageLine(message: SettingsMessage?, remaining: Long, onChangePasswordPage: Boolean) {
     when (message) {
         SettingsMessage.Saved -> Text(
             S.SAVED.text,
@@ -268,7 +291,8 @@ private fun MessageLine(message: SettingsMessage?, remaining: Long) {
             color = AppTheme.colors.goodInk,
             modifier = Modifier.testTag(UiTags.SETTINGS_SAVED),
         )
-        SettingsMessage.WrongPassword -> ErrorLine(S.WRONG_PASSWORD.text)
+        // On the change-password page it is shown under the old password field instead.
+        SettingsMessage.WrongPassword -> if (!onChangePasswordPage) ErrorLine(S.WRONG_PASSWORD.text)
         is SettingsMessage.LockedOut -> if (remaining > 0) ErrorLine(lockoutText(remaining), UiTags.LOCKOUT)
         SettingsMessage.WeakPassword -> ErrorLine(S.PASSWORD_NOT_ACCEPTED.text)
         SettingsMessage.BadDeviceName -> ErrorLine(S.BAD_DEVICE_NAME.text)

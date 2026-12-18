@@ -2,6 +2,9 @@ package app.privatediary.desktop.ui.main
 
 import app.privatediary.desktop.ui.settings.SettingsUiState
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -175,12 +178,18 @@ private fun EditorColumn(model: MainViewModel, platform: MainPlatform, state: Ma
     val editor by model.editor.state.collectAsState()
     val thumbnails by model.attachments.thumbnails.collectAsState()
     val current = editor
+    var noticeHeight by remember { mutableIntStateOf(0) }
+    val toolbarShown = current != null && !state.focusMode && !current.preview
+    val noticeBottom = if (toolbarShown) NOTICE_ABOVE_TOOLBAR else NOTICE_BOTTOM
+    // 7d-D K14: the writing area ends above a notice, which then never covers the tags or the text.
+    val noticeRoom = if (noticeHeight > 0) with(LocalDensity.current) { noticeHeight.toDp() } + noticeBottom else 0.dp
     Box(Modifier.fillMaxSize()) {
         when {
             current != null -> EditorPane(
                 state = current,
                 thumbnails = thumbnails,
                 focusMode = state.focusMode,
+                noticeRoom = noticeRoom,
                 actions = EditorActions(
                     onChange = model.editor::edit,
                     onSetReady = { ready ->
@@ -196,14 +205,14 @@ private fun EditorColumn(model: MainViewModel, platform: MainPlatform, state: Ma
                 Text(S.NOTHING_OPEN.text, style = AppTheme.type.body, color = AppTheme.colors.muted)
             }
         }
-        val toolbarShown = current != null && !state.focusMode && !current.preview
         EditorNotices(
             model,
             errors,
             Modifier
                 .align(Alignment.BottomCenter)
                 .padding(horizontal = 24.dp)
-                .padding(bottom = if (toolbarShown) NOTICE_ABOVE_TOOLBAR else NOTICE_BOTTOM),
+                .padding(bottom = noticeBottom)
+                .onSizeChanged { noticeHeight = it.height },
         )
     }
 }

@@ -285,7 +285,8 @@ internal fun ExportLabel(readyCount: Int) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).testTag(UiTags.EXPORT_LABEL),
         )
-        Badge(readyCount)
+        // 7d-D K16c: no "0" on the dimmed button; the badge shows only what is ready (as on the narrow rail).
+        if (readyCount > 0) Badge(readyCount)
     }
 }
 

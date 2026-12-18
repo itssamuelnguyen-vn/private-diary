@@ -21,6 +21,7 @@ import app.privatediary.desktop.ui.lock.LockMessage
 import app.privatediary.desktop.ui.lock.LockScreen
 import app.privatediary.desktop.ui.lock.LockUiState
 import app.privatediary.desktop.ui.lock.OneDriveWarningScreen
+import app.privatediary.desktop.ui.lock.breakablePath
 import app.privatediary.desktop.ui.lock.OutboxProblemScreen
 import app.privatediary.desktop.ui.lock.OutboxProblemUiState
 import java.text.Normalizer
@@ -77,7 +78,7 @@ class ScreensTest {
         var quit = 0
         val folder = """C:\Users\An\OneDrive"""
         rule.setContent { OneDriveWarningScreen(folder, { continued++ }, { quit++ }) }
-        rule.onNodeWithTag(UiTags.ONEDRIVE_TEXT).assert(hasText(folder, substring = true))
+        rule.onNodeWithTag(UiTags.ONEDRIVE_TEXT).assert(hasText(breakablePath(folder), substring = true))
         rule.onNodeWithTag(UiTags.QUIT).performClick()
         rule.onNodeWithTag(UiTags.CONTINUE).performClick()
         assertEquals(1 to 1, continued to quit)
