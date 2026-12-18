@@ -14,6 +14,8 @@ $ErrorActionPreference = 'Stop'
 
 $source = $PSScriptRoot
 $version = (Get-Content -LiteralPath (Join-Path $source 'version.txt') -Raw).Trim()
+# Review 7e-D L8: the version names a folder that is deleted and replaced, so it must be a plain version number.
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "version.txt không hợp lệ: $version" }
 $dataDir = Join-Path $env:LOCALAPPDATA 'PrivateDiary'
 $shortcutName = 'Nhật Ký.lnk'
 
@@ -50,6 +52,22 @@ if ($PrintArguments) {
     return
 }
 
+# Review 7e-D L8: only a folder named NhatKy is ever filled and pruned, so a mistyped -InstallRoot (a shared folder such
+# as %LOCALAPPDATA%\Programs) never loses the other programs in it.
+if ((Split-Path -Leaf ([IO.Path]::GetFullPath($InstallRoot).TrimEnd('\'))) -ne 'NhatKy') {
+    throw "Thư mục cài đặt phải tên NhatKy: $InstallRoot"
+}
+
+# A folder of one installed version: <InstallRoot>\<x.y.z>[.partial], never the data directory.
+function Assert-VersionFolder([string]$path) {
+    Assert-NotDataDirectory $path
+    $parent = [IO.Path]::GetFullPath((Split-Path -Parent $path)).TrimEnd('\')
+    $root = [IO.Path]::GetFullPath($InstallRoot).TrimEnd('\')
+    if ($parent -ine $root -or (Split-Path -Leaf $path) -notmatch '^\d+\.\d+\.\d+(\.partial)?$') {
+        throw "Không xoá thư mục ngoài các phiên bản đã cài: $path"
+    }
+}
+
 $running = Get-CimInstance Win32_Process -Filter "Name='javaw.exe'" |
     Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($InstallRoot, [StringComparison]::OrdinalIgnoreCase) }
 if ($running) { throw 'Nhật Ký đang chạy. Đóng app rồi chạy lại lệnh cài.' }
@@ -57,12 +75,12 @@ if ($running) { throw 'Nhật Ký đang chạy. Đóng app rồi chạy lại l�
 # Chép vào thư mục tạm rồi đổi tên: không bao giờ để lại một phiên bản cài dở.
 New-Item -ItemType Directory -Force -Path $InstallRoot | Out-Null
 $staging = "$target.partial"
-if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force }
+if (Test-Path -LiteralPath $staging) { Assert-VersionFolder $staging; Remove-Item -LiteralPath $staging -Recurse -Force }
 New-Item -ItemType Directory -Path $staging | Out-Null
 foreach ($item in 'runtime', 'app', 'NhatKy.ico', 'jvm-options.txt', 'version.txt', 'uninstall.ps1') {
     Copy-Item -LiteralPath (Join-Path $source $item) -Destination $staging -Recurse
 }
-if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force }
+if (Test-Path -LiteralPath $target) { Assert-VersionFolder $target; Remove-Item -LiteralPath $target -Recurse -Force }
 Rename-Item -LiteralPath $staging -NewName $version
 
 $javaw = Join-Path $target 'runtime\bin\javaw.exe'
@@ -94,12 +112,13 @@ if ($missing -or $check.TargetPath -ne $javaw -or -not $check.IconLocation.Start
 }
 Move-Item -LiteralPath $asciiLnk -Destination $lnk -Force
 
-# Chỉ giữ bản vừa cài và bản liền trước.
+# Chỉ giữ bản vừa cài và bản liền trước. Chỉ xoá thư mục là một bản cài thật (tên là số phiên bản, có javaw.exe).
 Get-ChildItem -LiteralPath $InstallRoot -Directory |
-    Where-Object { $_.Name -ne $version -and -not $_.Name.EndsWith('.partial') } |
+    Where-Object { $_.Name -ne $version -and $_.Name -match '^\d+\.\d+\.\d+$' } |
+    Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'runtime\bin\javaw.exe') } |
     Sort-Object { try { [version]$_.Name } catch { [version]'0.0' } } -Descending |
     Select-Object -Skip 1 |
-    ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
+    ForEach-Object { Assert-VersionFolder $_.FullName; Remove-Item -LiteralPath $_.FullName -Recurse -Force }
 
 Write-Host "Đã cài Nhật Ký $version vào $target"
 Write-Host "Shortcut: $lnk"
