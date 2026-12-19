@@ -4,7 +4,12 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -93,6 +98,20 @@ class TimelineScreenTest {
                 )
             }
         }
+    }
+
+    /**
+     * 7d-A (2026-12-18): Material keeps the FAB's label out of the accessibility tree, so the button had no name for a
+     * screen reader. It names itself now, once, with the Button role.
+     */
+    @Test
+    @Config(qualifiers = "+vi")
+    fun theFabHasANameForScreenReaders() {
+        show(items)
+        compose.onNodeWithTag(UiTags.TIMELINE_FAB)
+            .assertContentDescriptionEquals("Viết bài")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assertHasClickAction()
     }
 
     @Test

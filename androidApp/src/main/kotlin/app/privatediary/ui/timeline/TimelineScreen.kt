@@ -130,13 +130,16 @@ internal fun TimelineContent(
             }
         },
         floatingActionButton = {
+            val label = stringResource(R.string.timeline_new)
             ExtendedFloatingActionButton(
                 onClick = nav.onNew,
                 icon = { Icon(DiaryIcons.Edit, contentDescription = null) },
-                text = { Text(stringResource(R.string.timeline_new)) },
+                text = { Text(label) },
                 containerColor = Diary.colors.accent,
                 contentColor = Diary.colors.onAccent,
-                modifier = Modifier.testTag(UiTags.TIMELINE_FAB),
+                // Material hides the label from accessibility (it animates it in a cleared node), so the button names
+                // itself; screen readers had nothing to read (7d-A, 2026-12-18).
+                modifier = Modifier.testTag(UiTags.TIMELINE_FAB).semantics { contentDescription = label },
             )
         },
     ) { padding ->
