@@ -2,7 +2,7 @@
 
 Duyệt 2026-12-14 (cố vấn được chủ dự án uỷ quyền), kèm các quyết định ở §0. Chuyển hệ thiết kế "giấy ấm, đêm tím" của `docs/design/desktop-ui.md` sang
 điện thoại theo Material 3. Sau khi duyệt, file này là nguồn sự thật cho giao diện Android; mọi giá trị là bắt buộc trừ
-khi ghi "gợi ý". Khảo sát hiện trạng: `docs/design/android-ui-audit.md`. Thuật ngữ: `docs/design/glossary.md`.
+khi ghi "gợi ý". Thuật ngữ: `docs/design/glossary.md`.
 
 Màn hình mục tiêu: điện thoại dọc khoảng 400 dp ngang (máy chính 407 dp). Từ 600 dp (máy gập, tablet, xoay ngang
 máy lớn) nội dung đặt giữa, rộng tối đa 640 dp (SPEC 1.5: không khoá xoay).
@@ -356,5 +356,43 @@ mặc định ở "Huỷ".
 
 ## 8. Chụp lại
 
-Sau bước 2, chụp lại đúng bộ ảnh của `android-ui-audit.md` (cùng tên file, thêm hậu tố `-sau`). Có thêm ảnh xoay ngang
+Sau bước 2, chụp lại đúng bộ ảnh của khảo sát 2026-12-14 (cùng tên file, thêm hậu tố `-sau`). Có thêm ảnh xoay ngang
 (xoay bằng tay) để so trước/sau trong PR.
+
+## Ngôn ngữ (từ khảo sát giao diện 2026-12-14; đã làm ở đợt giao diện)
+
+Quyết định: tiếng Việt là ngôn ngữ mặc định, có bản tiếng Anh đầy đủ. Android dùng `values/` (Việt) và `values-en/`
+(Anh), khai báo `locales_config`. Desktop giữ `strings_vi`/`strings_en`, mặc định tiếng Việt.
+
+### Android
+
+| # | Chỗ | Hiện tại | Phải thành |
+|---|---|---|---|
+| L1 | Ngày trong dòng thời gian, xem bài, nút ngày của trình soạn thảo (`TimelineScreen.kt:126`, `EntryScreen.kt:56`, `EditorScreen.kt:161`) | `entryDate` ISO "2026-12-14" | "Chủ Nhật, 14 tháng 12" / "Sunday, December 14" theo locale đang dùng |
+| L2 | Tóm tắt backup / kiểm tra / khôi phục (`backup_done`, `backup_verify_ok`, `restore_summary`) | "từ 2025-12-14 đến 2026-12-14" | ngày định dạng theo locale |
+| L3 | Số nhiều | `restore_done`, `backup_done`… viết "%d bài, %d ảnh" bằng `<string>` | `<plurals>` (tiếng Anh: "1 entry / 2 entries"); hiện chỉ có 2 `<plurals>` (số từ, số ngày thùng rác) |
+| L4 | Biểu tượng ký tự trong code (`MainScaffold.kt:24–28` "☰ ▦ ⌕ ▥ ⚙", `MarkdownToolbar.kt:23–25` "• ☐ ❝", `TimelineScreen.kt:128` "★", `EditorScreen.kt:52` 5 emoji) | chuỗi viết thẳng, không dịch, không mô tả | icon vẽ (vector) + `contentDescription` lấy từ resource |
+| L5 | `contentDescription` | không có ở đâu | mọi nút chỉ có biểu tượng, tâm trạng ("Rất tệ"… "Rất vui"), sao yêu thích, chấm màu tag |
+| L6 | Số thứ tự recovery key (`OnboardingScreens.kt:124`) | `Text("${index + 1}.")` | định dạng số qua resource (`%1$d.`) |
+| L7 | Thuật ngữ tiếng Anh giữa câu tiếng Việt: "recovery key" (20 chuỗi), "backup" (60 chuỗi), "tag", "Markdown" | trộn | theo `docs/design/glossary.md` |
+| L8 | Tiêu đề màn "Recovery key" | tiếng Anh trong giao diện Việt | "Khoá khôi phục" (glossary) |
+| L9 | Tên file mặc định (`BackupViewModel.kt:174–176`, `AutoBackupRunner.kt:295`) | `PrivateDiary-yyyyMMdd-HHmm.pdbak` | **Giữ nguyên**: tên nội bộ, không phải chữ hiển thị (SPEC 1) |
+| L10 | Ngôn ngữ của app trong Cài đặt Android | không có `locales_config`, không có mục "Ngôn ngữ" trong Cài đặt của app | `res/xml/locales_config.xml` (vi, en) + `android:localeConfig`; Cài đặt có mục "Ngôn ngữ" mở trang hệ thống (API 33+) |
+| L11 | Thông báo hệ thống (nhắc backup 14 ngày) | nhắc nằm trong app (dòng ở Cài đặt), chưa có notification | khi có (Giai đoạn 3, nhắc nhở) phải lấy chữ từ resource theo locale |
+| L12 | Lỗi | lấy từ resource; mã lỗi (`ErrorCode`) hiện kèm | giữ mã lỗi (không dịch), chữ quanh nó dịch |
+| L13 | Hộp chọn ngày (Material) | "10 thg 12, 2026", "tháng 12 năm 2026", "Chọn ngày" theo locale hệ thống | theo locale của app (đúng khi dùng `AppCompatDelegate`/per-app language) |
+
+### Desktop
+
+| # | Chỗ | Hiện tại | Phải thành |
+|---|---|---|---|
+| D1 | Chọn ngôn ngữ | `Strings.locale` cố định "vi", không có lựa chọn nào trong Cài đặt | mục "Ngôn ngữ: Tiếng Việt / English" trong Cài đặt, lưu ở `ui_settings.json` (cùng `theme`, không nhạy cảm) |
+| D2 | Số nhiều | `image_count=%d images`, `export_body=Puts %d Ready drafts…`, `list_subtitle_*`: "1 images", "1 drafts" | khoá số ít/số nhiều (`_one`/`_other`) hoặc `ChoiceFormat` |
+| D3 | Thuật ngữ trộn trong `strings_vi`: "+ Thêm tag", "recovery key", "Bỏ tag %s" | trộn | theo glossary |
+| D4 | Tag hiển thị "#tên" (`TagEditor.kt:84`), tooltip "$label (Ctrl N)" (`NavigationPane.kt:134`) | ghép chuỗi trong code | mẫu trong resource (`tag_chip=#%s`, `tooltip_with_shortcut=%1$s (%2$s)`) |
+| D5 | Ngày (`DateLabels.kt`) | đúng: mẫu `DATE_LONG` lấy từ resource, theo `Strings.locale` | giữ |
+| D6 | Tên file `PrivateDiary-….pdpkg` | tên nội bộ | **Giữ nguyên** |
+| D7 | Khoá vi/en | đủ cặp (`diff` khoá 2 file: trùng khớp) | thêm test khẳng định cùng bộ khoá |
+
+**Không dịch** (cả hai app): magic string và nhãn của định dạng file (`.pdbak`, `.pdpkg`, `PDAT`), AD của mã hoá, tên khoá
+JSON, tiền tố file `PrivateDiary-`, mã lỗi, log kỹ thuật.

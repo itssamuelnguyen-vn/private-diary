@@ -5,7 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-/** docs/design/android-ui-audit.md D1, SPEC 5.5: `ui_language.json`, strict, Vietnamese whenever unreadable. */
+/** docs/design/android-ui.md, Ngôn ngữ D1, SPEC 5.5: `ui_language.json`, strict, Vietnamese whenever unreadable. */
 class LanguagePreferenceStoreTest {
     private val dir = Files.createTempDirectory("lang")
     private val file = dir.resolve(LanguagePreferenceStore.FILE_NAME)

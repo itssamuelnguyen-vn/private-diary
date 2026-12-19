@@ -11,7 +11,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
 /**
- * `ui_language.json` in the data directory (SPEC 5.5, docs/design/android-ui-audit.md D1): the app language, a
+ * `ui_language.json` in the data directory (SPEC 5.5, docs/design/android-ui.md, Ngôn ngữ D1): the app language, a
  * non-sensitive setting read before unlock (the lock screen is drawn in it). Kept apart from `ui_settings.json`,
  * whose two-field strict format stays as reviewed. The file is exactly `{"version":1,"language":"vi|en"}`, read
  * strictly; anything else (missing, damaged, oversized, unknown language) reads as Vietnamese, the default (SPEC 1.4).

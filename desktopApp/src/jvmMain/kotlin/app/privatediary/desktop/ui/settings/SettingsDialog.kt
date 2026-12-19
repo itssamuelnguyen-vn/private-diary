@@ -167,7 +167,7 @@ private fun ThemeChoice(current: ThemeMode, onTheme: (ThemeMode) -> Unit) {
     }
 }
 
-/** Vietnamese (default) or English (docs/design/android-ui-audit.md D1), applied at the next start. */
+/** Vietnamese (default) or English (docs/design/android-ui.md, Ngôn ngữ D1), applied at the next start. */
 @Composable
 private fun LanguageChoice(current: String, changed: Boolean, onLanguage: (String) -> Unit) {
     val c = AppTheme.colors

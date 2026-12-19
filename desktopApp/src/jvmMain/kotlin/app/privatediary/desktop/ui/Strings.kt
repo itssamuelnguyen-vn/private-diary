@@ -197,7 +197,7 @@ enum class S {
     WRITE_FAILED,
     WRONG_PASSWORD,
 
-    // Composed strings (docs/design/android-ui-audit.md D4) and the language setting (D1).
+    // Composed strings (docs/design/android-ui.md, Ngôn ngữ D4) and the language setting (D1).
     TAG_CHIP,
     TAG_LIMIT,
     TAG_OVER_LIMIT,

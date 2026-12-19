@@ -9,7 +9,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/** Review findings 5b and 6 (docs/reviews/phase-1a.md), the parts that do not need a real Keystore. */
+/** Review findings 5b and 6 (review phase-1a (git history, 623a99b)), the parts that do not need a real Keystore. */
 class KeystoreErrorsTest {
 
     @Test
