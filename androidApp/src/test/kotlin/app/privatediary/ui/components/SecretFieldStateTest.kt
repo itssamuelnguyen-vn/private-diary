@@ -49,6 +49,15 @@ class SecretFieldStateTest {
 
     private fun start(): ActivityController<Host> = Robolectric.buildActivity(Host::class.java).setup().also { idle() }
 
+    /** A configuration change (light or dark), then the new activity drawn, as Android does. */
+    private fun recreate(controller: ActivityController<Host>) {
+        val before = Host.compositions
+        controller.configurationChange(controller.get().resources.configuration.apply { uiMode = uiMode xor NIGHT })
+        controller.visible()
+        idle()
+        check(Host.compositions > before) { "the recreated activity drew nothing" }
+    }
+
     private fun typeInto(state: TextFieldState) {
         state.setTextAndPlaceCursorAtEnd(typed)
         idle()
@@ -59,7 +68,7 @@ class SecretFieldStateTest {
         val controller = start()
         typeInto(Host.states.last())
         val before = Host.states.last()
-        controller.configurationChange(controller.get().resources.configuration.apply { uiMode = uiMode xor NIGHT })
+        recreate(controller)
         idle()
         assertEquals(typed, Host.states.last().text.toString(), "rotation, light or dark, split screen keep the text")
         assertEquals(typed, before.text.toString())
@@ -133,11 +142,31 @@ class SecretFieldStateTest {
         assertNotSame(a, b, "two fields, one state")
         typeInto(a)
         assertEquals("", b.text.toString())
-        controller.configurationChange(controller.get().resources.configuration.apply { uiMode = uiMode xor NIGHT })
+        recreate(controller)
         idle()
         val (a2, b2) = Host.states.takeLast(2)
         assertEquals(typed, a2.text.toString())
         assertEquals("", b2.text.toString())
+    }
+
+    /** A field drawn before a configuration change and not after it is still wiped when the app leaves. */
+    @Test
+    fun aFieldNotDrawnAfterAConfigurationChangeIsWipedOnLeaving() {
+        Host.pair = true
+        Host.show = false
+        val controller = start()
+        val orphan = Host.states.last()
+        typeInto(orphan)
+        Host.pair = false
+        Host.show = true
+        recreate(controller)
+        idle()
+        assertEquals(typed, orphan.text.toString(), "kept through the configuration change")
+        val visible = Host.states.last()
+        typeInto(visible)
+        controller.pause().stop()
+        assertEquals("", visible.text.toString())
+        assertEquals("", orphan.text.toString(), "wiped when the app leaves")
     }
 
     private fun ByteArray.contains(part: ByteArray): Boolean =
@@ -148,6 +177,7 @@ class SecretFieldStateTest {
         override fun onCreate(savedInstanceState: Bundle?) {
             super.onCreate(savedInstanceState)
             setContent {
+                androidx.compose.runtime.SideEffect { compositions++ }
                 if (show) {
                     val state = rememberSecretFieldState()
                     if (states.lastOrNull() !== state) states += state
@@ -171,6 +201,7 @@ class SecretFieldStateTest {
             val states = mutableListOf<TextFieldState>()
             var show by mutableStateOf(true)
             var pair = false
+            var compositions = 0
         }
     }
 

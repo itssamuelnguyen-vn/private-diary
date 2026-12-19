@@ -6,9 +6,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -50,7 +50,8 @@ internal fun VerifySection(vm: VerifyBackupViewModel, onPick: () -> Unit) {
 private fun VerifySecret(vm: VerifyBackupViewModel) {
     val password = rememberSecretFieldState()
     val recovery = rememberSecretFieldState()
-    var withRecovery by remember { mutableStateOf(false) }
+    // Saved (a yes/no, no secret) so a rotation keeps the field the user was typing in (review of the P1 fix, F3).
+    var withRecovery by rememberSaveable { mutableStateOf(false) }
     CheckRow(withRecovery, { withRecovery = it }, R.string.backup_verify_with_recovery, UiTags.BACKUP_VERIFY_RECOVERY)
     if (withRecovery) {
         RecoveryKeyField(recovery, stringResource(R.string.recovery_key), UiTags.BACKUP_VERIFY_KEY)

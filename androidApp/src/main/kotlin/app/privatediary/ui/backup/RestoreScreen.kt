@@ -23,6 +23,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -127,7 +128,8 @@ private fun PickFile(afterSetup: Boolean, onPick: () -> Unit, onDone: () -> Unit
 private fun AskSecret(vm: RestoreViewModel, step: RestoreStep.AskSecret) {
     val password = rememberSecretFieldState()
     val recovery = rememberSecretFieldState()
-    var withRecovery by remember { mutableStateOf(false) }
+    // Saved (a yes/no, no secret) so a rotation keeps the field the user was typing in (review of the P1 fix, F3).
+    var withRecovery by rememberSaveable { mutableStateOf(false) }
     if (step.typo) ErrorText(stringResource(R.string.recovery_typo), UiTags.RESTORE_ERROR)
     step.error?.let { ErrorText(stringResource(openErrorText(it)), UiTags.RESTORE_ERROR) }
     CheckRow(withRecovery, { withRecovery = it }, R.string.backup_verify_with_recovery, UiTags.RESTORE_WITH_RECOVERY)

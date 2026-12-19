@@ -165,7 +165,8 @@ hay mật khẩu, xoá dữ liệu (khi đó hỏi trước).
 
 ## Android 1.0.1 (sau buổi 7d-A, 2026-12-19)
 
-Android 1.0.0 phát hành đúng APK đã kiểm ở 7d-A (chủ dự án, 2026-12-19); các mục sau không chặn 1.0.0.
+Các mục sau không chặn 1.0.0. (Chủ dự án, 2026-12-19: 1.0.0 build lại từ code đã kiểm ở 7d-A cộng bản sửa mục Trung bình
+P1 của 7e-A và nút tạo bài, `fix/clear-secret-fields`; kiểm lại ngắn trên máy trước khi phát hành.)
 
 - [x] (2026-12-19, `fix/clear-secret-fields`; làm cùng đợt sửa trước 1.0.0 vì APK phải build lại) **Nút tạo bài (FAB) ở dòng
   thời gian không có mô tả cho trình đọc màn hình** (Thấp, 7d-A 2026-12-18): Material giấu nhãn của nút khỏi cây trợ năng;
