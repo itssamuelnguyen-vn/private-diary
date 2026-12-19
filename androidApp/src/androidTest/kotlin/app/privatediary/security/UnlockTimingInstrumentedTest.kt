@@ -19,8 +19,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * SPEC 10.4: unlocking with the password takes 0.5 to 1.5 s. The keyfile uses the parameters this phone's
- * calibration picks at setup (SPEC 6.1), and the time covers what the lock screen waits for: reading the keyfile,
+ * SPEC 10.4: unlocking with the password takes at most 1.5 s with the parameters of SPEC 6.1 (owner, 2026-12-19: a
+ * fast phone may unlock sooner; there is no lower bound). The keyfile uses the parameters this phone's calibration
+ * picks at setup (SPEC 6.1), and the time covers what the lock screen waits for: reading the keyfile,
  * counting the attempt, Argon2id, opening the session and the first query on the database. Meaningful on the
  * `benchmark` build; prints a `PERF unlock` line.
  */
@@ -35,7 +36,7 @@ class UnlockTimingInstrumentedTest {
     fun tearDown() = TestApp.reset()
 
     @Test
-    fun passwordUnlockTakesHalfASecondToOneAndAHalf() = runBlocking<Unit> {
+    fun passwordUnlockTakesAtMostOneAndAHalfSeconds() = runBlocking<Unit> {
         val params = SodiumKeyCrypto().calibrate()
         val installed = TestApp.installKeyfile(kdf = params)
         val unlock = UnlockInteractor(
@@ -58,12 +59,11 @@ class UnlockTimingInstrumentedTest {
             "PERF unlock with password, opsLimit ${params.opsLimit}, memory ${params.memLimitBytes / MB} MB: " +
                 "median $median ms, all $times",
         )
-        assertTrue(median in MIN_MS..MAX_MS, "median $median ms is outside 0.5 to 1.5 s (SPEC 10.4)")
+        assertTrue(median <= MAX_MS, "median $median ms is over 1.5 s (SPEC 10.4)")
     }
 
     private companion object {
         const val RUNS = 5
-        const val MIN_MS = 500L
         const val MAX_MS = 1500L
         const val CLEANUP_MS = 10_000L
         const val MB = 1024 * 1024

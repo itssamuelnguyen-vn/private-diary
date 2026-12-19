@@ -14,23 +14,23 @@ Trạng thái: **Tick** (đã tick trong SPEC), **Chờ 7d-A**/**Chờ 7d-D** (c
 | # | Mục | Bản | Trạng thái | Bằng chứng | Còn lại |
 |---|---|---|---|---|---|
 | 1 | Không sao lưu qua Android | Android | Tick | `verify<Variant>Permissions` đọc merged manifest; `DataExtractionRulesTest`; `verify_release_apk.ps1` | BACKLOG: `cross-platform-transfer` (Android 16) |
-| 2 | FLAG_SECURE mọi cửa sổ, ảnh recents trống | Android | Chờ 7d-A | `WindowsOnlyThroughWrappersTest`, `ReleaseAlwaysSecureTest`, `WindowProtectionTest`, `SecureWindowInstrumentedTest` (đạt) | Chụp màn hình khi mở hộp chọn ngày |
-| 3 | IME không học từ | Android | Chờ 7d-A | `EditorScreenTest`, `ImeFlagsInstrumentedTest` (đạt) | Biểu tượng ẩn danh của Gboard |
+| 2 | FLAG_SECURE mọi cửa sổ, ảnh recents trống | Android | Đạt 7d-A (2026-12-18) | `WindowsOnlyThroughWrappersTest`, `ReleaseAlwaysSecureTest`, `WindowProtectionTest`, `SecureWindowInstrumentedTest` (đạt) | Chụp màn hình khi mở hộp chọn ngày |
+| 3 | IME không học từ | Android | Đạt 7d-A (cờ IME, 2026-12-18) | `EditorScreenTest`, `ImeFlagsInstrumentedTest` (đạt) | Biểu tượng ẩn danh của Gboard |
 | 4 | Ô mật khẩu: bàn phím mật khẩu, không gợi ý | Android | Tick | `ImeFlagsInstrumentedTest.passwordFieldUsesAPasswordKeyboardWithoutLearning` (đạt trên máy) | |
-| 5 | Ô bí mật không đưa chữ cho trợ năng, autofill | Android | Chờ 7d-A | `SecretFieldsAccessibilityTest`, `SecureFieldsOnlyThroughWrappersTest` | `uiautomator dump` các ô còn lại, TalkBack |
-| 6 | Tắt autofill toàn app | Android | Chờ 7d-A | `AutofillStructureTest`; `AutofillExposureInstrumentedTest` (đạt trên máy 2026-12-17) | Chạm giữ ô: menu không có "Tự động điền"; `device_config list autofill` |
-| 7 | Clipboard: nhạy cảm, xoá sau 60 giây | Android | Chờ 7d-A | `SensitiveClipboardTest` (cả trong hộp thoại) | Gboard, lịch sử clipboard |
-| 8 | Thông báo không nội dung, `VISIBILITY_SECRET` | Android | Chờ 7d-A | `ReminderAndroidTest`, `ReminderInstrumentedTest` (đạt) | Màn hình khoá của máy |
+| 5 | Ô bí mật không đưa chữ cho trợ năng, autofill | Android | Đạt 7d-A trừ TalkBack (dời sau 1.0) | `SecretFieldsAccessibilityTest`, `SecureFieldsOnlyThroughWrappersTest` | `uiautomator dump` các ô còn lại, TalkBack |
+| 6 | Tắt autofill toàn app | Android | Một phần 7d-A (`AutofillExposure` 4/4; menu chạm giữ chưa kiểm) | `AutofillStructureTest`; `AutofillExposureInstrumentedTest` (đạt trên máy 2026-12-17) | Chạm giữ ô: menu không có "Tự động điền"; `device_config list autofill` |
+| 7 | Clipboard: nhạy cảm, xoá sau 60 giây | Android | Chưa kiểm trên máy ở 7d-A (dời sau 1.0) | `SensitiveClipboardTest` (cả trong hộp thoại) | Gboard, lịch sử clipboard |
+| 8 | Thông báo không nội dung, `VISIBILITY_SECRET` | Android | Đạt 7d-A (2026-12-19, màn khoá không hiện) | `ReminderAndroidTest`, `ReminderInstrumentedTest` (đạt) | Màn hình khoá của máy |
 | 9 | Chỉ component được phép export | Android | Tick | `verify<Variant>Permissions` (danh sách export, quyền đi kèm, `grantUriPermissions`); `ReceivePackageActivityTest` | |
 | 10 | Quyền khớp bảng 2.4 | Android | Tick | `verify<Variant>Permissions` | |
-| 11 | Ảnh qua Photo Picker, bỏ EXIF | Android | Chờ 7d-A | `PhotoPipelineInstrumentedTest` (đạt, ảnh tạo trong code) | BẮT BUỘC: ảnh chụp thật |
-| 12 | Ảnh chỉ giải mã trong RAM | Android | Chờ 7d-A | `PhotoCacheTest`, `NoPlaintextImageOnDiskInstrumentedTest` (đạt) | BẮT BUỘC: `run-as` sau khi dùng ảnh thật |
+| 11 | Ảnh qua Photo Picker, bỏ EXIF | Android | Đạt 7d-A (ảnh camera thật, 2026-12-18) | `PhotoPipelineInstrumentedTest` (đạt, ảnh tạo trong code) | BẮT BUỘC: ảnh chụp thật |
+| 12 | Ảnh chỉ giải mã trong RAM | Android | Đạt 7d-A (`run-as`, 2026-12-18) | `PhotoCacheTest`, `NoPlaintextImageOnDiskInstrumentedTest` (đạt) | BẮT BUỘC: `run-as` sau khi dùng ảnh thật |
 | 13 | Không WebView | Android | Tick | detekt cấm `android.webkit.*`, `androidx.webkit.*` | |
 | 14 | Release: minify, không debuggable, không `Log` | Android | Tick | `verify_release_apk.ps1` (aapt2, dexdump) trong `build_apk.ps1` và CI; `ReleaseAlwaysSecureTest` | |
 | 15 | Không SDK gửi dữ liệu | Android | Tick | `verify<Variant>Dependencies` (mọi biến thể release, trong `check`) | |
 | 16 | Flavor offline không có INTERNET | Android | Tick | `verifyOffline*Permissions` | |
-| 17 | Cảnh báo dịch vụ trợ năng | Android | Chờ 7d-A | `PrivacyRowsTest` | Bật một dịch vụ thật trên máy |
-| 18 | Cảnh báo máy root | Android | Chờ 7d-A | `RootCheckTest`, `PrivacyRowsTest` | Máy thường không có cảnh báo |
+| 17 | Cảnh báo dịch vụ trợ năng | Android | Chưa kiểm trên máy ở 7d-A (dời sau 1.0) | `PrivacyRowsTest` | Bật một dịch vụ thật trên máy |
+| 18 | Cảnh báo máy root | Android | Đạt 7d-A (2026-12-18) | `RootCheckTest`, `PrivacyRowsTest` | Máy thường không có cảnh báo |
 
 ## 9.2 Windows
 
