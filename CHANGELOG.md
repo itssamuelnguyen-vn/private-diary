@@ -5,9 +5,21 @@ Releases of Nhật Ký. The Android and Windows apps are released separately; ea
 
 ## Android
 
-### android-1.0.0: not released yet
+### android-1.0.0: 2026-12-19
 
-Waits for the 7d-A device check and the 7e-A review (SPEC 11.1).
+First release, the `offline` build (no Internet permission) for Android 10 and later, built from `e7f3b3d`.
+
+- File: `privatediary-1.0.0-20261219-1601.apk`, SHA-256
+  `50dbaf8f03f125956c919a13124585bd7af91949c403082860296423fdbc51e4`. Signed with the release key; installed outside
+  Google Play.
+- A private diary encrypted on the phone: entries in Markdown with date, mood, tags and photos (no EXIF or GPS),
+  templates, a daily reminder, timeline, search, calendar, "on this day" and statistics.
+- Opens with a password, optionally a fingerprint; a recovery key for a forgotten password. Locks when the app leaves
+  the screen; no screenshots; the keyboard does not learn what is typed; secret inputs are wiped when the app leaves.
+- Encrypted backups (`.pdbak`), by hand or automatic, restored by merge or replace; import of `.pdpkg` packages
+  written on the laptop; export to Markdown on request.
+- Checked on the phone: 7d-A (`docs/PENDING-DEVICE.md`); reviewed: 7e-A (`docs/reviews/phase-7e-android.md`).
+  Items moved to 1.0.1 are listed in `docs/BACKLOG.md`.
 
 ## Windows (desktop)
 

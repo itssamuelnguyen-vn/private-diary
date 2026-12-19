@@ -62,7 +62,7 @@ Trạng thái: **Tick** (đã tick trong SPEC), **Chờ 7d-A**/**Chờ 7d-D** (c
 | 10 | Không console, không mục cấm 6.7 | Cả hai | Tick (7b) | `NoConsoleOutputTest`, detekt; `sameSecret` của `shared` cho cả desktop và Android | |
 | 11 | MobSF | Android | Chờ 7d-A | `.github/workflows/mobsf.yml` (quét bản `offline` không ký của CI); tóm tắt `docs/reviews/mobsf-2026-12-17.md` (2 mục High: một ngoại lệ có lý do; mục chứng chỉ debug đóng khi bản phát hành mang khoá release) | `apksigner verify --print-certs` trên APK do `build_apk.ps1` ký, ghi ở 7d-A |
 | 12 | Khoá ký ngoài repo | Android | Tick | `.gitignore`, bước CI chặn file bí mật; khoá release riêng đã tạo (2026-12-17), chứng chỉ ghim trong `keystore.properties`; `checkReleaseKey`, `verify_release_apk.ps1 -Signed -CertSha256`; chủ dự án xác nhận 2026-12-17: khoá đã sao lưu ra 2 nơi ngoài laptop, mật khẩu lưu trong trình quản lý mật khẩu | |
-| 13 | Review AI độc lập | Cả hai (7e-A, 7e-D) | Chờ 7e-A (7e-D xong 2026-12-18) | Các review của từng giai đoạn trong `docs/reviews/`; brief của 7e-A: `docs/reviews/7e-android-brief.md` | 7e-A sau 7d-A; 7e-D: 0 Cao, `docs/reviews/phase-7e-desktop.md`; phần sync: 1.1 |
+| 13 | Review AI độc lập | Cả hai (7e-A, 7e-D) | Tick (7e-D 2026-12-18, 7e-A 2026-12-19) | Các review của từng giai đoạn trong `docs/reviews/`; brief của 7e-A: `docs/reviews/7e-android-brief.md` | 7e-A sau 7d-A; 7e-D: 0 Cao, `docs/reviews/phase-7e-desktop.md`; phần sync: 1.1 |
 
 ## Emulator trên runner GitHub (SPEC 10.3, 11.1)
 

@@ -199,14 +199,16 @@ Phát hiện: nút tạo bài (FAB) ở dòng thời gian không có mô tả ch
 
 Bản debug và APK test build từ nhánh; rồi APK release 1.0.0 mới. Mọi bước trên bản debug, dữ liệu thử.
 
-- [ ] `SecretFieldsInstrumentedTest` đạt (màn khoá: tạo lại activity giữ chữ, rời app thì mất).
-- [ ] Màn khoá và màn "Dùng khoá khôi phục": gõ vài ký tự, xoay máy, đổi Sáng/Tối: chữ còn. Bấm Home rồi mở lại; tắt rồi bật
-  màn hình: ô trống, nút con mắt về che.
+- [x] (2026-12-19, Xiaomi 23078PND5G, `main` `e7f3b3d`) `SecretFieldsInstrumentedTest` đạt (màn khoá: tạo lại activity giữ chữ, rời app thì mất).
+- [x] (2026-12-19, qua adb, độ dài chữ đọc bằng `uiautomator`) Màn khoá và màn "Dùng khoá khôi phục": gõ vài ký tự, xoay máy,
+  đổi Sáng/Tối: chữ còn. Bấm Home rồi mở lại; tắt rồi bật màn hình: ô trống, nút con mắt về che. Màn khoá: 6 → 6 → 6 → 0
+  (Home), 0 (tắt màn hình); màn khoá khôi phục: 4 → 4 → 4 → 0 (Home, vẫn ở đúng màn). Trạng thái nút con mắt không đọc lại.
 - [ ] Chia đôi màn hình với app khác khi đang gõ: chữ còn (vào chia đôi từ màn Gần đây là rời màn thật: ô trống là đúng).
 - [ ] Vân tay ở màn khoá khi ô mật khẩu đang có chữ: mở khoá được; huỷ vân tay thì gõ lại mật khẩu được.
 - [ ] Sao lưu, khôi phục, nhập gói, chọn thư mục sao lưu tự động: chọn file hay thư mục xong quay lại, luồng chạy tiếp; ô nào
   trống thì gõ lại được.
-- [ ] APK release 1.0.0 mới cài đè: mở tới màn khoá, không crash.
+- [x] (2026-12-19) APK release 1.0.0 mới (`privatediary-1.0.0-20261219-1601.apk`, SHA-256 `50dbaf8f…51e4`) cài đè: cùng chữ ký,
+  `firstInstallTime` giữ nguyên; chủ dự án mở app: màn khoá bình thường, không crash, không có dải BẢN THỬ.
 - [ ] (dời sau 1.0, cần tai người) TalkBack đọc nút tạo bài là "Viết bài, nút", một lần.
 
 ## Kịch bản buổi kiểm 7d-D: laptop, bản portable (Giai đoạn 7; soạn lại 2026-12-18)
