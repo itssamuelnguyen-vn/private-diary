@@ -1,7 +1,6 @@
 package app.privatediary.ui.settings
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -34,6 +33,7 @@ import app.privatediary.ui.components.Screen
 import app.privatediary.ui.components.SettingsItem
 import app.privatediary.ui.components.SettingsSwitch
 import app.privatediary.ui.components.clearSecret
+import app.privatediary.ui.components.rememberSecretFieldState
 import app.privatediary.ui.theme.Diary
 import app.privatediary.ui.theme.DiaryIcons
 import java.io.IOException
@@ -160,7 +160,7 @@ internal fun PasswordCheck(
     danger: Boolean = false,
     onVerified: (Reauthenticated) -> Unit,
 ) {
-    val password = remember { TextFieldState() }
+    val password = rememberSecretFieldState()
     val submit = {
         if (password.text.isNotEmpty() && !vm.busy) {
             val secret = Password.fromChars(password.text)

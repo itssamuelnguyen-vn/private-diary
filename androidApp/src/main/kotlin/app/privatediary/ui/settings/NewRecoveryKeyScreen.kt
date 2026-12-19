@@ -2,7 +2,6 @@ package app.privatediary.ui.settings
 
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
@@ -10,7 +9,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -27,6 +25,7 @@ import app.privatediary.ui.components.NoticeKind
 import app.privatediary.ui.components.PasswordField
 import app.privatediary.ui.components.Screen
 import app.privatediary.ui.components.clearSecret
+import app.privatediary.ui.components.rememberSecretFieldState
 import app.privatediary.ui.onboarding.ConfirmGroups
 import app.privatediary.ui.onboarding.HiddenRecoveryKey
 import app.privatediary.ui.onboarding.VisibleRecoveryKey
@@ -59,7 +58,7 @@ fun NewRecoveryKeyScreen(vm: NewRecoveryKeyViewModel, onBackup: () -> Unit, onDo
 
 @Composable
 private fun NewKeyStart(vm: NewRecoveryKeyViewModel) {
-    val password = remember { TextFieldState() }
+    val password = rememberSecretFieldState()
     val submit = {
         if (password.text.isNotEmpty() && !vm.busy) {
             val secret = Password.fromChars(password.text)

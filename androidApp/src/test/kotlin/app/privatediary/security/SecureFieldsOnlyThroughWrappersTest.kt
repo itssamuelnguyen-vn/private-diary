@@ -43,6 +43,42 @@ class SecureFieldsOnlyThroughWrappersTest {
         assertEquals(mapOf("KeyMissingScreen.kt" to 1, "RestoreScreen.kt" to 1), outside, "use ContentTextField")
     }
 
+    /**
+     * Review 7e-A P1 (SPEC 6.6): every secret field takes its state from `rememberSecretFieldState` (kept through a
+     * configuration change, wiped when the app leaves, never saved). A plain `remember { TextFieldState() }` is left
+     * only for the fixed words (XOÁ, THAY THẾ), the tag input of the editor and a tag's new name; nothing in the
+     * module keeps a text field in saveable state.
+     */
+    @Test
+    fun `secret fields take their state from rememberSecretFieldState`() {
+        val plain = Regex("""remember \{ TextFieldState\(\)""")
+        val found = productionSources()
+            .associate { file -> file.name to code(file).count { plain.containsMatchIn(it) } }
+            .filterValues { it > 0 }
+        val expected =
+            mapOf("EditorScreen.kt" to 1, "KeyMissingScreen.kt" to 1, "RestoreScreen.kt" to 1, "TagsScreen.kt" to 1)
+        assertEquals(expected, found, "a secret field must use rememberSecretFieldState")
+        val saveable = Regex(
+            """\brememberTextFieldState\(|rememberSaveable\s*(?:<[^>]*>)?\s*(?:\([^)]*\))?\s*\{\s*TextFieldState""",
+        )
+        val saved = productionSources().flatMap { file ->
+            code(file).filter { saveable.containsMatchIn(it) }.map { "${file.name}: ${it.trim()}" }
+        }
+        assertEquals(emptyList(), saved, "text field state in saveable state")
+        val holderFile = File(src, "main/kotlin/app/privatediary/ui/components/SecretFieldState.kt")
+        val holder = code(holderFile).joinToString("\n")
+        assertTrue("SavedStateHandle" !in holder, "the secret holder has no SavedStateHandle")
+        assertEquals(
+            listOf("val key = rememberSaveable { UUID.randomUUID().toString() }"),
+            holder.lines().map { it.trim() }.filter { "rememberSaveable" in it && !it.startsWith("import") },
+            "the holder saves the random name of a field, nothing else",
+        )
+    }
+
+    /** The lines of [file] that are code, not KDoc or comments. */
+    private fun code(file: File): List<String> =
+        file.readLines().filterNot { it.trimStart().startsWith("*") || it.trimStart().startsWith("//") }
+
     @Test
     fun `inside the wrappers file no field has a value for autofill`() {
         val text = File(src, "main/kotlin/app/privatediary/$wrappers").readText()

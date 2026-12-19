@@ -1,7 +1,6 @@
 package app.privatediary.ui.backup
 
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
@@ -23,6 +22,7 @@ import app.privatediary.ui.components.ErrorText
 import app.privatediary.ui.components.PasswordField
 import app.privatediary.ui.components.RecoveryKeyField
 import app.privatediary.ui.components.clearSecret
+import app.privatediary.ui.components.rememberSecretFieldState
 
 /* "Kiểm tra file backup" (SPEC 7.4): the file's own password or recovery key, cleared as soon as it is submitted. */
 
@@ -48,8 +48,8 @@ internal fun VerifySection(vm: VerifyBackupViewModel, onPick: () -> Unit) {
 
 @Composable
 private fun VerifySecret(vm: VerifyBackupViewModel) {
-    val password = remember { TextFieldState() }
-    val recovery = remember { TextFieldState() }
+    val password = rememberSecretFieldState()
+    val recovery = rememberSecretFieldState()
     var withRecovery by remember { mutableStateOf(false) }
     CheckRow(withRecovery, { withRecovery = it }, R.string.backup_verify_with_recovery, UiTags.BACKUP_VERIFY_RECOVERY)
     if (withRecovery) {

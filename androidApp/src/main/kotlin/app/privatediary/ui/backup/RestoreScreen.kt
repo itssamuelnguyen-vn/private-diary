@@ -42,6 +42,7 @@ import app.privatediary.ui.components.PasswordField
 import app.privatediary.ui.components.RecoveryKeyField
 import app.privatediary.ui.components.Screen
 import app.privatediary.ui.components.clearSecret
+import app.privatediary.ui.components.rememberSecretFieldState
 
 /**
  * "Khôi phục từ backup" (SPEC 7.5): pick the file, type its password or recovery key, read the summary, then Gộp or
@@ -124,8 +125,8 @@ private fun PickFile(afterSetup: Boolean, onPick: () -> Unit, onDone: () -> Unit
 
 @Composable
 private fun AskSecret(vm: RestoreViewModel, step: RestoreStep.AskSecret) {
-    val password = remember { TextFieldState() }
-    val recovery = remember { TextFieldState() }
+    val password = rememberSecretFieldState()
+    val recovery = rememberSecretFieldState()
     var withRecovery by remember { mutableStateOf(false) }
     if (step.typo) ErrorText(stringResource(R.string.recovery_typo), UiTags.RESTORE_ERROR)
     step.error?.let { ErrorText(stringResource(openErrorText(it)), UiTags.RESTORE_ERROR) }

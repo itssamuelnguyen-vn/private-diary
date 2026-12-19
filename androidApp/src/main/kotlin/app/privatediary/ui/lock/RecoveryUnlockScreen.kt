@@ -2,7 +2,6 @@ package app.privatediary.ui.lock
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.input.TextFieldState
 import app.privatediary.ui.components.clearSecret
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -10,7 +9,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -29,6 +27,7 @@ import app.privatediary.ui.components.ErrorText
 import app.privatediary.ui.components.newPasswordForm
 import app.privatediary.ui.components.RecoveryKeyField
 import app.privatediary.ui.components.Screen
+import app.privatediary.ui.components.rememberSecretFieldState
 import java.io.IOException
 import kotlinx.coroutines.launch
 
@@ -75,9 +74,9 @@ class RecoveryUnlockViewModel(private val unlock: UnlockInteractor) : ViewModel(
 /** SPEC 4.2 "use recovery key" + SPEC 6.3: a new password must be set in the same step. */
 @Composable
 fun RecoveryUnlockScreen(vm: RecoveryUnlockViewModel, policy: PasswordPolicy, onBack: () -> Unit) {
-    val key = remember { TextFieldState() }
-    val password = remember { TextFieldState() }
-    val repeat = remember { TextFieldState() }
+    val key = rememberSecretFieldState()
+    val password = rememberSecretFieldState()
+    val repeat = rememberSecretFieldState()
     Screen(stringResource(R.string.recovery_unlock_title), onBack = onBack) {
         Text(stringResource(R.string.recovery_unlock_body))
         RecoveryKeyField(key, stringResource(R.string.recovery_key), UiTags.RECOVERY_INPUT, enabled = !vm.busy)

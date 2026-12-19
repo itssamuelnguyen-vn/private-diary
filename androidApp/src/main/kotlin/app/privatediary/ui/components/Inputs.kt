@@ -46,6 +46,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 
 /**
  * SPEC 9.1 (T4): adds `IME_FLAG_NO_PERSONALIZED_LEARNING` to every text input below, so the keyboard neither learns
@@ -76,8 +78,8 @@ fun NoPersonalizedLearning(noSuggestions: Boolean = false, content: @Composable 
 
 /**
  * Password input (SPEC 9.1): masked, password keyboard without suggestions or auto-correct, no learning.
- * [state] must come from `remember { TextFieldState() }`, never `rememberTextFieldState()`/saveable state: the
- * typed password must not end up in the saved instance state (SPEC 6.6).
+ * [state] must come from [rememberSecretFieldState], never `rememberTextFieldState()`/saveable state: the typed
+ * password must not end up in the saved instance state (SPEC 6.6), and it is wiped when the app leaves the screen.
  */
 @Composable
 fun PasswordField(
@@ -90,8 +92,10 @@ fun PasswordField(
     onKeyboardAction: KeyboardActionHandler? = null,
 ) {
     // The eye shows the typed password on screen only (docs/design/android-ui.md section 5.1); it is never copied,
-    // saved or announced differently. Hidden again whenever the field leaves the screen.
+    // saved or announced differently. Hidden again whenever the field leaves the screen, and when the app does
+    // (review 7e-A P1).
     var visible by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { visible = false }
     NoPersonalizedLearning(noSuggestions = true) {
         OutlinedSecureTextField(
             state = state,
@@ -118,7 +122,8 @@ fun PasswordField(
 }
 
 /**
- * Recovery key input (SPEC 6.2): capitals, monospace, no suggestions, no learning, never saved state.
+ * Recovery key input (SPEC 6.2): capitals, monospace, no suggestions, no learning, never saved state ([state] comes
+ * from [rememberSecretFieldState]).
  *
  * Review finding 5: a secure text field with visible text. The characters are shown (the user compares them with
  * the paper copy), but Cut and Copy are disabled, in the menu and on a hardware keyboard, so the key never reaches

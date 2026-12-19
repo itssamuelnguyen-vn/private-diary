@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -19,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -46,6 +44,7 @@ import app.privatediary.ui.components.PickerLockNotice
 import app.privatediary.ui.components.Screen
 import app.privatediary.ui.components.clearSecret
 import app.privatediary.ui.components.rememberDateLabels
+import app.privatediary.ui.components.rememberSecretFieldState
 import app.privatediary.ui.theme.Diary
 
 /** MIME type of a transfer package for the picker; any type is offered too, since providers rarely know `.pdpkg`. */
@@ -98,7 +97,7 @@ fun ImportPackageScreen(vm: ImportPackageViewModel, onBack: () -> Unit) {
 
 @Composable
 private fun AskPassword(vm: ImportPackageViewModel, step: ImportStep.AskPassword) {
-    val password = remember { TextFieldState() }
+    val password = rememberSecretFieldState()
     step.error?.let { ErrorText(stringResource(openErrorText(it)), UiTags.IMPORT_ERROR) }
     PasswordField(password, stringResource(R.string.import_password), UiTags.IMPORT_PASSWORD)
     Button(
