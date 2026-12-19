@@ -660,7 +660,7 @@ Hiện thực 3d (2026-12-16), các nhóm Hiển thị, Viết, Nhắc nhở:
 
 ### 4.16 Yêu cầu phi chức năng
 
-- Mở app đến màn hình khoá: dưới 1 giây. Mở khoá bằng mật khẩu: 0,5–1,5 giây (do Argon2id, xem mục 6.1).
+- Mở app đến màn hình khoá: dưới 1 giây. Mở khoá bằng mật khẩu: tối đa 1,5 giây, với tham số của mục 6.1 (Argon2id).
 - Cuộn mượt với 5.000 bài; tìm kiếm dưới 300 ms với 10.000 bài.
 - Hoạt động đầy đủ khi bật chế độ máy bay.
 - Hỗ trợ TalkBack, cỡ chữ hệ thống lớn, vùng bấm tối thiểu 48 dp.
@@ -1625,7 +1625,7 @@ Hai bên của giao thức sync được test bằng cặp socket trong bộ nh�
 | Chỉ số | Ngưỡng | Đo trên |
 | --- | --- | --- |
 | Mở app đến màn hình khoá | < 1 giây | Máy tầm trung 3 năm tuổi |
-| Mở khoá bằng mật khẩu | 0,5–1,5 giây | Như trên |
+| Mở khoá bằng mật khẩu | Tối đa 1,5 giây, với tham số của mục 6.1 | Như trên |
 | Tìm kiếm 10.000 bài | < 300 ms | Dữ liệu sinh tự động |
 | Một trang danh sách 50 bài trong CSDL 5.000 bài | < 100 ms (trung vị) | Dữ liệu sinh tự động, máy thật |
 | Backup 1.000 bài + 500 ảnh | < 60 giây | Như trên |
@@ -1797,7 +1797,8 @@ mục 9 theo bản: `docs/design/phase-7-audit.md`, cột "Bản".
 - **7d-A** buổi kiểm trên điện thoại (mục 10.3, 10.4 phần điện thoại, các mục BẮT BUỘC của `docs/PENDING-DEVICE.md`);
   phần đầu đã làm 2026-12-17. **Bản tối thiểu (chủ dự án, 2026-12-18):** Claude tự chạy qua adb theo "Kịch bản 7d-A tối
   thiểu" của `docs/PENDING-DEVICE.md`; mục cần mắt hay tai người (TalkBack, đăng ký vân tay, PCAPdroid một ngày, soi giao
-  diện) ghi "dời sau 1.0" kèm lý do và không chặn Android 1.0, kể cả khi thuộc 9.1 hay 10.3.
+  diện) ghi "dời sau 1.0" kèm lý do và không chặn Android 1.0, kể cả khi thuộc 9.1 hay 10.3. **Xong 2026-12-19**, code đã kiểm
+  `c5d65a9` (`docs/PENDING-DEVICE.md`, "Kết quả 7d-A tối thiểu").
 - **7e-A** review C cho Android 1.0, trên commit đã kiểm ở 7d-A (`docs/reviews/7e-android-brief.md`). Claude tự khởi chạy
   agent review không mang ngữ cảnh (chủ dự án, 2026-12-18; brief mục 7). Rồi phát hành Android 1.0.
 - **7d-D** buổi kiểm desktop trên bản portable 1.0.0 đã cài (kịch bản 7d-D của `docs/PENDING-DEVICE.md`).

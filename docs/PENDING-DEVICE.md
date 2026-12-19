@@ -133,7 +133,7 @@ UI Automator trong APK test thì viết thành test trước buổi.
 **Điều kiện trước khi dùng nhật ký thật** (chủ dự án, 2026-12-18): review gộp của `fix/separate-debug-packages` (tách gói
 debug/benchmark, `GuardedTestRunner`, `tool/adb_guard.ps1`; CONVENTION §5, nhóm xoá dữ liệu) đã xong và không còn mục
 Cao/Trung bình chưa sửa (**đạt 2026-12-18**: 0 Cao, 3 Trung bình đã sửa ở #144; `docs/reviews/fix-separate-debug-packages.md`);
-bước 1 ở trên đã đạt trên máy (chưa).
+bước 1 ở trên đã đạt trên máy (**đạt 2026-12-18**, kết quả bên dưới).
 
 **Dời sau 1.0** (cần người, không chặn Android 1.0):
 
@@ -143,6 +143,57 @@ bước 1 ở trên đã đạt trên máy (chưa).
 | 9.1 #5 phần TalkBack | Phải nghe trình đọc màn hình; phần máy đọc được (`uiautomator dump`) vẫn làm ở bước 4 |
 | 10.3 PCAPdroid một ngày | Cần người dùng app một ngày và bấm đồng ý VPN; bản `offline` không có quyền `INTERNET` (`verifyOffline*Permissions`) |
 | Kiểm tay theo cụm màn hình (bố cục, cảm giác dùng, cỡ chữ 200 %) | Đánh giá giao diện cần mắt người; không phải điều kiện bảo mật của 1.0 |
+
+### Kết quả 7d-A tối thiểu (2026-12-18 tối và 2026-12-19, Claude qua adb)
+
+Máy: Xiaomi 23078PND5G, Android 16 (API 36), chỉ có dữ liệu thử. **Code đã kiểm: `main` `c5d65a9`** (APK debug và
+benchmark build từ commit này; tới `e6eb539` chỉ đổi tài liệu và một test, code app giống hệt). **APK phát hành đã cài:**
+`privatediary-1.0.0-20261218-2203.apk`, SHA-256 `869e0d02497d3543e0d1a5694833448d029be8e0edaf05da032fa06e83df217d`.
+Rào chắn giữ suốt buổi: Không làm phiền bật; kiểm `mCurrentFocus` trước mỗi chuỗi gõ hay chạm (một lần sai cửa sổ: dừng, không
+gõ); không lệnh nào gỡ, xoá hay `run-as` gói release.
+
+| Bước | Kết quả |
+| --- | --- |
+| 1. Bản debug cạnh bản release | **Đạt** (2026-12-18): bản release 0.0.1 không đổi (cài 2026-12-17 21:44, chữ ký `6795ba75`, dữ liệu 258048 B); hai icon riêng; bản thử có dải "BẢN THỬ" (ảnh chụp 2026-12-19 ở màn giới thiệu của bản debug, cùng dải đỏ của chế độ cho phép chụp; chế độ này tắt lại ngay sau đó) |
+| 2. Không mất dữ liệu | **Đạt**: `process_death.ps1` 12/12 (sau bản sửa test #158; 4/12 trước đó); `DatabaseInstrumentedTest`, `RestoreInstrumentedTest`, `PackageImportInstrumentedTest` 34/34 ở chế độ máy bay |
+| 3. Ảnh thật | **Đạt**: ảnh camera có GPS → Photo Picker → xem lớn → "Xuất bài này" (ZIP không EXIF, GPS, XMP) → sao lưu → xoá hẳn → khôi phục (1 bài, 1 ảnh) → khoá; quét 10 tệp bằng `run-as`: không tệp nào có chữ ký JPEG, PNG, WEBP, HEIC; `no_backup/att` đều bắt đầu bằng `PDAT`; `diary.db` mã hoá |
+| 4. Nền tảng (9.1) | **Đạt**: chụp màn hình ra đen (cửa sổ chính và hộp chọn ngày); cờ không học từ ở ô viết bài và ô mật khẩu; ô mật khẩu chỉ lộ dấu chấm; `SecretInputs` 8/8, `AutofillExposure` 4/4; không cảnh báo root. **#8** (2026-12-19): thông báo nhắc thật hiện với `vis=SECRET`; chủ dự án khoá máy và nhìn màn khoá: **không thấy** thông báo của app. Chưa kiểm: menu chạm giữ (thanh công cụ nổi không có trong `uiautomator dump`), cảnh báo dịch vụ trợ năng của app khác (không bật dịch vụ lạ trên máy của chủ dự án), clipboard với Gboard |
+| 5. SPEC 10.3 bằng lệnh | **Đạt**: chữ thử không có trong logcat (6604 dòng), thư mục dữ liệu (`run-as` grep) và `.pdbak`; gỡ bản debug, cài lại, khôi phục qua màn giới thiệu: 2 bài, 1 ảnh. `bmgr`: Backup Manager tắt trên máy này (kiểm manifest đã phủ) |
+| 6. Hiệu năng (bản `benchmark`, 2026-12-19, pin 99–100 %, 35–37 °C, đang sạc) | **Đạt** (xem các dòng `PERF` dưới) |
+| 7. Tắt màn hình | **Đạt**: `EditorScreenOffInstrumentedTest` 20/20, `ScreenOffInstrumentedTest` 2/2 |
+| 8. Cài 1.0.0 ký khoá release đè lên 0.0.1 | **Đạt** (2026-12-19): `verify_release_apk.ps1 -Signed` PASS (khoá release, không debuggable, không `Log`); `apksigner` v2, một chữ ký; sau khi cài: versionName 1.0.0, versionCode 2, cùng chữ ký, `firstInstallTime` 2026-12-17 21:44 giữ nguyên (cập nhật, không cài mới). Đóng mục chứng chỉ debug của MobSF (9.3 #11) |
+| Nhập gói thật từ desktop 1.0.0 | **Đạt** (2026-12-19): `PrivateDiary-20261218-2147.pdpkg` (xuất ở buổi rc1, SHA-256 `2eb9d50b…`) đẩy vào Tải xuống, nhập vào bản debug qua Cài đặt → Nhập gói chuyển; chủ dự án gõ mật khẩu chuyển giao; danh sách 1 bài 1 ảnh; "Đã nhập: thêm 1 bài, bỏ qua 0 bài đã có, 1 ảnh"; "Xoá file gói" xoá đúng file; tệp ảnh bắt đầu bằng `PDAT`. Lần chọn file **đầu tiên** báo "không phải gói chuyển… hỏng hay bị sửa" dù file đúng từng byte; chọn lại thì mở được; không tái hiện (BACKLOG Android 1.0.1) |
+| 9. Kết thúc | **Đạt** (2026-12-19): gỡ `.debug`, `.debug.test`, `.benchmark`, `.benchmark.test` qua `adb_guard.ps1`; chỉ còn `app.privatediary`, không còn instrumentation; xoá các tệp đã đẩy vào Tải xuống. Đã trả: ba thông số hiệu ứng về 1.0. Không đổi trong buổi (đọc lại đúng giá trị đầu buổi): Không làm phiền (`zen_mode` 1, chủ dự án đã bật trước buổi), `autofill_service`, `location_mode` 0, dịch vụ trợ năng (trống, 0), chế độ máy bay 0, `stay_on_while_plugged_in` 15, `screen_off_timeout`. Nhắc chủ dự án tắt Gỡ lỗi USB |
+
+Các dòng `PERF` (bước 6):
+
+- Mở app tới màn đầu (`am start -W`, mở nguội, 6 lần; bản benchmark chưa có kho nên là màn giới thiệu): 418, 280, 303, 305, 293, 318 ms.
+- `PERF unlock with password, opsLimit 3, memory 64 MB: median 272 ms, all [249, 264, 272, 289, 317]` (lần hai: median 254 ms).
+  Nhanh hơn ngưỡng dưới 0,5 giây cũ; tham số đúng SPEC 6.1. Chủ dự án quyết 2026-12-19: SPEC 10.4 thành "tối đa 1,5 giây, với
+  tham số của mục 6.1", test chỉ kiểm ngưỡng trên; cân nhắc tăng tham số cho máy nhanh ở 1.1 (BACKLOG).
+- `PERF list page of 50 among 5000: median 5 ms, all [3, 4, 5, 6, 6]`.
+- `PERF search` #0–#6 among 10000, median: 130, 197, 161, 21, 238, 79, 18 ms (`tenThousandEntriesAreSearchedQuickly` đạt).
+- `PERF autobackup 1000 entries, 500 photos of 1750 KB, backup 854 MB: 33883 ms, DONE` (dữ liệu chuẩn bị 55 s).
+
+Đo thử các cách sửa tìm kiếm (test tạm, không commit; cùng 10.000 bài, chỉ truy vấn SQL trên một kết nối, trung vị ms, câu #0–#6):
+
+| Cách | #0 | #1 | #2 | #3 | #4 | #5 | #6 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Hiện tại | 126 | 219 | 133 | 4 | 215 | 51 | 2 |
+| Tắt `secure_delete` | 136 | 200 | 126 | 5 | 190 | 51 | 2 |
+| B (bỏ `highlight`/`snippet`) | 110 | 188 | 111 | 5 | 191 | 51 | 3 |
+| C (`cache_size` 16 MB) | 134 | 194 | 126 | 4 | 140 | 2 | 4 |
+| B+C | 113 | 179 | 113 | 4 | 112 | 2 | 4 |
+
+Vì bản hiện tại đã dưới 300 ms, không sửa tìm kiếm cho 1.0; B, C ghi ở BACKLOG Android 1.0.1 (tuỳ chọn).
+
+Emulator của runner GitHub (`emulator.yml` trên `main` `e6eb539`, 2026-12-19, run 50456276984): 156 test; không crash;
+Android 16 trang 16 KB trượt 2, Android 17 trượt 3, đều là test: `UnlockTimingInstrumentedTest` (147 và 228 ms, sửa ở PR
+này), `TestBuildBannerInstrumentedTest.setupShowsTheTestBuildBanner` (cả hai; không thấy màn giới thiệu trong 15 giây; trên
+máy thật dải hiện đúng), `FlowsInstrumentedTest.changePasswordReWrapsTheSameDek` (chỉ Android 17, quá 30 giây; đạt ở lần
+chạy 2026-12-17). Xem BACKLOG Android 1.0.1.
+
+Phát hiện: nút tạo bài (FAB) ở dòng thời gian không có mô tả cho trình đọc màn hình (Thấp, BACKLOG Android 1.0.1).
 
 ## Kịch bản buổi kiểm 7d-D: laptop, bản portable (Giai đoạn 7; soạn lại 2026-12-18)
 
@@ -321,27 +372,27 @@ Máy cũng đang nóng (cảm biến CPU 81 °C, mức nhiệt 0). Cách kiểm:
 
 Chưa chạy trên máy: mới biên dịch và qua `quickCheck`.
 
-- [ ] **Force-stop giữa chừng** (`data/ProcessDeathInstrumentedTest`, 6 kịch bản × 2 cách giết: `am force-stop` và SIGKILL):
+- [x] (2026-12-18, 12/12 sau #158; "Kết quả 7d-A tối thiểu") **Force-stop giữa chừng** (`data/ProcessDeathInstrumentedTest`, 6 kịch bản × 2 cách giết: `am force-stop` và SIGKILL):
   sao lưu thủ công, sao lưu tự động, khôi phục Thay thế, thêm ảnh (sau khi ghi tệp; trong giao dịch), nhập gói. Mỗi kịch bản
   chạy hai lần `am instrument`: lần "kill" kết thúc bằng "Process crashed" (đúng ý), lần "check" mở lại CSDL thử và kiểm:
   `integrity_check`, không mất hay ghi dở bài nào, mọi ảnh còn tệp và giải mã được, thư mục ảnh chỉ có tệp mã hoá, tệp mồ
   côi được dọn khi hết thời gian chờ, việc dở được báo một lần, làm lại thì được. Cài `installOfflineDebug` và
   `installOfflineDebugAndroidTest`, rồi chạy `powershell -NoProfile -ExecutionPolicy Bypass -File tool\process_death.ps1`
   (khoảng 10 phút).
-- [ ] **Sao lưu tự động với nhật ký lớn, đo thời gian** (`data/LargeAutoBackupInstrumentedTest`, bản `benchmark`): 1.000 bài,
+- [x] (2026-12-19, 33,9 giây) **Sao lưu tự động với nhật ký lớn, đo thời gian** (`data/LargeAutoBackupInstrumentedTest`, bản `benchmark`): 1.000 bài,
   500 ảnh 1.750 KB; phải xong trong hạn 60 giây của bản sao DEK tạm. Cần khoảng 2 GB trống. Cài APK benchmark và APK test
   benchmark, rồi `adb shell am instrument -w -e bigBackup 1 -e class app.privatediary.data.LargeAutoBackupInstrumentedTest
   app.privatediary.benchmark.test/app.privatediary.GuardedTestRunner`; ghi dòng `PERF autobackup` (khoảng 15 phút).
-- [ ] **Tìm kiếm chậm: đo trước khi sửa** (khoảng 10 phút, bản `benchmark`, máy mát; BACKLOG "Tìm 10.000 bài dưới 300 ms").
+- [x] (2026-12-19, câu chậm nhất 238 ms, không cần sửa) **Tìm kiếm chậm: đo trước khi sửa** (khoảng 10 phút, bản `benchmark`, máy mát; BACKLOG "Tìm 10.000 bài dưới 300 ms").
   Phân tích trên laptop (SQLite 3.45, cùng bảng FTS5 và dữ liệu thử): bật hay tắt `secure-delete` chênh dưới 7 %; lần đạt
   trước (trước #110) câu #4 đã là 297 ms, sát ngưỡng; buổi 7d mọi câu chậm đi 20–35 %, kể cả câu chỉ lọc tâm trạng không
   đụng FTS. Đo ba thứ, ghi dòng `PERF search` của từng lần: (1) test như hiện tại rồi với `secure-delete` tắt (sửa tạm
   trong test, không commit); (2) bỏ `highlight`/`snippet` khỏi truy vấn; (3) `PRAGMA cache_size = -16384`.
-- [ ] **Mở khoá bằng mật khẩu 0,5–1,5 giây (SPEC 10.4)** (`security/UnlockTimingInstrumentedTest`, bản `benchmark`): keyfile dùng
+- [x] (2026-12-19, 254–272 ms; SPEC 10.4 nay chỉ có ngưỡng trên) **Mở khoá bằng mật khẩu tối đa 1,5 giây (SPEC 10.4)** (`security/UnlockTimingInstrumentedTest`, bản `benchmark`): keyfile dùng
   tham số do máy tự hiệu chỉnh; đo đọc keyfile, đếm lần thử, Argon2id, mở phiên và truy vấn đầu tiên; ghi dòng `PERF unlock`.
   `adb shell am instrument -w -e class app.privatediary.security.UnlockTimingInstrumentedTest app.privatediary.benchmark.test/app.privatediary.GuardedTestRunner`
   (APK benchmark và APK test benchmark).
-- [ ] **Tắt màn hình khi đang gõ, 20/20 lần sạch**: `TestApp.shell` nay chờ lệnh chạy xong, `TestApp.wakeUp()` chờ màn hình
+- [x] (2026-12-18, 20/20 và 2/2) **Tắt màn hình khi đang gõ, 20/20 lần sạch**: `TestApp.shell` nay chờ lệnh chạy xong, `TestApp.wakeUp()` chờ màn hình
   sáng và hết màn khoá trước khi mở app, `waitForTag` chờ khi chưa có giao diện Compose. Chạy
   `EditorScreenOffInstrumentedTest` 20 lần liền (không đánh thức máy từ ngoài), rồi `ScreenOffInstrumentedTest`.
 

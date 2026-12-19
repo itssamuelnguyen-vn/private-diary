@@ -55,7 +55,7 @@ chủ dự án cho phép, sau 7d-A; rồi 7e-D. **Microsoft Store là tuỳ ch�
 
 ## Sau buổi cắm máy kế tiếp
 
-- [ ] **Tìm 10.000 bài dưới 300 ms (SPEC 10.4).** Chủ dự án quyết 2026-12-17: giữ `secure-delete` của FTS5; không làm A
+- [x] (2026-12-19, đo trên máy ở 7d-A: câu chậm nhất 238 ms, đạt không cần sửa; B và C chuyển sang "Android 1.0.1", tuỳ chọn) **Tìm 10.000 bài dưới 300 ms (SPEC 10.4).** Chủ dự án quyết 2026-12-17: giữ `secure-delete` của FTS5; không làm A
   (bỏ secure-delete), D (chỉ mục lọc mới), E (đổi cách xếp hạng hay tìm tiền tố). Trước khi code, đo trên máy (mục cùng tên
   trong PENDING-DEVICE). Sau đó:
   - **B:** truy vấn chính chỉ lấy kết quả theo thứ hạng; `highlight`/`snippet` chỉ tạo cho các kết quả đang hiện, phần còn
@@ -162,6 +162,30 @@ hay mật khẩu, xoá dữ liệu (khi đó hỏi trước).
 - [ ] Thông tin: I7 (đóng sớm bộ nhớ native của Skia), I8 (xoá ô mật khẩu chuyển giao khi huỷ hộp hay khoá), I11 (kiểm OneDrive
   bằng đường dẫn thật của thư mục cha), I18 (không nhả khoá một tiến trình khi dọn dẹp quá hạn), I20 (khoá khi đăng xuất hay ngắt
   Remote Desktop); ghi I1, I6 vào giới hạn đã biết của SPEC 5.3, 6.5.
+
+## Android 1.0.1 (sau buổi 7d-A, 2026-12-19)
+
+Android 1.0.0 phát hành đúng APK đã kiểm ở 7d-A (chủ dự án, 2026-12-19); các mục sau không chặn 1.0.0.
+
+- [ ] **Nút tạo bài (FAB) ở dòng thời gian không có mô tả cho trình đọc màn hình** (Thấp, 7d-A 2026-12-18). Xong khi nút có
+  `contentDescription` ("Viết bài mới") và một test Compose kiểm nó.
+- [ ] **Lần chọn gói đầu tiên báo "không phải gói chuyển… hỏng hay bị sửa"** (7d-A 2026-12-19): gói thật của desktop 1.0.0 vừa
+  đẩy vào Tải xuống bằng `adb push`; file đúng từng byte, lần chọn lại mở được, không tái hiện. Nghi app đọc file khi hệ
+  thống chưa ghi nhận xong file mới, chưa chứng minh. Xong khi đã tìm ra nguyên nhân (đọc `ImportPackage`, provider của Tải
+  xuống) hoặc ghi rõ vì sao không phải lỗi của app.
+- [ ] **Hai test trượt trên emulator của runner** (run 50456276984): `TestBuildBannerInstrumentedTest.setupShowsTheTestBuildBanner`
+  (Android 16 trang 16 KB và Android 17; trên máy thật dải hiện đúng) và `FlowsInstrumentedTest.changePasswordReWrapsTheSameDek`
+  (Android 17, quá 30 giây). Xong khi `emulator.yml` xanh trên cả hai image.
+- [ ] (Tuỳ chọn) **Tìm kiếm B, C** (mục "Tìm 10.000 bài" ở trên): đo 2026-12-19, B+C đưa câu chậm nhất từ 215 xuống 112 ms
+  (chỉ truy vấn SQL). Làm khi nhật ký thật lớn lên và tìm kiếm thấy chậm; C phải ghi vào SPEC 6.6.
+
+## Android 1.1
+
+- [ ] **Cân nhắc tăng tham số Argon2id cho máy nhanh** (chủ dự án, 2026-12-19). Trên Xiaomi 23078PND5G, mở khoá với 64 MiB,
+  ops 3 (SPEC 6.1) mất 254–272 ms, dưới ngưỡng dưới 0,5 giây cũ của SPEC 10.4 (nay bỏ). Nếu làm: hiệu chỉnh tăng (ops hay
+  mem) tới khoảng 0,5–1 giây trên máy đang dùng, trong giới hạn đọc của SPEC 6.1; có **lộ trình chuyển keyfile** (bọc lại DEK
+  bằng tham số mới sau một lần mở khoá đúng, ghi nguyên tử, giữ được keyfile cũ nếu lỗi giữa chừng); bản sao lưu và gói chuyển
+  không đổi. Đụng mã hoá và keyfile: chủ dự án duyệt và review riêng.
 
 ## Desktop 1.0.1 (dời từ buổi kiểm rc1, chủ dự án 2026-12-18)
 
