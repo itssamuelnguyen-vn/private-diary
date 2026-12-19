@@ -12,6 +12,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.time.Duration
 import kotlin.test.assertEquals
@@ -167,6 +169,19 @@ class SecretFieldStateTest {
         controller.pause().stop()
         assertEquals("", visible.text.toString())
         assertEquals("", orphan.text.toString(), "wiped when the app leaves")
+    }
+
+    /** Closing the screen (its ViewModel cleared, e.g. on a lock or Back) wipes what its fields hold. */
+    @Test
+    fun closingTheScreenWipesItsFields() {
+        val store = ViewModelStore()
+        val holder = ViewModelProvider.create(store)[SecretFieldStates::class]
+        val first = holder.state("a")
+        val second = holder.state("b")
+        first.setTextAndPlaceCursorAtEnd(typed)
+        second.setTextAndPlaceCursorAtEnd(typed)
+        store.clear()
+        assertEquals(listOf("", ""), listOf(first.text.toString(), second.text.toString()))
     }
 
     private fun ByteArray.contains(part: ByteArray): Boolean =

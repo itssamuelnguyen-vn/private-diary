@@ -178,6 +178,11 @@ P1 của 7e-A và nút tạo bài, `fix/clear-secret-fields`; kiểm lại ngắ
 - [ ] **Hai test trượt trên emulator của runner** (run 50456276984): `TestBuildBannerInstrumentedTest.setupShowsTheTestBuildBanner`
   (Android 16 trang 16 KB và Android 17; trên máy thật dải hiện đúng) và `FlowsInstrumentedTest.changePasswordReWrapsTheSameDek`
   (Android 17, quá 30 giây). Xong khi `emulator.yml` xanh trên cả hai image.
+- [ ] **Test trên máy cho màn "Dùng khoá khôi phục"** (review bản sửa P1, 2026-12-19, Thấp): `SecretFieldsInstrumentedTest` hiện chỉ
+  phủ màn khoá; thêm màn khoá khôi phục (tạo lại activity giữ chữ, rời app thì mất). Xong khi test đạt trên máy.
+- [ ] **Test cho đường xoá khi cả app vào nền** (review bản sửa P1, 2026-12-19, Thông tin): `SecretFieldStates` xoá mọi ô khi
+  `ProcessLifecycleOwner` báo `ON_STOP`; chưa có test riêng (bước "Home rồi mở lại" trong PENDING-DEVICE kiểm gián tiếp). Xong
+  khi có test phát sự kiện của tiến trình và thấy các ô trống.
 - [ ] **Chín mục Thấp của review 7e-A** (2026-12-19; chủ dự án chuyển sang 1.0.1). Chi tiết ở báo cáo riêng, công bố trong
   `docs/reviews/phase-7e-android.md` sau khi sửa (repo công khai). Mỗi mục một PR hoặc gộp theo vùng; xong khi cả chín đã sửa
   hoặc ghi lý do giữ nguyên.
