@@ -176,7 +176,7 @@ One footer per line, `Key: value`, in this order:
 |---|---|---|
 | `Phase:` | Yes | The SPEC phase, e.g. `Phase: 5a`. Work outside any phase: `Phase: none` |
 | `Refs:` | When applicable | SPEC sections, e.g. `Refs: SPEC §7.2, §10.1` |
-| `Review:` | When fixing a review finding | `Review: docs/reviews/phase-1b.md #2` |
+| `Review:` | When fixing a review finding | `Review: docs/reviews/<report>.md #2` |
 | `Security:` | When security is touched | One sentence: which threat from SPEC §1.3 is affected, e.g. `Security: T2 — biometric no longer accepts device PIN` |
 | `BREAKING CHANGE:` | When a format changes | See section 2.5 |
 | `Co-Authored-By:` | Yes, when Claude wrote the change | Keep the exact line supplied by the tool |
@@ -222,7 +222,7 @@ mid-derivation skipped the count and allowed unlimited guesses.
 Device tests pending: FiveWrongPasswordsInstrumentedTest
 
 Phase: 1b
-Review: docs/reviews/phase-1b.md #3
+Review: docs/reviews/<report>.md #3
 Security: T2 — brute force via force-stop no longer possible
 Co-Authored-By: Claude <noreply@anthropic.com>
 ```
@@ -317,7 +317,9 @@ These add to the banned list in `docs/SPEC.md` §6.7; they do not replace it.
 ## 4. Documentation
 
 - A design change or new decision: update `docs/SPEC.md` in the SAME PR as the code. SPEC and code must never drift apart.
-- Review reports: `docs/reviews/phase-<…>.md`, with a Status column once findings are addressed.
+- Review reports: `docs/reviews/<…>.md`, with a Status column once findings are addressed. The reports up to the 1.0
+  releases were removed on 2026-12-19 after their open findings moved to `docs/BACKLOG.md`; read them in git history at
+  `623a99b`.
 - Work awaiting real hardware: `docs/PENDING-DEVICE.md`, marked with the date and device once run.
 
 ---

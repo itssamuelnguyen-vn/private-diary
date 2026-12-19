@@ -12,7 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** docs/design/android-ui-audit.md L2, L3: backup summaries count with plurals and print dates by language. */
+/** docs/design/android-ui.md, Ngôn ngữ L2, L3: backup summaries count with plurals and print dates by language. */
 @RunWith(AndroidJUnit4::class)
 class BackupTextsTest {
     @get:Rule

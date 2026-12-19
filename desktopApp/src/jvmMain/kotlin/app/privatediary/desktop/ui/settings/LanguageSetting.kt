@@ -19,7 +19,7 @@ data class LanguageUiState(
 )
 
 /**
- * Vietnamese or English for the desktop app (docs/design/android-ui-audit.md D1): stored in `ui_language.json` at
+ * Vietnamese or English for the desktop app (docs/design/android-ui.md, Ngôn ngữ D1): stored in `ui_language.json` at
  * once and used from the next start, since every string is read when the app starts. [store] is null in tests
  * that do not need it: the choice is then shown but not kept.
  */

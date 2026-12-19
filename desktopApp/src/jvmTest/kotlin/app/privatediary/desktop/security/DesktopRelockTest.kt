@@ -59,7 +59,8 @@ private class CountingArgon(private val inner: SodiumPrimitives = sodium) : Sodi
 
 /**
  * SPEC 5.5 / 6.6: an unlock right after a lock waits until the lock's cleanup (save, close the outbox, wipe) is done,
- * with the real asynchronous cleanup thread; and an unlock while unlocked opens nothing. docs/reviews/phase-5b.md #1.
+ * with the real asynchronous cleanup thread; and an unlock while unlocked opens nothing.
+ * Review phase-5b #1 (git history, 623a99b).
  */
 @OptIn(kotlin.io.path.ExperimentalPathApi::class)
 class DesktopRelockTest {

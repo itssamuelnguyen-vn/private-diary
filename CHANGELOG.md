@@ -18,7 +18,7 @@ First release, the `offline` build (no Internet permission) for Android 10 and l
   the screen; no screenshots; the keyboard does not learn what is typed; secret inputs are wiped when the app leaves.
 - Encrypted backups (`.pdbak`), by hand or automatic, restored by merge or replace; import of `.pdpkg` packages
   written on the laptop; export to Markdown on request.
-- Checked on the phone: 7d-A (`docs/PENDING-DEVICE.md`); reviewed: 7e-A (`docs/reviews/phase-7e-android.md`).
+- Checked on the phone: 7d-A (`docs/PENDING-DEVICE.md`); reviewed: 7e-A (review `phase-7e-android` (lịch sử git, `623a99b`)).
   Items moved to 1.0.1 are listed in `docs/BACKLOG.md`.
 
 ## Windows (desktop)

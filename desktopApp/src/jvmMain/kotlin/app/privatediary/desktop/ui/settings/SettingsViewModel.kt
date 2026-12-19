@@ -87,7 +87,7 @@ class SettingsViewModel(
     language: LanguagePreferenceStore? = null,
     private val clock: MonotonicClock = MonotonicClock.SYSTEM,
 ) : ScreenModel(scope, io) {
-    /** The language choice (docs/design/android-ui-audit.md D1). */
+    /** The language choice (docs/design/android-ui.md, Ngôn ngữ D1). */
     val languageSetting: LanguageSetting = LanguageSetting(language, scope, io)
 
     private val mutableState = MutableStateFlow(SettingsUiState())
