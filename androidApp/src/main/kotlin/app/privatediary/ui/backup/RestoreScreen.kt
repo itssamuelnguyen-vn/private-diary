@@ -23,6 +23,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +43,7 @@ import app.privatediary.ui.components.PasswordField
 import app.privatediary.ui.components.RecoveryKeyField
 import app.privatediary.ui.components.Screen
 import app.privatediary.ui.components.clearSecret
+import app.privatediary.ui.components.rememberSecretFieldState
 
 /**
  * "Khôi phục từ backup" (SPEC 7.5): pick the file, type its password or recovery key, read the summary, then Gộp or
@@ -124,9 +126,10 @@ private fun PickFile(afterSetup: Boolean, onPick: () -> Unit, onDone: () -> Unit
 
 @Composable
 private fun AskSecret(vm: RestoreViewModel, step: RestoreStep.AskSecret) {
-    val password = remember { TextFieldState() }
-    val recovery = remember { TextFieldState() }
-    var withRecovery by remember { mutableStateOf(false) }
+    val password = rememberSecretFieldState()
+    val recovery = rememberSecretFieldState()
+    // Saved (a yes/no, no secret) so a rotation keeps the field the user was typing in (review of the P1 fix, F3).
+    var withRecovery by rememberSaveable { mutableStateOf(false) }
     if (step.typo) ErrorText(stringResource(R.string.recovery_typo), UiTags.RESTORE_ERROR)
     step.error?.let { ErrorText(stringResource(openErrorText(it)), UiTags.RESTORE_ERROR) }
     CheckRow(withRecovery, { withRecovery = it }, R.string.backup_verify_with_recovery, UiTags.RESTORE_WITH_RECOVERY)

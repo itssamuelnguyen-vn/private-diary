@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.input.TextFieldState
 import app.privatediary.ui.components.clearSecret
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,6 +39,7 @@ import app.privatediary.ui.UiTags
 import app.privatediary.ui.components.ErrorText
 import app.privatediary.ui.components.PasswordField
 import app.privatediary.ui.components.Screen
+import app.privatediary.ui.components.rememberSecretFieldState
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
@@ -53,7 +53,7 @@ private const val SECONDS_PER_MINUTE = 60L
  */
 @Composable
 fun LockScreen(vm: LockViewModel, onUseRecoveryKey: () -> Unit) {
-    val password = remember { TextFieldState() }
+    val password = rememberSecretFieldState()
     val lockedOut = vm.lockoutRemainingMs > 0
     val startBio = rememberBiometricUnlock(vm)
     val submit = {

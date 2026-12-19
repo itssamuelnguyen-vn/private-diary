@@ -7,14 +7,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -30,6 +28,7 @@ import app.privatediary.ui.components.ErrorText
 import app.privatediary.ui.components.PasswordField
 import app.privatediary.ui.components.RecoveryKeyField
 import app.privatediary.ui.components.clearSecret
+import app.privatediary.ui.components.rememberSecretFieldState
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -119,7 +118,7 @@ private fun Choices(vm: AutoBackupViewModel) {
 
 @Composable
 private fun PasswordStep(vm: AutoBackupViewModel, step: AutoStep.AskPassword) {
-    val password = remember { TextFieldState() }
+    val password = rememberSecretFieldState()
     step.error?.let { ErrorText(stringResource(keyErrorText(it)), UiTags.AUTO_BACKUP_KEY_ERROR) }
     Text(stringResource(R.string.auto_need_password))
     PasswordField(password, stringResource(R.string.change_old), UiTags.AUTO_BACKUP_PASSWORD)
@@ -137,7 +136,7 @@ private fun PasswordStep(vm: AutoBackupViewModel, step: AutoStep.AskPassword) {
 
 @Composable
 private fun RecoveryStep(vm: AutoBackupViewModel, step: AutoStep.NeedRecoveryKey) {
-    val recovery = remember { TextFieldState() }
+    val recovery = rememberSecretFieldState()
     step.error?.let { ErrorText(stringResource(keyErrorText(it)), UiTags.AUTO_BACKUP_KEY_ERROR) }
     Text(stringResource(R.string.backup_need_recovery_key))
     RecoveryKeyField(recovery, stringResource(R.string.recovery_key), UiTags.AUTO_BACKUP_RECOVERY_KEY)

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.input.TextFieldState
 import app.privatediary.ui.components.clearSecret
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -33,7 +32,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -51,6 +49,7 @@ import app.privatediary.ui.components.newPasswordForm
 import app.privatediary.ui.components.RecoveryKeyField
 import app.privatediary.ui.components.Screen
 import app.privatediary.ui.components.PasswordField
+import app.privatediary.ui.components.rememberSecretFieldState
 import app.privatediary.ui.settings.RecoveryKeyReaders
 
 private const val MS_PER_SECOND = 1000L
@@ -89,8 +88,8 @@ fun IntroScreen(onContinue: () -> Unit, onRestore: () -> Unit) {
 /** SPEC 4.1 step 2. The typed text is turned into a [Password] at once and the fields are cleared (SPEC 6.6). */
 @Composable
 fun CreatePasswordScreen(vm: OnboardingViewModel, policy: PasswordPolicy, onReady: () -> Unit) {
-    val password = remember { TextFieldState() }
-    val repeat = remember { TextFieldState() }
+    val password = rememberSecretFieldState()
+    val repeat = rememberSecretFieldState()
     Screen(stringResource(R.string.create_password_title), step = onboardingStep(OnboardingSteps.PASSWORD)) {
         val valid = newPasswordForm(password, repeat, policy, enabled = !vm.busy)
         vm.errorCode?.let { ErrorText(stringResource(R.string.create_keys_failed, it), UiTags.ONBOARDING_ERROR) }
@@ -206,7 +205,7 @@ private fun KeyGroup(index: Int, group: String, modifier: Modifier) {
 /** The key is hidden; [onReveal] takes ownership of the password. Also for a new recovery key (SPEC 6.3). */
 @Composable
 internal fun HiddenRecoveryKey(busy: Boolean, wrong: Boolean, lockoutMs: Long, onReveal: (Password) -> Unit) {
-    val password = remember { TextFieldState() }
+    val password = rememberSecretFieldState()
     val submit = {
         if (password.text.isNotEmpty() && !busy) {
             val secret = Password.fromChars(password.text)
@@ -262,8 +261,8 @@ internal fun ConfirmGroups(
     onBack: () -> Unit,
     onConfirm: (String, String) -> Unit,
 ) {
-    val first = remember { TextFieldState() }
-    val second = remember { TextFieldState() }
+    val first = rememberSecretFieldState()
+    val second = rememberSecretFieldState()
     KeepScreenOn()
     Text(stringResource(R.string.confirm_body))
     RecoveryKeyField(

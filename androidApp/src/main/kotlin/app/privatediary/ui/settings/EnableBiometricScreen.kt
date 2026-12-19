@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
@@ -42,6 +41,7 @@ import app.privatediary.ui.components.PasswordField
 import app.privatediary.ui.components.Screen
 import app.privatediary.ui.components.clearSecret
 import app.privatediary.ui.components.enableBiometric
+import app.privatediary.ui.components.rememberSecretFieldState
 import java.io.IOException
 import kotlinx.coroutines.launch
 
@@ -163,7 +163,7 @@ private fun BioEnableResult.Failed.describe(generic: String): String =
 /** The current password; the typed text becomes a [Password] at once and the field is cleared (SPEC 6.6). */
 @Composable
 private fun PasswordStep(vm: ReauthViewModel, busy: Boolean, onSubmit: (Password) -> Unit) {
-    val password = remember { TextFieldState() }
+    val password = rememberSecretFieldState()
     Text(stringResource(R.string.bio_reauth_body))
     PasswordField(password, stringResource(R.string.change_old), UiTags.BIO_REAUTH_PASSWORD, enabled = !busy)
     if (vm.wrong) ErrorText(stringResource(R.string.lock_wrong_password), UiTags.BIO_ERROR)

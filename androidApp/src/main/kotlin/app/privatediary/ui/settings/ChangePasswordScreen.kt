@@ -13,7 +13,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -32,6 +31,7 @@ import app.privatediary.ui.components.ErrorText
 import app.privatediary.ui.components.newPasswordForm
 import app.privatediary.ui.components.PasswordField
 import app.privatediary.ui.components.Screen
+import app.privatediary.ui.components.rememberSecretFieldState
 import kotlinx.coroutines.launch
 
 private const val MS_PER_SECOND = 1000L
@@ -73,9 +73,9 @@ class ChangePasswordViewModel(private val unlock: UnlockInteractor) : ViewModel(
 /** SPEC 6.3 "change password" (phase 1 "done when"): old password, new salt, DEK and database unchanged. */
 @Composable
 fun ChangePasswordScreen(vm: ChangePasswordViewModel, policy: PasswordPolicy, onDone: () -> Unit) {
-    val old = remember { TextFieldState() }
-    val password = remember { TextFieldState() }
-    val repeat = remember { TextFieldState() }
+    val old = rememberSecretFieldState()
+    val password = rememberSecretFieldState()
+    val repeat = rememberSecretFieldState()
     Screen(stringResource(R.string.change_title), onBack = onDone) {
         if (vm.done) {
             Text(

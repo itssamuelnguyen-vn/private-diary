@@ -24,14 +24,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -49,6 +47,7 @@ import app.privatediary.ui.components.SaveKind
 import app.privatediary.ui.components.Screen
 import app.privatediary.ui.components.clearSecret
 import app.privatediary.ui.components.newPasswordForm
+import app.privatediary.ui.components.rememberSecretFieldState
 
 /**
  * Backup & restore (SPEC 4.13, 7.3, 7.4; phase 4b-2: manual backup and "check a backup file"). Every password and
@@ -208,7 +207,7 @@ private fun CreateResult(step: CreateStep) {
 
 @Composable
 private fun AskPassword(vm: BackupViewModel, step: CreateStep.AskPassword) {
-    val password = remember { TextFieldState() }
+    val password = rememberSecretFieldState()
     step.error?.let { ErrorText(stringResource(keyErrorText(it)), UiTags.BACKUP_KEY_ERROR) }
     Text(stringResource(R.string.backup_need_password))
     PasswordField(password, stringResource(R.string.change_old), UiTags.BACKUP_APP_PASSWORD)
@@ -226,7 +225,7 @@ private fun AskPassword(vm: BackupViewModel, step: CreateStep.AskPassword) {
 
 @Composable
 private fun NeedRecoveryKey(vm: BackupViewModel, step: CreateStep.NeedRecoveryKey) {
-    val recovery = remember { TextFieldState() }
+    val recovery = rememberSecretFieldState()
     step.error?.let { ErrorText(stringResource(keyErrorText(it)), UiTags.BACKUP_KEY_ERROR) }
     Text(stringResource(R.string.backup_need_recovery_key))
     RecoveryKeyField(recovery, stringResource(R.string.recovery_key), UiTags.BACKUP_RECOVERY_KEY)
@@ -244,8 +243,8 @@ private fun NeedRecoveryKey(vm: BackupViewModel, step: CreateStep.NeedRecoveryKe
 
 @Composable
 private fun SeparatePassword(vm: BackupViewModel, policy: PasswordPolicy) {
-    val password = remember { TextFieldState() }
-    val repeat = remember { TextFieldState() }
+    val password = rememberSecretFieldState()
+    val repeat = rememberSecretFieldState()
     Text(stringResource(R.string.backup_separate_hint))
     val valid = newPasswordForm(password, repeat, policy, enabled = true)
     Button(

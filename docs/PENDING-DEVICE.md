@@ -195,6 +195,20 @@ chạy 2026-12-17). Xem BACKLOG Android 1.0.1.
 
 Phát hiện: nút tạo bài (FAB) ở dòng thời gian không có mô tả cho trình đọc màn hình (Thấp, BACKLOG Android 1.0.1).
 
+### Ô bí mật chỉ sống khi màn đang hiện (`fix/clear-secret-fields`, 2026-12-19; trước khi phát hành 1.0.0)
+
+Bản debug và APK test build từ nhánh; rồi APK release 1.0.0 mới. Mọi bước trên bản debug, dữ liệu thử.
+
+- [ ] `SecretFieldsInstrumentedTest` đạt (màn khoá: tạo lại activity giữ chữ, rời app thì mất).
+- [ ] Màn khoá và màn "Dùng khoá khôi phục": gõ vài ký tự, xoay máy, đổi Sáng/Tối: chữ còn. Bấm Home rồi mở lại; tắt rồi bật
+  màn hình: ô trống, nút con mắt về che.
+- [ ] Chia đôi màn hình với app khác khi đang gõ: chữ còn (vào chia đôi từ màn Gần đây là rời màn thật: ô trống là đúng).
+- [ ] Vân tay ở màn khoá khi ô mật khẩu đang có chữ: mở khoá được; huỷ vân tay thì gõ lại mật khẩu được.
+- [ ] Sao lưu, khôi phục, nhập gói, chọn thư mục sao lưu tự động: chọn file hay thư mục xong quay lại, luồng chạy tiếp; ô nào
+  trống thì gõ lại được.
+- [ ] APK release 1.0.0 mới cài đè: mở tới màn khoá, không crash.
+- [ ] (dời sau 1.0, cần tai người) TalkBack đọc nút tạo bài là "Viết bài, nút", một lần.
+
 ## Kịch bản buổi kiểm 7d-D: laptop, bản portable (Giai đoạn 7; soạn lại 2026-12-18)
 
 **Chưa chạy, chờ chủ dự án cho phép; làm sau 7d-A.** Chủ dự án quyết 2026-12-18: laptop đã tắt Smart App Control (bật lại

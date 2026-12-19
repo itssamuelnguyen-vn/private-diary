@@ -165,10 +165,12 @@ hay mật khẩu, xoá dữ liệu (khi đó hỏi trước).
 
 ## Android 1.0.1 (sau buổi 7d-A, 2026-12-19)
 
-Android 1.0.0 phát hành đúng APK đã kiểm ở 7d-A (chủ dự án, 2026-12-19); các mục sau không chặn 1.0.0.
+Các mục sau không chặn 1.0.0. (Chủ dự án, 2026-12-19: 1.0.0 build lại từ code đã kiểm ở 7d-A cộng bản sửa mục Trung bình
+P1 của 7e-A và nút tạo bài, `fix/clear-secret-fields`; kiểm lại ngắn trên máy trước khi phát hành.)
 
-- [ ] **Nút tạo bài (FAB) ở dòng thời gian không có mô tả cho trình đọc màn hình** (Thấp, 7d-A 2026-12-18). Xong khi nút có
-  `contentDescription` ("Viết bài mới") và một test Compose kiểm nó.
+- [x] (2026-12-19, `fix/clear-secret-fields`; làm cùng đợt sửa trước 1.0.0 vì APK phải build lại) **Nút tạo bài (FAB) ở dòng
+  thời gian không có mô tả cho trình đọc màn hình** (Thấp, 7d-A 2026-12-18): Material giấu nhãn của nút khỏi cây trợ năng;
+  nút nay tự mang tên ("Viết bài"), test `TimelineScreenTest.theFabHasANameForScreenReaders`.
 - [ ] **Lần chọn gói đầu tiên báo "không phải gói chuyển… hỏng hay bị sửa"** (7d-A 2026-12-19): gói thật của desktop 1.0.0 vừa
   đẩy vào Tải xuống bằng `adb push`; file đúng từng byte, lần chọn lại mở được, không tái hiện. Nghi app đọc file khi hệ
   thống chưa ghi nhận xong file mới, chưa chứng minh. Xong khi đã tìm ra nguyên nhân (đọc `ImportPackage`, provider của Tải
@@ -176,6 +178,14 @@ Android 1.0.0 phát hành đúng APK đã kiểm ở 7d-A (chủ dự án, 2026-
 - [ ] **Hai test trượt trên emulator của runner** (run 50456276984): `TestBuildBannerInstrumentedTest.setupShowsTheTestBuildBanner`
   (Android 16 trang 16 KB và Android 17; trên máy thật dải hiện đúng) và `FlowsInstrumentedTest.changePasswordReWrapsTheSameDek`
   (Android 17, quá 30 giây). Xong khi `emulator.yml` xanh trên cả hai image.
+- [ ] **Test trên máy cho màn "Dùng khoá khôi phục"** (review bản sửa P1, 2026-12-19, Thấp): `SecretFieldsInstrumentedTest` hiện chỉ
+  phủ màn khoá; thêm màn khoá khôi phục (tạo lại activity giữ chữ, rời app thì mất). Xong khi test đạt trên máy.
+- [ ] **Test cho đường xoá khi cả app vào nền** (review bản sửa P1, 2026-12-19, Thông tin): `SecretFieldStates` xoá mọi ô khi
+  `ProcessLifecycleOwner` báo `ON_STOP`; chưa có test riêng (bước "Home rồi mở lại" trong PENDING-DEVICE kiểm gián tiếp). Xong
+  khi có test phát sự kiện của tiến trình và thấy các ô trống.
+- [ ] **Chín mục Thấp của review 7e-A** (2026-12-19; chủ dự án chuyển sang 1.0.1). Chi tiết ở báo cáo riêng, công bố trong
+  `docs/reviews/phase-7e-android.md` sau khi sửa (repo công khai). Mỗi mục một PR hoặc gộp theo vùng; xong khi cả chín đã sửa
+  hoặc ghi lý do giữ nguyên.
 - [ ] (Tuỳ chọn) **Tìm kiếm B, C** (mục "Tìm 10.000 bài" ở trên): đo 2026-12-19, B+C đưa câu chậm nhất từ 215 xuống 112 ms
   (chỉ truy vấn SQL). Làm khi nhật ký thật lớn lên và tìm kiếm thấy chậm; C phải ghi vào SPEC 6.6.
 
